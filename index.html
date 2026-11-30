@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.68</title>
+<title>Grupo Olyar — Solicitudes v3.9.69</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.68';
+    var APP_VER='v3.9.69';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -2181,17 +2181,16 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
           </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <select id="pc-f-banco" onchange="renderPrendas()" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-size:12px"><option value="">Banco</option></select>
-          <select id="pc-f-gestor" onchange="renderPrendas()" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-size:12px"><option value="">Gestor</option></select>
-          <select id="pc-f-prov" onchange="renderPrendas()" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-size:12px"><option value="">Provincia</option></select>
-          <select id="pc-f-conce" onchange="renderPrendas()" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-size:12px"><option value="">Concesionaria</option></select>
-          <select id="pc-f-anio" onchange="renderPrendas()" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-size:12px"><option value="">Año</option></select>
+          <select id="pc-f-banco" onchange="renderPrendas()" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-size:12px;max-width:170px"><option value="">Banco</option></select>
+          <select id="pc-f-gestor" onchange="renderPrendas()" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-size:12px;max-width:170px"><option value="">Gestor</option></select>
+          <select id="pc-f-prov" onchange="renderPrendas()" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-size:12px;max-width:170px"><option value="">Provincia</option></select>
+          <select id="pc-f-conce" onchange="renderPrendas()" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-size:12px;max-width:170px"><option value="">Concesionaria</option></select>
           <select id="pc-f-cred" onchange="renderPrendas()" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-size:12px" title="Estado del crédito"><option value="">Estado crédito</option></select>
           <select id="pc-f-et" onchange="renderPrendas()" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-size:12px" title="Último paso cargado en Estado del trámite"><option value="">Estado trámite</option></select>
-          <span style="font-size:12px;color:var(--muted)">Solicitud:</span>
+          <span style="display:inline-flex;gap:8px;align-items:center;white-space:nowrap"><span style="font-size:12px;color:var(--muted)">Solicitud:</span>
           <input type="date" id="pc-f-desde" onchange="renderPrendas()" style="padding:5px 8px;border:1.5px solid var(--line);border-radius:8px;font-size:12px" title="Desde">
           <input type="date" id="pc-f-hasta" onchange="renderPrendas()" style="padding:5px 8px;border:1.5px solid var(--line);border-radius:8px;font-size:12px" title="Hasta">
-          <button class="btn btn-s" style="font-size:12px" onclick="limpiarFiltrosPC()">✕ Limpiar</button>
+          <button class="btn btn-s" style="font-size:12px" onclick="limpiarFiltrosPC()">✕ Limpiar</button></span>
         </div>
       </div>
       <div class="prendas-body">
