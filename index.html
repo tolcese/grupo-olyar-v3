@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.69</title>
+<title>Grupo Olyar — Solicitudes v3.9.70</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.69';
+    var APP_VER='v3.9.70';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -8118,6 +8118,7 @@ let _acuseEditMode = false;
 function abrirAcuse(id) {
   const r = RECORDS.find(x => x.id === id);
   if (!r) return;
+  { const _t = _acuseBancoTipo(r); if (_t) { abrirAcuse2(r, _t); return; } }   // v3.9.70: Galicia / ICBC
   // Cargar datos en el preview
   document.getElementById('acuse-nombre-view').textContent = r.nombrecliente || '';
   document.getElementById('acuse-dni-view').textContent    = r.dni || '';
@@ -8206,6 +8207,95 @@ function imprimirAcuse() {
   win.document.write(html);
   win.document.close();
   win.focus();
+  setTimeout(() => { win.print(); }, 300);
+}
+
+// ═══ v3.9.70: ACUSE GALICIA / ICBC (planilla "Prendas Para Contabilizar", 27 renglones) ═══
+// Galicia: título "Prendas Para Contabilizar de FDV SRL", sucursal = localidad del cliente.
+// ICBC: título "Prendas Para Contabilizar", sucursal = FINSZO. Otros bancos: acuse de siempre.
+function _acuseBancoTipo(r) {
+  let b = '';
+  try { const bs = (typeof getBancos === 'function' ? getBancos(r) : []) || []; const av = bs.find(x => String(x.estado || '').toUpperCase() === 'AVANZA'); b = (av && av.banco) || ''; } catch (e) {}
+  b = String(b || r.banco || '').toUpperCase();
+  if (b.includes('GALICIA')) return 'galicia';
+  if (b.includes('ICBC')) return 'icbc';
+  return '';
+}
+const _ACUSE2 = {
+  galicia: { titulo: 'Prendas Para Contabilizar de FDV SRL', banco: 'GALICIA', suc: r => String(r.localidad || '').toUpperCase() },
+  icbc:    { titulo: 'Prendas Para Contabilizar',            banco: 'ICBC',    suc: () => 'FINSZO' }
+};
+let _acuse2Tipo = '';
+function _acuse2Esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function _acuse2Fecha() { const h = new Date(); return String(h.getDate()).padStart(2, '0') + '/' + String(h.getMonth() + 1).padStart(2, '0') + '/' + h.getFullYear(); }
+function _acuse2Datos() {
+  const v = id => (document.getElementById(id)?.value || '').trim();
+  return { nombre: v('acuse2-nombre').toUpperCase(), dominio: v('acuse2-dominio').toUpperCase().replace(/\s/g, ''), dni: v('acuse2-dni'), suc: v('acuse2-suc').toUpperCase() };
+}
+function _acuse2Hoja(d, renglones) {
+  const c = _ACUSE2[_acuse2Tipo], e = _acuse2Esc;
+  const fila1 = d.nombre + (d.dominio ? ' - ' + d.dominio : '');
+  let filas = '';
+  for (let i = 1; i <= renglones; i++) filas += `<tr><td class="n">${i}</td><td class="c">${i === 1 ? e(fila1) : ''}</td><td class="c">${i === 1 ? e(d.dni) : ''}</td></tr>`;
+  return `<div class="a2">
+      <div class="a2-tit">${e(c.titulo)}</div>
+      <div class="a2-fecha">Fecha: ${_acuse2Fecha()}</div>
+      <div class="a2-banco">${e(c.banco)}</div>
+      <div class="a2-suc">SUCURSAL: ${e(d.suc)}</div>
+      <table class="a2-t"><thead><tr><th class="n"></th><th>Nombre y Apellido</th><th style="width:24%">DNI</th></tr></thead><tbody>${filas}</tbody></table>
+      <div class="a2-firma">Firma: <span></span></div>
+    </div>`;
+}
+const _ACUSE2_CSS = `.a2{font-family:Calibri,Arial,sans-serif;color:#000}
+.a2-tit{text-align:center;font-weight:700;font-size:16px;text-decoration:underline;margin:10px 0 4px}
+.a2-fecha{text-align:right;font-size:13px;text-decoration:underline;margin-right:6%}
+.a2-banco{font-size:13px;text-decoration:underline;margin:6px 0 0 3%}
+.a2-suc{font-size:13px;margin:2px 0 40px 3%}
+.a2-t{width:100%;border-collapse:collapse;font-size:12.5px}
+.a2-t th,.a2-t td{border:1.3px solid #000;padding:2px 6px;height:18px;font-weight:400}
+.a2-t th{text-align:center}
+.a2-t td.n{width:4.5%;text-align:right}
+.a2-t td.c{text-align:center}
+.a2-firma{text-align:right;font-size:13px;margin:46px 4% 0 0;text-decoration:underline}
+.a2-firma span{display:inline-block;width:140px}`;
+
+function abrirAcuse2(r, tipo) {
+  _acuse2Tipo = tipo;
+  let ov = document.getElementById('acuse2-overlay');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'acuse2-overlay'; ov.className = 'overlay';
+    ov.style.cssText = 'z-index:900;align-items:center;justify-content:center';
+    document.body.appendChild(ov);
+    const st = document.createElement('style'); st.textContent = '#acuse2-prev ' + _ACUSE2_CSS.replace(/\n\./g, '\n#acuse2-prev .')
+      + '\n#acuse2-prev table.a2-t{min-width:0!important;width:100%!important;table-layout:fixed}#acuse2-prev .a2-t th,#acuse2-prev .a2-t td{position:static!important;box-shadow:none!important;background:#fff!important;text-transform:none!important;letter-spacing:normal!important;color:#000!important;font-size:12.5px!important;white-space:normal!important}#acuse2-prev .a2-t th.n,#acuse2-prev .a2-t td.n{width:6%}'; document.head.appendChild(st);
+  }
+  ov.innerHTML = `<div style="background:#fff;border-radius:14px;max-width:680px;width:95%;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.18)">
+    <div style="padding:16px 22px;border-bottom:1.5px solid var(--line);display:flex;align-items:center;justify-content:space-between;flex-shrink:0">
+      <div style="font-size:15px;font-weight:700;color:var(--ink)">📄 Acuse ${_ACUSE2[tipo].banco}</div>
+      <div style="display:flex;gap:8px"><button class="btn btn-p" onclick="imprimirAcuse2()">🖨️ Imprimir</button><button class="xbtn" onclick="cerrarAcuse2()">×</button></div>
+    </div>
+    <div style="overflow-y:auto;flex:1;padding:18px 22px">
+      <div class="fg" style="margin-bottom:14px">
+        <div class="fc span2"><label>Nombre y Apellido</label><input type="text" id="acuse2-nombre" value="${_acuse2Esc(r.nombrecliente || '')}" oninput="_acuse2Prev()"></div>
+        <div class="fc"><label>Dominio</label><input type="text" id="acuse2-dominio" value="${_acuse2Esc(r.dominio || '')}" oninput="_acuse2Prev()" style="text-transform:uppercase"></div>
+        <div class="fc"><label>DNI</label><input type="text" id="acuse2-dni" value="${_acuse2Esc(r.dni || '')}" oninput="_acuse2Prev()"></div>
+        <div class="fc span2"><label>Sucursal</label><input type="text" id="acuse2-suc" value="${_acuse2Esc(_ACUSE2[tipo].suc(r))}" oninput="_acuse2Prev()" style="text-transform:uppercase"></div>
+      </div>
+      <div style="font-size:11.5px;color:var(--muted);margin-bottom:6px">Vista previa (se imprime en A4 con los 27 renglones)</div>
+      <div id="acuse2-prev" style="border:1.5px solid var(--line);border-radius:10px;padding:18px 22px"></div>
+    </div>
+  </div>`;
+  _acuse2Prev();
+  ov.classList.add('open');
+}
+function _acuse2Prev() { const p = document.getElementById('acuse2-prev'); if (p) p.innerHTML = _acuse2Hoja(_acuse2Datos(), 4); }
+function cerrarAcuse2() { const ov = document.getElementById('acuse2-overlay'); if (ov) ov.classList.remove('open'); }
+function imprimirAcuse2() {
+  const d = _acuse2Datos();
+  const html = `<html><head><title></title><style>@media print{body{margin:0}@page{margin:1.6cm 1.4cm;size:A4}}body{padding:20px}${_ACUSE2_CSS}</style></head><body>${_acuse2Hoja(d, 27)}</body></html>`;
+  const win = window.open('', '_blank', 'width=760,height=980');
+  win.document.write(html); win.document.close(); win.focus();
   setTimeout(() => { win.print(); }, 300);
 }
 
