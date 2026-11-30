@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.71</title>
+<title>Grupo Olyar — Solicitudes v3.9.72</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.71';
+    var APP_VER='v3.9.72';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -2206,8 +2206,8 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
             <div class="fc"><label>Localidad</label><input id="conc-edit-localidad" placeholder="Córdoba"></div>
             <div class="fc"><label>Provincia</label><input id="conc-edit-provincia" placeholder="Córdoba"></div>
             <div class="fc span2"><label>Link Grupo WhatsApp</label><input id="conc-edit-wa-grupo" type="url" placeholder="https://chat.whatsapp.com/..."></div>
-            <div class="fc"><label>Fecha de alta</label><input id="conc-edit-fecha-alta" readonly style="background:var(--surface)"></div>
-            <div class="fc"><label>Dada de alta por</label><input id="conc-edit-alta-por" readonly style="background:var(--surface)"></div>
+            <div class="fc conc-solo-admin"><label>Fecha de alta</label><input id="conc-edit-fecha-alta" readonly style="background:var(--surface)"></div>
+            <div class="fc conc-solo-admin"><label>Dada de alta por</label><input id="conc-edit-alta-por" readonly style="background:var(--surface)"></div>
             <div class="fc span2" style="background:#fff5f5;border:1.5px solid #fed7d7;border-radius:8px;padding:12px">
               <label style="color:#c53030;font-weight:700">🚫 Estafadora</label>
               <label class="chk-row" style="margin-top:6px"><input type="checkbox" id="conc-edit-estafadora"> Marcar esta concesionaria como estafadora</label>
@@ -8711,6 +8711,7 @@ function _concVerLista() {
 }
 function _concVerForm() {
   if (document.getElementById('v-concesionarias').style.display === 'none') showV('concesionarias');
+  document.querySelectorAll('#conc-form-wrap .conc-solo-admin').forEach(e => { e.style.display = ME?.rol === 'admin' ? '' : 'none'; });   // v3.9.72
   // si estaba abierto el panel lateral, se cierra sin volver a abrir nada
   document.getElementById('conc-panel-overlay').classList.remove('open');
   document.getElementById('conc-side-panel').style.transform = 'translateX(100%)';
@@ -8719,6 +8720,7 @@ function _concVerForm() {
   try { document.getElementById('v-concesionarias').scrollIntoView({ block: 'start' }); } catch (e) {}
 }
 function _concFAlta(c) {
+  if (ME?.rol !== 'admin') return '';   // v3.9.72: la fecha de alta y quién la cargó solo las ve el admin
   const f = c && c.fecha_alta ? String(c.fecha_alta).slice(0, 10).split('-').reverse().join('/') : '';
   return f || c?.alta_por ? 'Alta: ' + (f || 'sin fecha') + (c?.alta_por ? ' · ' + c.alta_por : '') : '';
 }
@@ -8794,8 +8796,8 @@ function openConcPanel(nombre) {
       <div class="prow"><span class="pl">CUIT</span><span class="pv mono">${val(c.cuit)}</span></div>
       <div class="prow"><span class="pl">Teléfono</span><span class="pv">${val(c.telefono)}</span></div>
       <div class="prow"><span class="pl">Email</span><span class="pv">${val(c.email)}</span></div>
-      <div class="prow"><span class="pl">Fecha de alta</span><span class="pv">${c.fecha_alta ? String(c.fecha_alta).slice(0,10).split('-').reverse().join('/') : '—'}</span></div>
-      <div class="prow"><span class="pl">Dada de alta por</span><span class="pv">${val(c.alta_por)}</span></div>
+      ${ME?.rol === 'admin' ? `<div class="prow"><span class="pl">Fecha de alta</span><span class="pv">${c.fecha_alta ? String(c.fecha_alta).slice(0,10).split('-').reverse().join('/') : '—'}</span></div>
+      <div class="prow"><span class="pl">Dada de alta por</span><span class="pv">${val(c.alta_por)}</span></div>` : ''}
     </div>
     <div class="panel-section">
       <div class="panel-section-t">Ubicación</div>
