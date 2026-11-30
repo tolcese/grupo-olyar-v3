@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.67</title>
+<title>Grupo Olyar — Solicitudes v3.9.68</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.67';
+    var APP_VER='v3.9.68';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -2186,6 +2186,8 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
           <select id="pc-f-prov" onchange="renderPrendas()" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-size:12px"><option value="">Provincia</option></select>
           <select id="pc-f-conce" onchange="renderPrendas()" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-size:12px"><option value="">Concesionaria</option></select>
           <select id="pc-f-anio" onchange="renderPrendas()" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-size:12px"><option value="">Año</option></select>
+          <select id="pc-f-cred" onchange="renderPrendas()" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-size:12px" title="Estado del crédito"><option value="">Estado crédito</option></select>
+          <select id="pc-f-et" onchange="renderPrendas()" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-size:12px" title="Último paso cargado en Estado del trámite"><option value="">Estado trámite</option></select>
           <span style="font-size:12px;color:var(--muted)">Solicitud:</span>
           <input type="date" id="pc-f-desde" onchange="renderPrendas()" style="padding:5px 8px;border:1.5px solid var(--line);border-radius:8px;font-size:12px" title="Desde">
           <input type="date" id="pc-f-hasta" onchange="renderPrendas()" style="padding:5px 8px;border:1.5px solid var(--line);border-radius:8px;font-size:12px" title="Hasta">
@@ -11279,7 +11281,8 @@ function getPCData() {
   const q = (document.getElementById('prendas-srch')?.value || '').toLowerCase();
   const fB=document.getElementById('pc-f-banco')?.value||'', fG=document.getElementById('pc-f-gestor')?.value||'',
         fP=document.getElementById('pc-f-prov')?.value||'', fC=document.getElementById('pc-f-conce')?.value||'',
-        fA=document.getElementById('pc-f-anio')?.value||'', fD=document.getElementById('pc-f-desde')?.value||'', fH=document.getElementById('pc-f-hasta')?.value||'';
+        fA=document.getElementById('pc-f-anio')?.value||'', fD=document.getElementById('pc-f-desde')?.value||'', fH=document.getElementById('pc-f-hasta')?.value||'',
+        fCr=document.getElementById('pc-f-cred')?.value||'', fEt=document.getElementById('pc-f-et')?.value||'';
   let data = RECORDS.filter(r => r.gestorAsignado && r.gestorAsignado.trim() !== '' && (r.estado||'').toUpperCase() === 'AVANZA' && prendaEstadoNuevo(r) === 'en_curso' && r.creditoEstado !== 'Cancelado' && r.creditoEstado !== 'Reversado');
   if (q) data = data.filter(r => [r.nombrecliente, r.banco, r.concesionaria, r.provincia, r.localidad, r.marca, r.gestorAsignado].some(v => (v||'').toLowerCase().includes(q)));
   if (fB) data = data.filter(r => (r.banco||'')===fB);
@@ -11287,6 +11290,8 @@ function getPCData() {
   if (fP) data = data.filter(r => (r.provincia||'')===fP);
   if (fC) data = data.filter(r => (r.concesionaria||'')===fC);
   if (fA) data = data.filter(r => String(r.anio||'')===fA);
+  if (fCr) data = data.filter(r => fCr==='__sin' ? !r.creditoEstado : (r.creditoEstado||'')===fCr);   // v3.9.68
+  if (fEt) data = data.filter(r => { const u=_pcEtUlt(r); return fEt==='__sin' ? !u : (u && u[0]===fEt); });   // v3.9.68
   if (fD || fH) data = data.filter(r => { const f=r.fecha||''; if(!f) return false; if(fD && f<fD) return false; if(fH && f>fH) return false; return true; });
   return data;
 }
@@ -11298,9 +11303,16 @@ function poblarFiltrosPC() {
   fill('pc-f-prov','Provincia',base.map(r=>r.provincia));
   fill('pc-f-conce','Concesionaria',base.map(r=>r.concesionaria));
   fill('pc-f-anio','Año',base.map(r=>String(r.anio||'')));
+  // v3.9.68: estado del crédito y último paso del trámite, en el orden del proceso (solo los que existen)
+  const fillOrd=(id,label,items)=>{const sel=document.getElementById(id);if(!sel)return;const cur=sel.value;sel.innerHTML='<option value="">'+label+'</option>'+items.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');if(cur&&items.some(([v])=>v===cur))sel.value=cur;};
+  const ordCred=['No solicitado','Solicitado','Carga documentación','Pendiente seguro','En proceso de liquidación','Liquidado','Pagado','Reversado','Cancelado'];
+  const credVals=[...new Set(base.map(r=>r.creditoEstado||''))];
+  fillOrd('pc-f-cred','Estado crédito',[...ordCred.filter(v=>credVals.includes(v)),...credVals.filter(v=>v&&!ordCred.includes(v)).sort()].map(v=>[v,v]).concat(credVals.includes('')?[['__sin','(sin estado)']]:[]));
+  const etKeys=new Set(base.map(r=>{const u=_pcEtUlt(r);return u?u[0]:'__sin';}));
+  fillOrd('pc-f-et','Estado trámite',(typeof ET_PASOS!=='undefined'?ET_PASOS:[]).filter(p=>etKeys.has(p[0])).map(p=>[p[0],p[1]]).concat(etKeys.has('__sin')?[['__sin','Sin pasos']]:[]));
 }
 function limpiarFiltrosPC() {
-  ['prendas-srch','pc-f-banco','pc-f-gestor','pc-f-prov','pc-f-conce','pc-f-anio','pc-f-desde','pc-f-hasta'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  ['prendas-srch','pc-f-banco','pc-f-gestor','pc-f-prov','pc-f-conce','pc-f-anio','pc-f-cred','pc-f-et','pc-f-desde','pc-f-hasta'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
   renderPrendas();
 }
 function _pcExportRows() {
@@ -11344,10 +11356,15 @@ function _pcEstadoCreditoBadge(est) {
 }
 
 // v3.9.60: último paso completo del Estado del trámite (tildado y con fecha), para mostrar debajo del estado del crédito
-function _pcEtUltimo(r) {
+// v3.9.68: [clave, nombre, fecha] del último paso completo, o null
+function _pcEtUlt(r) {
   var et = {}; try { et = (r && r.etPasos) ? JSON.parse(r.etPasos) : {}; } catch (e) { et = {}; }
   var ult = null;
-  (typeof ET_PASOS !== 'undefined' ? ET_PASOS : []).forEach(function (p) { var x = et[p[0]]; if (x && x.tilde && x.fecha) ult = [p[1], x.fecha]; });
+  (typeof ET_PASOS !== 'undefined' ? ET_PASOS : []).forEach(function (p) { var x = et[p[0]]; if (x && x.tilde && x.fecha) ult = [p[0], p[1], x.fecha]; });
+  return ult;
+}
+function _pcEtUltimo(r) {
+  var u = _pcEtUlt(r), ult = u ? [u[1], u[2]] : null;
   if (!ult) return '<div style="font-size:11px;color:var(--muted);margin-top:4px">Trámite: sin pasos</div>';
   var f = String(ult[1]).slice(0, 10).split('-'); f = f.length === 3 ? f[2] + '/' + f[1] + '/' + f[0] : ult[1];
   return '<div style="font-size:11px;margin-top:4px;color:var(--ink2)" title="Último paso cargado en Estado del trámite">📋 <b>' + ult[0] + '</b> · ' + f + '</div>';
