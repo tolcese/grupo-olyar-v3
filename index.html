@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.72</title>
+<title>Grupo Olyar — Solicitudes v3.9.73</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.72';
+    var APP_VER='v3.9.73';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -443,6 +443,8 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
 /* SLIDE PANEL */
 /* v3.9.55: tarjeta Seguros oculta para todos (para volver a mostrarla, borrar esta línea) */
 #pp-card-seguros{display:none !important;}
+/* v3.9.73: tarjeta Contabilidad (la vieja) oculta para todos; Contabilidad 2 sigue. Para mostrarla, borrar esta línea */
+#pp-card-contabilidad{display:none !important;}
 /* v3.9.65/66: Calculadores sin Santander ni Bancor (para volver a mostrar uno, sacarlo de esta línea) */
 #calc-santander,#calc-bancor{display:none !important;}
 .panel-overlay{position:fixed;inset:0;background:rgba(15,23,42,.4);z-index:400;opacity:0;pointer-events:none;transition:opacity .25s;}
