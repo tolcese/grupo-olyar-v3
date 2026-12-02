@@ -1,11 +1,12 @@
 // ══════════════════════════════════════════════════════════════
-// CONTABILIDAD 2 — Etapas 1, 2, 3 y 4 (Gastos y Trámites) (v3.9.62)
+// CONTABILIDAD 2 — Etapas 1 a 5 (v3.9.74)
 // Etapa 1 (lectura): liquidación, parámetros, controles.
 // Etapa 2: Caja y bancos (tablas c2_*). Los pagos de una operación también tildan la tabla contabilidad.
 // Etapa 3: Cobrar y pagar (pendientes agrupados por agencia / gestor / banco).
 // v3.9.42: montos calculados con % de Parámetros + ajustes manuales (tabla c2_ajustes) + SÍ/NO comisión gestor.
 // v3.9.43: SÍ/NO retribución banco (campo retrib_aplica).
 // v3.9.44: impuesto al crédito fijo 1,2 % (IMP_CREDITO_PCT).
+// v3.9.74: etapa 5 — Resumen del mes y Cierres de mes (SQL c2_cierres.sql; candado por trigger + chequeos en la app).
 // v3.9.67: SÍ/NO impuesto al crédito (campo imp_aplica; SQL c2_imp_aplica.sql).
 // v3.9.64: malvarez carga, edita y anula en Contabilidad 2 (igual que admin, claudionieva y malvarez).
 // v3.9.63: malvarez (Mariano Alvarez) entra a Contabilidad 2.
@@ -69,6 +70,7 @@
     C2.render();
     const pCaja = cargarCaja();
     const pAj = cargarAjustes();
+    const pCi = cargarCierres();
     try {
       const [rc, rk, rb] = await Promise.all([
         _sbAll(() => SB.from('contabilidad').select('*').order('solicitud_id')),
@@ -88,6 +90,7 @@
     }
     await pCaja;
     await pAj;
+    await pCi;
     C2.cargando = false;
     C2.render();
   };
@@ -344,7 +347,7 @@
     const root = document.getElementById('v-contabilidad2');
     if (!root) return;
     css();
-    const nav = SECCIONES.map(([k, t, etapa]) => etapa <= 3 || k === 'gastos' || k === 'tramites'
+    const nav = SECCIONES.map(([k, t, etapa]) => true
       ? `<button class="${C2.seccion === k ? 'on' : ''}" onclick="C2.ir('${k}')">${t}</button>`
       : `<button disabled title="Próxima etapa">${t}<small>(etapa ${etapa})</small></button>`).join('');
     let body;
@@ -355,6 +358,8 @@
     else if (C2.seccion === 'cobrarpagar') body = vistaCobrarPagar();
     else if (C2.seccion === 'gastos') body = vistaGastos();
     else if (C2.seccion === 'tramites') body = vistaTramites();
+    else if (C2.seccion === 'resumen') body = vistaResumen();
+    else if (C2.seccion === 'cierres') body = vistaCierres();
     else if (C2.seccion === 'parametros') body = vistaParametros();
     else if (C2.seccion === 'controles') body = vistaControles();
     else body = '<div class="c2-card c2-empty">Próxima etapa</div>';
@@ -733,6 +738,7 @@
     if (!fecha) return 'Poné la fecha';
     if (fecha > hoy()) return 'La fecha no puede ser futura';
     if (fecha < String(c.fecha_inicio)) return `La cuenta ${c.nombre} arranca el ${fD(c.fecha_inicio)}: la fecha no puede ser anterior`;
+    if (C2.mesCerrado(fecha)) return msgCerrado(fecha);   // v3.9.74
     return '';
   }
 
@@ -896,6 +902,7 @@
   C2.abrirAnular = function (movId) {
     if (!C2.puedeEscribir()) return;
     const m = C2.caja.movs.find(x => String(x.id) === String(movId)); if (!m) return;
+    if (C2.mesCerrado(m.fecha)) { toast(msgCerrado(m.fecha), 'warn'); return; }   // v3.9.74
     const c = cuenta(m.cuenta_id);
     C2.modal('Anular movimiento', `
       <div style="font-size:13.5px;margin-bottom:10px">${fD(m.fecha)} · ${esc(c ? c.nombre : '—')} · <b>${$c(num(m.monto))}</b><br>${esc(descMov(m))}</div>
@@ -958,6 +965,11 @@
       row.activa = !!val('c2c-act');
       const prim = C2.caja.movs.filter(m => !m.anulado && (String(m.cuenta_id) === String(id) || String(m.cuenta_destino_id) === String(id))).map(m => String(m.fecha)).sort()[0];
       if (prim && fini > prim) return mErr('Hay movimientos desde el ' + fD(prim) + ': la fecha de arranque no puede ser posterior');
+      // v3.9.74: no se toca el arranque ni el saldo inicial si afecta a un mes cerrado
+      const a0 = cuenta(id) || {};
+      if ((String(a0.fecha_inicio).slice(0, 10) !== fini || num(a0.saldo_inicial) !== row.saldo_inicial) &&
+          C2.cierres.some(c => c.estado === 'cerrado' && c.mes >= [String(a0.fecha_inicio).slice(0, 7), fini.slice(0, 7)].sort()[0]))
+        return mErr('Hay meses cerrados que usan este saldo: para cambiar la fecha de arranque o el saldo inicial hay que reabrirlos');
     } else row.creado_por = quien();
     bloquear(true); mErr('');
     const ant = id ? { ...cuenta(id) } : null;
@@ -1389,6 +1401,7 @@
     if (!C2.caja.cuentas.some(c => c.activa)) { toast('Primero cargá una cuenta en Caja y bancos → Cuentas y conceptos', 'warn'); return; }
     const m = id ? C2.caja.movs.find(x => String(x.id) === String(id)) : null;
     if (id && (!m || m.anulado)) { toast('Ese gasto ya no se puede editar', 'warn'); return; }
+    if (m && C2.mesCerrado(m.fecha)) { toast(msgCerrado(m.fecha), 'warn'); return; }   // v3.9.74
     const tipo = m ? m.tipo : 'egreso';
     const catSel = m ? m.gasto_cat_id : C2.gastF.cat;
     C2.modal(m ? '✏️ Editar gasto' : '➕ Nuevo gasto', `<div class="c2m-g">
@@ -1695,6 +1708,317 @@
   }
 
   // ══════════════════════════════════════════════════════════════
+  // ETAPA 5 — RESUMEN DEL MES y CIERRES DE MES (v3.9.74) — SQL c2_cierres.sql
+  // Foto del mes: operaciones liquidadas en el mes (por fecha de Liquidado) + Caja por fecha de movimiento.
+  // Resultado del mes = ganancia devengada − gastos netos + resultado de trámites. (IIBB: más adelante.)
+  // Cerrar: checklist + conciliación con el extracto (si hay diferencia, motivo) + foto guardada en c2_cierres.
+  // Candado: trigger en c2_movimientos + chequeos en la app. Cierran y reabren: _C2_CIERRAN (reabrir pide motivo).
+  // ══════════════════════════════════════════════════════════════
+  const _C2_CIERRAN = ['admin', 'claudionieva', 'malvarez'];
+  C2.cierres = []; C2.cierresOk = false; C2.cierreMes = null; C2.resMes = null; C2.concDraft = {};
+  C2.puedeCerrar = () => C2.puede() && (typeof canEdit !== 'function' || canEdit()) && _C2_CIERRAN.includes(String(ME?.usr || '').toLowerCase());
+  const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const nomMes = ym => { const [y, m] = String(ym).split('-').map(Number); return (MESES[m - 1] || '?').replace(/^./, c => c.toUpperCase()) + ' ' + y; };
+  const finMes = ym => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m, 0); return ym + '-' + String(d.getDate()).padStart(2, '0'); };
+  const diaAntes = f => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() - 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const mesAnterior = ym => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 2, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+  const cierreDe = ym => C2.cierres.find(c => c.mes === ym) || null;
+  C2.mesCerrado = f => { if (!f) return false; const c = cierreDe(String(f).slice(0, 7)); return !!(c && c.estado === 'cerrado'); };
+  const msgCerrado = f => `El mes ${nomMes(String(f).slice(0, 7))} está cerrado. Para corregirlo hay que reabrirlo desde Cierres de mes.`;
+
+  async function cargarCierres() {
+    try {
+      const r = await SB.from('c2_cierres').select('*').order('mes');
+      if (r.error) throw r.error;
+      C2.cierres = r.data || []; C2.cierresOk = true;
+    } catch (e) { C2.cierres = []; C2.cierresOk = false; console.warn('C2 cierres:', e.message || e); }
+  }
+  C2.cargarCierres = cargarCierres;
+
+  // meses desde el arranque de Caja hasta hoy
+  function mesesDisponibles() {
+    const ini = arranque().slice(0, 7), fin = hoy().slice(0, 7), out = [];
+    let ym = fin; let n = 0;
+    while (ym >= ini && n < 120) { out.push(ym); ym = mesAnterior(ym); n++; }
+    return out;
+  }
+
+  // ── cálculo de la foto de un mes ──
+  C2.fotoMes = function (ym) {
+    const ini = ym + '-01', fin = finMes(ym), k = C2.caja;
+    const enMes = f => f && String(f).slice(0, 10) >= ini && String(f).slice(0, 10) <= fin;
+    // operaciones liquidadas en el mes
+    const ops = (RECORDS || []).filter(r => r.creditoEstado === 'Liquidado' || r.creditoEstado === 'Pagado').map(C2.calc).filter(x => enMes(x.fechaLiq));
+    const s = f => ops.reduce((a, x) => a + (f(x) || 0), 0);
+    const O = { n: ops.length, volumen: s(x => x.I), bruta: s(x => x.it.bruta.valor), imp: s(x => x.it.imp.valor), comLuk: s(x => x.it.comLuk.valor),
+      retrib: s(x => x.it.retrib.valor), gest: s(x => x.it.gest.valor), gestoria: s(x => x.gestoria), comCom: s(x => x.comCom), extras: s(x => x.extras),
+      aLiquidar: s(x => x.aLiquidar), ganancia: s(x => x.ganancia), gananciaCobrada: s(x => x.gananciaCobrada) };
+    // caja: movimientos activos del mes (sin transferencias)
+    const ms = k.movs.filter(m => !m.anulado && enMes(m.fecha) && m.tipo !== 'transferencia');
+    const porConc = {};
+    ms.forEach(m => { const n = descMov(m); const o = porConc[n] = porConc[n] || { nombre: n, ingreso: 0, egreso: 0 }; o[m.tipo] += num(m.monto) || 0; });
+    const caja = { ingresos: ms.filter(m => m.tipo === 'ingreso').reduce((a, m) => a + (num(m.monto) || 0), 0), egresos: ms.filter(m => m.tipo === 'egreso').reduce((a, m) => a + (num(m.monto) || 0), 0),
+      porConcepto: Object.values(porConc).sort((a, b) => (b.ingreso + b.egreso) - (a.ingreso + a.egreso)) };
+    // gastos por categoría
+    const gc = {};
+    ms.filter(m => m.gasto_cat_id).forEach(m => { const g = gcat(m.gasto_cat_id); const n = g ? g.nombre : '—'; const o = gc[n] = gc[n] || { nombre: n, ingreso: 0, egreso: 0 }; o[m.tipo] += num(m.monto) || 0; });
+    const G = { porCat: Object.values(gc).sort((a, b) => b.egreso - a.egreso) };
+    G.egresos = G.porCat.reduce((a, o) => a + o.egreso, 0); G.ingresos = G.porCat.reduce((a, o) => a + o.ingreso, 0); G.neto = G.egresos - G.ingresos;
+    // trámites de Córdoba
+    const mt = ms.filter(m => m.cba_tramite_id);
+    const T = { ingresos: mt.filter(m => m.tipo === 'ingreso').reduce((a, m) => a + (num(m.monto) || 0), 0), egresos: mt.filter(m => m.tipo === 'egreso').reduce((a, m) => a + (num(m.monto) || 0), 0), n: new Set(mt.map(m => m.cba_tramite_id)).size };
+    T.resultado = T.ingresos - T.egresos;
+    // cuentas
+    const cuentas = k.cuentas.filter(c => String(c.fecha_inicio || '').slice(0, 10) <= fin && (c.activa || k.movs.some(m => enMes(m.fecha) && (String(m.cuenta_id) === String(c.id) || String(m.cuenta_destino_id) === String(c.id)))))
+      .map(c => {
+        const sIni = String(c.fecha_inicio).slice(0, 10) > ini ? (num(c.saldo_inicial) || 0) : C2.saldoCuenta(c, diaAntes(ini));
+        let ing = 0, egr = 0;
+        k.movs.filter(m => enMes(m.fecha)).forEach(m => { const e = efecto(m, c.id); if (e > 0) ing += e; else egr -= e; });
+        return { id: c.id, nombre: c.nombre, saldoIni: Math.round(sIni * 100) / 100, ingresos: Math.round(ing * 100) / 100, egresos: Math.round(egr * 100) / 100, saldoFin: C2.saldoCuenta(c, fin) };
+      });
+    const resultado = O.ganancia - G.neto + T.resultado;
+    return { mes: ym, generado: new Date().toISOString(), ops: O, caja, gastos: G, tramites: T, cuentas, resultado };
+  };
+
+  // ── checklist de pendientes del mes ──
+  C2.checklistMes = function (ym) {
+    const ini = ym + '-01', fin = finMes(ym);
+    const enMes = f => f && String(f).slice(0, 10) >= ini && String(f).slice(0, 10) <= fin;
+    const P = C2.caja.ok ? C2.pendientes() : [];
+    const grupo = (tab, txt, bloquea) => { const l = P.filter(p => p.tab === tab && enMes(p.desde)); return { txt, n: l.length, monto: l.reduce((a, p) => a + (p.monto || 0), 0), bloquea, tab }; };
+    const out = [
+      grupo('liquidacion', 'Liquidaciones del banco que no entraron a Caja', true),
+      grupo('pasar', 'Pagos o cobros de la Contabilidad vieja que no se pasaron a Caja', true)
+    ];
+    const x = C2.caja.cba;
+    if (x && x.ok) {
+      const conEF = new Set(C2.caja.movs.filter(m => !m.anulado && m.cba_tramite_id && cbaEsEF(m)).map(m => String(m.cba_tramite_id)));
+      const l = x.tram.filter(t => !t.ef_no && (num(t.ef_monto) || 0) > 0 && enMes(t.ingreso_oficina) && !conEF.has(String(t.id)));
+      out.push({ txt: 'Efectivo entregado en trámites de Córdoba sin ingresar a caja', n: l.length, monto: l.reduce((a, t) => a + (num(t.ef_monto) || 0), 0), bloquea: true, tab: 'cba' });
+    }
+    out.push(grupo('agencia', 'Agencias pendientes de pago', false), grupo('gestor', 'Gestores pendientes de pago', false),
+      grupo('retribucion', 'Retribuciones sin cobrar', false), grupo('comercial', 'Comisiones comerciales sin pagar', false), grupo('extras', 'Pagos extras sin pagar', false));
+    return out;
+  };
+
+  // ── bloques de la foto (sirven para Resumen, Cierre y la impresión) ──
+  function fotoHTML(F, comp) {
+    const d = (v, c, inv) => { if (!comp) return ''; const dv = v - c; if (Math.abs(dv) < 1) return '<span class="c2-f" style="font-size:11px">=</span>'; const bueno = inv ? dv < 0 : dv > 0; return `<span class="c2-f" style="font-size:11px;color:${bueno ? '#15803d' : '#b91c1c'}">${dv > 0 ? '▲' : '▼'} ${$c(Math.abs(dv))}</span>`; };
+    const C = comp || null;
+    const fila = (t, v, c, inv, neg) => `<tr><td>${t}</td><td class="n${neg ? ' neg' : ''}">${$c(v)}</td>${C ? `<td class="n">${$c(c)}</td><td class="n">${d(v, c, inv)}</td>` : ''}</tr>`;
+    const head = C ? `<thead><tr><th>Concepto</th><th class="n">${esc(nomMes(F.mes))}</th><th class="n">${esc(nomMes(C.mes))}</th><th class="n">Dif.</th></tr></thead>` : '';
+    const O = F.ops, Oc = C ? C.ops : {};
+    return `
+      <div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(165px,1fr))">
+        <div class="c2-kpi"><div class="l">Operaciones liquidadas</div><div class="v">${O.n}</div><div class="c2-f" style="font-size:11px">${$c(O.volumen)} de volumen</div></div>
+        <div class="c2-kpi"><div class="l">Ganancia devengada</div><div class="v pos">${$c(O.ganancia)}</div></div>
+        <div class="c2-kpi"><div class="l">Gastos netos</div><div class="v neg">${$c(F.gastos.neto)}</div></div>
+        <div class="c2-kpi"><div class="l">Resultado trámites</div><div class="v ${F.tramites.resultado < 0 ? 'neg' : 'pos'}">${$c(F.tramites.resultado)}</div></div>
+        <div class="c2-kpi" style="border-color:#c2410c"><div class="l">Resultado del mes</div><div class="v ${F.resultado < 0 ? 'neg' : 'pos'}">${$c(F.resultado)}</div><div class="c2-f" style="font-size:10.5px">sin IIBB</div></div>
+      </div>
+      <div class="c2-grid2" style="grid-template-columns:1fr 1fr">
+        <div class="c2-card"><h3>Operaciones del mes</h3><div class="c2-sub">Créditos con fecha de Liquidado en el mes</div>
+          <table class="c2-t" style="margin-top:8px">${head}<tbody>
+            ${fila('Volumen (importes)', O.volumen, Oc.volumen)}
+            ${fila('Comisión bruta', O.bruta, Oc.bruta)}
+            ${fila('Impuesto al crédito', O.imp, Oc.imp, true)}
+            ${fila('Comisión LUKAYA', O.comLuk, Oc.comLuk)}
+            ${fila('Retribución bancos', O.retrib, Oc.retrib)}
+            ${fila('Comisión gestores', O.gest, Oc.gest, true)}
+            ${fila('Comisiones comerciales', O.comCom, Oc.comCom, true)}
+            ${fila('Pagos extras', O.extras, Oc.extras, true)}
+            <tr class="tot"><td>Ganancia devengada</td><td class="n">${$c(O.ganancia)}</td>${C ? `<td class="n">${$c(Oc.ganancia)}</td><td class="n">${d(O.ganancia, Oc.ganancia)}</td>` : ''}</tr>
+            ${fila('Ganancia cobrada', O.gananciaCobrada, Oc.gananciaCobrada)}
+            ${fila('Liquidado a agencias', O.aLiquidar, Oc.aLiquidar)}
+          </tbody></table></div>
+        <div>
+          <div class="c2-card"><h3>Gastos por categoría</h3>
+            ${F.gastos.porCat.length ? `<table class="c2-t" style="margin-top:8px"><tbody>${F.gastos.porCat.map(g => `<tr><td>${esc(g.nombre)}</td><td class="n neg">${g.egreso ? $c(g.egreso) : ''}</td><td class="n pos">${g.ingreso ? '+' + $c(g.ingreso) : ''}</td></tr>`).join('')}
+              <tr class="tot"><td>Gastos netos</td><td class="n" colspan="2">${$c(F.gastos.neto)}</td></tr></tbody></table>` : '<div class="c2-sub" style="margin-top:6px">Sin gastos en el mes.</div>'}</div>
+          <div class="c2-card"><h3>Trámites de Córdoba</h3>
+            <table class="c2-t" style="margin-top:8px"><tbody><tr><td>Ingresos</td><td class="n pos">${$c(F.tramites.ingresos)}</td></tr><tr><td>Egresos</td><td class="n neg">${$c(F.tramites.egresos)}</td></tr>
+              <tr class="tot"><td>Resultado (${F.tramites.n} trámite${F.tramites.n !== 1 ? 's' : ''})</td><td class="n">${$c(F.tramites.resultado)}</td></tr></tbody></table></div>
+        </div>
+      </div>
+      <div class="c2-card"><h3>Cuentas</h3>
+        <div style="overflow-x:auto"><table class="c2-t" style="margin-top:8px;min-width:620px"><thead><tr><th>Cuenta</th><th class="n">Saldo al inicio</th><th class="n">Ingresos</th><th class="n">Egresos</th><th class="n">Saldo al cierre</th></tr></thead><tbody>
+          ${F.cuentas.map(c => `<tr><td>${esc(c.nombre)}</td><td class="n">${$c(c.saldoIni)}</td><td class="n pos">${$c(c.ingresos)}</td><td class="n neg">${$c(c.egresos)}</td><td class="n" style="font-weight:800">${$c(c.saldoFin)}</td></tr>`).join('')}
+          <tr class="tot"><td>Total</td><td class="n">${$c(F.cuentas.reduce((a, c) => a + c.saldoIni, 0))}</td><td class="n">${$c(F.cuentas.reduce((a, c) => a + c.ingresos, 0))}</td><td class="n">${$c(F.cuentas.reduce((a, c) => a + c.egresos, 0))}</td><td class="n">${$c(F.cuentas.reduce((a, c) => a + c.saldoFin, 0))}</td></tr>
+        </tbody></table></div>
+        <div class="c2-f" style="font-size:11px;margin-top:6px">Las transferencias entre cuentas mueven los saldos de cada cuenta pero no cuentan como ingreso o egreso del total.</div>
+      </div>
+      <div class="c2-card"><h3>Movimientos de Caja del mes por concepto</h3>
+        ${F.caja.porConcepto.length ? `<table class="c2-t" style="margin-top:8px"><thead><tr><th>Concepto</th><th class="n">Ingresos</th><th class="n">Egresos</th></tr></thead><tbody>${F.caja.porConcepto.map(o => `<tr><td>${esc(o.nombre)}</td><td class="n pos">${o.ingreso ? $c(o.ingreso) : ''}</td><td class="n neg">${o.egreso ? $c(o.egreso) : ''}</td></tr>`).join('')}
+          <tr class="tot"><td>Total</td><td class="n">${$c(F.caja.ingresos)}</td><td class="n">${$c(F.caja.egresos)}</td></tr></tbody></table>` : '<div class="c2-sub" style="margin-top:6px">Sin movimientos.</div>'}
+      </div>`;
+  }
+
+  const sinSQL = head => head + `<div class="c2-card c2-empty" style="margin-top:16px">⚠️ Falta preparar los cierres de mes.<br><small>Hay que correr <b>c2_cierres.sql</b> en el SQL Editor de Supabase y después tocar 🔄 Actualizar datos.</small></div>`;
+
+  // ── RESUMEN DEL MES ──
+  function vistaResumen() {
+    const meses = mesesDisponibles();
+    if (!C2.resMes || !meses.includes(C2.resMes)) C2.resMes = meses[0];
+    const ym = C2.resMes, ant = mesAnterior(ym), ci = cierreDe(ym), ca = cierreDe(ant);
+    const F = ci && ci.estado === 'cerrado' && ci.foto ? ci.foto : C2.fotoMes(ym);
+    const Cmp = ca && ca.estado === 'cerrado' && ca.foto ? ca.foto : (meses.includes(ant) ? C2.fotoMes(ant) : null);
+    const estado = ci && ci.estado === 'cerrado' ? `<span class="c2-b gy">🔒 cerrado · foto del ${fD(String(ci.cerrado_at).slice(0, 10))}</span>` : `<span class="c2-b gr">🟢 abierto · en vivo</span>`;
+    return `<div class="c2-kick">Contabilidad 2 · etapa 5</div><div class="c2-h1">Resumen del mes</div>
+      <div class="c2-sub">Números del mes ${ci && ci.estado === 'cerrado' ? 'tal como quedaron al cerrarlo' : 'actualizados al momento'}, comparados con el mes anterior.</div>
+      <div class="c2-fil"><select onchange="C2.resMes=this.value;C2.render()">${meses.map(m => `<option value="${m}"${m === ym ? ' selected' : ''}>${nomMes(m)}${cierreDe(m) && cierreDe(m).estado === 'cerrado' ? ' 🔒' : ''}</option>`).join('')}</select>${estado}
+        <button class="c2-btn" onclick="C2.imprimirFoto('${ym}')">🖨️ Imprimir / PDF</button><button class="c2-btn" onclick="C2.excelFoto('${ym}')">📊 Excel</button></div>
+      ${fotoHTML(F, Cmp)}`;
+  }
+
+  // ── CIERRES DE MES ──
+  function vistaCierres() {
+    const head = `<div class="c2-kick">Contabilidad 2 · etapa 5</div><div class="c2-h1">Cierres de mes</div>`;
+    if (!C2.cierresOk) return sinSQL(head);
+    if (!C2.caja.ok) return head + `<div class="c2-card c2-empty" style="margin-top:16px">Caja y bancos no está disponible.</div>`;
+    if (C2.cierreMes) return vistaCierreMes(C2.cierreMes);
+    const meses = mesesDisponibles(), mesHoy = hoy().slice(0, 7);
+    const filas = meses.map(m => {
+      const c = cierreDe(m), cerrado = c && c.estado === 'cerrado';
+      const est = cerrado ? `<span class="c2-b gy">🔒 Cerrado</span>` : m === mesHoy ? `<span class="c2-b bl">En curso</span>` : c && c.estado === 'reabierto' ? `<span class="c2-b am">Reabierto</span>` : `<span class="c2-b gr">🟢 Abierto</span>`;
+      const det = cerrado ? `${esc(c.cerrado_por || '—')} · ${fD(String(c.cerrado_at).slice(0, 10))}` : c && c.estado === 'reabierto' ? `por ${esc(c.reabierto_por || '—')}: ${esc(c.motivo_reapertura || '')}` : '';
+      return `<tr class="click" onclick="C2.cierreMes='${m}';C2.render()"><td style="font-weight:800">${nomMes(m)}</td><td>${est}</td><td class="c2-f">${det}</td>
+        <td class="n">${cerrado && c.foto ? `<span class="${c.foto.resultado < 0 ? 'neg' : 'pos'}" style="font-weight:800">${$c(c.foto.resultado)}</span>` : ''}</td>
+        <td style="text-align:right"><button class="c2-btn" style="padding:3px 10px;font-size:12px">${cerrado ? 'Ver' : m === mesHoy ? 'Ver' : 'Revisar y cerrar'}</button></td></tr>`;
+    }).join('');
+    return head + `<div class="c2-sub">Cerrar un mes guarda una foto de sus números y bloquea sus movimientos. ${C2.puedeCerrar() ? 'Pueden cerrar y reabrir: admin, claudionieva y malvarez.' : 'Solo lectura: cierran y reabren admin, claudionieva y malvarez.'}</div>
+      <div class="c2-card" style="margin-top:16px"><table class="c2-t"><thead><tr><th>Mes</th><th>Estado</th><th>Detalle</th><th class="n">Resultado</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>`;
+  }
+
+  function vistaCierreMes(ym) {
+    const c = cierreDe(ym), cerrado = c && c.estado === 'cerrado', mesHoy = hoy().slice(0, 7), fin = finMes(ym);
+    const w = C2.puedeCerrar();
+    const volver = `<div class="c2-kick"><a href="#" onclick="C2.cierreMes=null;C2.render();return false" style="color:inherit">← Cierres de mes</a></div>`;
+    if (cerrado) {
+      const conc = c.conciliacion || [];
+      return volver + `<div class="c2-h1">${nomMes(ym)} <span class="c2-b gy" style="font-size:13px;vertical-align:middle">🔒 Cerrado</span></div>
+        <div class="c2-sub">Cerrado por <b>${esc(c.cerrado_por || '—')}</b> el ${fD(String(c.cerrado_at).slice(0, 10))}. Los movimientos de este mes están bloqueados.</div>
+        <div class="c2-fil"><button class="c2-btn" onclick="C2.imprimirFoto('${ym}')">🖨️ Imprimir / PDF</button><button class="c2-btn" onclick="C2.excelFoto('${ym}')">📊 Excel</button>
+          ${w ? `<button class="c2-btn" style="color:#b91c1c;border-color:#fca5a5" onclick="C2.abrirReabrir('${ym}')">🔓 Reabrir mes</button>` : ''}</div>
+        ${conc.length ? `<div class="c2-card"><h3>Conciliación con el extracto</h3><table class="c2-t" style="margin-top:8px"><thead><tr><th>Cuenta</th><th class="n">Saldo sistema</th><th class="n">Saldo extracto</th><th class="n">Diferencia</th><th>Motivo</th></tr></thead><tbody>
+          ${conc.map(x => `<tr><td>${esc(x.nombre)}</td><td class="n">${$c(x.sistema)}</td><td class="n">${$c(x.extracto)}</td><td class="n">${Math.abs(x.dif) < 0.01 ? '<span class="c2-b gr">✓</span>' : `<span class="neg" style="font-weight:800">${$c(x.dif)}</span>`}</td><td>${esc(x.motivo || '')}</td></tr>`).join('')}</tbody></table></div>` : ''}
+        ${c.foto ? fotoHTML(c.foto, null) : ''}`;
+    }
+    const F = C2.fotoMes(ym);
+    const chk = C2.checklistMes(ym);
+    const bloq = chk.filter(x => x.bloquea && x.n);
+    const dr = C2.concDraft[ym] = C2.concDraft[ym] || {};
+    const filasConc = F.cuentas.map(cu => {
+      const v = dr[cu.id] || {}; const ext = numIn(v.extracto); const dif = ext === null ? null : Math.round((ext - cu.saldoFin) * 100) / 100;
+      return `<tr><td>${esc(cu.nombre)}</td><td class="n" style="font-weight:700">${$c(cu.saldoFin)}</td>
+        <td class="n"><input type="text" inputmode="decimal" value="${esc(v.extracto || '')}" placeholder="saldo del extracto" style="width:150px;text-align:right;border:1.5px solid var(--line);border-radius:8px;padding:6px 8px" ${w ? '' : 'disabled'} onchange="C2.concSet('${ym}',${cu.id},'extracto',this.value)"></td>
+        <td class="n">${dif === null ? '<span class="c2-f">—</span>' : Math.abs(dif) < 0.01 ? '<span class="c2-b gr">✓ coincide</span>' : `<span class="neg" style="font-weight:800">${$c(dif)}</span>`}</td>
+        <td>${dif !== null && Math.abs(dif) >= 0.01 ? `<input type="text" value="${esc(v.motivo || '')}" placeholder="Motivo de la diferencia" style="width:100%;min-width:180px;border:1.5px solid #fca5a5;border-radius:8px;padding:6px 8px" ${w ? '' : 'disabled'} onchange="C2.concSet('${ym}',${cu.id},'motivo',this.value)">` : ''}</td></tr>`;
+    }).join('');
+    const terminado = ym < mesHoy;
+    return volver + `<div class="c2-h1">${nomMes(ym)} ${c && c.estado === 'reabierto' ? '<span class="c2-b am" style="font-size:13px;vertical-align:middle">Reabierto</span>' : ''}</div>
+      <div class="c2-sub">${c && c.estado === 'reabierto' ? `Reabierto por <b>${esc(c.reabierto_por || '—')}</b> el ${fD(String(c.reabierto_at).slice(0, 10))}: ${esc(c.motivo_reapertura || '')}. ` : ''}Revisá lo pendiente, conciliá las cuentas con el extracto al ${fD(fin)} y cerrá.</div>
+      <div class="c2-card" style="margin-top:14px"><h3>1 · Revisión</h3>
+        <table class="c2-t" style="margin-top:8px"><tbody>${chk.map(x => `<tr><td>${x.n ? (x.bloquea ? '⚠️' : 'ℹ️') : '✅'} ${esc(x.txt)}</td><td class="n">${x.n ? `${x.n} · ${$c(x.monto)}` : '<span class="c2-f">nada</span>'}</td>
+          <td style="text-align:right">${x.n && x.tab !== 'cba' ? `<a href="#" onclick="C2.cpTab='${x.tab}';C2.ir('cobrarpagar');return false">ver ›</a>` : x.n ? `<a href="#" onclick="C2.trF.solo='ef';C2.ir('tramites');return false">ver ›</a>` : ''}</td></tr>`).join('')}</tbody></table>
+        <div class="c2-f" style="font-size:11.5px;margin-top:8px">⚠️ conviene regularizarlo antes de cerrar (si cerrás igual, queda anotado en el cierre). ℹ️ es informativo.</div></div>
+      <div class="c2-card"><h3>2 · Conciliación con el extracto</h3><div class="c2-sub">Cargá el saldo de cada cuenta según el extracto al ${fD(fin)}. Si no coincide con el del sistema, escribí el motivo.</div>
+        <div style="overflow-x:auto"><table class="c2-t" style="margin-top:8px;min-width:760px"><thead><tr><th>Cuenta</th><th class="n">Saldo sistema</th><th class="n">Saldo extracto</th><th class="n">Diferencia</th><th>Motivo</th></tr></thead><tbody>${filasConc}</tbody></table></div></div>
+      <div class="c2-card"><h3>3 · Cerrar</h3>
+        ${!terminado ? `<div class="c2-note">El mes todavía no terminó: se puede cerrar a partir del ${fD(diaDespues(fin))}.</div>`
+        : w ? `${bloq.length ? `<div class="c2-note" style="background:#fef3c7;margin-bottom:10px">Hay ${bloq.reduce((a, x) => a + x.n, 0)} pendiente(s) marcados con ⚠️. Podés cerrar igual: quedan anotados en el cierre.</div>` : ''}
+          <div class="c2-err" id="c2-cierre-err" style="display:none;margin-bottom:10px;padding:8px 10px;border-radius:8px;background:#fee2e2;color:#991b1b;font-size:12.5px;font-weight:600"></div>
+          <button class="c2-btn pri" onclick="C2.cerrarMes('${ym}')">🔒 Cerrar ${nomMes(ym)}</button>
+          <div class="c2-f" style="font-size:11.5px;margin-top:8px">Al cerrar se guarda la foto de abajo y se bloquean los movimientos con fecha de ${nomMes(ym)}.</div>`
+        : '<div class="c2-sub">Solo lectura: cierran admin, claudionieva y malvarez.</div>'}</div>
+      <div class="c2-h1" style="font-size:18px;margin-top:22px">Vista previa de la foto</div>
+      ${fotoHTML(F, null)}`;
+  }
+  const diaDespues = f => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+
+  C2.concSet = function (ym, ctaId, campo, v) { const d = C2.concDraft[ym] = C2.concDraft[ym] || {}; (d[ctaId] = d[ctaId] || {})[campo] = v; C2.render(); };
+
+  C2.cerrarMes = async function (ym) {
+    const e = t => { const x = document.getElementById('c2-cierre-err'); if (x) { x.textContent = t; x.style.display = t ? 'block' : 'none'; } };
+    if (!C2.puedeCerrar()) return;
+    if (ym >= hoy().slice(0, 7)) return e('El mes todavía no terminó');
+    const F = C2.fotoMes(ym), dr = C2.concDraft[ym] || {};
+    const conc = [];
+    for (const cu of F.cuentas) {
+      const v = dr[cu.id] || {}; const ext = numIn(v.extracto);
+      if (ext === null) return e('Falta el saldo del extracto de ' + cu.nombre);
+      const dif = Math.round((ext - cu.saldoFin) * 100) / 100;
+      if (Math.abs(dif) >= 0.01 && String(v.motivo || '').trim().length < 3) return e('Escribí el motivo de la diferencia en ' + cu.nombre);
+      conc.push({ cuenta_id: cu.id, nombre: cu.nombre, sistema: cu.saldoFin, extracto: ext, dif, motivo: Math.abs(dif) >= 0.01 ? String(v.motivo).trim() : null });
+    }
+    const pend = C2.checklistMes(ym).filter(x => x.n).map(x => ({ txt: x.txt, n: x.n, monto: x.monto, bloquea: x.bloquea }));
+    F.pendientes = pend;
+    e(''); document.querySelectorAll('#v-contabilidad2 .c2-btn.pri').forEach(b => { b.disabled = true; });
+    const row = { mes: ym, estado: 'cerrado', cerrado_por: quien(), cerrado_at: new Date().toISOString(), foto: F, conciliacion: conc };
+    const res = await SB.from('c2_cierres').upsert(row, { onConflict: 'mes' });
+    if (res.error) { document.querySelectorAll('#v-contabilidad2 .c2-btn.pri').forEach(b => { b.disabled = false; }); return e('Error: ' + res.error.message); }
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_cierres', ym, [{ campo: 'cierre', ant: null, nuevo: 'cerrado · resultado ' + Math.round(F.resultado) + (pend.length ? ' · ' + pend.length + ' pendiente(s)' : '') }]);
+    delete C2.concDraft[ym];
+    toast(nomMes(ym) + ' cerrado 🔒', 'ok');
+    await cargarCierres(); C2.render();
+  };
+
+  C2.abrirReabrir = function (ym) {
+    if (!C2.puedeCerrar()) return;
+    C2.modal('🔓 Reabrir ' + nomMes(ym), `<div style="margin-bottom:10px">Al reabrir se vuelven a poder cargar, cambiar y anular movimientos de ${nomMes(ym)}. La foto anterior queda guardada hasta que lo vuelvas a cerrar.</div>
+      <label>Motivo (obligatorio)<input type="text" id="c2r-mot" placeholder="Ej.: faltó cargar un gasto"></label>`,
+      `<button class="c2-btn" style="background:#b91c1c;border-color:#b91c1c;color:#fff" onclick="C2.confirmarReabrir('${ym}')">Reabrir</button>`);
+  };
+  C2.confirmarReabrir = async function (ym) {
+    const mot = String(val('c2r-mot') || '').trim();
+    if (mot.length < 3) return mErr('Escribí el motivo');
+    bloquear(true); mErr('');
+    const res = await SB.from('c2_cierres').update({ estado: 'reabierto', reabierto_por: quien(), reabierto_at: new Date().toISOString(), motivo_reapertura: mot }).eq('mes', ym);
+    if (res.error) { bloquear(false); return mErr('Error: ' + res.error.message); }
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_cierres', ym, [{ campo: 'reapertura', ant: 'cerrado', nuevo: 'reabierto · ' + mot }]);
+    C2.cerrarModal(); toast(nomMes(ym) + ' reabierto', 'ok');
+    await cargarCierres(); C2.render();
+  };
+
+  // ── imprimir / Excel de la foto ──
+  function fotoPara(ym) { const c = cierreDe(ym); return c && c.estado === 'cerrado' && c.foto ? c.foto : C2.fotoMes(ym); }
+  C2.imprimirFoto = function (ym) {
+    const F = fotoPara(ym), c = cierreDe(ym), cerrado = c && c.estado === 'cerrado';
+    const conc = cerrado ? (c.conciliacion || []) : [];
+    const css = `body{font-family:Arial,sans-serif;color:#1c1917;padding:18px;font-size:12px}h1{font-size:20px;margin:0}h3{font-size:13px;margin:16px 0 6px;color:#c2410c}
+      .sub{color:#57534e;margin:3px 0 12px}.k{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.k div{border:1px solid #e7e5e4;border-radius:8px;padding:6px 10px;min-width:120px}.k b{display:block;font-size:15px}
+      table{width:100%;border-collapse:collapse;margin-bottom:6px}td,th{border-bottom:1px solid #e7e5e4;padding:4px 6px;text-align:left}th{font-size:10px;text-transform:uppercase;color:#78716c}.n{text-align:right;white-space:nowrap}.t td{font-weight:700;background:#fff7f1}
+      @media print{@page{size:A4;margin:1.4cm}body{padding:0}}`;
+    const O = F.ops, tr = (a, b) => `<tr><td>${a}</td><td class="n">${b}</td></tr>`;
+    const html = `<html><head><title>${nomMes(ym)} — Contabilidad 2</title><style>${css}</style></head><body>
+      <h1>LUKAYA! · ${nomMes(ym)}</h1><div class="sub">${cerrado ? `Cierre de mes · cerrado por ${esc(c.cerrado_por || '—')} el ${fD(String(c.cerrado_at).slice(0, 10))}` : 'Resumen del mes (abierto, valores al ' + fD(hoy()) + ')'}</div>
+      <div class="k"><div>Operaciones<b>${O.n}</b></div><div>Ganancia devengada<b>${$c(O.ganancia)}</b></div><div>Gastos netos<b>${$c(F.gastos.neto)}</b></div><div>Resultado trámites<b>${$c(F.tramites.resultado)}</b></div><div>Resultado del mes<b>${$c(F.resultado)}</b></div></div>
+      <h3>Operaciones del mes</h3><table>${tr('Cantidad', O.n)}${tr('Volumen', $c(O.volumen))}${tr('Comisión bruta', $c(O.bruta))}${tr('Impuesto al crédito', $c(O.imp))}${tr('Comisión LUKAYA', $c(O.comLuk))}${tr('Retribución bancos', $c(O.retrib))}${tr('Comisión gestores', $c(O.gest))}${tr('Comisiones comerciales', $c(O.comCom))}${tr('Pagos extras', $c(O.extras))}<tr class="t"><td>Ganancia devengada</td><td class="n">${$c(O.ganancia)}</td></tr>${tr('Ganancia cobrada', $c(O.gananciaCobrada))}</table>
+      <h3>Gastos por categoría</h3><table>${F.gastos.porCat.map(g => tr(esc(g.nombre), $c(g.egreso - g.ingreso))).join('')}<tr class="t"><td>Gastos netos</td><td class="n">${$c(F.gastos.neto)}</td></tr></table>
+      <h3>Trámites de Córdoba</h3><table>${tr('Ingresos', $c(F.tramites.ingresos))}${tr('Egresos', $c(F.tramites.egresos))}<tr class="t"><td>Resultado</td><td class="n">${$c(F.tramites.resultado)}</td></tr></table>
+      <h3>Cuentas</h3><table><tr><th>Cuenta</th><th class="n">Saldo inicio</th><th class="n">Ingresos</th><th class="n">Egresos</th><th class="n">Saldo cierre</th></tr>${F.cuentas.map(x => `<tr><td>${esc(x.nombre)}</td><td class="n">${$c(x.saldoIni)}</td><td class="n">${$c(x.ingresos)}</td><td class="n">${$c(x.egresos)}</td><td class="n">${$c(x.saldoFin)}</td></tr>`).join('')}</table>
+      ${conc.length ? `<h3>Conciliación con el extracto</h3><table><tr><th>Cuenta</th><th class="n">Sistema</th><th class="n">Extracto</th><th class="n">Diferencia</th><th>Motivo</th></tr>${conc.map(x => `<tr><td>${esc(x.nombre)}</td><td class="n">${$c(x.sistema)}</td><td class="n">${$c(x.extracto)}</td><td class="n">${$c(x.dif)}</td><td>${esc(x.motivo || '')}</td></tr>`).join('')}</table>` : ''}
+      ${F.pendientes && F.pendientes.length ? `<h3>Pendientes al cerrar</h3><table>${F.pendientes.map(p => tr(esc(p.txt), p.n + ' · ' + $c(p.monto))).join('')}</table>` : ''}
+      <div class="sub" style="margin-top:14px">Resultado del mes = ganancia devengada − gastos netos + resultado de trámites (sin Ingresos Brutos).</div></body></html>`;
+    const win = window.open('', '_blank', 'width=900,height=1000');
+    win.document.write(html); win.document.close(); win.focus(); setTimeout(() => win.print(), 300);
+  };
+  C2.excelFoto = function (ym) {
+    if (typeof XLSX === 'undefined') { toast('No está disponible la librería de Excel', 'er'); return; }
+    const F = fotoPara(ym), c = cierreDe(ym), O = F.ops, r = v => Math.round((v || 0) * 100) / 100;
+    const wb = XLSX.utils.book_new();
+    const res = [['LUKAYA! — ' + nomMes(ym)], [c && c.estado === 'cerrado' ? 'Cerrado por ' + (c.cerrado_por || '—') + ' el ' + fD(String(c.cerrado_at).slice(0, 10)) : 'Abierto (valores al ' + fD(hoy()) + ')'], [],
+      ['Concepto', 'Monto'], ['Operaciones liquidadas', O.n], ['Volumen', r(O.volumen)], ['Comisión bruta', r(O.bruta)], ['Impuesto al crédito', r(O.imp)], ['Comisión LUKAYA', r(O.comLuk)],
+      ['Retribución bancos', r(O.retrib)], ['Comisión gestores', r(O.gest)], ['Comisiones comerciales', r(O.comCom)], ['Pagos extras', r(O.extras)], ['Ganancia devengada', r(O.ganancia)], ['Ganancia cobrada', r(O.gananciaCobrada)],
+      [], ['Gastos netos', r(F.gastos.neto)], ['Resultado trámites', r(F.tramites.resultado)], ['Resultado del mes (sin IIBB)', r(F.resultado)]];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(res), 'Resumen');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Categoría', 'Egresos', 'Ingresos', 'Neto']].concat(F.gastos.porCat.map(g => [g.nombre, r(g.egreso), r(g.ingreso), r(g.egreso - g.ingreso)]))), 'Gastos');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Cuenta', 'Saldo inicio', 'Ingresos', 'Egresos', 'Saldo cierre']].concat(F.cuentas.map(x => [x.nombre, r(x.saldoIni), r(x.ingresos), r(x.egresos), r(x.saldoFin)]))), 'Cuentas');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Concepto', 'Ingresos', 'Egresos']].concat(F.caja.porConcepto.map(x => [x.nombre, r(x.ingreso), r(x.egreso)]))), 'Caja');
+    if (c && c.estado === 'cerrado' && (c.conciliacion || []).length) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Cuenta', 'Sistema', 'Extracto', 'Diferencia', 'Motivo']].concat(c.conciliacion.map(x => [x.nombre, r(x.sistema), r(x.extracto), r(x.dif), x.motivo || '']))), 'Conciliación');
+    XLSX.writeFile(wb, 'LUKAYA_' + ym + '.xlsx');
+  };
+
+  // ══════════════════════════════════════════════════════════════
   // AJUSTES MANUALES POR OPERACIÓN (v3.9.42) — tabla c2_ajustes
   // Un ajuste reemplaza el valor calculado de un concepto. "Volver al calculado" lo borra.
   // Com. LUKAYA y A liquidar no se guardan: se editan como ajuste de la comisión bruta.
@@ -1737,6 +2061,7 @@
     if (!C2.puedeEscribir() || !C2.ajOk) return;
     const r = (RECORDS || []).find(o => String(o.id) === String(id)); if (!r) return;
     const x = C2.calc(r), d = AJ_EDIT[k], v = ajValores(x, k);
+    if (C2.mesCerrado(x.fechaLiq)) { toast(msgCerrado(x.fechaLiq), 'warn'); return; }   // v3.9.74
     const campoReal = d.target || k;
     const existe = (C2.aj[id] || {})[campoReal];
     C2.modal('Editar · ' + d.t, `
@@ -1808,6 +2133,7 @@
     if (!C2.puedeEscribir() || !C2.ajOk || !APLICA[campo]) return;
     const r = (RECORDS || []).find(o => String(o.id) === String(id)); if (!r) return;
     const x = C2.calc(r), d = APLICA[campo], si = x[d.k];
+    if (C2.mesCerrado(x.fechaLiq)) { toast(msgCerrado(x.fechaLiq), 'warn'); return; }   // v3.9.74
     const res = si
       ? await SB.from('c2_ajustes').upsert({ solicitud_id: id, campo, valor: 0, motivo: d.no, usuario: quien(), updated_at: new Date().toISOString() }, { onConflict: 'solicitud_id,campo' })
       : await SB.from('c2_ajustes').delete().eq('solicitud_id', id).eq('campo', campo);
