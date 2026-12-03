@@ -1,5 +1,5 @@
 // ══════════════════════════════════════════════════════════════
-// CONTABILIDAD 2 — Etapas 1 a 5 (v3.9.74)
+// CONTABILIDAD 2 — Etapas 1 a 5 (v3.9.74). v3.9.76: en pantalla se llama solo "Contabilidad".
 // Etapa 1 (lectura): liquidación, parámetros, controles.
 // Etapa 2: Caja y bancos (tablas c2_*). Los pagos de una operación también tildan la tabla contabilidad.
 // Etapa 3: Cobrar y pagar (pendientes agrupados por agencia / gestor / banco).
@@ -86,7 +86,7 @@
       C2.cargado = true;
     } catch (e) {
       console.error('Contabilidad 2:', e);
-      toast('Contabilidad 2: error al cargar datos (' + (e.message || e) + ')', 'er');
+      toast('Contabilidad: error al cargar datos (' + (e.message || e) + ')', 'er');
     }
     await pCaja;
     await pAj;
@@ -365,7 +365,7 @@
     else body = '<div class="c2-card c2-empty">Próxima etapa</div>';
     root.innerHTML = `<div class="c2">
       <div class="c2-nav">
-        <div class="c2-brand"><div class="c2-logo">L!</div><div><div style="font-weight:900;font-size:14px">LUKAYA!</div><div style="font-size:11.5px;color:var(--muted)">Contabilidad 2</div></div></div>
+        <div class="c2-brand"><div class="c2-logo">L!</div><div><div style="font-weight:900;font-size:14px">LUKAYA!</div><div style="font-size:11.5px;color:var(--muted)">Contabilidad</div></div></div>
         ${nav}
         <div style="border-top:1px solid var(--line);margin:10px 4px 0;padding-top:10px"><button onclick="C2.cargar(true)">🔄 Actualizar datos</button></div>
       </div>
@@ -394,7 +394,7 @@
       </tr>`;
     }).join('');
     return `
-      <div class="c2-kick">Contabilidad 2</div>
+      <div class="c2-kick">Contabilidad</div>
       <div class="c2-h1">Liquidación por operación</div>
       <div class="c2-sub">${f.alcance === 'avanza' ? 'Todas las solicitudes en AVANZA' : 'Créditos en estado Liquidado o Pagado (Prendas → Crédito)'} · Fechas = fecha de Liquidado</div>
       <div class="c2-kpis">
@@ -486,7 +486,7 @@
               <tr class="tot"><td>Ganancia devengada</td><td class="c2-f">suma de arriba</td><td class="n">${$(x.ganancia)}</td><td></td></tr>
               <tr><td>Ganancia cobrada</td><td class="c2-f">${!x.aplicaRetrib ? 'sin retribución (no corresponde)' : x.retribCobrada ? 'retribución ya cobrada' : 'sin retribución hasta que pague el banco'}</td><td class="n">${$(x.gananciaCobrada)}</td><td></td></tr>
             </tbody></table>
-            ${ganVieja !== null ? `<div class="c2-note" style="margin-top:10px;background:#dbeafe">En la Contabilidad vieja esta operación tiene ganancia <b>${$(ganVieja)}</b> (guardada con otros valores). Contabilidad 2 usa la calculada acá. Ver Controles.</div>` : ''}
+            ${ganVieja !== null ? `<div class="c2-note" style="margin-top:10px;background:#dbeafe">En la Contabilidad vieja esta operación tiene ganancia <b>${$(ganVieja)}</b> (guardada con otros valores). Acá se usa la calculada. Ver Controles.</div>` : ''}
             ${!C2.ajOk && C2.puedeEscribir() ? '<div class="c2-note" style="margin-top:10px;background:#fef3c7">Para poder editar montos hay que correr <b>c2_ajustes.sql</b> en Supabase.</div>' : ''}
           </div>
         </div>
@@ -519,9 +519,9 @@
       return `<tr><td>${colorBanco(b)}</td><td class="n">${pct(pctBruta(b))}</td><td>${e ? '<span class="c2-b bl">propio del banco</span>' : '<span class="c2-b gy">general</span>'}</td></tr>`;
     }).join('');
     return `
-      <div class="c2-kick">Contabilidad 2 · etapa 1</div>
+      <div class="c2-kick">Contabilidad</div>
       <div class="c2-h1">Parámetros</div>
-      <div class="c2-sub">Porcentajes que usa Contabilidad 2. Son los mismos de la Contabilidad actual: se editan en Contabilidad → ⚙️ Cambio de Coeficientes.</div>
+      <div class="c2-sub">Porcentajes que se usan en los cálculos. Son los mismos de la Contabilidad anterior: se editan ahí, en ⚙️ Cambio de Coeficientes.</div>
       <div class="c2-card" style="margin-top:16px">
         <h3>Generales</h3>
         <table class="c2-t" style="margin-top:8px"><tbody>
@@ -576,9 +576,9 @@
         <td>${o.probs.map(p => `<span class="c2-b ${p[0]}" style="margin:2px 4px 2px 0">${esc(p[1])}</span>`).join('')}</td>
       </tr>`).join('');
     return `
-      <div class="c2-kick">Contabilidad 2 · etapa 1</div>
+      <div class="c2-kick">Contabilidad</div>
       <div class="c2-h1">Controles</div>
-      <div class="c2-sub">En amarillo: ajustes manuales hechos en Contabilidad 2. En azul: diferencias con lo guardado en la Contabilidad vieja (por ejemplo, operaciones guardadas con otro %).</div>
+      <div class="c2-sub">En amarillo: ajustes manuales hechos acá. En azul: diferencias con lo guardado en la Contabilidad vieja (por ejemplo, operaciones guardadas con otro %).</div>
       <div class="c2-fil">
         <select onchange="C2.filtro.alcance=this.value;C2.render()">
           <option value="liquidadas"${f.alcance === 'liquidadas' ? ' selected' : ''}>Solo liquidadas</option>
@@ -778,7 +778,7 @@
     try { if (typeof LT_DATA !== 'undefined' && LT_DATA && LT_DATA[id]) LT_DATA[id] = { ...LT_DATA[id], ...cam }; } catch (e) {}
     if (typeof registrarHistorial === 'function') {
       const ant = prev || {};
-      registrarHistorial('contabilidad', id, Object.keys(campos).map(k => ({ campo: k, ant: ant[k] ?? null, nuevo: campos[k] })).concat([{ campo: 'origen', ant: null, nuevo: 'Contabilidad 2 · ' + (fecha ? '' : 'anulación de ') + VINC[vinculo].t.toLowerCase() }]));
+      registrarHistorial('contabilidad', id, Object.keys(campos).map(k => ({ campo: k, ant: ant[k] ?? null, nuevo: campos[k] })).concat([{ campo: 'origen', ant: null, nuevo: 'Contabilidad · ' + (fecha ? '' : 'anulación de ') + VINC[vinculo].t.toLowerCase() }]));
     }
     return true;
   }
@@ -1055,7 +1055,7 @@
 
   function vistaCaja() {
     const k = C2.caja, w = C2.puedeEscribir();
-    const head = `<div class="c2-kick">Contabilidad 2 · etapa 2</div><div class="c2-h1">Caja y bancos</div>
+    const head = `<div class="c2-kick">Contabilidad</div><div class="c2-h1">Caja y bancos</div>
       <div class="c2-sub">Saldos y movimientos de cada cuenta desde el ${fD(arranque())}.${w ? '' : ' Solo lectura: registran movimientos admin, claudionieva y malvarez.'}</div>`;
     if (k.err === 'faltaSQL') return head + `<div class="c2-card c2-empty" style="margin-top:16px">⚠️ Todavía no están creadas las tablas de Caja y bancos.<br><small>Hay que correr <b>c2_etapa2.sql</b> en el SQL Editor de Supabase y después tocar 🔄 Actualizar datos.</small></div>`;
     if (k.err) return head + `<div class="c2-card c2-empty" style="margin-top:16px">Error al cargar Caja y bancos: ${esc(k.err)}</div>`;
@@ -1357,7 +1357,7 @@
       pasar: 'Pagos y cobros tildados en la Contabilidad vieja (desde el ' + fD(arranque()) + ') que todavía no tienen movimiento en caja.'
     }[C2.cpTab];
     return `
-      <div class="c2-kick">Contabilidad 2 · etapa 3</div>
+      <div class="c2-kick">Contabilidad</div>
       <div class="c2-h1">Cobrar y pagar</div>
       <div class="c2-sub">Lo pendiente de las operaciones en Liquidado o Pagado. Días = desde la fecha de Liquidado.${w ? '' : C2.caja.ok ? ' Solo lectura: registran admin, claudionieva y malvarez.' : ''}</div>
       <div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(165px,1fr))">${kpis}</div>
@@ -1516,7 +1516,7 @@
   // ── vista ──
   function vistaGastos() {
     const k = C2.caja, w = C2.puedeEscribir() && k.ok && k.gcatOk;
-    const head = `<div class="c2-kick">Contabilidad 2 · etapa 4</div><div class="c2-h1">Gastos</div>
+    const head = `<div class="c2-kick">Contabilidad</div><div class="c2-h1">Gastos</div>
       <div class="c2-sub">Gastos e ingresos que no son de una operación, por categoría. Cada uno queda como movimiento en Caja y bancos.${C2.puedeEscribir() ? '' : ' Solo lectura: cargan admin, claudionieva y malvarez.'}</div>`;
     if (k.err === 'faltaSQL') return head + `<div class="c2-card c2-empty" style="margin-top:16px">⚠️ Todavía no están creadas las tablas de Caja y bancos (c2_etapa2.sql).</div>`;
     if (k.err) return head + `<div class="c2-card c2-empty" style="margin-top:16px">Error al cargar Caja y bancos: ${esc(k.err)}</div>`;
@@ -1637,7 +1637,7 @@
 
   function vistaTramites() {
     const k = C2.caja, x = k.cba, f = C2.trF;
-    const head = `<div class="c2-kick">Contabilidad 2 · etapa 4</div><div class="c2-h1">Trámites</div>
+    const head = `<div class="c2-kick">Contabilidad</div><div class="c2-h1">Trámites</div>
       <div class="c2-sub">Plata de los trámites de la sección Córdoba. Se carga desde Córdoba, dentro de cada trámite; acá se consulta.</div>`;
     if (k.err) return head + `<div class="c2-card c2-empty" style="margin-top:16px">Error al cargar Caja y bancos: ${esc(k.err)}</div>`;
     if (!x.ok) return head + `<div class="c2-card c2-empty" style="margin-top:16px">⚠️ Falta preparar la plata de los trámites.<br><small>Hay que correr <b>cba_caja.sql</b> en el SQL Editor de Supabase y después tocar 🔄 Actualizar datos.</small></div>`;
@@ -1863,7 +1863,7 @@
     const F = ci && ci.estado === 'cerrado' && ci.foto ? ci.foto : C2.fotoMes(ym);
     const Cmp = ca && ca.estado === 'cerrado' && ca.foto ? ca.foto : (meses.includes(ant) ? C2.fotoMes(ant) : null);
     const estado = ci && ci.estado === 'cerrado' ? `<span class="c2-b gy">🔒 cerrado · foto del ${fD(String(ci.cerrado_at).slice(0, 10))}</span>` : `<span class="c2-b gr">🟢 abierto · en vivo</span>`;
-    return `<div class="c2-kick">Contabilidad 2 · etapa 5</div><div class="c2-h1">Resumen del mes</div>
+    return `<div class="c2-kick">Contabilidad</div><div class="c2-h1">Resumen del mes</div>
       <div class="c2-sub">Números del mes ${ci && ci.estado === 'cerrado' ? 'tal como quedaron al cerrarlo' : 'actualizados al momento'}, comparados con el mes anterior.</div>
       <div class="c2-fil"><select onchange="C2.resMes=this.value;C2.render()">${meses.map(m => `<option value="${m}"${m === ym ? ' selected' : ''}>${nomMes(m)}${cierreDe(m) && cierreDe(m).estado === 'cerrado' ? ' 🔒' : ''}</option>`).join('')}</select>${estado}
         <button class="c2-btn" onclick="C2.imprimirFoto('${ym}')">🖨️ Imprimir / PDF</button><button class="c2-btn" onclick="C2.excelFoto('${ym}')">📊 Excel</button></div>
@@ -1872,7 +1872,7 @@
 
   // ── CIERRES DE MES ──
   function vistaCierres() {
-    const head = `<div class="c2-kick">Contabilidad 2 · etapa 5</div><div class="c2-h1">Cierres de mes</div>`;
+    const head = `<div class="c2-kick">Contabilidad</div><div class="c2-h1">Cierres de mes</div>`;
     if (!C2.cierresOk) return sinSQL(head);
     if (!C2.caja.ok) return head + `<div class="c2-card c2-empty" style="margin-top:16px">Caja y bancos no está disponible.</div>`;
     if (C2.cierreMes) return vistaCierreMes(C2.cierreMes);
@@ -1989,7 +1989,7 @@
       table{width:100%;border-collapse:collapse;margin-bottom:6px}td,th{border-bottom:1px solid #e7e5e4;padding:4px 6px;text-align:left}th{font-size:10px;text-transform:uppercase;color:#78716c}.n{text-align:right;white-space:nowrap}.t td{font-weight:700;background:#fff7f1}
       @media print{@page{size:A4;margin:1.4cm}body{padding:0}}`;
     const O = F.ops, tr = (a, b) => `<tr><td>${a}</td><td class="n">${b}</td></tr>`;
-    const html = `<html><head><title>${nomMes(ym)} — Contabilidad 2</title><style>${css}</style></head><body>
+    const html = `<html><head><title>${nomMes(ym)} — Contabilidad</title><style>${css}</style></head><body>
       <h1>LUKAYA! · ${nomMes(ym)}</h1><div class="sub">${cerrado ? `Cierre de mes · cerrado por ${esc(c.cerrado_por || '—')} el ${fD(String(c.cerrado_at).slice(0, 10))}` : 'Resumen del mes (abierto, valores al ' + fD(hoy()) + ')'}</div>
       <div class="k"><div>Operaciones<b>${O.n}</b></div><div>Ganancia devengada<b>${$c(O.ganancia)}</b></div><div>Gastos netos<b>${$c(F.gastos.neto)}</b></div><div>Resultado trámites<b>${$c(F.tramites.resultado)}</b></div><div>Resultado del mes<b>${$c(F.resultado)}</b></div></div>
       <h3>Operaciones del mes</h3><table>${tr('Cantidad', O.n)}${tr('Volumen', $c(O.volumen))}${tr('Comisión bruta', $c(O.bruta))}${tr('Impuesto al crédito', $c(O.imp))}${tr('Comisión LUKAYA', $c(O.comLuk))}${tr('Retribución bancos', $c(O.retrib))}${tr('Comisión gestores', $c(O.gest))}${tr('Comisiones comerciales', $c(O.comCom))}${tr('Pagos extras', $c(O.extras))}<tr class="t"><td>Ganancia devengada</td><td class="n">${$c(O.ganancia)}</td></tr>${tr('Ganancia cobrada', $c(O.gananciaCobrada))}</table>

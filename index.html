@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.74</title>
+<title>Grupo Olyar — Solicitudes v3.9.76</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.74';
+    var APP_VER='v3.9.76';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -732,8 +732,8 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
           </div>
           <div class="pp-card" id="pp-card-contabilidad2" onclick="irAModoPrincipal('contabilidad2')" style="display:none;cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:34px 22px;text-align:center;transition:all .15s;background:#fff" onmouseenter="this.style.borderColor='var(--blue)';this.style.boxShadow='0 8px 24px rgba(29,111,206,.12)';this.style.transform='translateY(-3px)'" onmouseleave="this.style.borderColor='var(--line)';this.style.boxShadow='none';this.style.transform='none'">
             <div style="font-size:46px;margin-bottom:14px">🧾</div>
-            <div style="font-size:16px;font-weight:800;color:var(--ink)">Contabilidad 2</div>
-            <div style="font-size:12px;color:var(--muted);margin-top:4px">Nueva versión · en construcción</div>
+            <div style="font-size:16px;font-weight:800;color:var(--ink)">Contabilidad</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px">Caja, cobros, pagos y cierres</div>
           </div>
           <div class="pp-card" id="pp-card-administracion" onclick="irAModoPrincipal('administracion-admin')" style="display:none;cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:34px 22px;text-align:center;transition:all .15s;background:#fff" onmouseenter="this.style.borderColor='var(--blue)';this.style.boxShadow='0 8px 24px rgba(29,111,206,.12)';this.style.transform='translateY(-3px)'" onmouseleave="this.style.borderColor='var(--line)';this.style.boxShadow='none';this.style.transform='none'">
             <div style="font-size:46px;margin-bottom:14px">🏢</div>
@@ -12210,7 +12210,7 @@ function abrirContabilidad2() {
   showV('contabilidad2');
   if (window.C2 && typeof window.C2.init === 'function') { window.C2.init(); return; }
   const cont = document.getElementById('v-contabilidad2');
-  if (cont) cont.innerHTML = '<div style="text-align:center;color:var(--muted);padding:60px">⏳ Cargando Contabilidad 2…</div>';
+  if (cont) cont.innerHTML = '<div style="text-align:center;color:var(--muted);padding:60px">⏳ Cargando Contabilidad…</div>';
   if (document.getElementById('c2-script')) return;
   const s = document.createElement('script');
   s.id = 'c2-script';
@@ -12219,7 +12219,7 @@ function abrirContabilidad2() {
   s.onerror = () => {
     s.remove();
     if (cont) cont.innerHTML = '<div style="text-align:center;color:#b91c1c;padding:60px">No se pudo cargar contabilidad2.js. Verificá que esté subido junto al index.</div>';
-    toast('No se pudo cargar Contabilidad 2', 'er');
+    toast('No se pudo cargar Contabilidad', 'er');
   };
   document.head.appendChild(s);
 }
