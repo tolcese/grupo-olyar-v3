@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.82</title>
+<title>Grupo Olyar — Solicitudes v3.9.83</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.82';
+    var APP_VER='v3.9.83';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -1484,7 +1484,7 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
     <div id="v-presupuestos" style="display:none">
       <div class="ph">
         <div><div class="ph-t">📄 Presupuestos</div><div class="ph-s">Confección y gestión de presupuestos prendarios</div></div>
-        <button class="btn btn-p" onclick="nuevoPresupuesto()">+ Nuevo presupuesto</button>
+        <div style="display:flex;gap:8px"><button class="btn btn-s" onclick="abrirPreciosPresup()">💲 Precios</button><button class="btn btn-p" onclick="nuevoPresupuesto()">+ Nuevo presupuesto</button></div>
       </div>
       <div id="presup-list-section">
         <div style="overflow-x:auto">
@@ -5485,7 +5485,7 @@ async function loadPresupuestos() {
   document.getElementById('presup-list-section').style.display = '';
   const tbody = document.getElementById('presup-tbody');
   try {
-    const { data, error } = await SB.from('presupuestos').select('*').order('created_at', { ascending: false });
+    const [{ data, error }] = await Promise.all([SB.from('presupuestos').select('*').order('created_at', { ascending: false }), cargarPreciosPresup()]);
     if (error) throw error;
     PRESUP_CACHE = data || [];
     renderPresupuestos();
@@ -5793,10 +5793,112 @@ function volverListaPresupuestos() {
 
 let _formulariosItems = [];
 
-const FORMULARIOS_OPCIONES = ['Formulario 02', 'Formulario 03', 'Formulario 12', 'Formulario 59'];
+const FORMULARIOS_DEF = ['Formulario 02', 'Formulario 03', 'Formulario 12', 'Formulario 59'];
+
+// ══ v3.9.83: LISTA DE PRECIOS de Presupuestos (tabla presup_precios; SQL presup_precios.sql) ══
+// Formularios, certificaciones y legalizaciones. Al elegir un ítem el presupuesto trae el precio de lista (se puede cambiar a mano).
+// Los presupuestos guardados no cambian. Editan: admin, presupuestos y usuario_presupuestos.
+let PRESUP_PRECIOS = [], PRESUP_PRECIOS_OK = false, _preciosDraft = null;
+const puedeEditarPrecios = () => ['admin', 'presupuestos', 'usuario_presupuestos'].includes(ME?.rol);
+async function cargarPreciosPresup() {
+  try {
+    const { data, error } = await SB.from('presup_precios').select('*').order('orden').order('nombre');
+    if (error) throw error;
+    PRESUP_PRECIOS = data || []; PRESUP_PRECIOS_OK = true;
+  } catch(e) { PRESUP_PRECIOS = []; PRESUP_PRECIOS_OK = false; console.warn('presup_precios:', e.message || e); }
+}
+function listaPrecios(tipo) { return PRESUP_PRECIOS.filter(x => x.tipo === tipo && x.activo).sort((a, b) => (a.orden || 0) - (b.orden || 0) || String(a.nombre).localeCompare(String(b.nombre), 'es')); }
+function precioLista(tipo, nombre) { const x = PRESUP_PRECIOS.find(p => p.tipo === tipo && p.activo && (nombre == null || p.nombre === nombre)); return x ? (parseFloat(x.precio) || 0) : 0; }
+function formOpciones() { const l = listaPrecios('formulario').map(x => x.nombre); return l.length ? l : FORMULARIOS_DEF; }
+function certOpciones() { const l = listaPrecios('certificacion').map(x => x.nombre); return l.length ? l : ['Física', 'Jurídica']; }
+
+// ── pantalla de precios ──
+const _TIPOS_PRECIO = [['formulario', 'Formularios'], ['certificacion', 'Certificaciones'], ['legalizacion', 'Legalizaciones']];
+async function abrirPreciosPresup() {
+  await cargarPreciosPresup();
+  if (!PRESUP_PRECIOS_OK) { toast('Falta correr presup_precios.sql en Supabase', 'er'); return; }
+  _preciosDraft = PRESUP_PRECIOS.map(x => ({ ...x }));
+  renderPreciosPresup();
+}
+function cerrarPreciosPresup() { const m = document.getElementById('presup-precios-modal'); if (m) m.remove(); _preciosDraft = null; }
+function setPrecioDraft(i, k, v) { const d = _preciosDraft[i]; if (!d) return; d[k] = k === 'precio' ? parseMoneda(v) : v; }
+function agregarPrecioDraft(tipo) {
+  const orden = _preciosDraft.filter(x => x.tipo === tipo).reduce((m, x) => Math.max(m, x.orden || 0), 0) + 1;
+  _preciosDraft.push({ tipo, nombre: '', precio: 0, activo: true, orden, _nuevo: true });
+  renderPreciosPresup();
+  setTimeout(() => { const e = document.getElementById('pp-nom-' + (_preciosDraft.length - 1)); if (e) e.focus(); }, 30);
+}
+function renderPreciosPresup() {
+  let m = document.getElementById('presup-precios-modal');
+  if (!m) { m = document.createElement('div'); m.id = 'presup-precios-modal'; m.addEventListener('mousedown', e => { if (e.target === m) cerrarPreciosPresup(); }); document.body.appendChild(m); }
+  m.style.cssText = 'position:fixed;inset:0;background:rgba(15,15,15,.45);z-index:99999;display:flex;align-items:center;justify-content:center;padding:14px';
+  const w = puedeEditarPrecios(), e = v => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const inp = 'padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:13px;width:100%;box-sizing:border-box';
+  const fd = v => v ? String(v).slice(0, 10).split('-').reverse().join('/') : '';
+  const sec = ([tipo, titulo]) => {
+    const filas = _preciosDraft.map((d, i) => [d, i]).filter(([d]) => d.tipo === tipo).map(([d, i]) => `
+      <tr style="${d.activo ? '' : 'opacity:.5'}">
+        <td style="padding:5px 6px">${w ? `<input id="pp-nom-${i}" style="${inp}" value="${e(d.nombre)}" placeholder="Nombre" oninput="setPrecioDraft(${i},'nombre',this.value)">` : e(d.nombre)}</td>
+        <td style="padding:5px 6px">${w ? `<input style="${inp};text-align:right" inputmode="decimal" value="${d.precio ? fmtMonedaAR(d.precio) : ''}" placeholder="0" oninput="setPrecioDraft(${i},'precio',this.value)" onblur="this.value=fmtMonedaAR(parseMoneda(this.value))||''">` : '<div style="text-align:right">$ ' + fmtMonedaAR(d.precio || 0) + '</div>'}</td>
+        <td style="padding:5px 6px;width:80px;text-align:center">${w ? `<label style="font-size:12px;display:flex;gap:4px;align-items:center;justify-content:center"><input type="checkbox"${d.activo ? ' checked' : ''} onchange="setPrecioDraft(${i},'activo',this.checked);renderPreciosPresup()"> activo</label>` : (d.activo ? 'activo' : 'inactivo')}</td>
+        <td style="padding:5px 6px;width:130px;font-size:11px;color:var(--muted)">${d._nuevo ? 'nuevo' : (d.updated_por ? e(d.updated_por) + ' · ' : '') + fd(d.updated_at)}</td>
+      </tr>`).join('');
+    return `<div style="margin-bottom:16px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+        <div style="font-size:11px;font-weight:800;color:var(--ink2);text-transform:uppercase;letter-spacing:.06em">${titulo}</div>
+        ${w ? `<button type="button" class="btn btn-s" style="font-size:12px;padding:4px 10px" onclick="agregarPrecioDraft('${tipo}')">＋ Agregar</button>` : ''}</div>
+      <table style="width:100%;min-width:0;border-collapse:collapse;table-layout:fixed"><colgroup><col><col style="width:150px"><col style="width:90px"><col style="width:130px"></colgroup><tbody>${filas || '<tr><td colspan="4" style="padding:8px;color:var(--muted);font-size:12px">Sin ítems</td></tr>'}</tbody></table></div>`;
+  };
+  m.innerHTML = `<div style="background:#fff;border-radius:14px;width:100%;max-width:720px;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.25)">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)"><b style="font-size:15.5px">💲 Precios de presupuestos</b><button onclick="cerrarPreciosPresup()" style="border:none;background:none;font-size:16px;cursor:pointer">✕</button></div>
+    <div style="padding:14px 18px;overflow:auto">
+      <div style="font-size:12px;color:var(--muted);margin-bottom:12px">Al elegir un ítem en el presupuesto se trae este precio (se puede cambiar a mano en ese presupuesto). Los presupuestos ya guardados no cambian. Para que algo no aparezca más, destildá <b>activo</b>.</div>
+      ${_TIPOS_PRECIO.map(sec).join('')}
+      <div id="pp-err" style="display:none;margin-top:8px;padding:8px 10px;border-radius:8px;background:#fee2e2;color:#991b1b;font-size:12.5px;font-weight:600"></div>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line)">
+      <button class="btn btn-s" onclick="cerrarPreciosPresup()">${w ? 'Cancelar' : 'Cerrar'}</button>
+      ${w ? '<button class="btn btn-p" id="pp-guardar" onclick="guardarPreciosPresup()">💾 Guardar precios</button>' : ''}
+    </div></div>`;
+}
+async function guardarPreciosPresup() {
+  if (!puedeEditarPrecios() || !_preciosDraft) return;
+  const err = t => { const x = document.getElementById('pp-err'); if (x) { x.textContent = t; x.style.display = t ? 'block' : 'none'; } };
+  const lim = v => String(v || '').trim().replace(/\s+/g, ' ');
+  const vistos = {};
+  for (const d of _preciosDraft) {
+    d.nombre = lim(d.nombre);
+    if (!d.nombre) { if (d._nuevo) continue; return err('Hay un ítem sin nombre'); }
+    if (d.precio < 0) return err('El precio de ' + d.nombre + ' no puede ser negativo');
+    const k = d.tipo + '|' + d.nombre.toLowerCase();
+    if (vistos[k]) return err('"' + d.nombre + '" está repetido'); vistos[k] = 1;
+  }
+  const quien = ME?.nom || ME?.usr || null, ahora = new Date().toISOString();
+  const btn = document.getElementById('pp-guardar'); if (btn) btn.disabled = true; err('');
+  try {
+    let n = 0;
+    for (const d of _preciosDraft) {
+      if (!d.nombre) continue;
+      if (d._nuevo) {
+        const r = await SB.from('presup_precios').insert({ tipo: d.tipo, nombre: d.nombre, precio: d.precio || 0, activo: d.activo, orden: d.orden || 0, updated_at: ahora, updated_por: quien });
+        if (r.error) throw r.error; n++;
+      } else {
+        const o = PRESUP_PRECIOS.find(x => x.id === d.id); if (!o) continue;
+        if (o.nombre === d.nombre && (parseFloat(o.precio) || 0) === (d.precio || 0) && !!o.activo === !!d.activo) continue;
+        const r = await SB.from('presup_precios').update({ nombre: d.nombre, precio: d.precio || 0, activo: !!d.activo, updated_at: ahora, updated_por: quien }).eq('id', d.id);
+        if (r.error) throw r.error; n++;
+        if (typeof registrarHistorial === 'function') registrarHistorial('presup_precios', d.id, [{ campo: 'precio', ant: o.nombre + ' ' + o.precio + (o.activo ? '' : ' (inactivo)'), nuevo: d.nombre + ' ' + (d.precio || 0) + (d.activo ? '' : ' (inactivo)') }]);
+      }
+    }
+    await cargarPreciosPresup();
+    cerrarPreciosPresup();
+    toast(n ? 'Precios guardados ✓' : 'Sin cambios', 'ok');
+    renderFormulariosList(); renderCertList();
+  } catch(e) { if (btn) btn.disabled = false; err('Error: ' + (e.message || e)); }
+}
 
 function agregarFormulario(item) {
-  const entry = item || { nombre: 'Formulario 02', precio: '', cant: 1, importe: 0 };
+  let entry = item;
+  if (!entry) { const nom = formOpciones()[0] || 'Formulario 02', pr = precioLista('formulario', nom); entry = { nombre: nom, precio: pr || '', cant: 1, importe: pr || 0 }; }   // v3.9.83: precio de lista
   _formulariosItems.push(entry);
   renderFormulariosList();
 }
@@ -5831,6 +5933,9 @@ function onChangeFormularioNombre(idx) {
   } else {
     txt.style.display = 'none';
     _formulariosItems[idx].nombre = sel.value;
+    const pr = precioLista('formulario', sel.value);   // v3.9.83: precio de lista
+    const pi = document.getElementById(`pf-form-precio-${idx}`);
+    if (pr > 0 && pi) { pi.value = fmtMonedaAR(pr); calcFormularioImporte(idx); }
   }
 }
 
@@ -5852,10 +5957,10 @@ function renderFormulariosList() {
       <div class="fc" style="flex:2;min-width:160px">
         <label style="font-size:10px">Formulario</label>
         <select id="pf-form-nombre-${idx}" onchange="onChangeFormularioNombre(${idx})" style="font-size:13px;padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;background:#fff;width:100%">
-          ${FORMULARIOS_OPCIONES.map(op => `<option value="${op}" ${item.nombre===op?'selected':''}>${op}</option>`).join('')}
-          <option value="otro" ${!FORMULARIOS_OPCIONES.includes(item.nombre)&&item.nombre?'selected':''}>Otro</option>
+          ${formOpciones().map(op => `<option value="${op}" ${item.nombre===op?'selected':''}>${op}</option>`).join('')}
+          <option value="otro" ${!formOpciones().includes(item.nombre)&&item.nombre?'selected':''}>Otro</option>
         </select>
-        <input type="text" id="pf-form-otro-${idx}" placeholder="Escribí el nombre..." value="${!FORMULARIOS_OPCIONES.includes(item.nombre)&&item.nombre?item.nombre:''}" onchange="updateFormularioNombreOtro(${idx})" style="margin-top:6px;padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;width:100%;font-size:13px;display:${!FORMULARIOS_OPCIONES.includes(item.nombre)&&item.nombre?'block':'none'}">
+        <input type="text" id="pf-form-otro-${idx}" placeholder="Escribí el nombre..." value="${!formOpciones().includes(item.nombre)&&item.nombre?item.nombre:''}" onchange="updateFormularioNombreOtro(${idx})" style="margin-top:6px;padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;width:100%;font-size:13px;display:${!formOpciones().includes(item.nombre)&&item.nombre?'block':'none'}">
       </div>
       <div class="fc" style="flex:1;min-width:100px">
         <label style="font-size:10px">Precio Unitario</label>
@@ -5881,7 +5986,6 @@ function getTotalFormularios() {
 // ── v3.9.82: CERTIFICACIÓN — cada renglón: desplegable Física / Jurídica; recién al elegir aparecen Cant. × Precio unitario = Importe.
 //    "＋ Agregar certificación" suma otro renglón. (SQL presup_costos.sql: cert_items) ──
 let _certItems = [];
-const CERT_TIPOS = ['Física', 'Jurídica'];
 function certItemsDefault() { return [{ nombre: '', cant: 1, precio: 0, importe: 0 }]; }
 function cargarCertItems(p) {
   let items = null;
@@ -5906,6 +6010,7 @@ function setCertTipo(idx, v) {
   const it = _certItems[idx]; if (!it) return;
   it.nombre = v;
   if (!v) { it.cant = 1; it.precio = 0; it.importe = 0; }
+  else { const pr = precioLista('certificacion', v); if (pr > 0) { it.precio = pr; it.importe = Math.round(pr * (it.cant || 1) * 100) / 100; } }   // v3.9.83: precio de lista
   renderCertList(); calcPresup();
   if (v) setTimeout(() => { const e = document.getElementById('pf-cert-precio-' + idx); if (e) e.focus(); }, 30);
 }
@@ -5923,7 +6028,7 @@ function renderCertList() {
   const e = v => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   const sel = 'font-size:13px;padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;background:#fff;width:100%';
   cont.innerHTML = _certItems.map((it, idx) => {
-    const ops = CERT_TIPOS.concat(it.nombre && !CERT_TIPOS.includes(it.nombre) ? [it.nombre] : []);
+    const ops = certOpciones().concat(it.nombre && !certOpciones().includes(it.nombre) ? [it.nombre] : []);
     const borrar = _certItems.length > 1 || it.nombre;
     return `<div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
       <div class="fc" style="flex:2;min-width:150px"><label style="font-size:10px">Tipo</label>
@@ -5958,6 +6063,8 @@ function renderGastosVarios() {
 }
 
 function calcLegalizacionImporte() {
+  const pe = document.getElementById('pf-legal-precio'), ce = document.getElementById('pf-legal-cant');
+  if (pe && !String(pe.value).trim() && ce && String(ce.value).trim()) { const pr = precioLista('legalizacion'); if (pr > 0) pe.value = fmtMonedaAR(pr); }   // v3.9.83: precio de lista
   const precio = parseMoneda(document.getElementById('pf-legal-precio')?.value);
   const cant   = parseFloat(document.getElementById('pf-legal-cant')?.value) || 1;
   const el     = document.getElementById('pf-legalizaciones');
