@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.90</title>
+<title>Grupo Olyar — Solicitudes v3.9.91</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.90';
+    var APP_VER='v3.9.91';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -3390,7 +3390,7 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
       <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;align-items:center">
         <div class="searchbox" style="min-width:260px">
           <span style="color:var(--muted)">🔍</span>
-          <input id="copa-srch" placeholder="Buscar nombre, DNI, dominio, N° trámite..." oninput="renderCopas()">
+          <input id="copa-srch" placeholder="Buscar nombre, DNI, dominio, registro, N° trámite..." oninput="renderCopas()">
         </div>
         <div id="copa-count" style="font-size:12px;color:var(--muted)">—</div>
       </div>
@@ -3403,7 +3403,7 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
               <th style="padding:10px 12px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line)">Nombre y apellido</th>
               <th style="padding:10px 12px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line)">DNI</th>
               <th style="padding:10px 12px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line)">Dominio</th>
-              <th style="padding:10px 12px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line)">Sucursal</th>
+              <th style="padding:10px 12px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line)">Registro</th>
               <th style="padding:10px 12px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line)">Fecha pedido</th>
               <th style="padding:10px 12px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line)">Entregada</th>
               <th style="padding:10px 12px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line)">Pedido por</th>
@@ -3436,7 +3436,7 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
             <div class="fc" style="grid-column:span 2"><label>Nombre y apellido *</label><input id="copa-nombre" placeholder="Ej: Juan Pérez"></div>
             <div class="fc"><label>DNI *</label><input id="copa-dni" inputmode="numeric" placeholder="Ej: 30123456"></div>
             <div class="fc"><label>N° Dominio *</label><input id="copa-dominio" placeholder="Ej: AB123CD" style="text-transform:uppercase"></div>
-            <div class="fc"><label>Sucursal</label><input id="copa-sucursal" inputmode="numeric" placeholder="Ej: 5"></div>
+            <div class="fc"><label>Registro</label><input id="copa-sucursal" placeholder="Ej: Concepción - Tucumán"></div>
             <div class="fc"><label>Fecha de pedido *</label><input id="copa-fecha-pedido" type="date"></div>
             <div class="fc" style="grid-column:1/-1"><label>Quién lo pide</label><textarea id="copa-pedido-por" style="min-height:60px" placeholder="Nombre / área de quien lo solicita..."></textarea></div>
           </div>
@@ -3444,7 +3444,6 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
         <div class="card" style="margin-bottom:16px">
           <div class="card-t" style="margin-bottom:12px">Estado de la copia</div>
           <div class="pe-et-wrap">
-            <div class="pe-f" style="max-width:300px"><label>Registro</label><input class="pe-in" type="text" id="copa-registro"></div>
             <div class="pe-et-steps" id="copa-pasos"></div>
           </div>
           <div style="font-size:12px;color:var(--muted);margin-top:8px">El siguiente paso se habilita cuando el anterior tiene fecha y tilde. Al completar <b>Prenda entregada</b> pasa a finalizadas.</div>
@@ -7852,7 +7851,8 @@ function renderCopas() {
     (c.nombre||'').toLowerCase().includes(q) ||
     (c.dni||'').toLowerCase().includes(q) ||
     (c.dominio||'').toLowerCase().includes(q) ||
-    (c.nroTramite||'').toLowerCase().includes(q)
+    (c.nroTramite||'').toLowerCase().includes(q) ||
+    (c.sucursal||'').toLowerCase().includes(q)
   );
   const cnt = document.getElementById('copa-count');
   if (cnt) cnt.textContent = data.length + (data.length===1?' copia':' copias');
@@ -7900,7 +7900,6 @@ function _copaRenderPasos(p) {
     return `<div class="pe-et-row"><span class="pe-et-label">${_copaEsc(t)}</span><input class="pe-in pe-et-date" type="date" id="copa-et-f-${k}" value="${v.f ? String(v.f).slice(0, 10) : ''}" max="${hoyLocal()}" onchange="copaEtRecompute()"><input type="checkbox" id="copa-et-t-${k}"${v.t ? ' checked' : ''} onchange="copaEtTilde('${k}')"></div>`
       + (k === 'presentado' ? `<div class="pe-f" style="margin:-2px 0 2px;padding-left:2px"><label>Observaciones — Presentado</label><textarea class="pe-in" id="copa-et-obs-presentado" rows="4" style="resize:vertical">${_copaEsc(p && p._obs_presentado || '')}</textarea></div>` : '');
   }).join('');
-  const rg = document.getElementById('copa-registro'); if (rg) rg.value = (p && p._registro) || '';
   copaEtRecompute();
 }
 function copaEtTilde(k) {
@@ -7925,7 +7924,6 @@ function copaEtRecompute() {
 function _copaPasosForm() {
   const o = {};
   COPA_PASOS.forEach(([k]) => { const d = document.getElementById('copa-et-f-' + k), c = document.getElementById('copa-et-t-' + k); if (d && (d.value || (c && c.checked))) o[k] = { f: d.value || '', t: !!(c && c.checked) }; });
-  const rg = String(document.getElementById('copa-registro')?.value || '').trim(); if (rg) o._registro = rg;
   const op = String(document.getElementById('copa-et-obs-presentado')?.value || '').trim(); if (op) o._obs_presentado = op;
   return o;
 }
@@ -7962,7 +7960,7 @@ function editCopa(id) {
   document.getElementById('copa-nombre').value = c.nombre || '';
   document.getElementById('copa-dni').value = c.dni || '';
   document.getElementById('copa-dominio').value = c.dominio || '';
-  document.getElementById('copa-sucursal').value = c.sucursal || '';
+  document.getElementById('copa-sucursal').value = c.sucursal || (c.pasos && c.pasos._registro) || '';   // v3.9.91: el campo se llama Registro
   document.getElementById('copa-fecha-pedido').value = c.fechaPedido || '';
   document.getElementById('copa-pedido-por').value = c.pedidoPor || '';
   document.getElementById('copa-obs').value = c.obs || '';
@@ -7993,7 +7991,7 @@ async function saveCopa() {
 
   if (!nombre)  { toast('Ingresá el nombre y apellido','er'); return; }
   if (!dni)     { toast('Ingresá el DNI','er'); return; }
-  if (!dominio) { toast('Ingresá el N° de dominio','er'); return; }
+  if (!dominio) { toast('Ingresá el N° de dominio','er'); return; }   // (el campo Registro se guarda en la columna sucursal)
   if (!fPedido) { toast('Ingresá la fecha de pedido','er'); return; }
   if (fEntrega && fEntrega < fPedido) { toast('La fecha de entregada no puede ser anterior al pedido','er'); return; }
   const sinFecha = COPA_PASOS.find(([k]) => pasos[k] && pasos[k].t && !pasos[k].f);
