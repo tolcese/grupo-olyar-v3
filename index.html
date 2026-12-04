@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.88</title>
+<title>Grupo Olyar — Solicitudes v3.9.89</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.88';
+    var APP_VER='v3.9.89';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -3399,12 +3399,11 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
           <thead>
             <tr style="background:var(--surface)">
               <th style="padding:10px 12px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line)">Acciones</th>
-              <th style="padding:10px 12px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line)">N° Trámite</th>
               <th style="padding:10px 12px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line)">Nombre y apellido</th>
               <th style="padding:10px 12px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line)">DNI</th>
               <th style="padding:10px 12px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line)">Dominio</th>
               <th style="padding:10px 12px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line)">Sucursal</th>
-              <th style="padding:10px 12px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line)">Estado</th>
+              <th style="padding:10px 12px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line)">Último estado</th>
               <th style="padding:10px 12px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line)">Fecha pedido</th>
               <th style="padding:10px 12px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line)">Entregada</th>
               <th style="padding:10px 12px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line)">Pedido por</th>
@@ -7808,6 +7807,12 @@ function aplicarSidebarCopas() {
   if (ME?.usr === 'rrodriguez') { document.querySelectorAll('.tn').forEach(btn => btn.style.display = 'none'); const _i = document.getElementById('tn-sol'); if (_i) { _i.style.display = ''; _i.setAttribute('onclick', "showV('panel-principal')"); } }
 }
 const copaEstadoDe = c => c.estado || (c.fechaEntregada ? 'Prenda entregada' : 'Pedida');
+// v3.9.89: último paso completo (tilde + fecha) con su fecha; si no hay ninguno: "Pedida" con la fecha de pedido
+function copaUltimoEstado(c) {
+  const p = _copaPasosDe(c); let u = null;
+  COPA_PASOS.forEach(([k, t]) => { if (p[k] && p[k].t && p[k].f) u = { estado: t, fecha: String(p[k].f).slice(0, 10) }; });
+  return u || { estado: copaEstadoDe(c), fecha: c.fechaPedido ? String(c.fechaPedido).slice(0, 10) : '' };
+}
 
 async function loadCopas() {
   try {
@@ -7869,12 +7874,11 @@ function renderCopas() {
           ${isAdmin ? `<button class="ibtn" onclick="delCopa('${c.id}')" title="Eliminar">🗑️</button>` : ''}
         </div>
       </td>
-      <td style="padding:8px 12px;font-family:monospace;font-weight:700;color:var(--blue)">${val(c.nroTramite)}</td>
       <td style="padding:8px 12px;font-weight:700">${val(c.nombre)}</td>
       <td style="padding:8px 12px">${val(c.dni)}</td>
       <td style="padding:8px 12px;font-family:monospace;text-transform:uppercase">${val(c.dominio)}</td>
       <td style="padding:8px 12px">${val(c.sucursal)}</td>
-      <td style="padding:8px 12px"><span style="display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:700;${colEst(copaEstadoDe(c))}">${_copaEsc(copaEstadoDe(c))}</span></td>
+      <td style="padding:8px 12px">${(u => `<span style="display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:700;${colEst(u.estado)}">${_copaEsc(u.estado)}</span>${u.fecha ? `<span style="margin-left:6px;font-size:12px;color:var(--muted);font-weight:600">${fmtD(u.fecha)}</span>` : ''}`)(copaUltimoEstado(c))}</td>
       <td style="padding:8px 12px;white-space:nowrap">${fmtD(c.fechaPedido)}</td>
       <td style="padding:8px 12px;white-space:nowrap;color:${c.fechaEntregada?'var(--green)':'var(--muted)'};font-weight:600">${fmtD(c.fechaEntregada)}</td>
       <td style="padding:8px 12px;max-width:220px;overflow:hidden;text-overflow:ellipsis">${val(c.pedidoPor)}</td>
