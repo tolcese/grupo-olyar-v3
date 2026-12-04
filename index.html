@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.92</title>
+<title>Grupo Olyar — Solicitudes v3.9.93</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.92';
+    var APP_VER='v3.9.93';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -3438,6 +3438,7 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
             <div class="fc"><label>N° Dominio *</label><input id="copa-dominio" placeholder="Ej: AB123CD" style="text-transform:uppercase"></div>
             <div class="fc"><label>Registro</label><input id="copa-sucursal" placeholder="Ej: Concepción - Tucumán"></div>
             <div class="fc"><label>Fecha de pedido *</label><input id="copa-fecha-pedido" type="date"></div>
+            <div class="fc" style="grid-column:span 2"><label>Gestor interviniente</label><select id="copa-gestor"><option value="">— Elegí el gestor —</option></select></div>
             <div class="fc" style="grid-column:1/-1"><label>Quién lo pide</label><textarea id="copa-pedido-por" style="min-height:60px" placeholder="Nombre / área de quien lo solicita..."></textarea></div>
           </div>
         </div>
@@ -7812,6 +7813,21 @@ document.addEventListener('click', function (e) {
   e.preventDefault(); e.stopPropagation();
   abrirCopas(COPAS_TAB);
 }, true);
+// v3.9.93: Gestor interviniente — desplegable con todos los gestores (tabla gestores)
+async function _copaGestoresOpts(actual) {
+  const sel = document.getElementById('copa-gestor'); if (!sel) return;
+  const pintar = () => {
+    const l = (GESTORES_CACHE || []).slice().sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es'));
+    const nombres = l.map(g => g.nombre).filter(Boolean);
+    sel.innerHTML = '<option value="">— Elegí el gestor —</option>'
+      + (actual && !nombres.includes(actual) ? `<option selected>${_copaEsc(actual)}</option>` : '')
+      + l.filter(g => g.nombre).map(g => { const lug = [g.localidad, g.provincia].filter(Boolean).join(', '); return `<option value="${_copaEsc(g.nombre)}"${g.nombre === actual ? ' selected' : ''}>${_copaEsc(g.nombre)}${lug ? ' — ' + _copaEsc(lug) : ''}</option>`; }).join('');
+  };
+  pintar();
+  if (!(GESTORES_CACHE || []).length) {
+    try { const { data } = await SB.from('gestores').select('*').order('nombre'); if (data && data.length) { GESTORES_CACHE = data; pintar(); } } catch(e) { console.warn('gestores:', e); }
+  }
+}
 const copaEstadoDe = c => c.estado || (c.fechaEntregada ? 'Prenda entregada' : 'Pedida');
 // v3.9.89: último paso completo (tilde + fecha) con su fecha; si no hay ninguno: "Pedida" con la fecha de pedido
 function copaUltimoEstado(c) {
@@ -7828,7 +7844,7 @@ async function loadCopas() {
       id: c.id, nroTramite: c.nro_tramite, nombre: c.nombre, dni: c.dni,
       dominio: c.dominio, sucursal: c.sucursal, fechaPedido: c.fecha_pedido,
       fechaEntregada: c.fecha_entregada, pedidoPor: c.pedido_por,
-      estado: c.estado || null, estadoAt: c.estado_at || null, estadoPor: c.estado_por || null, obs: c.observaciones || null, pasos: c.pasos || null,
+      estado: c.estado || null, estadoAt: c.estado_at || null, estadoPor: c.estado_por || null, obs: c.observaciones || null, pasos: c.pasos || null, gestor: c.gestor_interviniente || null,
       _sinSQL: !('estado' in c)
     }));
     renderCopas();
@@ -7859,7 +7875,8 @@ function renderCopas() {
     (c.dni||'').toLowerCase().includes(q) ||
     (c.dominio||'').toLowerCase().includes(q) ||
     (c.nroTramite||'').toLowerCase().includes(q) ||
-    (c.sucursal||'').toLowerCase().includes(q)
+    (c.sucursal||'').toLowerCase().includes(q) ||
+    (c.gestor||'').toLowerCase().includes(q)
   );
   const cnt = document.getElementById('copa-count');
   if (cnt) cnt.textContent = data.length + (data.length===1?' copia':' copias');
@@ -7949,6 +7966,7 @@ function nuevaCopa() {
   ['copa-nombre','copa-dni','copa-dominio','copa-sucursal','copa-fecha-pedido','copa-pedido-por','copa-obs'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('copa-fecha-pedido').value = hoyLocal();
   _copaRenderPasos({});
+  _copaGestoresOpts('');
   document.getElementById('copa-estado-meta').textContent = '—';
   document.getElementById('copa-guardar').disabled = false;
   showV('copa-form');
@@ -7972,6 +7990,7 @@ function editCopa(id) {
   document.getElementById('copa-pedido-por').value = c.pedidoPor || '';
   document.getElementById('copa-obs').value = c.obs || '';
   _copaRenderPasos(_copaPasosDe(c));
+  _copaGestoresOpts(c.gestor || '');
   const fd = v => v ? String(v).slice(0, 10).split('-').reverse().join('/') : '';
   document.getElementById('copa-estado-meta').textContent = c.estadoAt ? `${c.estadoPor || '—'} · ${fd(c.estadoAt)}` : '—';
   document.getElementById('copa-guardar').disabled = false;
@@ -7995,6 +8014,7 @@ async function saveCopa() {
   const pedidoPor= document.getElementById('copa-pedido-por').value.trim();
   const estado   = _copaEstadoForm();
   const obs      = document.getElementById('copa-obs').value.trim();
+  const gestor   = document.getElementById('copa-gestor').value || null;
 
   if (!nombre)  { toast('Ingresá el nombre y apellido','er'); return; }
   if (!dni)     { toast('Ingresá el DNI','er'); return; }
@@ -8015,11 +8035,11 @@ async function saveCopa() {
     fecha_pedido: fPedido,
     fecha_entregada: fEntrega || null,
     pedido_por: pedidoPor || null,
-    estado, observaciones: obs || null, pasos,
+    estado, observaciones: obs || null, pasos, gestor_interviniente: gestor,
     ...(cambiaEstado ? { estado_at: ahora, estado_por: quien } : {}),
     updated_at: ahora
   };
-  const loc = { nombre, dni, dominio, sucursal: upd.sucursal, fechaPedido: fPedido, fechaEntregada: upd.fecha_entregada, pedidoPor: upd.pedido_por, estado, obs: upd.observaciones, pasos, ...(cambiaEstado ? { estadoAt: ahora, estadoPor: quien } : {}) };
+  const loc = { nombre, dni, dominio, sucursal: upd.sucursal, fechaPedido: fPedido, fechaEntregada: upd.fecha_entregada, pedidoPor: upd.pedido_por, estado, obs: upd.observaciones, pasos, gestor, ...(cambiaEstado ? { estadoAt: ahora, estadoPor: quien } : {}) };
   const btn = document.getElementById('copa-guardar'); if (btn) btn.disabled = true;
   try {
     if (id) {
@@ -8047,7 +8067,8 @@ async function saveCopa() {
   } catch(e) {
     if (btn) btn.disabled = false;
     const m = String(e.message || e);
-    if (/estado|observaciones|pasos/i.test(m) && /column|schema/i.test(m)) toast('Falta correr copias_estado.sql en Supabase. No se guardó.','er');
+    if (/gestor_interviniente/i.test(m)) toast('Falta correr copias_gestor.sql en Supabase. No se guardó.','er');
+    else if (/estado|observaciones|pasos/i.test(m) && /column|schema/i.test(m)) toast('Falta correr copias_estado.sql en Supabase. No se guardó.','er');
     else toast('Error: '+(m||'no se pudo guardar'),'er');
   }
 }
