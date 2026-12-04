@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.94</title>
+<title>Grupo Olyar — Solicitudes v3.9.95</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.94';
+    var APP_VER='v3.9.95';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -7784,7 +7784,8 @@ async function saveNuevoCredito() {
 // v3.9.85: estados con TILDE + FECHA (como Prendas → Estado de trámite). Cada paso se habilita cuando el anterior está completo.
 //          El último paso ('entregada') es la fecha de Entregada → pasa a finalizadas. Pasos guardados en copas_registrales.pasos (jsonb).
 // v3.9.86: mismos pasos que Prendas → Estado de trámite, salvo "Subida" → "Enviada por mail" y sin "Envío póliza".
-const COPA_PASOS = [['pendiente_firma', 'Pendiente firma'], ['firmado', 'Firmado'], ['escribania', 'Escribanía'], ['presentado', 'Presentado'],
+const COPA_PASOS = [['pendiente_firma', 'Pendiente firma'], ['firmado', 'Firmado'], ['escribania', 'Escribanía'], ['envio_sobre', 'Envío sobre a gestor/a'], ['presentado', 'Presentado'],   // v3.9.95: + Envío sobre a gestor/a
+ 
   ['retirado', 'Retirado'], ['enviada_mail', 'Enviada por mail'], ['pendiente_fisica', 'Pendiente física'], ['enviada_casa_central', 'Prenda enviada a casa central'], ['entregada', 'Prenda entregada']];
 const COPA_ESTADOS = COPA_PASOS.map(p => p[1]);
 const COPA_ESTADO_INICIAL = 'Pedida';   // sin ningún paso completo
