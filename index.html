@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.84</title>
+<title>Grupo Olyar — Solicitudes v3.9.85</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.84';
+    var APP_VER='v3.9.85';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -3433,18 +3433,16 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
             <div class="fc"><label>DNI *</label><input id="copa-dni" inputmode="numeric" placeholder="Ej: 30123456"></div>
             <div class="fc"><label>N° Dominio *</label><input id="copa-dominio" placeholder="Ej: AB123CD" style="text-transform:uppercase"></div>
             <div class="fc"><label>Sucursal</label><input id="copa-sucursal" inputmode="numeric" placeholder="Ej: 5"></div>
-            <div class="fc"><label>Fecha de pedido *</label><input id="copa-fecha-pedido" type="date"></div>
+            <div class="fc"><label>Fecha de pedido *</label><input id="copa-fecha-pedido" type="date" onchange="var d=document.getElementById('copa-et-f-pedida');if(d){d.value=this.value;copaEtRecompute();}"></div>
             <div class="fc" style="grid-column:1/-1"><label>Quién lo pide</label><textarea id="copa-pedido-por" style="min-height:60px" placeholder="Nombre / área de quien lo solicita..."></textarea></div>
           </div>
         </div>
         <div class="card" style="margin-bottom:16px">
           <div class="card-t" style="margin-bottom:12px">Estado de la copia</div>
-          <div class="fg" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">
-            <div class="fc"><label>Estado</label><select id="copa-estado" onchange="copaEstadoCambio()"></select></div>
-            <div class="fc"><label>Entregada <span style="font-weight:400;color:var(--muted)">(pasa a finalizadas)</span></label><input id="copa-fecha-entregada" type="date" onchange="copaEntregaCambio()"></div>
-            <div class="fc"><label>Último cambio de estado</label><div id="copa-estado-meta" style="font-size:12.5px;color:var(--muted);padding:10px 0">—</div></div>
-            <div class="fc" style="grid-column:1/-1"><label>Observaciones</label><textarea id="copa-obs" style="min-height:70px" placeholder="Novedades del trámite, faltantes, a quién se entregó..."></textarea></div>
-          </div>
+          <div style="font-size:12px;color:var(--muted);margin:-4px 0 10px">Poné la fecha y tildá cada paso. El siguiente se habilita cuando el anterior está completo. Al completar <b>Entregada</b> pasa a finalizadas.</div>
+          <div class="pe-et-steps" id="copa-pasos" style="display:flex;flex-direction:column;gap:8px"></div>
+          <div style="font-size:12px;color:var(--muted);margin:10px 0 12px">Estado actual: <b id="copa-estado-txt">—</b> · último cambio: <span id="copa-estado-meta">—</span></div>
+          <div class="fc"><label>Observaciones</label><textarea id="copa-obs" style="min-height:70px" placeholder="Novedades del trámite, faltantes, a quién se entregó..."></textarea></div>
         </div>
         <div style="display:flex;gap:10px;justify-content:flex-end;margin-bottom:30px">
           <button class="btn btn-s" onclick="closeCopaForm()">Cancelar</button>
@@ -7773,7 +7771,10 @@ async function saveNuevoCredito() {
 // ===================== COPIAS REGISTRALES (tabla copas_registrales) =====================
 // v3.9.84: sidebar "en curso" / "finalizadas" (finalizada = con fecha de Entregada), detalle y alta a pantalla completa,
 //          estado + observaciones (SQL copias_estado.sql). La lista de estados se cambia acá:
-const COPA_ESTADOS = ['Pedida', 'En registro', 'Lista para retirar', 'Entregada'];
+// v3.9.85: estados con TILDE + FECHA (como Prendas → Estado de trámite). Cada paso se habilita cuando el anterior está completo.
+//          El último paso ('entregada') es la fecha de Entregada → pasa a finalizadas. Pasos guardados en copas_registrales.pasos (jsonb).
+const COPA_PASOS = [['pedida', 'Pedida'], ['en_registro', 'En registro'], ['lista', 'Lista para retirar'], ['entregada', 'Entregada']];
+const COPA_ESTADOS = COPA_PASOS.map(p => p[1]);
 let COPAS_TAB = 'curso';
 const _copaEsc = v => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 function abrirCopas(tab) {
@@ -7802,7 +7803,7 @@ async function loadCopas() {
       id: c.id, nroTramite: c.nro_tramite, nombre: c.nombre, dni: c.dni,
       dominio: c.dominio, sucursal: c.sucursal, fechaPedido: c.fecha_pedido,
       fechaEntregada: c.fecha_entregada, pedidoPor: c.pedido_por,
-      estado: c.estado || null, estadoAt: c.estado_at || null, estadoPor: c.estado_por || null, obs: c.observaciones || null,
+      estado: c.estado || null, estadoAt: c.estado_at || null, estadoPor: c.estado_por || null, obs: c.observaciones || null, pasos: c.pasos || null,
       _sinSQL: !('estado' in c)
     }));
     renderCopas();
@@ -7863,19 +7864,52 @@ function renderCopas() {
     </tr>`).join('');
 }
 
-function _copaEstadosOpts(actual) {
-  const l = COPA_ESTADOS.slice(); if (actual && !l.includes(actual)) l.unshift(actual);
-  document.getElementById('copa-estado').innerHTML = l.map(e => `<option${e === actual ? ' selected' : ''}>${_copaEsc(e)}</option>`).join('');
+function _copaPasosDe(c) {
+  // pasos guardados; si no hay (copias viejas), se arman con fecha de pedido / entregada / estado
+  let p = c && c.pasos; try { if (typeof p === 'string') p = JSON.parse(p); } catch(e) { p = null; }
+  if (p && typeof p === 'object') return p;
+  const o = {};
+  if (c && c.fechaPedido) o.pedida = { f: c.fechaPedido, t: true };
+  const ix = c && c.estado ? COPA_ESTADOS.indexOf(c.estado) : -1;
+  if (ix > 0 && ix < COPA_PASOS.length - 1) o[COPA_PASOS[ix][0]] = { f: c.estadoAt ? String(c.estadoAt).slice(0, 10) : '', t: !!c.estadoAt };
+  if (c && c.fechaEntregada) o.entregada = { f: c.fechaEntregada, t: true };
+  return o;
 }
-function copaEstadoCambio() {
-  const e = document.getElementById('copa-estado').value, f = document.getElementById('copa-fecha-entregada');
-  if (e === 'Entregada' && !f.value) f.value = hoyLocal();
-  if (e !== 'Entregada' && f.value) f.value = '';
+function _copaRenderPasos(p) {
+  const cont = document.getElementById('copa-pasos'); if (!cont) return;
+  cont.innerHTML = COPA_PASOS.map(([k, t]) => {
+    const v = (p && p[k]) || {};
+    return `<div class="pe-et-row" style="max-width:600px"><span class="pe-et-label">${_copaEsc(t)}</span><input class="pe-in pe-et-date" type="date" id="copa-et-f-${k}" value="${v.f ? String(v.f).slice(0, 10) : ''}" max="${hoyLocal()}" onchange="copaEtRecompute()"><input type="checkbox" id="copa-et-t-${k}"${v.t ? ' checked' : ''} onchange="copaEtTilde('${k}')"></div>`;
+  }).join('');
+  copaEtRecompute();
 }
-function copaEntregaCambio() {
-  const f = document.getElementById('copa-fecha-entregada').value, s = document.getElementById('copa-estado');
-  if (f) s.value = 'Entregada';
-  else if (s.value === 'Entregada') s.value = COPA_ESTADOS.filter(x => x !== 'Entregada').slice(-1)[0] || COPA_ESTADOS[0];
+function copaEtTilde(k) {
+  const c = document.getElementById('copa-et-t-' + k), d = document.getElementById('copa-et-f-' + k);
+  if (c && c.checked && d && !d.value) d.value = hoyLocal();   // al tildar sin fecha, pone la de hoy
+  copaEtRecompute();
+}
+function copaEtRecompute() {
+  const comp = COPA_PASOS.map(([k]) => { const d = document.getElementById('copa-et-f-' + k), c = document.getElementById('copa-et-t-' + k); return !!(d && c && c.checked && d.value); });
+  let prev = true;
+  COPA_PASOS.forEach(([k], i) => {
+    const d = document.getElementById('copa-et-f-' + k), c = document.getElementById('copa-et-t-' + k); if (!d || !c) return;
+    const en = prev || comp.slice(i + 1).some(Boolean);
+    d.disabled = !en; c.disabled = !en;
+    c.closest('.pe-et-row')?.classList.toggle('pe-et-locked', !en);
+    if (!en && c.checked) c.checked = false;
+    prev = c.checked && !!d.value;
+  });
+  const e = document.getElementById('copa-estado-txt'); if (e) e.textContent = _copaEstadoForm();
+}
+function _copaPasosForm() {
+  const o = {};
+  COPA_PASOS.forEach(([k]) => { const d = document.getElementById('copa-et-f-' + k), c = document.getElementById('copa-et-t-' + k); if (d && (d.value || (c && c.checked))) o[k] = { f: d.value || '', t: !!(c && c.checked) }; });
+  return o;
+}
+function _copaEstadoForm() {
+  const p = _copaPasosForm(); let e = COPA_PASOS[0][1];
+  COPA_PASOS.forEach(([k, t]) => { if (p[k] && p[k].t && p[k].f) e = t; });
+  return e;
 }
 
 function nuevaCopa() {
@@ -7884,9 +7918,9 @@ function nuevaCopa() {
   document.getElementById('copa-form-sub').textContent = 'Cargá los datos del pedido';
   const badge = document.getElementById('copa-nro-badge');
   badge.style.display = 'none'; badge.textContent = '';
-  ['copa-nombre','copa-dni','copa-dominio','copa-sucursal','copa-fecha-pedido','copa-fecha-entregada','copa-pedido-por','copa-obs'].forEach(id => document.getElementById(id).value = '');
+  ['copa-nombre','copa-dni','copa-dominio','copa-sucursal','copa-fecha-pedido','copa-pedido-por','copa-obs'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('copa-fecha-pedido').value = hoyLocal();
-  _copaEstadosOpts(COPA_ESTADOS[0]);
+  _copaRenderPasos({ pedida: { f: hoyLocal(), t: true } });
   document.getElementById('copa-estado-meta').textContent = '—';
   document.getElementById('copa-guardar').disabled = false;
   showV('copa-form');
@@ -7907,10 +7941,9 @@ function editCopa(id) {
   document.getElementById('copa-dominio').value = c.dominio || '';
   document.getElementById('copa-sucursal').value = c.sucursal || '';
   document.getElementById('copa-fecha-pedido').value = c.fechaPedido || '';
-  document.getElementById('copa-fecha-entregada').value = c.fechaEntregada || '';
   document.getElementById('copa-pedido-por').value = c.pedidoPor || '';
   document.getElementById('copa-obs').value = c.obs || '';
-  _copaEstadosOpts(copaEstadoDe(c));
+  _copaRenderPasos(_copaPasosDe(c));
   const fd = v => v ? String(v).slice(0, 10).split('-').reverse().join('/') : '';
   document.getElementById('copa-estado-meta').textContent = c.estadoAt ? `${c.estadoPor || '—'} · ${fd(c.estadoAt)}` : '—';
   document.getElementById('copa-guardar').disabled = false;
@@ -7929,9 +7962,10 @@ async function saveCopa() {
   const dominio  = document.getElementById('copa-dominio').value.trim().toUpperCase();
   const sucursal = document.getElementById('copa-sucursal').value.trim();
   const fPedido  = document.getElementById('copa-fecha-pedido').value;
-  const fEntrega = document.getElementById('copa-fecha-entregada').value;
+  const pasos    = _copaPasosForm();
+  const fEntrega = pasos.entregada && pasos.entregada.t && pasos.entregada.f ? pasos.entregada.f : '';
   const pedidoPor= document.getElementById('copa-pedido-por').value.trim();
-  const estado   = document.getElementById('copa-estado').value || COPA_ESTADOS[0];
+  const estado   = _copaEstadoForm();
   const obs      = document.getElementById('copa-obs').value.trim();
 
   if (!nombre)  { toast('Ingresá el nombre y apellido','er'); return; }
@@ -7939,7 +7973,10 @@ async function saveCopa() {
   if (!dominio) { toast('Ingresá el N° de dominio','er'); return; }
   if (!fPedido) { toast('Ingresá la fecha de pedido','er'); return; }
   if (fEntrega && fEntrega < fPedido) { toast('La fecha de entregada no puede ser anterior al pedido','er'); return; }
-  if (estado === 'Entregada' && !fEntrega) { toast('Poné la fecha de entregada','er'); return; }
+  const sinFecha = COPA_PASOS.find(([k]) => pasos[k] && pasos[k].t && !pasos[k].f);
+  if (sinFecha) { toast('Poné la fecha de "' + sinFecha[1] + '"','er'); return; }
+  const futura = COPA_PASOS.find(([k]) => pasos[k] && pasos[k].f > hoyLocal());
+  if (futura) { toast('La fecha de "' + futura[1] + '" no puede ser futura','er'); return; }
 
   const ant = id ? COPAS_CACHE.find(x => x.id === id) : null;
   const cambiaEstado = !ant || copaEstadoDe(ant) !== estado;
@@ -7950,11 +7987,11 @@ async function saveCopa() {
     fecha_pedido: fPedido,
     fecha_entregada: fEntrega || null,
     pedido_por: pedidoPor || null,
-    estado, observaciones: obs || null,
+    estado, observaciones: obs || null, pasos,
     ...(cambiaEstado ? { estado_at: ahora, estado_por: quien } : {}),
     updated_at: ahora
   };
-  const loc = { nombre, dni, dominio, sucursal: upd.sucursal, fechaPedido: fPedido, fechaEntregada: upd.fecha_entregada, pedidoPor: upd.pedido_por, estado, obs: upd.observaciones, ...(cambiaEstado ? { estadoAt: ahora, estadoPor: quien } : {}) };
+  const loc = { nombre, dni, dominio, sucursal: upd.sucursal, fechaPedido: fPedido, fechaEntregada: upd.fecha_entregada, pedidoPor: upd.pedido_por, estado, obs: upd.observaciones, pasos, ...(cambiaEstado ? { estadoAt: ahora, estadoPor: quien } : {}) };
   const btn = document.getElementById('copa-guardar'); if (btn) btn.disabled = true;
   try {
     if (id) {
@@ -7982,7 +8019,7 @@ async function saveCopa() {
   } catch(e) {
     if (btn) btn.disabled = false;
     const m = String(e.message || e);
-    if (/estado|observaciones/i.test(m) && /column|schema/i.test(m)) toast('Falta correr copias_estado.sql en Supabase. No se guardó.','er');
+    if (/estado|observaciones|pasos/i.test(m) && /column|schema/i.test(m)) toast('Falta correr copias_estado.sql en Supabase. No se guardó.','er');
     else toast('Error: '+(m||'no se pudo guardar'),'er');
   }
 }
