@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.93</title>
+<title>Grupo Olyar — Solicitudes v3.9.94</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.93';
+    var APP_VER='v3.9.94';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -7791,6 +7791,7 @@ const COPA_ESTADO_INICIAL = 'Pedida';   // sin ningún paso completo
 let COPAS_TAB = 'curso';
 const _copaEsc = v => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 function abrirCopas(tab) {
+  if (typeof _puedeCopias === 'function' && !_puedeCopias()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
   COPAS_TAB = tab === 'fin' ? 'fin' : 'curso';
   const s = document.getElementById('copa-srch'); if (s) s.value = '';
   showV('copas');
@@ -12601,8 +12602,10 @@ function aplicarModoSidebar(modo) {
 // v3.9.33: usuarios que NO ven Contabilidad ni Contabilidad 2 aunque sean admin
 const _BLOQ_CONTAB = ['abarco'];
 function _bloqContab() { return _BLOQ_CONTAB.includes(String(ME?.usr || '').toLowerCase()); }
-// v3.9.55: tarjeta y sección Córdoba: admin, claudionieva y yohanavarro
-function _puedeCordoba() { return !!ME && (ME.rol === 'admin' || ['claudionieva','yohanavarro'].includes(ME.usr)); }
+// v3.9.55: tarjeta y sección Córdoba: admin, claudionieva y yohanavarro · v3.9.94: + abarco
+function _puedeCordoba() { return !!ME && (ME.rol === 'admin' || ['claudionieva','yohanavarro','abarco'].includes(ME.usr)); }
+// v3.9.94: Copias Registrales: admin, rrodriguez y abarco
+function _puedeCopias() { return !!ME && (ME.rol === 'admin' || ['rrodriguez','abarco'].includes(ME.usr)); }
 function abrirCordoba() {
   if (!_puedeCordoba()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
   showV('cordoba');
@@ -12760,7 +12763,7 @@ function showV(v) {
   else ['sb-copas-curso','sb-copas-fin'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = 'none'; });
   document.body.classList.toggle('in-copas', v === 'copas' || v === 'copa-form');
   if (v==='panel-principal') {
-    const _pk=document.getElementById('pp-card-copas'); if(_pk) _pk.style.display=(ME && (ME.rol==='admin'||ME.usr==='rrodriguez'))?'':'none';
+    const _pk=document.getElementById('pp-card-copas'); if(_pk) _pk.style.display=_puedeCopias()?'':'none';
     const _pc=document.getElementById('pp-card-cordoba'); if(_pc) _pc.style.display=_puedeCordoba()?'':'none';
     if (ME?.usr==='rrodriguez') aplicarMenuRrodriguez();
   }
