@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.80</title>
+<title>Grupo Olyar — Solicitudes v3.9.81</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.80';
+    var APP_VER='v3.9.81';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -1564,29 +1564,46 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
 
       <div class="card" style="margin-bottom:16px">
         <div class="card-t" style="margin-bottom:12px">Costos</div>
-        <div class="fg">
-          <div class="fc span3" style="display:flex;flex-direction:row;gap:10px;align-items:flex-end">
-            <div class="fc" style="flex:2"><label>Título Certificación</label><input id="pf-certificacion-titulo" type="text" value="Certificación (08 Compra, 02 Y Nota)"></div>
-            <div class="fc" style="flex:1"><label>Precio Unitario</label><input id="pf-cert-precio" type="text" inputmode="decimal" placeholder="0" oninput="calcCertImporte()"></div>
-            <div class="fc" style="flex:0 0 80px"><label>Cant.</label><input id="pf-cert-cant" type="number" placeholder="1" min="1" oninput="calcCertImporte()"></div>
-            <div class="fc" style="flex:1"><label>Importe</label><input id="pf-certificacion" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()" style="background:var(--surface);font-weight:700;color:var(--blue)"></div>
-          </div>
-          <div class="fc span3">
-            <label style="font-size:11px;font-weight:700;color:var(--ink2);text-transform:uppercase;letter-spacing:.06em">Formularios</label>
+        <!-- v3.9.81: Costos reorganizado (arancel, sellados, formularios, certificación física/jurídica/agregadas, legalizaciones, gastos varios, honorarios) -->
+        <style>
+          #v-presupuesto-form .pf-lin{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+          #v-presupuesto-form .pf-lin>span{flex:1;font-size:13px;font-weight:700;color:var(--ink)}
+          #v-presupuesto-form .pf-lin>input{flex:0 0 220px;max-width:220px;padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:13px;background:#fff;text-align:right}
+          #v-presupuesto-form .pf-sec{font-size:11px;font-weight:700;color:var(--ink2);text-transform:uppercase;letter-spacing:.06em}
+          #v-presupuesto-form .pf-bloque{padding:12px 0;border-bottom:1px solid var(--line)}
+          #v-presupuesto-form .pf-it{padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;width:100%;font-size:13px}
+          #v-presupuesto-form .pf-it.imp{border-color:var(--surface);background:var(--surface);color:var(--blue);font-weight:700}
+          @media(max-width:640px){#v-presupuesto-form .pf-lin>input{flex:0 0 130px}}
+        </style>
+        <div style="display:flex;flex-direction:column">
+          <div class="pf-lin"><span>Arancel de Registro</span><input id="pf-arancel" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
+          <div class="pf-lin"><span>Sellado de Base Imponible</span><input id="pf-sellado-base" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
+          <div class="pf-lin"><span>Sellado de Prenda <span style="font-weight:400;color:var(--muted)">(doble por localidad)</span></span><input id="pf-sellado-prenda" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
+          <div class="fc pf-bloque">
+            <label class="pf-sec">Formularios</label>
             <div id="pf-formularios-list" style="display:flex;flex-direction:column;gap:8px;margin-top:6px"></div>
             <button type="button" class="btn btn-s" style="margin-top:8px;align-self:flex-start;font-size:12px" onclick="agregarFormulario()">＋ Agregar formulario</button>
           </div>
-          <div class="fc span3" style="display:flex;flex-direction:row;gap:10px;align-items:flex-start">
-            <div style="flex:2;display:flex;align-items:flex-start;padding-top:22px"><span style="font-size:11px;font-weight:700;color:var(--ink2);text-transform:uppercase;letter-spacing:.06em">Legalizaciones</span></div>
+          <div class="fc pf-bloque">
+            <label class="pf-sec">Certificación</label>
+            <div id="pf-cert-list" style="display:flex;flex-direction:column;gap:8px;margin-top:6px"></div>
+            <button type="button" class="btn btn-s" style="margin-top:8px;align-self:flex-start;font-size:12px" onclick="agregarCertificacion()">＋ Agregar certificación</button>
+            <input id="pf-certificacion" type="hidden">
+          </div>
+          <div class="fc pf-bloque" style="display:flex;flex-direction:row;gap:10px;align-items:flex-start;flex-wrap:wrap">
+            <div style="flex:2;display:flex;align-items:flex-start;padding-top:22px;min-width:120px"><span class="pf-sec">Legalizaciones</span></div>
             <div class="fc" style="flex:1"><label>Precio Unitario</label><input id="pf-legal-precio" type="text" inputmode="decimal" placeholder="0" oninput="calcLegalizacionImporte()"></div>
             <div class="fc" style="flex:0 0 80px"><label>Cant.</label><input id="pf-legal-cant" type="number" placeholder="1" min="1" oninput="calcLegalizacionImporte()"></div>
             <div class="fc" style="flex:1"><label>Importe</label><input id="pf-legalizaciones" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()" style="background:var(--surface);font-weight:700;color:var(--blue)" readonly></div>
           </div>
-          <div class="fc"><label>Arancel de Registro</label><input id="pf-arancel" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
-          <div class="fc"><label>Sellado de Base Imponible</label><input id="pf-sellado-base" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
-          <div class="fc"><label>Sellado de Prenda (doble por localidad)</label><input id="pf-sellado-prenda" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
-          <div class="fc"><label>Anotaciones Personales</label><input id="pf-anotaciones" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
-          <div class="fc"><label>Informe de Dominio</label><input id="pf-informe-dominio" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
+          <div class="fc pf-bloque">
+            <label class="pf-sec">Gastos varios</label>
+            <div id="pf-gastos-list" style="display:flex;flex-direction:column;gap:8px;margin-top:6px"></div>
+            <button type="button" class="btn btn-s" style="margin-top:8px;align-self:flex-start;font-size:12px" onclick="agregarGastoVario()">＋ Agregar gasto</button>
+          </div>
+          <div class="pf-lin"><span>Honorarios</span><input id="pf-honorarios" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
+          <div class="pf-lin"><span>Anotaciones Personales</span><input id="pf-anotaciones" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
+          <div class="pf-lin" style="border-bottom:none"><span>Informe de Dominio</span><input id="pf-informe-dominio" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
         </div>
       </div>
 
@@ -1622,7 +1639,6 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
         <div class="fg">
           <div class="fc"><label>Movilidad</label><input id="pf-movilidad" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
           <div class="fc"><label>Altas y Bajas</label><input id="pf-altas-bajas" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
-          <div class="fc"><label>Honorarios</label><input id="pf-honorarios" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
           <div class="fc"><label>Observaciones</label><textarea id="pf-obs" rows="2" placeholder="Nota al pie del presupuesto..."></textarea></div>
         </div>
       </div>
@@ -5590,12 +5606,14 @@ function verDetallePresupuesto(id) {
     ${row('Base imponible 70%', mon(p.base_imponible_70))}
     ${row('Monto a colocar (08)', mon(p.monto_colocar))}
     ${sec('Costos')}
-    ${row(p.certificacion_titulo || 'Certificación', mon(p.certificacion))}
-    ${row('Formularios 02, 03 y 59', mon(p.formularios))}
     ${row('Arancel de Registro', mon(p.arancel_registro))}
-    ${row('Sellado Base', mon(p.sellado_base))}
+    ${row('Sellado de Base Imponible', mon(p.sellado_base))}
     ${row('Sellado de Prenda', mon(p.sellado_prenda))}
+    ${row('Formularios', mon(p.formularios))}
+    ${presupCertFilas(p).length ? presupCertFilas(p).map(c => row('Certificación ' + (c.nombre || '') + (c.cant > 1 ? ' x' + c.cant : ''), mon(c.importe))).join('') : row('Certificación', mon(p.certificacion))}
     ${row('Legalizaciones', mon(p.legalizaciones))}
+    ${presupGastosFilas(p).map(g => row(g.texto || 'Gasto vario', mon(g.precio))).join('')}
+    ${row('Honorarios', mon(p.honorarios))}
     ${row('Anotaciones Personales', mon(p.anotaciones_personales))}
     ${row('Informe de Dominio', mon(p.informe_dominio))}
     ${sec('Rentas')}
@@ -5607,7 +5625,6 @@ function verDetallePresupuesto(id) {
     ${sec('Otros')}
     ${row('Movilidad', mon(p.movilidad))}
     ${row('Altas y Bajas', mon(p.altas_bajas))}
-    ${row('Honorarios Estudio', mon(p.honorarios))}
     ${p.obs ? `${sec('Observaciones')}<div style="font-size:12px;color:var(--muted);line-height:1.5">${p.obs}</div>` : ''}
     <div style="margin-top:20px;padding:14px 18px;background:var(--surface);border-radius:10px;display:flex;justify-content:space-between;align-items:center">
       <span style="font-size:13px;font-weight:700;color:var(--muted)">TOTAL</span>
@@ -5695,6 +5712,9 @@ function nuevoPresupuesto() {
   // Reset formularios dinámicos
   _formulariosItems = [];
   renderFormulariosList();
+  // v3.9.81: certificación (Física / Jurídica + agregadas) y gastos varios
+  _certItems = certItemsDefault(); renderCertList();
+  _gastosVarios = []; renderGastosVarios();
   ['mun1-periodo','mun2-periodo','multas-periodo','munjuicios-periodo','rentasjuicios-periodo'].forEach(id => {
     document.getElementById('pf-'+id).value = 'PENDIENTE';
   });
@@ -5725,10 +5745,9 @@ function editarPresupuesto(id) {
   document.getElementById('pf-base-imp').value = p.base_imponible_70 || '';
   window._baseImpManual = false;
   document.getElementById('pf-monto-colocar').value = p.monto_colocar || '';
-  document.getElementById('pf-certificacion').value = p.certificacion || '';
-  document.getElementById('pf-certificacion-titulo').value = p.certificacion_titulo || 'Certificación (08 Compra, 02 Y Nota)';
-  document.getElementById('pf-cert-precio').value = p.cert_precio || '';
-  document.getElementById('pf-cert-cant').value = p.cert_cant || '';
+  cargarCertItems(p); renderCertList();
+  _gastosVarios = []; try { const g = typeof p.gastos_varios_items === 'string' ? JSON.parse(p.gastos_varios_items) : p.gastos_varios_items; if (Array.isArray(g)) _gastosVarios = g.map(x => ({ texto: x.texto || '', precio: parseFloat(x.precio) || 0 })); } catch(e) {}
+  renderGastosVarios();
   _formulariosItems = [];
   if (p.formularios_items) {
     try {
@@ -5859,6 +5878,69 @@ function getTotalFormularios() {
   return _formulariosItems.reduce((s, i) => s + (parseFloat(i.importe) || 0), 0);
 }
 
+// ── v3.9.81: CERTIFICACIÓN — Física y Jurídica fijas + agregadas con nombre. Precio unitario × cantidad. (SQL presup_costos.sql: cert_items) ──
+let _certItems = [];
+function certItemsDefault() { return [{ nombre: 'Física', fija: true, cant: 1, precio: 0, importe: 0 }, { nombre: 'Jurídica', fija: true, cant: 1, precio: 0, importe: 0 }]; }
+function cargarCertItems(p) {
+  let items = null;
+  try { items = typeof p.cert_items === 'string' ? JSON.parse(p.cert_items) : p.cert_items; } catch(e) { items = null; }
+  if (Array.isArray(items) && items.length) {
+    _certItems = items.map(x => ({ nombre: x.nombre || '', fija: !!x.fija, cant: parseFloat(x.cant) || 1, precio: parseFloat(x.precio) || 0, importe: parseFloat(x.importe) || 0 }));
+    ['Física', 'Jurídica'].forEach((nm, i) => { if (!_certItems.some(x => x.fija && x.nombre === nm)) _certItems.splice(i, 0, { nombre: nm, fija: true, cant: 1, precio: 0, importe: 0 }); });
+    return;
+  }
+  _certItems = certItemsDefault();
+  // presupuesto viejo: la certificación única pasa como renglón agregado con su título
+  const imp = parseFloat(p.certificacion) || 0;
+  if (imp > 0) {
+    const cant = parseFloat(p.cert_cant) || 1, precio = parseFloat(p.cert_precio) || Math.round(imp / cant * 100) / 100;
+    _certItems.push({ nombre: p.certificacion_titulo || 'Certificación', fija: false, cant, precio, importe: imp });
+  }
+}
+function agregarCertificacion() { _certItems.push({ nombre: '', fija: false, cant: 1, precio: 0, importe: 0 }); renderCertList(); calcPresup(); setTimeout(() => { const e = document.getElementById('pf-cert-nom-' + (_certItems.length - 1)); if (e) e.focus(); }, 30); }
+function eliminarCertificacion(idx) { if (_certItems[idx] && _certItems[idx].fija) return; _certItems.splice(idx, 1); renderCertList(); calcPresup(); }
+function calcCertItem(idx) {
+  const it = _certItems[idx]; if (!it) return;
+  it.precio = parseMoneda(document.getElementById('pf-cert-precio-' + idx)?.value);
+  it.cant = parseFloat(document.getElementById('pf-cert-cant-' + idx)?.value) || 1;
+  it.importe = Math.round(it.precio * it.cant * 100) / 100;
+  const el = document.getElementById('pf-cert-imp-' + idx); if (el) el.value = it.importe ? fmtMonedaAR(it.importe) : '';
+  calcPresup();
+}
+function setCertNombre(idx, v) { if (_certItems[idx] && !_certItems[idx].fija) _certItems[idx].nombre = v; }
+function getTotalCert() { return _certItems.reduce((s, i) => s + (parseFloat(i.importe) || 0), 0); }
+function renderCertList() {
+  const cont = document.getElementById('pf-cert-list'); if (!cont) return;
+  const e = v => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  cont.innerHTML = _certItems.map((it, idx) => `
+    <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
+      <div class="fc" style="flex:2;min-width:150px">${idx < 2 || it.fija ? '' : '<label style="font-size:10px">Nombre</label>'}
+        ${it.fija ? `<div style="padding:9px 0;font-size:13px;font-weight:700">${e(it.nombre)}</div>` : `<input type="text" class="pf-it" id="pf-cert-nom-${idx}" value="${e(it.nombre)}" placeholder="Ej.: Cónyuge, Apoderado…" oninput="setCertNombre(${idx},this.value)">`}</div>
+      <div class="fc" style="flex:0 0 70px"><label style="font-size:10px">Cant.</label><input type="number" class="pf-it" id="pf-cert-cant-${idx}" value="${it.cant || 1}" min="1" placeholder="1" oninput="calcCertItem(${idx})"></div>
+      <div class="fc" style="flex:1;min-width:100px"><label style="font-size:10px">Precio Unitario</label><input type="text" inputmode="decimal" class="pf-it" id="pf-cert-precio-${idx}" value="${it.precio ? fmtMonedaAR(it.precio) : ''}" placeholder="0" oninput="calcCertItem(${idx})"></div>
+      <div class="fc" style="flex:1;min-width:100px"><label style="font-size:10px">Importe</label><input type="text" class="pf-it imp" id="pf-cert-imp-${idx}" value="${it.importe ? fmtMonedaAR(it.importe) : ''}" placeholder="0" readonly tabindex="-1"></div>
+      ${it.fija ? '<div style="width:38px;flex-shrink:0"></div>' : `<button type="button" class="ibtn del" style="height:38px;width:38px;flex-shrink:0" onclick="eliminarCertificacion(${idx})" title="Eliminar">✕</button>`}
+    </div>`).join('');
+}
+function calcCertImporte() { calcPresup(); }   // compatibilidad (antes: certificación única)
+
+// ── v3.9.81: GASTOS VARIOS — texto + precio, varios renglones (SQL presup_costos.sql: gastos_varios_items, gastos_varios) ──
+let _gastosVarios = [];
+function agregarGastoVario() { _gastosVarios.push({ texto: '', precio: 0 }); renderGastosVarios(); setTimeout(() => { const e = document.getElementById('pf-gv-txt-' + (_gastosVarios.length - 1)); if (e) e.focus(); }, 30); }
+function eliminarGastoVario(idx) { _gastosVarios.splice(idx, 1); renderGastosVarios(); calcPresup(); }
+function setGastoVario(idx, campo, v) { const g = _gastosVarios[idx]; if (!g) return; if (campo === 'precio') { g.precio = parseMoneda(v); calcPresup(); } else g.texto = v; }
+function getTotalGastosVarios() { return _gastosVarios.reduce((s, g) => s + (parseFloat(g.precio) || 0), 0); }
+function renderGastosVarios() {
+  const cont = document.getElementById('pf-gastos-list'); if (!cont) return;
+  const e = v => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  cont.innerHTML = _gastosVarios.length ? _gastosVarios.map((g, idx) => `
+    <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
+      <div class="fc" style="flex:3;min-width:180px"><label style="font-size:10px">Detalle</label><input type="text" class="pf-it" id="pf-gv-txt-${idx}" value="${e(g.texto)}" placeholder="Ej.: Verificación policial" oninput="setGastoVario(${idx},'texto',this.value)"></div>
+      <div class="fc" style="flex:1;min-width:110px"><label style="font-size:10px">Precio</label><input type="text" inputmode="decimal" class="pf-it" id="pf-gv-precio-${idx}" value="${g.precio ? fmtMonedaAR(g.precio) : ''}" placeholder="0" oninput="setGastoVario(${idx},'precio',this.value)"></div>
+      <button type="button" class="ibtn del" style="height:38px;width:38px;flex-shrink:0" onclick="eliminarGastoVario(${idx})" title="Eliminar">✕</button>
+    </div>`).join('') : '<div style="font-size:12px;color:var(--muted)">Sin gastos varios.</div>';
+}
+
 function calcLegalizacionImporte() {
   const precio = parseMoneda(document.getElementById('pf-legal-precio')?.value);
   const cant   = parseFloat(document.getElementById('pf-legal-cant')?.value) || 1;
@@ -5869,18 +5951,6 @@ function calcLegalizacionImporte() {
   calcPresup();
 }
 
-function calcCertImporte() {
-  const precio = parseMoneda(document.getElementById('pf-cert-precio')?.value);
-  const cant   = parseFloat(document.getElementById('pf-cert-cant')?.value) || 1;
-  const el     = document.getElementById('pf-certificacion');
-  if (!el) return;
-  if (precio > 0) {
-    el.value = (precio * cant).toFixed(2);
-  } else {
-    el.value = '';
-  }
-  calcPresup();
-}
 
 function fmtMonedaAR(n){
   if(n===null||n===undefined||isNaN(n)) return '';
@@ -5938,12 +6008,13 @@ function calcPresup() {
   const base70 = Math.round(val * 0.70 * 100) / 100;
   document.getElementById('pf-base-imp').value = base70 ? fmtMonedaAR(base70) : '';   // v3.9.80: siempre calculada (70 % de la valuación), no se edita
   const total = 
-    n('pf-certificacion') + getTotalFormularios() + n('pf-arancel') +
+    getTotalCert() + getTotalFormularios() + getTotalGastosVarios() + n('pf-arancel') +
     n('pf-sellado-base') + n('pf-sellado-prenda') + n('pf-legalizaciones') +
     n('pf-anotaciones') + n('pf-informe-dominio') +
     n('pf-mun1-valor') + n('pf-mun2-valor') + n('pf-multas-valor') +
     n('pf-munjuicios-valor') + n('pf-rentasjuicios-valor') +
     n('pf-movilidad') + n('pf-altas-bajas') + n('pf-honorarios');
+  const hc = document.getElementById('pf-certificacion'); if (hc) hc.value = getTotalCert();
   document.getElementById('pf-total-display').textContent = '$' + total.toLocaleString('es-AR', {minimumFractionDigits:2, maximumFractionDigits:2});
 }
 
@@ -5959,7 +6030,9 @@ async function guardarPresupuesto() {
     registro: t('pf-registro'), marca: t('pf-marca'),
     valuacion_dnrpa: n('pf-valuacion'), base_imponible_70: n('pf-base-imp'),
     monto_colocar: n('pf-monto-colocar'),
-    certificacion: n('pf-certificacion'), certificacion_titulo: t('pf-certificacion-titulo'), cert_precio: n('pf-cert-precio'), cert_cant: n('pf-cert-cant'), formularios: getTotalFormularios(), formularios_items: JSON.stringify(_formulariosItems),
+    certificacion: Math.round(getTotalCert()*100)/100 || null, certificacion_titulo: 'Certificación', cert_precio: null, cert_cant: null, formularios: getTotalFormularios(), formularios_items: JSON.stringify(_formulariosItems),
+    cert_items: _certItems.map(x => ({ nombre: x.nombre, fija: !!x.fija, cant: x.cant, precio: x.precio, importe: x.importe })),   // v3.9.81
+    gastos_varios_items: _gastosVarios.filter(g => g.texto || g.precio).map(g => ({ texto: g.texto, precio: g.precio })), gastos_varios: Math.round(getTotalGastosVarios()*100)/100 || null,
     arancel_registro: n('pf-arancel'), sellado_base: n('pf-sellado-base'),
     sellado_prenda: n('pf-sellado-prenda'), legalizaciones: n('pf-legalizaciones'), legal_precio: n('pf-legal-precio'), legal_cant: n('pf-legal-cant'),
     anotaciones_personales: n('pf-anotaciones'), informe_dominio: n('pf-informe-dominio'),
@@ -5985,7 +6058,11 @@ async function guardarPresupuesto() {
     toast('Presupuesto guardado ✓', 'ok');
     await loadPresupuestos();
     volverListaPresupuestos();
-  } catch(e) { toast('Error: ' + e.message, 'er'); }
+  } catch(e) {
+    const m = String(e.message || e);
+    if (/cert_items|gastos_varios/i.test(m)) toast('Falta correr presup_costos.sql en Supabase (certificación y gastos varios). No se guardó.', 'er');
+    else toast('Error: ' + m, 'er');
+  }
 }
 
 async function eliminarPresupuesto(id) {
@@ -6011,8 +6088,8 @@ function imprimirPresupuesto() {
     valuacion_dnrpa: parseMoneda(document.getElementById('pf-valuacion').value)||0,
     base_imponible_70: parseMoneda(document.getElementById('pf-base-imp').value)||0,
     monto_colocar: parseMoneda(document.getElementById('pf-monto-colocar').value)||0,
-    certificacion: parseMoneda(document.getElementById('pf-certificacion').value)||0,
-    certificacion_titulo: document.getElementById('pf-certificacion-titulo').value,
+    certificacion: getTotalCert(), cert_items: _certItems.slice(),
+    gastos_varios_items: _gastosVarios.filter(g => g.texto || g.precio), gastos_varios: getTotalGastosVarios(),
     formularios: getTotalFormularios(), formularios_items: JSON.stringify(_formulariosItems),
     arancel_registro: parseMoneda(document.getElementById('pf-arancel').value)||0,
     sellado_base: parseMoneda(document.getElementById('pf-sellado-base').value)||0,
@@ -6046,6 +6123,20 @@ function imprimirPresupuestoById(id) {
     generarImpresionPresupuesto(p);
     setTimeout(() => renderPresupuestos(), 500);
   }
+}
+
+// v3.9.81: renglones de certificación y gastos varios de un presupuesto guardado (o viejo: certificación única)
+function presupCertFilas(p) {
+  let items = null; try { items = typeof p.cert_items === 'string' ? JSON.parse(p.cert_items) : p.cert_items; } catch(e) {}
+  if (Array.isArray(items) && items.length) return items.filter(c => (parseFloat(c.importe) || 0) > 0);
+  const imp = parseFloat(p.certificacion) || 0;
+  if (!imp) return [];
+  const t = String(p.certificacion_titulo || '').replace(/^certificaci[oó]n\s*/i, '');
+  return [{ nombre: t, cant: parseFloat(p.cert_cant) || 1, importe: imp }];
+}
+function presupGastosFilas(p) {
+  let items = null; try { items = typeof p.gastos_varios_items === 'string' ? JSON.parse(p.gastos_varios_items) : p.gastos_varios_items; } catch(e) {}
+  return Array.isArray(items) ? items.filter(g => (parseFloat(g.precio) || 0) > 0) : [];
 }
 
 function generarImpresionPresupuesto(p) {
@@ -6092,12 +6183,14 @@ function generarImpresionPresupuesto(p) {
     <tr style="background:#FFD700"><td class="lbl"><b>MONTO A COLOCAR EN 08:</b></td><td colspan="3"><b>${mon(p.monto_colocar)}</b></td></tr>
   </table>
   <table>
-    <tr><td style="width:60%;font-weight:bold;padding:4px 6px;font-size:11px;text-transform:uppercase">${(p.certificacion_titulo||'Certificación (08 Compra, 02 Y Nota)').toUpperCase()}:</td><td style="text-align:right;font-weight:bold">${p.certificacion?mon(p.certificacion):''}</td></tr>
-    ${(() => { let items = []; try { items = typeof p.formularios_items === 'string' ? JSON.parse(p.formularios_items) : (p.formularios_items || []); } catch(e) {} if (!items.length && p.formularios) return `<tr class="row-item"><td>FORMULARIOS</td><td style="text-align:right">${mon(p.formularios)}</td></tr>`; return items.map(f => `<tr class="row-item"><td>${(f.nombre||'Formulario').toUpperCase()}${f.cant>1?' x'+f.cant:''}</td><td style="text-align:right">${mon(f.importe)}</td></tr>`).join(''); })()}
     ${p.arancel_registro?`<tr class="row-item"><td>ARANCEL DE REGISTRO</td><td style="text-align:right">${mon(p.arancel_registro)}</td></tr>`:''}
     ${p.sellado_base?`<tr class="row-item"><td>SELLADO DE BASE IMPONIBLE</td><td style="text-align:right">${mon(p.sellado_base)}</td></tr>`:''}
     ${p.sellado_prenda?`<tr class="row-item"><td>SELLADO DE PRENDA (DOBLE POR LOCALIDAD)</td><td style="text-align:right">${mon(p.sellado_prenda)}</td></tr>`:''}
+    ${(() => { let items = []; try { items = typeof p.formularios_items === 'string' ? JSON.parse(p.formularios_items) : (p.formularios_items || []); } catch(e) {} if (!items.length && p.formularios) return `<tr class="row-item"><td>FORMULARIOS</td><td style="text-align:right">${mon(p.formularios)}</td></tr>`; return items.map(f => `<tr class="row-item"><td>${(f.nombre||'Formulario').toUpperCase()}${f.cant>1?' x'+f.cant:''}</td><td style="text-align:right">${mon(f.importe)}</td></tr>`).join(''); })()}
+    ${presupCertFilas(p).map(c => `<tr class="row-item"><td>CERTIFICACIÓN ${String(c.nombre||'').toUpperCase()}${c.cant>1?' x'+c.cant:''}</td><td style="text-align:right">${mon(c.importe)}</td></tr>`).join('')}
     ${p.legalizaciones?`<tr class="row-item"><td>LEGALIZACIONES${p.legal_cant>1?' x'+p.legal_cant:''}</td><td style="text-align:right">${mon(p.legalizaciones)}</td></tr>`:''}
+    ${presupGastosFilas(p).map(g => `<tr class="row-item"><td>${String(g.texto||'Gasto').toUpperCase()}</td><td style="text-align:right">${mon(g.precio)}</td></tr>`).join('')}
+    ${p.honorarios?`<tr class="honorarios-row row-item"><td><b>HONORARIOS</b></td><td style="text-align:right"><b>${mon(p.honorarios)}</b></td></tr>`:''}
     ${p.anotaciones_personales?`<tr class="row-item"><td>ANOTACIONES PERSONALES</td><td style="text-align:right">${mon(p.anotaciones_personales)}</td></tr>`:''}
     ${p.informe_dominio?`<tr class="row-item"><td>INFORME DE DOMINIO</td><td style="text-align:right">${mon(p.informe_dominio)}</td></tr>`:''}
   </table>
@@ -6112,7 +6205,6 @@ function generarImpresionPresupuesto(p) {
   <table style="margin-top:8px">
     <tr class="row-item"><td><b>MOVILIDAD:</b></td><td style="text-align:right">${mon(p.movilidad)}</td></tr>
     <tr class="row-item"><td><b>ALTAS Y BAJAS:</b></td><td style="text-align:right">${mon(p.altas_bajas)}</td></tr>
-    <tr class="honorarios-row row-item"><td><b>HONORARIOS:</b></td><td style="text-align:right"><b>${mon(p.honorarios)}</b></td></tr>
     <tr class="total-row"><td><b>TOTAL:</b></td><td style="text-align:right"><b>${mon(p.total)}</b></td></tr>
   </table>
   ${p.observaciones?`<div class="footer">${p.observaciones}</div>`:''}
