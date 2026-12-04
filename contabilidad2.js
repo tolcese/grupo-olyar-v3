@@ -6,6 +6,7 @@
 // v3.9.42: montos calculados con % de Parámetros + ajustes manuales (tabla c2_ajustes) + SÍ/NO comisión gestor.
 // v3.9.43: SÍ/NO retribución banco (campo retrib_aplica).
 // v3.9.44: impuesto al crédito fijo 1,2 % (IMP_CREDITO_PCT).
+// v3.9.79: Resultado del mes = ganancia COBRADA + gastos (con signo: ingresos − egresos) + resultado trámites. Planilla "Resultado del mes" en la foto.
 // v3.9.74: etapa 5 — Resumen del mes y Cierres de mes (SQL c2_cierres.sql; candado por trigger + chequeos en la app).
 // v3.9.67: SÍ/NO impuesto al crédito (campo imp_aplica; SQL c2_imp_aplica.sql).
 // v3.9.64: malvarez carga, edita y anula en Contabilidad 2 (igual que admin, claudionieva y malvarez).
@@ -1587,7 +1588,7 @@
     // totales por categoría (con los filtros)
     const porCat = {};
     lista.filter(m => !m.anulado).forEach(m => { const o = porCat[m.gasto_cat_id] = porCat[m.gasto_cat_id] || { id: m.gasto_cat_id, e: 0, i: 0, c: 0 }; o[m.tipo === 'ingreso' ? 'i' : 'e'] += num(m.monto) || 0; o.c++; });
-    const cats = Object.values(porCat).sort((a, b) => b.e - a.e || b.i - a.i);
+    const cats = Object.values(porCat).sort((a, b) => (a.i - a.e) - (b.i - b.e));   // v3.9.79: neto con signo (más negativo primero)
     const sel = (k2, v, t) => `<option value="${v}"${String(f[k2]) === String(v) ? ' selected' : ''}>${t}</option>`;
     return `
       <div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
@@ -1598,7 +1599,8 @@
       </div>
       ${w ? `<div style="margin:0 0 14px"><button class="c2-btn pri" onclick="C2.abrirGasto()">➕ Nuevo gasto</button></div>` : ''}
       ${cats.length ? `<div class="c2-sub" style="margin:0 0 6px">Por categoría · ${filtrando ? 'con los filtros aplicados' : 'todos los gastos'} · tocá una para filtrar</div>
-      <div class="c2-ctas">${cats.map(o => `<div class="c2-cta${String(f.cat) === String(o.id) ? ' on' : ''}" onclick="C2.gastFiltrar('cat','${String(f.cat) === String(o.id) ? '' : o.id}')"><div class="l">${esc((gcat(o.id) || {}).nombre || '—')} <span class="c2-f" style="font-size:11px">×${o.c}</span></div><div class="v" style="font-size:17px">${o.e ? `<span class="neg">${$c(o.e)}</span>` : ''}${o.i ? `${o.e ? ' ' : ''}<span class="pos">+${$c(o.i)}</span>` : ''}</div></div>`).join('')}</div>` : ''}
+      <div class="c2-ctas">${cats.map(o => `<div class="c2-cta${String(f.cat) === String(o.id) ? ' on' : ''}" onclick="C2.gastFiltrar('cat','${String(f.cat) === String(o.id) ? '' : o.id}')"><div class="l">${esc((gcat(o.id) || {}).nombre || '—')} <span class="c2-f" style="font-size:11px">×${o.c}</span></div><div class="v" style="font-size:17px"><span class="${o.i - o.e < 0 ? 'neg' : 'pos'}">${o.i - o.e > 0 ? '+' : ''}${$c(o.i - o.e)}</span></div>${o.e && o.i ? `<div class="c2-f" style="font-size:11px">egresos ${$c(o.e)} · ingresos ${$c(o.i)}</div>` : ''}</div>`).join('')}
+        <div class="c2-cta" style="border-color:#c2410c;cursor:default"><div class="l">Total por categoría</div><div class="v" style="font-size:17px"><span class="${inF - egF < 0 ? 'neg' : 'pos'}">${inF - egF > 0 ? '+' : ''}${$c(inF - egF)}</span></div></div></div>` : ''}
       <div class="c2-card">
           <div class="c2-fil" style="margin-top:0">
             <select onchange="C2.gastFiltrar('cat',this.value)"><option value="">Todas las categorías</option>${k.gcat.map(g => sel('cat', g.id, esc(g.nombre))).join('')}</select>
@@ -1710,7 +1712,7 @@
   // ══════════════════════════════════════════════════════════════
   // ETAPA 5 — RESUMEN DEL MES y CIERRES DE MES (v3.9.74) — SQL c2_cierres.sql
   // Foto del mes: operaciones liquidadas en el mes (por fecha de Liquidado) + Caja por fecha de movimiento.
-  // Resultado del mes = ganancia devengada − gastos netos + resultado de trámites. (IIBB: más adelante.)
+  // v3.9.79: Resultado del mes = ganancia cobrada + gastos con signo (ingresos − egresos) + resultado de trámites. (IIBB: más adelante.)
   // Cerrar: checklist + conciliación con el extracto (si hay diferencia, motivo) + foto guardada en c2_cierres.
   // Candado: trigger en c2_movimientos + chequeos en la app. Cierran y reabren: _C2_CIERRAN (reabrir pide motivo).
   // ══════════════════════════════════════════════════════════════
@@ -1723,6 +1725,22 @@
   const diaAntes = f => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() - 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const mesAnterior = ym => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 2, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
   const cierreDe = ym => C2.cierres.find(c => c.mes === ym) || null;
+  // v3.9.79: total de gastos con signo y neto por categoría (sirve también para fotos viejas guardadas)
+  const gTot = F => F.gastos.total !== undefined ? F.gastos.total : -(F.gastos.neto || 0);
+  const gNet = g => (g.ingreso || 0) - (g.egreso || 0);
+  const sg = v => `<span class="${v < 0 ? 'neg' : 'pos'}">${v > 0 ? '+' : ''}${$c(v)}</span>`;
+  // v3.9.79: planilla del resultado: ganancia cobrada + gastos + trámites (fotos viejas: con lo que se guardó)
+  function planillaResultado(F, C) {
+    const filas = [['Operaciones del mes', 'Ganancia cobrada', x => x.ops.gananciaCobrada], ['Gastos por categoría', 'Gastos netos (ingresos − egresos)', x => gTot(x)], ['Trámites de Córdoba', 'Resultado de trámites', x => x.tramites.resultado]];
+    const dif = (a, b) => { const v = a - b; return Math.abs(v) < 1 ? '<span class="c2-f" style="font-size:11px">=</span>' : `<span class="c2-f" style="font-size:11px;color:${v > 0 ? '#15803d' : '#b91c1c'}">${v > 0 ? '▲' : '▼'} ${$c(Math.abs(v))}</span>`; };
+    const vieja = f => f && f.base !== 'cobrada';
+    const tot = x => vieja(x) ? x.resultado : filas.reduce((a, r) => a + (r[2](x) || 0), 0);
+    return `<div class="c2-card" style="border-color:#c2410c"><h3>Resultado del mes</h3><div class="c2-sub">Lo positivo suma, lo negativo (en rojo) resta</div>
+      <table class="c2-t" style="margin-top:8px"><thead><tr><th>Origen</th><th>Concepto</th><th class="n">${esc(nomMes(F.mes))}</th>${C ? `<th class="n">${esc(nomMes(C.mes))}</th><th class="n">Dif.</th>` : ''}</tr></thead><tbody>
+        ${filas.map(r => `<tr><td style="font-weight:700">${r[0]}</td><td class="c2-f">${r[1]}</td><td class="n" style="font-weight:700">${sg(r[2](F))}</td>${C ? `<td class="n">${sg(r[2](C))}</td><td class="n">${dif(r[2](F), r[2](C))}</td>` : ''}</tr>`).join('')}
+        <tr class="tot"><td colspan="2">Resultado del mes <span class="c2-f" style="font-size:11px;font-weight:400">(sin IIBB)</span></td><td class="n" style="font-size:15px">${sg(tot(F))}</td>${C ? `<td class="n">${sg(tot(C))}</td><td class="n">${dif(tot(F), tot(C))}</td>` : ''}</tr>
+      </tbody></table>${vieja(F) || vieja(C) ? '<div class="c2-f" style="font-size:11px;margin-top:6px">Los meses cerrados antes de la v3.9.79 guardaron el resultado con la ganancia devengada.</div>' : ''}</div>`;
+  }
   C2.mesCerrado = f => { if (!f) return false; const c = cierreDe(String(f).slice(0, 7)); return !!(c && c.estado === 'cerrado'); };
   const msgCerrado = f => `El mes ${nomMes(String(f).slice(0, 7))} está cerrado. Para corregirlo hay que reabrirlo desde Cierres de mes.`;
 
@@ -1763,7 +1781,7 @@
     const gc = {};
     ms.filter(m => m.gasto_cat_id).forEach(m => { const g = gcat(m.gasto_cat_id); const n = g ? g.nombre : '—'; const o = gc[n] = gc[n] || { nombre: n, ingreso: 0, egreso: 0 }; o[m.tipo] += num(m.monto) || 0; });
     const G = { porCat: Object.values(gc).sort((a, b) => b.egreso - a.egreso) };
-    G.egresos = G.porCat.reduce((a, o) => a + o.egreso, 0); G.ingresos = G.porCat.reduce((a, o) => a + o.ingreso, 0); G.neto = G.egresos - G.ingresos;
+    G.egresos = G.porCat.reduce((a, o) => a + o.egreso, 0); G.ingresos = G.porCat.reduce((a, o) => a + o.ingreso, 0); G.neto = G.egresos - G.ingresos; G.total = G.ingresos - G.egresos;   // v3.9.79: total con signo (lo positivo suma, lo negativo resta)
     // trámites de Córdoba
     const mt = ms.filter(m => m.cba_tramite_id);
     const T = { ingresos: mt.filter(m => m.tipo === 'ingreso').reduce((a, m) => a + (num(m.monto) || 0), 0), egresos: mt.filter(m => m.tipo === 'egreso').reduce((a, m) => a + (num(m.monto) || 0), 0), n: new Set(mt.map(m => m.cba_tramite_id)).size };
@@ -1776,8 +1794,8 @@
         k.movs.filter(m => enMes(m.fecha)).forEach(m => { const e = efecto(m, c.id); if (e > 0) ing += e; else egr -= e; });
         return { id: c.id, nombre: c.nombre, saldoIni: Math.round(sIni * 100) / 100, ingresos: Math.round(ing * 100) / 100, egresos: Math.round(egr * 100) / 100, saldoFin: C2.saldoCuenta(c, fin) };
       });
-    const resultado = O.ganancia - G.neto + T.resultado;
-    return { mes: ym, generado: new Date().toISOString(), ops: O, caja, gastos: G, tramites: T, cuentas, resultado };
+    const resultado = O.gananciaCobrada + G.total + T.resultado;   // v3.9.79: con la ganancia cobrada
+    return { mes: ym, generado: new Date().toISOString(), base: 'cobrada', ops: O, caja, gastos: G, tramites: T, cuentas, resultado };
   };
 
   // ── checklist de pendientes del mes ──
@@ -1811,11 +1829,12 @@
     return `
       <div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(165px,1fr))">
         <div class="c2-kpi"><div class="l">Operaciones liquidadas</div><div class="v">${O.n}</div><div class="c2-f" style="font-size:11px">${$c(O.volumen)} de volumen</div></div>
-        <div class="c2-kpi"><div class="l">Ganancia devengada</div><div class="v pos">${$c(O.ganancia)}</div></div>
-        <div class="c2-kpi"><div class="l">Gastos netos</div><div class="v neg">${$c(F.gastos.neto)}</div></div>
+        <div class="c2-kpi"><div class="l">Ganancia cobrada</div><div class="v ${O.gananciaCobrada < 0 ? 'neg' : 'pos'}">${$c(O.gananciaCobrada)}</div></div>
+        <div class="c2-kpi"><div class="l">Gastos netos</div><div class="v ${gTot(F) < 0 ? 'neg' : 'pos'}">${$c(gTot(F))}</div></div>
         <div class="c2-kpi"><div class="l">Resultado trámites</div><div class="v ${F.tramites.resultado < 0 ? 'neg' : 'pos'}">${$c(F.tramites.resultado)}</div></div>
         <div class="c2-kpi" style="border-color:#c2410c"><div class="l">Resultado del mes</div><div class="v ${F.resultado < 0 ? 'neg' : 'pos'}">${$c(F.resultado)}</div><div class="c2-f" style="font-size:10.5px">sin IIBB</div></div>
       </div>
+      ${planillaResultado(F, C)}
       <div class="c2-grid2" style="grid-template-columns:1fr 1fr">
         <div class="c2-card"><h3>Operaciones del mes</h3><div class="c2-sub">Créditos con fecha de Liquidado en el mes</div>
           <table class="c2-t" style="margin-top:8px">${head}<tbody>
@@ -1833,8 +1852,8 @@
           </tbody></table></div>
         <div>
           <div class="c2-card"><h3>Gastos por categoría</h3>
-            ${F.gastos.porCat.length ? `<table class="c2-t" style="margin-top:8px"><tbody>${F.gastos.porCat.map(g => `<tr><td>${esc(g.nombre)}</td><td class="n neg">${g.egreso ? $c(g.egreso) : ''}</td><td class="n pos">${g.ingreso ? '+' + $c(g.ingreso) : ''}</td></tr>`).join('')}
-              <tr class="tot"><td>Gastos netos</td><td class="n" colspan="2">${$c(F.gastos.neto)}</td></tr></tbody></table>` : '<div class="c2-sub" style="margin-top:6px">Sin gastos en el mes.</div>'}</div>
+            ${F.gastos.porCat.length ? `<div class="c2-sub">Lo positivo suma, lo negativo (en rojo) resta</div><table class="c2-t" style="margin-top:8px"><tbody>${F.gastos.porCat.slice().sort((a, b) => gNet(a) - gNet(b)).map(g => `<tr><td>${esc(g.nombre)}</td><td class="n" style="font-weight:700">${sg(gNet(g))}</td></tr>`).join('')}
+              <tr class="tot"><td>Total gastos netos</td><td class="n">${sg(gTot(F))}</td></tr></tbody></table>` : '<div class="c2-sub" style="margin-top:6px">Sin gastos en el mes.</div>'}</div>
           <div class="c2-card"><h3>Trámites de Córdoba</h3>
             <table class="c2-t" style="margin-top:8px"><tbody><tr><td>Ingresos</td><td class="n pos">${$c(F.tramites.ingresos)}</td></tr><tr><td>Egresos</td><td class="n neg">${$c(F.tramites.egresos)}</td></tr>
               <tr class="tot"><td>Resultado (${F.tramites.n} trámite${F.tramites.n !== 1 ? 's' : ''})</td><td class="n">${$c(F.tramites.resultado)}</td></tr></tbody></table></div>
@@ -1991,14 +2010,15 @@
     const O = F.ops, tr = (a, b) => `<tr><td>${a}</td><td class="n">${b}</td></tr>`;
     const html = `<html><head><title>${nomMes(ym)} — Contabilidad</title><style>${css}</style></head><body>
       <h1>LUKAYA! · ${nomMes(ym)}</h1><div class="sub">${cerrado ? `Cierre de mes · cerrado por ${esc(c.cerrado_por || '—')} el ${fD(String(c.cerrado_at).slice(0, 10))}` : 'Resumen del mes (abierto, valores al ' + fD(hoy()) + ')'}</div>
-      <div class="k"><div>Operaciones<b>${O.n}</b></div><div>Ganancia devengada<b>${$c(O.ganancia)}</b></div><div>Gastos netos<b>${$c(F.gastos.neto)}</b></div><div>Resultado trámites<b>${$c(F.tramites.resultado)}</b></div><div>Resultado del mes<b>${$c(F.resultado)}</b></div></div>
+      <div class="k"><div>Operaciones<b>${O.n}</b></div><div>Ganancia cobrada<b>${$c(O.gananciaCobrada)}</b></div><div>Gastos netos<b>${$c(gTot(F))}</b></div><div>Resultado trámites<b>${$c(F.tramites.resultado)}</b></div><div>Resultado del mes<b>${$c(F.resultado)}</b></div></div>
       <h3>Operaciones del mes</h3><table>${tr('Cantidad', O.n)}${tr('Volumen', $c(O.volumen))}${tr('Comisión bruta', $c(O.bruta))}${tr('Impuesto al crédito', $c(O.imp))}${tr('Comisión LUKAYA', $c(O.comLuk))}${tr('Retribución bancos', $c(O.retrib))}${tr('Comisión gestores', $c(O.gest))}${tr('Comisiones comerciales', $c(O.comCom))}${tr('Pagos extras', $c(O.extras))}<tr class="t"><td>Ganancia devengada</td><td class="n">${$c(O.ganancia)}</td></tr>${tr('Ganancia cobrada', $c(O.gananciaCobrada))}</table>
-      <h3>Gastos por categoría</h3><table>${F.gastos.porCat.map(g => tr(esc(g.nombre), $c(g.egreso - g.ingreso))).join('')}<tr class="t"><td>Gastos netos</td><td class="n">${$c(F.gastos.neto)}</td></tr></table>
+      <h3>Resultado del mes</h3><table>${tr('Operaciones del mes · Ganancia cobrada', $c(O.gananciaCobrada))}${tr('Gastos por categoría · Gastos netos', $c(gTot(F)))}${tr('Trámites de Córdoba · Resultado', $c(F.tramites.resultado))}<tr class="t"><td>Resultado del mes (sin IIBB)</td><td class="n">${$c(F.resultado)}</td></tr></table>
+      <h3>Gastos por categoría</h3><table>${F.gastos.porCat.map(g => tr(esc(g.nombre), $c(gNet(g)))).join('')}<tr class="t"><td>Total gastos netos</td><td class="n">${$c(gTot(F))}</td></tr></table>
       <h3>Trámites de Córdoba</h3><table>${tr('Ingresos', $c(F.tramites.ingresos))}${tr('Egresos', $c(F.tramites.egresos))}<tr class="t"><td>Resultado</td><td class="n">${$c(F.tramites.resultado)}</td></tr></table>
       <h3>Cuentas</h3><table><tr><th>Cuenta</th><th class="n">Saldo inicio</th><th class="n">Ingresos</th><th class="n">Egresos</th><th class="n">Saldo cierre</th></tr>${F.cuentas.map(x => `<tr><td>${esc(x.nombre)}</td><td class="n">${$c(x.saldoIni)}</td><td class="n">${$c(x.ingresos)}</td><td class="n">${$c(x.egresos)}</td><td class="n">${$c(x.saldoFin)}</td></tr>`).join('')}</table>
       ${conc.length ? `<h3>Conciliación con el extracto</h3><table><tr><th>Cuenta</th><th class="n">Sistema</th><th class="n">Extracto</th><th class="n">Diferencia</th><th>Motivo</th></tr>${conc.map(x => `<tr><td>${esc(x.nombre)}</td><td class="n">${$c(x.sistema)}</td><td class="n">${$c(x.extracto)}</td><td class="n">${$c(x.dif)}</td><td>${esc(x.motivo || '')}</td></tr>`).join('')}</table>` : ''}
       ${F.pendientes && F.pendientes.length ? `<h3>Pendientes al cerrar</h3><table>${F.pendientes.map(p => tr(esc(p.txt), p.n + ' · ' + $c(p.monto))).join('')}</table>` : ''}
-      <div class="sub" style="margin-top:14px">Resultado del mes = ganancia devengada − gastos netos + resultado de trámites (sin Ingresos Brutos).</div></body></html>`;
+      <div class="sub" style="margin-top:14px">${F.base === 'cobrada' ? 'Resultado del mes = ganancia cobrada + gastos netos (ingresos − egresos) + resultado de trámites (sin Ingresos Brutos).' : 'Resultado del mes = ganancia devengada − gastos netos + resultado de trámites (sin Ingresos Brutos; cerrado antes de la v3.9.79).'}</div></body></html>`;
     const win = window.open('', '_blank', 'width=900,height=1000');
     win.document.write(html); win.document.close(); win.focus(); setTimeout(() => win.print(), 300);
   };
@@ -2009,9 +2029,9 @@
     const res = [['LUKAYA! — ' + nomMes(ym)], [c && c.estado === 'cerrado' ? 'Cerrado por ' + (c.cerrado_por || '—') + ' el ' + fD(String(c.cerrado_at).slice(0, 10)) : 'Abierto (valores al ' + fD(hoy()) + ')'], [],
       ['Concepto', 'Monto'], ['Operaciones liquidadas', O.n], ['Volumen', r(O.volumen)], ['Comisión bruta', r(O.bruta)], ['Impuesto al crédito', r(O.imp)], ['Comisión LUKAYA', r(O.comLuk)],
       ['Retribución bancos', r(O.retrib)], ['Comisión gestores', r(O.gest)], ['Comisiones comerciales', r(O.comCom)], ['Pagos extras', r(O.extras)], ['Ganancia devengada', r(O.ganancia)], ['Ganancia cobrada', r(O.gananciaCobrada)],
-      [], ['Gastos netos', r(F.gastos.neto)], ['Resultado trámites', r(F.tramites.resultado)], ['Resultado del mes (sin IIBB)', r(F.resultado)]];
+      [], ['Resultado del mes'], ['Operaciones del mes · Ganancia cobrada', r(O.gananciaCobrada)], ['Gastos por categoría · Gastos netos (ingresos − egresos)', r(gTot(F))], ['Trámites de Córdoba · Resultado', r(F.tramites.resultado)], ['Resultado del mes (sin IIBB)', r(F.resultado)]];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(res), 'Resumen');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Categoría', 'Egresos', 'Ingresos', 'Neto']].concat(F.gastos.porCat.map(g => [g.nombre, r(g.egreso), r(g.ingreso), r(g.egreso - g.ingreso)]))), 'Gastos');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Categoría', 'Ingresos', 'Egresos', 'Neto (ingresos − egresos)']].concat(F.gastos.porCat.map(g => [g.nombre, r(g.ingreso), r(g.egreso), r(gNet(g))]), [['Total', r(F.gastos.ingresos), r(F.gastos.egresos), r(gTot(F))]])), 'Gastos');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Cuenta', 'Saldo inicio', 'Ingresos', 'Egresos', 'Saldo cierre']].concat(F.cuentas.map(x => [x.nombre, r(x.saldoIni), r(x.ingresos), r(x.egresos), r(x.saldoFin)]))), 'Cuentas');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Concepto', 'Ingresos', 'Egresos']].concat(F.caja.porConcepto.map(x => [x.nombre, r(x.ingreso), r(x.egreso)]))), 'Caja');
     if (c && c.estado === 'cerrado' && (c.conciliacion || []).length) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Cuenta', 'Sistema', 'Extracto', 'Diferencia', 'Motivo']].concat(c.conciliacion.map(x => [x.nombre, r(x.sistema), r(x.extracto), r(x.dif), x.motivo || '']))), 'Conciliación');
