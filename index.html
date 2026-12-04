@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.79</title>
+<title>Grupo Olyar — Solicitudes v3.9.80</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.79';
+    var APP_VER='v3.9.80';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -1556,7 +1556,7 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
             <div class="fc"><label>Registro</label><input id="pf-registro" type="text" placeholder="CORDOBA N° 16"></div>
             <div class="fc"><label>Marca</label><input id="pf-marca" type="text"></div>
             <div class="fc"><label>Valuación DNRPA</label><input id="pf-valuacion" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
-            <div class="fc"><label>Base Imponible 70%</label><input id="pf-base-imp" type="text" inputmode="decimal" placeholder="0" oninput="window._baseImpManual=true;calcPresup()"></div>
+            <div class="fc"><label>Base Imponible 70% <span style="font-weight:400;color:var(--muted)">(automática)</span></label><input id="pf-base-imp" type="text" placeholder="0" readonly tabindex="-1" title="Se calcula sola: 70 % de la Valuación DNRPA" style="background:#f5f5f4;color:#57534e;cursor:not-allowed"></div>
             <div class="fc"><label>Monto a colocar en 08</label><input id="pf-monto-colocar" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
           </div>
         </div>
@@ -5936,7 +5936,7 @@ function calcPresup() {
   const n = id => parseMoneda(document.getElementById(id)?.value);
   const val = n('pf-valuacion');
   const base70 = Math.round(val * 0.70 * 100) / 100;
-  if (!window._baseImpManual) document.getElementById('pf-base-imp').value = base70 ? fmtMonedaAR(base70) : '';
+  document.getElementById('pf-base-imp').value = base70 ? fmtMonedaAR(base70) : '';   // v3.9.80: siempre calculada (70 % de la valuación), no se edita
   const total = 
     n('pf-certificacion') + getTotalFormularios() + n('pf-arancel') +
     n('pf-sellado-base') + n('pf-sellado-prenda') + n('pf-legalizaciones') +
@@ -6008,34 +6008,34 @@ function imprimirPresupuesto() {
     chasis: document.getElementById('pf-chasis').value,
     registro: document.getElementById('pf-registro').value,
     marca: document.getElementById('pf-marca').value,
-    valuacion_dnrpa: parseFloat(document.getElementById('pf-valuacion').value)||0,
-    base_imponible_70: parseFloat(document.getElementById('pf-base-imp').value)||0,
-    monto_colocar: parseFloat(document.getElementById('pf-monto-colocar').value)||0,
-    certificacion: parseFloat(document.getElementById('pf-certificacion').value)||0,
+    valuacion_dnrpa: parseMoneda(document.getElementById('pf-valuacion').value)||0,
+    base_imponible_70: parseMoneda(document.getElementById('pf-base-imp').value)||0,
+    monto_colocar: parseMoneda(document.getElementById('pf-monto-colocar').value)||0,
+    certificacion: parseMoneda(document.getElementById('pf-certificacion').value)||0,
     certificacion_titulo: document.getElementById('pf-certificacion-titulo').value,
     formularios: getTotalFormularios(), formularios_items: JSON.stringify(_formulariosItems),
-    arancel_registro: parseFloat(document.getElementById('pf-arancel').value)||0,
-    sellado_base: parseFloat(document.getElementById('pf-sellado-base').value)||0,
-    sellado_prenda: parseFloat(document.getElementById('pf-sellado-prenda').value)||0,
-    legalizaciones: parseFloat(document.getElementById('pf-legalizaciones').value)||0,
-    anotaciones_personales: parseFloat(document.getElementById('pf-anotaciones').value)||0,
-    informe_dominio: parseFloat(document.getElementById('pf-informe-dominio').value)||0,
+    arancel_registro: parseMoneda(document.getElementById('pf-arancel').value)||0,
+    sellado_base: parseMoneda(document.getElementById('pf-sellado-base').value)||0,
+    sellado_prenda: parseMoneda(document.getElementById('pf-sellado-prenda').value)||0,
+    legalizaciones: parseMoneda(document.getElementById('pf-legalizaciones').value)||0,
+    anotaciones_personales: parseMoneda(document.getElementById('pf-anotaciones').value)||0,
+    informe_dominio: parseMoneda(document.getElementById('pf-informe-dominio').value)||0,
     renta_municipalidad_periodo: document.getElementById('pf-mun1-periodo').value,
-    renta_municipalidad_valor: parseFloat(document.getElementById('pf-mun1-valor').value)||0,
+    renta_municipalidad_valor: parseMoneda(document.getElementById('pf-mun1-valor').value)||0,
     renta_municipalidad2_periodo: document.getElementById('pf-mun2-periodo').value,
-    renta_municipalidad2_valor: parseFloat(document.getElementById('pf-mun2-valor').value)||0,
+    renta_municipalidad2_valor: parseMoneda(document.getElementById('pf-mun2-valor').value)||0,
     multas_caminera_anio: document.getElementById('pf-multas-anio').value,
     multas_caminera_periodo: document.getElementById('pf-multas-periodo').value,
-    multas_caminera_valor: parseFloat(document.getElementById('pf-multas-valor').value)||0,
+    multas_caminera_valor: parseMoneda(document.getElementById('pf-multas-valor').value)||0,
     municipalidad_juicios_periodo: document.getElementById('pf-munjuicios-periodo').value,
-    municipalidad_juicios_valor: parseFloat(document.getElementById('pf-munjuicios-valor').value)||0,
+    municipalidad_juicios_valor: parseMoneda(document.getElementById('pf-munjuicios-valor').value)||0,
     rentas_juicios_periodo: document.getElementById('pf-rentasjuicios-periodo').value,
-    rentas_juicios_valor: parseFloat(document.getElementById('pf-rentasjuicios-valor').value)||0,
-    movilidad: parseFloat(document.getElementById('pf-movilidad').value)||0,
-    altas_bajas: parseFloat(document.getElementById('pf-altas-bajas').value)||0,
-    honorarios: parseFloat(document.getElementById('pf-honorarios').value)||0,
+    rentas_juicios_valor: parseMoneda(document.getElementById('pf-rentasjuicios-valor').value)||0,
+    movilidad: parseMoneda(document.getElementById('pf-movilidad').value)||0,
+    altas_bajas: parseMoneda(document.getElementById('pf-altas-bajas').value)||0,
+    honorarios: parseMoneda(document.getElementById('pf-honorarios').value)||0,
     observaciones: document.getElementById('pf-obs').value,
-    total: parseFloat(document.getElementById('pf-total-display').textContent.replace(/[$.]/g,'').replace(/,/g,''))||0
+    total: parseMoneda(document.getElementById('pf-total-display').textContent)||0
   };
   generarImpresionPresupuesto(p);
 }
