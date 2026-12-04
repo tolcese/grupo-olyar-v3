@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.87</title>
+<title>Grupo Olyar — Solicitudes v3.9.88</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.87';
+    var APP_VER='v3.9.88';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -151,6 +151,9 @@ body::-webkit-scrollbar-thumb:hover{background:#cbd5e1;}
 .tb-nav{display:flex;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none;}
 body.in-copas #tn-central-deudores,body.in-copas #tn-reportes,body.in-copas #tn-gestoria,body.in-copas #tn-prendas,body.in-copas #tn-pf,body.in-copas #tn-pe,body.in-copas #tn-datero{display:none !important;}
 .tb-nav::-webkit-scrollbar{display:none;}
+/* v3.9.88: Copias Registrales en la barra de arriba (solo dentro de Copias) */
+#tn-copas-curso,#tn-copas-fin{display:none !important;}
+body.in-copas #tn-copas-curso,body.in-copas #tn-copas-fin{display:inline-block !important;}
 .tn{padding:7px 13px;border-radius:7px;border:none;background:none;font-family:'Inter',sans-serif;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;transition:all .12s;}
 .tn:hover{color:var(--ink);background:var(--surface);}
 .tn.active{color:var(--blue);background:var(--blue-soft);}
@@ -667,6 +670,8 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
         <button class="tn" id="tn-prendas" onclick="openPrendas()">📌 Prendas en curso</button>
         <button class="tn" id="tn-pf" onclick="openPrendasFinalizadas()" style="display:none">🏁 Prendas no entregadas</button>
         <button class="tn" id="tn-pe" onclick="openPrendasEntregadas()" style="display:none">✅ Prendas entregadas</button>
+        <button class="tn" id="tn-copas-curso" onclick="abrirCopas('curso')">📋 Copias en curso</button>
+        <button class="tn" id="tn-copas-fin" onclick="abrirCopas('fin')">✅ Copias finalizadas</button>
         <button class="tn" onclick="showV('datero')" id="tn-datero" style="position:relative">
           📨 Datero
           <span id="datero-badge" style="display:none;position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green)"></span>
@@ -7830,6 +7835,9 @@ function renderCopas() {
   const et = document.getElementById('copa-empty-t'); if (et) et.textContent = fin ? 'Sin copias registrales finalizadas' : 'Sin copias registrales en curso';
   document.getElementById('sb-copas-curso')?.classList.toggle('active', !fin);
   document.getElementById('sb-copas-fin')?.classList.toggle('active', fin);
+  document.getElementById('tn-copas-curso')?.classList.toggle('active', !fin);
+  document.getElementById('tn-copas-fin')?.classList.toggle('active', fin);
+  document.getElementById('tn-sol')?.classList.remove('active');
   const fmtD = v => v ? String(v).split('-').reverse().join('/') : '—';
   const val  = v => (v!==null && v!==undefined && String(v).trim()!=='') ? _copaEsc(String(v)) : '—';
   const q = (document.getElementById('copa-srch')?.value || '').toLowerCase().trim();
