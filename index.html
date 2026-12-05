@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.96</title>
+<title>Grupo Olyar — Solicitudes v3.9.97</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.96';
+    var APP_VER='v3.9.97';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -5569,6 +5569,7 @@ function _olyarSyncInit() {
         }).catch(() => {});
       }, 400);
     })
+    .on('broadcast', { event: 'permisos' }, (m) => { try { permAlAviso((m && m.payload) || {}); } catch(e) {} })   // v3.9.97
     .on('broadcast', { event: 'cba' }, () => { try { if (window.CBA && typeof window.CBA.alAviso === 'function') window.CBA.alAviso(); } catch(e) {} })
     .on('broadcast', { event: 'presup' }, () => {
       clearTimeout(_presupRtTimer);
@@ -7972,6 +7973,37 @@ function permAplicarMenus() {
 }
 
 let _permSec = null;   // sección en la que está trabajando el usuario (para Ver / Editar)
+
+// v3.9.97: el admin cambió permisos → avisa por el canal olyar-sync y al usuario afectado se le aplican al instante
+function permAvisar(p) {
+  try { if (window._olyarSync) window._olyarSync.send({ type: 'broadcast', event: 'permisos', payload: Object.assign({ t: Date.now(), by: ME?.usr || '' }, p) }); } catch (e) {}
+}
+async function permAlAviso(p) {
+  if (!ME || ME.usr === 'admin') return;
+  const afecta = p.usr === ME.usr || (p.perfil_id != null && String(p.perfil_id) === String(ME.perfil_id));
+  if (!afecta) return;
+  const antes = permConfigurado();
+  await permCargar();
+  const ahora = permConfigurado();
+  toast('El administrador actualizó tus permisos', 'ok');
+  if (antes && !ahora) { setTimeout(() => location.reload(), 1500); return; }   // vuelve a las reglas de siempre: se recarga para armar los menús de cero
+  permRefrescarPantalla();
+}
+function permRefrescarPantalla() {
+  permAplicarMenus();
+  const vis = [...document.querySelectorAll('[id^="v-"]')].find(e => e.offsetParent !== null && e.parentElement && !e.parentElement.closest('[id^="v-"]'));
+  const v = vis ? vis.id.slice(2) : '';
+  let fuera = false;
+  if (PERM_VISTAS[v] && permVe(PERM_VISTAS[v]) === false && !(v === 'sociedades' && permVe('soc.finalizadas'))) fuera = true;
+  if ((v === 'copas' || v === 'copa-form') && typeof _puedeCopias === 'function' && !_puedeCopias()) fuera = true;
+  if (v === 'cordoba' && typeof _puedeCordoba === 'function' && !_puedeCordoba()) fuera = true;
+  if (v === 'contabilidad2' && typeof _puedeContabilidad2 === 'function' && !_puedeContabilidad2()) fuera = true;
+  if (fuera) { try { volverAlPanelPrincipal(); } catch (e) { showV('panel-principal'); } return; }
+  // la pantalla sigue permitida: se redibuja con los permisos nuevos (botones de cargar, secciones de Contabilidad…)
+  try { if (v === 'contabilidad2' && window.C2 && typeof C2.render === 'function') C2.render(); } catch (e) {}
+  try { if (v === 'cordoba' && window.CBA && typeof CBA.render === 'function') CBA.render(); } catch (e) {}
+  try { if (v === 'copas' && typeof renderCopas === 'function') { if (permVe(COPAS_TAB === 'fin' ? 'copias.finalizadas' : 'copias.curso') === false) abrirCopas(COPAS_TAB === 'fin' ? 'curso' : 'fin'); else renderCopas(); } } catch (e) {}
+}
 const _permNo = () => { toast('No tenés permisos para acceder a esta sección', 'warn'); return false; };
 function permInstalar() {
   if (window._permInstalado) return;
@@ -8156,6 +8188,7 @@ async function guardarPermisos() {
       if (r.error) throw r.error;
       if (typeof registrarHistorial === 'function') registrarHistorial('perfiles', ed.id || nombre, [{ campo: 'permisos', ant: null, nuevo: nombre }]);
       toast('Perfil guardado ✓', 'ok');
+      { const pid = ed.id || ((PERM_PERFILES.find(p => p.nombre === nombre) || {}).id); if (pid != null) permAvisar({ perfil_id: pid }); }
       await permCargar(); permAplicarMenus();
       await abrirPerfiles();
       return;
@@ -8173,7 +8206,8 @@ async function guardarPermisos() {
     const r = await SB.from('usuarios').update({ perfil_id: ed.perfil_id || null, permisos, permisos_at: ahora, permisos_por: quien }).eq('usr', ed.usr);
     if (r.error) throw r.error;
     if (typeof registrarHistorial === 'function') registrarHistorial('usuarios', ed.usr, [{ campo: 'permisos', ant: ed.conf ? 'configurado' : 'reglas de siempre', nuevo: (ed.perfil_id ? 'perfil ' + ed.perfil_id + ' + ' : '') + Object.keys(permisos).length + ' secciones' }]);
-    toast('Permisos de ' + (ed.nom || ed.usr) + ' guardados ✓ (le aplican la próxima vez que entre o recargue)', 'ok');
+    permAvisar({ usr: ed.usr });
+    toast('Permisos de ' + (ed.nom || ed.usr) + ' guardados ✓ (si está conectado, le cambian al instante)', 'ok');
     if (ed.usr === ME?.usr) { await permCargar(); permAplicarMenus(); }
     showV('usuarios');
   } catch (e) {
@@ -8187,6 +8221,7 @@ async function permQuitarConfig() {
   if (!confirm(`¿Quitar la configuración de permisos de ${ed.nom || ed.usr}? Vuelve a las reglas de siempre (por rol y nombre).`)) return;
   const r = await SB.from('usuarios').update({ perfil_id: null, permisos: null, permisos_at: new Date().toISOString(), permisos_por: ME?.nom || ME?.usr || null }).eq('usr', ed.usr);
   if (r.error) { toast('Error: ' + r.error.message, 'er'); return; }
+  permAvisar({ usr: ed.usr });
   toast('Listo: ' + (ed.nom || ed.usr) + ' vuelve a las reglas de siempre', 'ok');
   showV('usuarios');
 }
