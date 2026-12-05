@@ -6,6 +6,7 @@
 // v3.9.42: montos calculados con % de Parámetros + ajustes manuales (tabla c2_ajustes) + SÍ/NO comisión gestor.
 // v3.9.43: SÍ/NO retribución banco (campo retrib_aplica).
 // v3.9.44: impuesto al crédito fijo 1,2 % (IMP_CREDITO_PCT).
+// v3.9.96: permisos por sección (C2.puedeSeccion / puedeEscribir / puedeCerrar respetan Usuarios → Permisos).
 // v3.9.79: Resultado del mes = ganancia COBRADA + gastos (con signo: ingresos − egresos) + resultado trámites. Planilla "Resultado del mes" en la foto.
 // v3.9.74: etapa 5 — Resumen del mes y Cierres de mes (SQL c2_cierres.sql; candado por trigger + chequeos en la app).
 // v3.9.67: SÍ/NO impuesto al crédito (campo imp_aplica; SQL c2_imp_aplica.sql).
@@ -57,7 +58,12 @@
   const pct = v => String(v).replace('.', ',') + ' %';
   const dias = f => { if (!f) return null; const d = new Date(String(f).slice(0, 10) + 'T00:00:00'); if (isNaN(d)) return null; const h = new Date(); h.setHours(0, 0, 0, 0); return Math.floor((h - d) / 86400000); };
 
-  C2.puede = () => (typeof _bloqContab !== 'function' || !_bloqContab()) && (typeof canEdit !== 'function' || canEdit()) &&
+  // v3.9.96: si el usuario tiene permisos cargados (Usuarios → 🔐 Permisos), mandan esos; si no, las reglas de siempre
+  const _pn = k => typeof permNivel === 'function' ? permNivel('contab.' + k) : null;
+  const _pConf = () => typeof permConfigurado === 'function' && permConfigurado();
+  C2.puedeSeccion = k => !_pConf() || (_pn(k) || 'no') !== 'no';
+  C2.puede = () => _pConf() ? !!(typeof permVeModulo === 'function' && permVeModulo('contab')) :
+    (typeof _bloqContab !== 'function' || !_bloqContab()) && (typeof canEdit !== 'function' || canEdit()) &&
     (ME?.rol === 'admin' || ['claudionieva', 'golcese', 'tolcese', 'Invitado', 'malvarez'].includes(ME?.usr));   // v3.9.63: + malvarez
 
   // v3.9.44: impuesto al crédito FIJO en 1,2 % (no se toma de Parámetros / coeficientes)
@@ -334,6 +340,7 @@
     ['controles', 'Controles', 1]
   ];
   C2.ir = function (sec, opId) {
+    if (!C2.puedeSeccion(sec)) { const ok = SECCIONES.find(([k]) => C2.puedeSeccion(k)); if (!ok) return; sec = ok[0]; opId = null; }   // v3.9.96
     // v3.9.50: al entrar a Caja desde otra sección se limpian los filtros (si no, un filtro viejo de cuenta escondía movimientos)
     if (sec === 'caja' && C2.seccion !== 'caja') { C2.cajaTab = 'movimientos'; if (!C2._mantenerFiltro) C2.cajaF = { cuenta: '', desde: '', hasta: '', concepto: '', q: '', anulados: false }; }
     C2._mantenerFiltro = false;
@@ -348,7 +355,8 @@
     const root = document.getElementById('v-contabilidad2');
     if (!root) return;
     css();
-    const nav = SECCIONES.map(([k, t, etapa]) => true
+    if (!C2.puedeSeccion(C2.seccion || 'resumen')) { const ok = SECCIONES.find(([k]) => C2.puedeSeccion(k)); if (ok) { C2.seccion = ok[0]; C2.opId = null; } }   // v3.9.96
+    const nav = SECCIONES.filter(([k]) => C2.puedeSeccion(k)).map(([k, t, etapa]) => true
       ? `<button class="${C2.seccion === k ? 'on' : ''}" onclick="C2.ir('${k}')">${t}</button>`
       : `<button disabled title="Próxima etapa">${t}<small>(etapa ${etapa})</small></button>`).join('');
     let body;
@@ -637,7 +645,8 @@
     C2.render();
   };
 
-  C2.puedeEscribir = () => C2.puede() && (typeof canEdit !== 'function' || canEdit()) &&
+  C2.puedeEscribir = () => _pConf() ? (C2.puede() && (typeof canEdit !== 'function' || canEdit()) && _pn(C2.seccion || 'resumen') === 'editar') :
+    C2.puede() && (typeof canEdit !== 'function' || canEdit()) &&
     _C2_ESCRIBEN.includes(String(ME?.usr || '').toLowerCase());
 
   const hoy = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -1718,7 +1727,8 @@
   // ══════════════════════════════════════════════════════════════
   const _C2_CIERRAN = ['admin', 'claudionieva', 'malvarez'];
   C2.cierres = []; C2.cierresOk = false; C2.cierreMes = null; C2.resMes = null; C2.concDraft = {};
-  C2.puedeCerrar = () => C2.puede() && (typeof canEdit !== 'function' || canEdit()) && _C2_CIERRAN.includes(String(ME?.usr || '').toLowerCase());
+  C2.puedeCerrar = () => _pConf() ? (C2.puede() && (typeof canEdit !== 'function' || canEdit()) && _pn('cierres') === 'editar') :
+    C2.puede() && (typeof canEdit !== 'function' || canEdit()) && _C2_CIERRAN.includes(String(ME?.usr || '').toLowerCase());
   const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   const nomMes = ym => { const [y, m] = String(ym).split('-').map(Number); return (MESES[m - 1] || '?').replace(/^./, c => c.toUpperCase()) + ' ' + y; };
   const finMes = ym => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m, 0); return ym + '-' + String(d.getDate()).padStart(2, '0'); };

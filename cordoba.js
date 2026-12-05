@@ -1,5 +1,6 @@
 // ══════════════════════════════════════════════════════════════
 // CÓRDOBA — seguimiento de trámites de registro (v3.9.56 / v3.9.57)
+// v3.9.96: permisos Ver/Editar por sección (tramites / plata) desde Usuarios → Permisos.
 // v3.9.62: plata de cada trámite (ingresos/egresos → Caja y bancos y Contabilidad 2 → Trámites). SQL cba_caja.sql.
 // v3.9.59: vista general paginada de a 20 (como Comercializadora).
 // v3.9.58: sin la línea vertical entre Dominio y Agencia.
@@ -35,6 +36,8 @@
     return isFinite(n) ? Math.round(n * 100) / 100 : null;
   };
   const puede = () => typeof _puedeCordoba === 'function' ? _puedeCordoba() : !!ME;
+  // v3.9.96: Ver / Editar por sección (Usuarios → 🔐 Permisos): 'tramites' | 'plata'
+  const puedeEd = sec => puede() && (typeof _puedeCordobaEditar !== 'function' || _puedeCordobaEditar(sec));
   const puedeBorrar = () => ME?.rol === 'admin';
 
   // Columnas de la vista general (mismo orden que el Excel, sin Número de trámite)
@@ -177,7 +180,7 @@
           <div><div class="ph-t">📍 Córdoba</div><div class="ph-s">Seguimiento de trámites de registro</div></div>
         </div>
         <div style="display:flex;gap:8px">
-          ${CBA.ok && puede() ? '<button class="btn btn-p" onclick="CBA.abrir()">➕ Nuevo ingreso</button>' : ''}
+          ${CBA.ok && puedeEd('tramites') ? '<button class="btn btn-p" onclick="CBA.abrir()">➕ Nuevo ingreso</button>' : ''}
         </div>
       </div>`;
     let body;
@@ -280,7 +283,7 @@
             <button class="pag-btn" onclick="CBA.irPag(1)"${CBA.pag >= maxPag ? ' disabled' : ''}>Siguiente →</button>
           </div>
         </div>` : ''}`
-        : `<div class="cba-empty">${CBA.rows.length ? 'No hay trámites con estos filtros.' : 'Todavía no hay trámites cargados.' + (puede() ? '<br><br><button class="btn btn-p" onclick="CBA.abrir()">➕ Nuevo ingreso</button>' : '')}</div>`}
+        : `<div class="cba-empty">${CBA.rows.length ? 'No hay trámites con estos filtros.' : 'Todavía no hay trámites cargados.' + (puedeEd('tramites') ? '<br><br><button class="btn btn-p" onclick="CBA.abrir()">➕ Nuevo ingreso</button>' : '')}</div>`}
       </div>`;
   }
   function CBA_th(k, t) {
@@ -314,6 +317,7 @@
 
   CBA.abrir = function (id) {
     if (!puede()) { toast('No tenés permisos para esta sección', 'warn'); return; }
+    if (!id && !puedeEd('tramites')) { toast('Solo lectura: no tenés permiso para cargar trámites', 'warn'); return; }
     if (id && !CBA.rows.find(x => String(x.id) === String(id))) { toast('No se encontró el trámite', 'warn'); return; }
     cerrar();
     CBA.modo = 'form'; CBA.formId = id || null; CBA.movForm = null; CBA._verAnul = false;
@@ -397,6 +401,7 @@
   }
 
   CBA.guardar = async function (id) {
+    if (!puedeEd('tramites')) return err('Solo lectura: no tenés permiso para modificar trámites');   // v3.9.96
     const t = k => { const x = String(v('cba-' + k) || '').trim().replace(/\s+/g, ' '); return x || null; };
     const fe = k => v('cba-' + k) || null;
     const row = {
@@ -513,7 +518,7 @@
     const ing = act.filter(m => m.tipo === 'ingreso').reduce((s, m) => s + (num(m.monto) || 0), 0);
     const egr = act.filter(m => m.tipo === 'egreso').reduce((s, m) => s + (num(m.monto) || 0), 0);
     const efPend = !r.ef_no && num(r.ef_monto) > 0 && !act.some(esEF);
-    const pm = puede();
+    const pm = puedeEd('plata');   // v3.9.96
     const filas = ms.filter(m => !m.anulado || CBA._verAnul).map(m => {
       const c = conc(m.cba_concepto_id), a = cta(m.cuenta_id);
       const st = m.anulado ? ' style="opacity:.5;text-decoration:line-through"' : '';
@@ -556,7 +561,7 @@
   }
 
   CBA.nuevoMov = function (tipo, ef) {
-    if (!puede() || !CBA.caja.ok) return;
+    if (!puedeEd('plata') || !CBA.caja.ok) return;
     if (!cuentasMov().length) { toast('No hay ninguna cuenta de efectivo activa en Caja y bancos', 'warn'); return; }
     const r = CBA.rows.find(x => String(x.id) === String(CBA.formId)); if (!r) return;
     const efc = CBA.caja.conceptos.find(c => c.tipo === 'ingreso' && c.nombre.trim().toLowerCase() === EF_NOMBRE);
@@ -567,6 +572,7 @@
 
   CBA.guardarMov = async function (tramiteId) {
     const f = CBA.movForm; if (!f) return;
+    if (!puedeEd('plata')) { toast('Solo lectura: no tenés permiso para cargar plata', 'warn'); return; }   // v3.9.96
     const e2 = t => { const x = document.getElementById('cba-m-err'); if (x) { x.textContent = t; x.style.display = t ? 'block' : 'none'; } };
     const conV = v('cba-m-con'), nuevo = String(v('cba-m-nv') || '').trim().replace(/\s+/g, ' ');
     const monto = numIn(v('cba-m-monto')), fecha = v('cba-m-fecha'), ctaId = v('cba-m-cta'), det = String(v('cba-m-det') || '').trim();
@@ -602,7 +608,7 @@
   };
 
   CBA.anularMov = function (id) {
-    const m = CBA.caja.movs.find(x => String(x.id) === String(id)); if (!m || !puede()) return;
+    const m = CBA.caja.movs.find(x => String(x.id) === String(id)); if (!m || !puedeEd('plata')) return;
     const c = conc(m.cba_concepto_id);
     modal('Anular movimiento', `<div style="margin-bottom:10px">${fD(m.fecha)} · <b>${esc(c ? c.nombre : '—')}</b> · ${$c(num(m.monto))} (${m.tipo})</div>
       <label>Motivo (obligatorio)<input type="text" id="cba-a-mot" placeholder="Ej.: monto mal cargado"></label>

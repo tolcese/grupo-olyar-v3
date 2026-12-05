@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.95</title>
+<title>Grupo Olyar — Solicitudes v3.9.96</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.95';
+    var APP_VER='v3.9.96';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -980,8 +980,8 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
     <!-- USUARIOS -->
     <div id="v-usuarios" style="display:none">
       <div class="ph">
-        <div><div class="ph-t">Usuarios</div><div class="ph-s">Gestión de accesos</div></div>
-        <button class="btn btn-p" onclick="openAddUser()">＋ Agregar usuario</button>
+        <div><div class="ph-t">Usuarios</div><div class="ph-s">Gestión de accesos · 🔐 Permisos por usuario y 🧩 Perfiles</div></div>
+        <div style="display:flex;gap:8px"><button class="btn btn-s" onclick="abrirPerfiles()">🧩 Perfiles</button><button class="btn btn-p" onclick="openAddUser()">＋ Agregar usuario</button></div>
       </div>
       <div class="card">
         <div class="card-t">Usuarios registrados</div>
@@ -989,6 +989,9 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
         <div id="user-list"><div class="spinner"></div> Cargando...</div>
       </div>
     </div>
+
+    <!-- v3.9.96: PERMISOS por usuario y PERFILES -->
+    <div id="v-permisos" style="display:none"></div>
 
     <!-- CONFIG -->
     <div id="v-config" style="display:none">
@@ -4447,6 +4450,7 @@ async function restaurarSesion(){
     const { data, error } = await SB.from('usuarios').select('usr,nom,rol').eq('usr', s.usr).eq('activo', true).single();
     if(error || !data){ limpiarSesion(); return; }   // usuario dado de baja o inexistente -> login
     ME = { usr: data.usr, nom: data.nom, rol: data.rol };
+    await permCargar();   // v3.9.96
     enterApp();
   }catch(e){ /* sin conexión: no forzamos logout, dejamos el login visible */ }
 }
@@ -4471,6 +4475,7 @@ async function doLogin() {
       localStorage.removeItem('datero_last_seen');
       ME = { usr: data.usr, nom: data.nom, rol: data.rol };
       guardarSesion(ME);
+      await permCargar();   // v3.9.96
       enterApp();
     }
   } catch(e) { showErr('Error de conexión: ' + e.message); }
@@ -5846,7 +5851,7 @@ const FORMULARIOS_DEF = ['Formulario 02', 'Formulario 03', 'Formulario 12', 'For
 // Formularios, certificaciones y legalizaciones. Al elegir un ítem el presupuesto trae el precio de lista (se puede cambiar a mano).
 // Los presupuestos guardados no cambian. Editan: admin, presupuestos y usuario_presupuestos.
 let PRESUP_PRECIOS = [], PRESUP_PRECIOS_OK = false, _preciosDraft = null;
-const puedeEditarPrecios = () => ['admin', 'presupuestos', 'usuario_presupuestos'].includes(ME?.rol);
+const puedeEditarPrecios = () => { const n = permNivel('presup.precios'); return n === null ? ['admin', 'presupuestos', 'usuario_presupuestos'].includes(ME?.rol) : n === 'editar'; };
 async function cargarPreciosPresup() {
   try {
     const { data, error } = await SB.from('presup_precios').select('*').order('orden').order('nombre');
@@ -6189,6 +6194,7 @@ function calcPresup() {
 }
 
 async function guardarPresupuesto() {
+  if (!permPuedeEditar('presup.presupuestos')) { toast('Solo lectura: no tenés permiso para modificar presupuestos', 'warn'); return; }   // v3.9.96
   const n = id => { const el = document.getElementById(id); if(!el) return null; const raw = el.value; if(raw==null || String(raw).trim()==='') return null; return parseMoneda(raw); };
   const t = id => document.getElementById(id)?.value.trim() || null;
   const total = parseMoneda(document.getElementById('pf-total-display').textContent);
@@ -7778,6 +7784,422 @@ async function saveNuevoCredito() {
   } catch(e) { toast('Error: '+e.message,'er'); }
 }
 
+// ══════════════════════════════════════════════════════════════
+// v3.9.96 — PERMISOS POR SECCIÓN (SQL permisos.sql: tabla perfiles + usuarios.perfil_id / permisos)
+// Cada usuario: un perfil (plantilla) + excepciones. Nivel por sección: 'editar' | 'ver' | 'no'.
+// Usuario SIN perfil ni permisos cargados = "como hoy" (las reglas viejas por rol / nombre siguen mandando).
+// El usuario 'admin' siempre tiene todo (para no quedar afuera).
+// Se administra desde Usuarios → 🔐 Permisos y Usuarios → 🧩 Perfiles.
+// ══════════════════════════════════════════════════════════════
+const PERM_MODULOS = [
+  ['comercial', 'Comercializadora'], ['presup', 'Presupuestos'], ['soc', 'Sociedades'], ['contab', 'Contabilidad'],
+  ['cordoba', 'Córdoba'], ['copias', 'Copias Registrales'], ['admin', 'Administración'], ['seguros', 'Seguros'], ['sistema', 'Sistema']
+];
+const PERM_SECCIONES = [
+  ['comercial.solicitudes', 'Solicitudes (Inicio)'], ['comercial.nueva', 'Nueva solicitud'], ['comercial.datero', 'Datero y link de Datero'],
+  ['comercial.central_deudores', 'Central de Deudores'], ['comercial.reportes', 'Reportes'], ['comercial.gestoria', 'Gestoría'],
+  ['comercial.prendas_curso', 'Prendas en curso'], ['comercial.prendas_no_entregadas', 'Prendas no entregadas'], ['comercial.prendas_entregadas', 'Prendas entregadas'],
+  ['comercial.prendas_canceladas', 'Prendas canceladas / reversadas'], ['comercial.prendas_rechazadas', 'Prendas rechazadas'], ['comercial.creditos', 'Sistema de créditos'],
+  ['comercial.stock_prendas', 'Stock de prendas'], ['comercial.concesionarias', 'Concesionarias'], ['comercial.clientes', 'Clientes'], ['comercial.gestores', 'Gestores'],
+  ['comercial.valuacion', 'Valuación DNRPA'], ['comercial.codigo_postal', 'Código Postal'], ['comercial.notas', 'Block de notas'], ['comercial.calendario', 'Calendario'],
+  ['comercial.calculadores', 'Calculadores'], ['comercial.calc_galicia', 'Calculador p/mail Galicia'], ['comercial.genpdf', 'Generador PDF'],
+  ['presup.presupuestos', 'Presupuestos'], ['presup.historico', 'Histórico de presupuestos'], ['presup.precios', 'Lista de precios'],
+  ['soc.sociedades', 'Sociedades'], ['soc.finalizadas', 'Prendas Sociedades finalizadas'], ['soc.seguimiento', 'Seguimiento Sociedades'], ['soc.presupuestos', 'Presupuestos Sociedades'],
+  ['contab.resumen', 'Resumen del mes'], ['contab.liquidacion', 'Liquidación por operación'], ['contab.cobrarpagar', 'Cobrar y pagar'], ['contab.caja', 'Caja y bancos'],
+  ['contab.gastos', 'Gastos'], ['contab.tramites', 'Trámites'], ['contab.cierres', 'Cierres de mes (cerrar y reabrir)'], ['contab.parametros', 'Parámetros'], ['contab.controles', 'Controles'],
+  ['cordoba.tramites', 'Trámites de registro'], ['cordoba.plata', 'Plata del trámite (va a Caja)'],
+  ['copias.curso', 'Copias en curso'], ['copias.finalizadas', 'Copias finalizadas'],
+  ['admin.administracion', 'Administración'], ['seguros.seguros', 'Seguros (hoy oculto)'],
+  ['sistema.micuenta', 'Mi cuenta'], ['sistema.config', 'Configuración'], ['sistema.usuarios', 'Usuarios y permisos'], ['sistema.backup', 'Backup']
+];
+// vista (showV) → sección
+const PERM_VISTAS = {
+  'sol': 'comercial.solicitudes', 'nueva': 'comercial.nueva', 'datero': 'comercial.datero', 'central-deudores': 'comercial.central_deudores',
+  'reportes': 'comercial.reportes', 'prendas': 'comercial.prendas_curso', 'prendas-finalizadas': 'comercial.prendas_no_entregadas',
+  'prendas-entregadas': 'comercial.prendas_entregadas', 'prendas-canceladas': 'comercial.prendas_canceladas', 'creditos': 'comercial.creditos',
+  'bancos': 'comercial.creditos', 'envios-gestor': 'comercial.stock_prendas', 'concesionarias': 'comercial.concesionarias', 'gestores': 'comercial.gestores',
+  'codigopostal': 'comercial.codigo_postal', 'calendario': 'comercial.calendario', 'calculadores': 'comercial.calculadores',
+  'calc-galicia-mail': 'comercial.calc_galicia', 'genpdf': 'comercial.genpdf',
+  'presupuestos': 'presup.presupuestos', 'historico-presup': 'presup.historico',
+  'sociedades': 'soc.sociedades', 'soc-nueva': 'soc.sociedades', 'soc-seguimiento': 'soc.seguimiento', 'soc-seguimiento-lista': 'soc.seguimiento',
+  'soc-presupuestos': 'soc.presupuestos', 'soc-presupuesto-form': 'soc.presupuestos',
+  'cordoba': 'cordoba.tramites', 'administracion': 'admin.administracion', 'seguros': 'seguros.seguros', 'seguros-nueva': 'seguros.seguros',
+  'micuenta': 'sistema.micuenta', 'config': 'sistema.config', 'usuarios': 'sistema.usuarios', 'permisos': 'sistema.usuarios', 'backup': 'sistema.backup'
+};
+// ventanas que no son vistas → sección
+const PERM_ABRE = {
+  openClientes: 'comercial.clientes', openGestoria: 'comercial.gestoria', openPrendasRechazadas: 'comercial.prendas_rechazadas',
+  openValuaciones: 'comercial.valuacion', openNotasBlock: 'comercial.notas', copyDatero: 'comercial.datero',
+  openGestores: 'comercial.gestores', openConcesionarias: 'comercial.concesionarias', openPrendas: 'comercial.prendas_curso',
+  openPrendasFinalizadas: 'comercial.prendas_no_entregadas', openPrendasEntregadas: 'comercial.prendas_entregadas', openPrendasCanceladas: 'comercial.prendas_canceladas'
+};
+// ítems del menú lateral (por id o por parte del onclick) → sección
+const PERM_SIDEBAR = [
+  ['#sb-nueva', 'comercial.nueva'], ['#sb-gestores', 'comercial.gestores'], ['[onclick*="openConcesionarias"]', 'comercial.concesionarias'],
+  ['[onclick*="openClientes"]', 'comercial.clientes'], ['[onclick*="openGestoria"]', 'comercial.gestoria'], ["[onclick*=\"showV('creditos')\"]", 'comercial.creditos'], ["[onclick*=\"showV('bancos')\"]", 'comercial.creditos'],
+  ['[onclick*="openPrendas()"]', 'comercial.prendas_curso'], ['[onclick*="openPrendasFinalizadas"]', 'comercial.prendas_no_entregadas'],
+  ['[onclick*="openPrendasEntregadas"]', 'comercial.prendas_entregadas'], ['[onclick*="openPrendasCanceladas"]', 'comercial.prendas_canceladas'],
+  ['[onclick*="openPrendasRechazadas"]', 'comercial.prendas_rechazadas'], ["[onclick*=\"showV('datero')\"]", 'comercial.datero'],
+  ['[onclick*="openValuaciones"]', 'comercial.valuacion'], ['#sb-codigopostal', 'comercial.codigo_postal'], ['#sb-envios-gestor', 'comercial.stock_prendas'],
+  ['[onclick*="openNotasBlock"]', 'comercial.notas'], ["[onclick*=\"showV('calendario')\"]", 'comercial.calendario'], ["[onclick*=\"showV('calculadores')\"]", 'comercial.calculadores'],
+  ['#sb-genpdf', 'comercial.genpdf'], ['#sb-calc-galicia-mail', 'comercial.calc_galicia'],
+  ["[onclick*=\"setSocTab('todas')\"]", 'soc.sociedades'], ["[onclick*=\"setSocTab('finalizadas')\"]", 'soc.finalizadas'],
+  ['#sb-soc-seguimiento', 'soc.seguimiento'], ['#sb-soc-presupuestos', 'soc.presupuestos'],
+  ['#sb-presupuestos', 'presup.presupuestos'], ['#sb-historico-presup', 'presup.historico'],
+  ['#sb-copas-curso', 'copias.curso'], ['#sb-copas-fin', 'copias.finalizadas'], ['#sb-administracion', 'admin.administracion'],
+  ["[onclick*=\"showV('micuenta')\"]", 'sistema.micuenta'], ['#sb-config', 'sistema.config'], ['#sb-usuarios', 'sistema.usuarios'], ['#sb-backup', 'sistema.backup']
+];
+const PERM_TOPBAR = { 'tn-sol': 'comercial.solicitudes', 'btn-datero': 'comercial.datero', 'tn-datero': 'comercial.datero', 'tn-central-deudores': 'comercial.central_deudores',
+  'tn-reportes': 'comercial.reportes', 'tn-gestoria': 'comercial.gestoria', 'tn-prendas': 'comercial.prendas_curso', 'tn-pf': 'comercial.prendas_no_entregadas', 'tn-pe': 'comercial.prendas_entregadas' };
+// módulo activo (window._modoPrincipal) → módulo de permisos cuyo menú se muestra
+const PERM_MODO_MODULO = { comercializadora: 'comercial', presupuestos: 'presup', sociedades: 'soc' };
+
+let PERM_PERFILES = [], PERM_PERFILES_OK = false;
+const _permMod = k => String(k).split('.')[0];
+
+// Lo que el usuario veía con las reglas viejas (para arrancar la grilla "como hoy")
+function permLegacy(u, key) {
+  const usr = String(u?.usr || ''), rol = u?.rol || 'user';
+  const esAdmin = rol === 'admin';
+  let n = 'no';
+  const m = _permMod(key);
+  if (m === 'comercial') {
+    n = ['presupuestos', 'administracion'].includes(rol) ? 'no' : 'editar';
+    if (key === 'comercial.stock_prendas' && !['admin', 'user', 'usuario_presupuestos'].includes(rol)) n = 'no';
+    if (key === 'comercial.calc_galicia') n = usr === 'claudionieva' ? 'editar' : 'no';
+    if (key === 'comercial.genpdf') n = rol === 'user' ? 'editar' : 'no';
+  } else if (m === 'presup') {
+    n = rol === 'administracion' && usr === 'malvarez' ? 'no' : 'editar';
+    if (key === 'presup.precios') n = ['admin', 'presupuestos', 'usuario_presupuestos'].includes(rol) ? 'editar' : (n === 'no' ? 'no' : 'ver');
+  } else if (m === 'soc') {
+    n = rol === 'administracion' && usr === 'malvarez' ? 'no' : 'editar';
+  } else if (m === 'contab') {
+    const ve = usr !== 'abarco' && (esAdmin || ['claudionieva', 'golcese', 'tolcese', 'Invitado', 'malvarez'].includes(usr));
+    n = !ve ? 'no' : (['admin', 'claudionieva', 'malvarez'].includes(usr.toLowerCase()) ? 'editar' : 'ver');
+  } else if (m === 'cordoba') {
+    n = esAdmin || ['claudionieva', 'yohanavarro', 'abarco'].includes(usr) ? 'editar' : 'no';
+  } else if (m === 'copias') {
+    n = esAdmin || ['rrodriguez', 'abarco'].includes(usr) ? 'editar' : 'no';
+  } else if (m === 'admin') {
+    n = ['admin', 'administracion', 'usuario_administracion'].includes(rol) && !['abarco', 'yohanavarro', 'rrodriguez'].includes(usr) ? 'editar' : 'no';
+  } else if (m === 'seguros') {
+    n = 'no';
+  } else if (m === 'sistema') {
+    if (key === 'sistema.micuenta') n = 'editar';
+    else if (key === 'sistema.config') n = esAdmin || usr === 'rrodriguez' ? 'editar' : 'no';
+    else n = esAdmin ? 'editar' : 'no';
+  }
+  if (rol === 'invitado' && n === 'editar') n = 'ver';
+  return n;
+}
+function permLegacyMapa(u) { const o = {}; PERM_SECCIONES.forEach(([k]) => { o[k] = permLegacy(u, k); }); return o; }
+
+// ¿El usuario tiene permisos cargados? (si no, manda lo de siempre)
+function permConfigurado(u) {
+  u = u || ME;
+  if (!u || u.usr === 'admin') return false;
+  return !!(u.perfil_id || (u.permisos && typeof u.permisos === 'object' && Object.keys(u.permisos).length));
+}
+function permEfectivos(u) {
+  u = u || ME;
+  const pf = u && u.perfil_id ? PERM_PERFILES.find(p => String(p.id) === String(u.perfil_id)) : null;
+  return Object.assign({}, (pf && pf.permisos) || {}, (u && u.permisos) || {});
+}
+// 'editar' | 'ver' | 'no'  — o null si el usuario no está configurado (usar reglas viejas)
+function permNivel(key, u) {
+  u = u || ME;
+  if (!u) return 'no';
+  if (u.usr === 'admin') return 'editar';
+  if (!permConfigurado(u)) return null;
+  return permEfectivos(u)[key] || 'no';
+}
+function permVe(key) { const n = permNivel(key); return n === null ? null : n !== 'no'; }
+function permVeModulo(mod) {
+  if (!permConfigurado()) return null;
+  const e = permEfectivos();
+  return PERM_SECCIONES.some(([k]) => _permMod(k) === mod && e[k] && e[k] !== 'no');
+}
+// true = puede editar (o el usuario no está configurado: deciden las reglas de siempre)
+function permPuedeEditar(key) { const n = permNivel(key); return n === null ? true : n === 'editar'; }
+
+async function permCargar() {
+  permInstalar();
+  if (!ME) return;
+  try {
+    const [u, p] = await Promise.all([
+      SB.from('usuarios').select('perfil_id,permisos').eq('usr', ME.usr).single(),
+      SB.from('perfiles').select('*').order('nombre')
+    ]);
+    if (!u.error && u.data) { ME.perfil_id = u.data.perfil_id || null; ME.permisos = u.data.permisos || null; }
+    if (!p.error) { PERM_PERFILES = p.data || []; PERM_PERFILES_OK = true; }
+  } catch (e) { console.warn('permisos:', e.message || e); }
+}
+
+// Oculta / muestra menús, tarjetas y barra de arriba según los permisos (solo usuarios configurados)
+function permAplicarMenus() {
+  if (!permConfigurado()) return;
+  const enCopias = document.body.classList.contains('in-copas');
+  const modMenu = enCopias ? 'copias' : (PERM_MODO_MODULO[window._modoPrincipal] || null);
+  // menú lateral
+  const vistos = new Set();
+  PERM_SIDEBAR.forEach(([sel, key]) => {
+    document.querySelectorAll('.sb-item' + sel).forEach(el => {
+      if (vistos.has(el)) return; vistos.add(el);
+      const m = _permMod(key);
+      el.style.display = permVe(key) && (m === 'sistema' || m === modMenu) ? '' : 'none';
+    });
+  });
+  // ítems sin sección (p. ej. la Contabilidad vieja) no se muestran a usuarios configurados
+  document.querySelectorAll('.sb-item').forEach(el => { if (!vistos.has(el)) el.style.display = 'none'; });
+  const pp = document.getElementById('sb-panel-principal'); if (pp) pp.style.display = '';
+  const ls = document.querySelector('.sb-item[onclick*="doLogout"]'); if (ls) ls.style.display = '';
+  // barra de arriba (solo dentro de Comercializadora)
+  Object.entries(PERM_TOPBAR).forEach(([id, key]) => {
+    const el = document.getElementById(id); if (!el) return;
+    if (modMenu !== 'comercial') { if (!enCopias || id !== 'tn-sol') el.style.display = 'none'; return; }
+    el.style.display = permVe(key) ? '' : 'none';
+  });
+  // tarjetas del Panel Principal
+  const card = (sel, mod) => document.querySelectorAll(sel).forEach(c => { c.style.display = permVeModulo(mod) ? '' : 'none'; });
+  card(".pp-card[onclick*=\"'comercializadora'\"]", 'comercial');
+  card(".pp-card[onclick*=\"'presupuestos'\"]", 'presup');
+  card(".pp-card[onclick*=\"'sociedades'\"]", 'soc');
+  card('#pp-card-copas', 'copias');
+  card('#pp-card-cordoba', 'cordoba');
+  card('#pp-card-contabilidad2', 'contab');
+  card('#pp-card-administracion', 'admin');
+  card('#pp-card-seguros', 'seguros');
+}
+
+let _permSec = null;   // sección en la que está trabajando el usuario (para Ver / Editar)
+const _permNo = () => { toast('No tenés permisos para acceder a esta sección', 'warn'); return false; };
+function permInstalar() {
+  if (window._permInstalado) return;
+  window._permInstalado = true;
+  const envolver = (nombre, antes, despues) => {
+    const orig = window[nombre]; if (typeof orig !== 'function') return;
+    window[nombre] = function (...a) {
+      if (antes && antes.apply(this, a) === false) return;
+      const r = orig.apply(this, a);
+      if (despues) { if (r && typeof r.then === 'function') r.then(() => { try { despues(); } catch (e) {} }); else try { despues(); } catch (e) {} }
+      return r;
+    };
+  };
+  envolver('showV', function (v) {
+    const key = PERM_VISTAS[v];
+    if (key && permVe(key) === false) {
+      // "Volver" de muchas pantallas va a Solicitudes: si no la tiene, va al Panel Principal sin aviso
+      if (v === 'sol') { setTimeout(() => { try { volverAlPanelPrincipal(); } catch (e) { showV('panel-principal'); } }, 0); return false; }
+      // sociedades: la misma vista sirve para "finalizadas"
+      if (!(v === 'sociedades' && permVe('soc.finalizadas'))) return _permNo();
+    }
+    if (key) _permSec = key;
+  }, permAplicarMenus);
+  Object.entries(PERM_ABRE).forEach(([fn, key]) => envolver(fn, function () { if (permVe(key) === false) return _permNo(); _permSec = key; }, permAplicarMenus));
+  ['aplicarModoSidebar', 'aplicarMenuRrodriguez', 'aplicarSidebarCopas', 'openSidebar', 'volverAlPanelPrincipal'].forEach(fn => envolver(fn, null, permAplicarMenus));
+  envolver('setSocTab', function (t) { if (t === 'finalizadas') { if (permVe('soc.finalizadas') === false) return _permNo(); _permSec = 'soc.finalizadas'; } else if (permVe('soc.sociedades') === false) return _permNo(); else _permSec = 'soc.sociedades'; });
+  envolver('abrirContabilidad2', function () { if (permVeModulo('contab') === false) return _permNo(); });
+  envolver('abrirCordoba', function () { if (permVeModulo('cordoba') === false) return _permNo(); _permSec = 'cordoba.tramites'; });
+  // Ver / Editar: los guardados que pasan por requireEdit() quedan en solo lectura si la sección está en "Ver"
+  const re = window.requireEdit;
+  if (typeof re === 'function') window.requireEdit = function () {
+    if (_permSec && !permPuedeEditar(_permSec)) { toast('Solo lectura: no tenés permiso para modificar en esta sección', 'warn'); return false; }
+    return re.apply(this, arguments);
+  };
+}
+// reglas viejas por nombre que pasan a respetar los permisos cuando el usuario está configurado
+function _permOLegacy(mod, legacy) { const v = permVeModulo(mod); return v === null ? legacy() : v; }
+
+// ── v3.9.96: pantalla de PERMISOS (Usuarios → 🔐 Permisos) y PERFILES (Usuarios → 🧩 Perfiles) ──
+let PERM_ED = null;          // { tipo:'usuario'|'perfil'|'lista', ... }
+let PERM_USERS = [];         // usuarios (para "Copiar de…")
+const _pe = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const _PERM_NIV = [['editar', 'Editar', '#dcfce7', '#15803d'], ['ver', 'Ver', '#dbeafe', '#1d4ed8'], ['no', 'No', '#f1f5f9', '#64748b']];
+function _permPuedeAdministrar() { const n = permNivel('sistema.usuarios'); return n === null ? ME?.rol === 'admin' : n === 'editar'; }
+function _permFaltaSQL(e) { return /perfil|permisos|perfiles/i.test(String(e?.message || e)) && /column|relation|schema|exist/i.test(String(e?.message || e)); }
+
+async function _permCargarListas() {
+  const [u, p] = await Promise.all([
+    SB.from('usuarios').select('usr,nom,rol,activo,perfil_id,permisos').order('nom'),
+    SB.from('perfiles').select('*').order('nombre')
+  ]);
+  if (u.error) throw u.error; if (p.error) throw p.error;
+  PERM_USERS = u.data || []; PERM_PERFILES = p.data || []; PERM_PERFILES_OK = true;
+}
+
+async function abrirPermisosUsuario(usr) {
+  if (!_permPuedeAdministrar()) return _permNo();
+  try { await _permCargarListas(); }
+  catch (e) { toast(_permFaltaSQL(e) ? 'Falta correr permisos.sql en Supabase' : 'Error: ' + (e.message || e), 'er'); return; }
+  const u = PERM_USERS.find(x => x.usr === usr); if (!u) { toast('No se encontró el usuario', 'er'); return; }
+  const conf = permConfigurado(u);
+  PERM_ED = { tipo: 'usuario', usr: u.usr, nom: u.nom, rol: u.rol, perfil_id: u.perfil_id || null, conf,
+    mapa: conf ? permEfectivos(u) : permLegacyMapa(u), cambios: false };
+  if (u.usr === 'admin') PERM_ED.esAdminFijo = true;
+  showV('permisos'); renderPermisos();
+}
+async function abrirPerfiles() {
+  if (!_permPuedeAdministrar()) return _permNo();
+  try { await _permCargarListas(); }
+  catch (e) { toast(_permFaltaSQL(e) ? 'Falta correr permisos.sql en Supabase' : 'Error: ' + (e.message || e), 'er'); return; }
+  PERM_ED = { tipo: 'lista' };
+  showV('permisos'); renderPermisos();
+}
+function nuevoPerfil() {
+  PERM_ED = { tipo: 'perfil', id: null, nombre: '', mapa: {}, cambios: false };
+  PERM_SECCIONES.forEach(([k]) => { PERM_ED.mapa[k] = k === 'sistema.micuenta' ? 'editar' : 'no'; });
+  renderPermisos();
+  setTimeout(() => document.getElementById('perm-nombre')?.focus(), 30);
+}
+function editarPerfil(id) {
+  const p = PERM_PERFILES.find(x => String(x.id) === String(id)); if (!p) return;
+  PERM_ED = { tipo: 'perfil', id: p.id, nombre: p.nombre, mapa: Object.assign({}, p.permisos || {}), cambios: false };
+  renderPermisos();
+}
+function permSet(key, niv) { if (!PERM_ED || PERM_ED.esAdminFijo) return; PERM_ED.mapa[key] = niv; PERM_ED.cambios = true; renderPermisos(); }
+function permSetModulo(mod, niv) {
+  if (!PERM_ED || PERM_ED.esAdminFijo) return;
+  PERM_SECCIONES.forEach(([k]) => { if (_permMod(k) === mod) PERM_ED.mapa[k] = niv; });
+  PERM_ED.cambios = true; renderPermisos();
+}
+function permElegirPerfil(id) {
+  const p = PERM_PERFILES.find(x => String(x.id) === String(id));
+  PERM_ED.perfil_id = p ? p.id : null;
+  if (p) PERM_ED.mapa = Object.assign({}, p.permisos || {});
+  PERM_ED.cambios = true; renderPermisos();
+}
+function permCopiarDe(usr) {
+  const u = PERM_USERS.find(x => x.usr === usr); if (!u) return;
+  PERM_ED.mapa = permConfigurado(u) ? permEfectivos(u) : permLegacyMapa(u);
+  PERM_ED.perfil_id = u.perfil_id || null;
+  PERM_ED.cambios = true; renderPermisos();
+  toast('Copiados los permisos de ' + (u.nom || u.usr) + ' (falta guardar)', 'ok');
+}
+function permComoHoy() {
+  PERM_ED.mapa = permLegacyMapa({ usr: PERM_ED.usr, rol: PERM_ED.rol });
+  PERM_ED.cambios = true; renderPermisos();
+}
+
+function renderPermisos() {
+  const root = document.getElementById('v-permisos'); if (!root || !PERM_ED) return;
+  const ed = PERM_ED;
+  const volver = ed.tipo === 'perfil' ? 'abrirPerfiles()' : "showV('usuarios')";
+  let titulo, sub, top = '', pie = '';
+  if (ed.tipo === 'lista') {
+    const cuenta = id => PERM_USERS.filter(u => String(u.perfil_id) === String(id)).length;
+    root.innerHTML = `<div class="ph"><div style="display:flex;align-items:center;gap:12px"><button class="btn btn-s" onclick="showV('usuarios')" style="padding:6px 12px">← Volver</button>
+        <div><div class="ph-t">🧩 Perfiles</div><div class="ph-s">Plantillas de permisos: se aplican a un usuario de un clic y después se ajusta lo que haga falta</div></div></div>
+        <button class="btn btn-p" onclick="nuevoPerfil()">＋ Nuevo perfil</button></div>
+      <div class="card" style="max-width:900px">${PERM_PERFILES.length ? PERM_PERFILES.map(p => {
+        const e = p.permisos || {}; const ed2 = PERM_SECCIONES.filter(([k]) => e[k] === 'editar').length, ve = PERM_SECCIONES.filter(([k]) => e[k] === 'ver').length;
+        return `<div class="user-row"><div><div class="u-name">${_pe(p.nombre)}</div><div style="font-size:11.5px;color:var(--muted);margin-top:2px">${ed2} secciones para editar · ${ve} solo ver · ${cuenta(p.id)} usuario${cuenta(p.id) === 1 ? '' : 's'}</div></div>
+          <div style="display:flex;gap:8px"><button class="btn btn-s" style="font-size:12px;padding:5px 10px" onclick="editarPerfil(${p.id})">✏️ Editar</button>
+          <button class="btn btn-d" style="font-size:12px;padding:5px 10px" onclick="borrarPerfil(${p.id})">Eliminar</button></div></div>`;
+      }).join('') : '<p style="color:var(--muted);font-size:13px;padding:12px 0">Todavía no hay perfiles. Creá el primero con <b>＋ Nuevo perfil</b> (por ejemplo: Comercial, Contable, Presupuestos).</p>'}</div>`;
+    return;
+  }
+  if (ed.tipo === 'usuario') {
+    titulo = `🔐 Permisos de ${_pe(ed.nom || ed.usr)}`;
+    sub = `@${_pe(ed.usr)} · ${ed.esAdminFijo ? 'el usuario admin tiene siempre todos los permisos' : ed.conf ? 'permisos configurados' : 'todavía usa las reglas de siempre: abajo está lo que ve hoy; al guardar pasa a manejarse desde acá'}`;
+    const pf = ed.perfil_id ? PERM_PERFILES.find(p => String(p.id) === String(ed.perfil_id)) : null;
+    top = ed.esAdminFijo ? '' : `<div class="card" style="max-width:980px;margin-bottom:14px;display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end">
+        <div class="fc" style="min-width:240px"><label>Perfil</label><select class="fsel" onchange="permElegirPerfil(this.value)"><option value="">— Sin perfil (permisos a mano) —</option>${PERM_PERFILES.map(p => `<option value="${p.id}"${pf && String(pf.id) === String(p.id) ? ' selected' : ''}>${_pe(p.nombre)}</option>`).join('')}</select></div>
+        <div class="fc" style="min-width:220px"><label>Copiar de otro usuario</label><select class="fsel" onchange="if(this.value)permCopiarDe(this.value);this.value=''"><option value="">— Elegí un usuario —</option>${PERM_USERS.filter(u => u.usr !== ed.usr).map(u => `<option value="${_pe(u.usr)}">${_pe(u.nom || u.usr)} (@${_pe(u.usr)})</option>`).join('')}</select></div>
+        <button class="btn btn-s" onclick="permComoHoy()" title="Carga lo que este usuario veía con las reglas de siempre">↺ Como estaba</button>
+        ${ed.conf ? `<button class="btn btn-s" onclick="permQuitarConfig()" title="Vuelve a las reglas de siempre (por rol y nombre)">Quitar configuración</button>` : ''}
+        ${pf ? `<div style="font-size:12px;color:var(--muted);flex-basis:100%">Lo marcado con <b style="color:#c2410c">●</b> es una excepción: difiere del perfil <b>${_pe(pf.nombre)}</b>.</div>` : ''}
+      </div>`;
+  } else {
+    titulo = ed.id ? `🧩 Perfil: ${_pe(ed.nombre)}` : '🧩 Nuevo perfil';
+    sub = 'Los cambios en un perfil se aplican a todos los usuarios que lo tienen';
+    top = `<div class="card" style="max-width:980px;margin-bottom:14px"><div class="fc" style="max-width:360px"><label>Nombre del perfil *</label><input id="perm-nombre" value="${_pe(ed.nombre)}" placeholder="Ej.: Comercial, Contable, Presupuestos" oninput="PERM_ED.nombre=this.value;PERM_ED.cambios=true"></div></div>`;
+  }
+  const pfMap = ed.tipo === 'usuario' && ed.perfil_id ? ((PERM_PERFILES.find(p => String(p.id) === String(ed.perfil_id)) || {}).permisos || {}) : null;
+  const btn = (k, niv, on, txt, bg, fg, fn) => `<button type="button" onclick="${fn}" ${ed.esAdminFijo ? 'disabled' : ''} style="border:1.5px solid ${on ? fg : 'var(--line)'};background:${on ? bg : '#fff'};color:${on ? fg : 'var(--muted)'};font-weight:${on ? 800 : 600};border-radius:7px;padding:4px 10px;font-size:12px;cursor:pointer;min-width:58px">${txt}</button>`;
+  const grilla = PERM_MODULOS.map(([mod, nom]) => {
+    const secs = PERM_SECCIONES.filter(([k]) => _permMod(k) === mod);
+    const vals = secs.map(([k]) => ed.esAdminFijo ? 'editar' : (ed.mapa[k] || 'no'));
+    const todos = vals.every(v => v === vals[0]) ? vals[0] : null;
+    return `<div class="card" style="max-width:980px;margin-bottom:12px;padding:14px 16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1.5px solid var(--line)">
+        <div style="font-weight:800;font-size:14.5px">${nom} <span style="font-weight:500;font-size:11.5px;color:var(--muted)">· ${vals.filter(v => v !== 'no').length} de ${secs.length}</span></div>
+        <div style="display:flex;gap:6px;align-items:center"><span style="font-size:11px;color:var(--muted)">Todo el módulo:</span>${_PERM_NIV.map(([n, t, bg, fg]) => btn(mod, n, todos === n, t, bg, fg, `permSetModulo('${mod}','${n}')`)).join('')}</div>
+      </div>
+      ${secs.map(([k, label], i) => {
+        const v = vals[i]; const exc = pfMap && (pfMap[k] || 'no') !== v;
+        return `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #f1f5f9">
+          <div style="font-size:13px">${exc ? '<b style="color:#c2410c" title="Excepción: difiere del perfil">● </b>' : ''}${_pe(label)}</div>
+          <div style="display:flex;gap:6px">${_PERM_NIV.map(([n, t, bg, fg]) => btn(k, n, v === n, t, bg, fg, `permSet('${k}','${n}')`)).join('')}</div></div>`;
+      }).join('')}</div>`;
+  }).join('');
+  pie = ed.esAdminFijo ? '' : `<div style="display:flex;gap:10px;justify-content:flex-end;max-width:980px;margin:6px 0 30px">
+      <button class="btn btn-s" onclick="${volver}">Cancelar</button><button class="btn btn-p" id="perm-guardar" onclick="guardarPermisos()">💾 Guardar ${ed.tipo === 'perfil' ? 'perfil' : 'permisos'}</button></div>`;
+  root.innerHTML = `<div class="ph"><div style="display:flex;align-items:center;gap:12px"><button class="btn btn-s" onclick="${volver}" style="padding:6px 12px">← Volver</button>
+      <div><div class="ph-t">${titulo}</div><div class="ph-s">${sub}</div></div></div></div>
+    ${top}
+    <div style="font-size:12px;color:var(--muted);max-width:980px;margin:0 0 10px"><b>Editar</b>: entra y puede cargar o modificar · <b>Ver</b>: entra pero no puede guardar cambios · <b>No</b>: no le aparece</div>
+    ${grilla}${pie}`;
+}
+
+async function guardarPermisos() {
+  const ed = PERM_ED; if (!ed || !_permPuedeAdministrar()) return;
+  const quien = ME?.nom || ME?.usr || null, ahora = new Date().toISOString();
+  const btn = document.getElementById('perm-guardar'); if (btn) btn.disabled = true;
+  const mapa = {}; PERM_SECCIONES.forEach(([k]) => { mapa[k] = ed.mapa[k] || 'no'; });
+  try {
+    if (ed.tipo === 'perfil') {
+      const nombre = String(ed.nombre || '').trim().replace(/\s+/g, ' ');
+      if (nombre.length < 2) { if (btn) btn.disabled = false; toast('Poné el nombre del perfil', 'er'); return; }
+      if (PERM_PERFILES.some(p => p.nombre.toLowerCase() === nombre.toLowerCase() && String(p.id) !== String(ed.id))) { if (btn) btn.disabled = false; toast('Ya hay un perfil con ese nombre', 'er'); return; }
+      const row = { nombre, permisos: mapa, updated_at: ahora, updated_por: quien };
+      const r = ed.id ? await SB.from('perfiles').update(row).eq('id', ed.id) : await SB.from('perfiles').insert(row);
+      if (r.error) throw r.error;
+      if (typeof registrarHistorial === 'function') registrarHistorial('perfiles', ed.id || nombre, [{ campo: 'permisos', ant: null, nuevo: nombre }]);
+      toast('Perfil guardado ✓', 'ok');
+      await permCargar(); permAplicarMenus();
+      await abrirPerfiles();
+      return;
+    }
+    // usuario: con perfil se guardan solo las excepciones
+    let permisos = mapa;
+    if (ed.perfil_id) {
+      const base = (PERM_PERFILES.find(p => String(p.id) === String(ed.perfil_id)) || {}).permisos || {};
+      permisos = {}; PERM_SECCIONES.forEach(([k]) => { if ((base[k] || 'no') !== mapa[k]) permisos[k] = mapa[k]; });
+    }
+    // no dejarse afuera a uno mismo
+    if (ed.usr === ME?.usr && ME?.usr !== 'admin' && mapa['sistema.usuarios'] !== 'editar') {
+      if (btn) btn.disabled = false; toast('No podés sacarte a vos mismo el permiso de editar Usuarios y permisos', 'er'); return;
+    }
+    const r = await SB.from('usuarios').update({ perfil_id: ed.perfil_id || null, permisos, permisos_at: ahora, permisos_por: quien }).eq('usr', ed.usr);
+    if (r.error) throw r.error;
+    if (typeof registrarHistorial === 'function') registrarHistorial('usuarios', ed.usr, [{ campo: 'permisos', ant: ed.conf ? 'configurado' : 'reglas de siempre', nuevo: (ed.perfil_id ? 'perfil ' + ed.perfil_id + ' + ' : '') + Object.keys(permisos).length + ' secciones' }]);
+    toast('Permisos de ' + (ed.nom || ed.usr) + ' guardados ✓ (le aplican la próxima vez que entre o recargue)', 'ok');
+    if (ed.usr === ME?.usr) { await permCargar(); permAplicarMenus(); }
+    showV('usuarios');
+  } catch (e) {
+    if (btn) btn.disabled = false;
+    toast(_permFaltaSQL(e) ? 'Falta correr permisos.sql en Supabase. No se guardó.' : 'Error: ' + (e.message || e), 'er');
+  }
+}
+async function permQuitarConfig() {
+  const ed = PERM_ED; if (!ed || ed.tipo !== 'usuario') return;
+  if (ed.usr === ME?.usr) { toast('No podés quitarte la configuración a vos mismo', 'er'); return; }
+  if (!confirm(`¿Quitar la configuración de permisos de ${ed.nom || ed.usr}? Vuelve a las reglas de siempre (por rol y nombre).`)) return;
+  const r = await SB.from('usuarios').update({ perfil_id: null, permisos: null, permisos_at: new Date().toISOString(), permisos_por: ME?.nom || ME?.usr || null }).eq('usr', ed.usr);
+  if (r.error) { toast('Error: ' + r.error.message, 'er'); return; }
+  toast('Listo: ' + (ed.nom || ed.usr) + ' vuelve a las reglas de siempre', 'ok');
+  showV('usuarios');
+}
+async function borrarPerfil(id) {
+  const p = PERM_PERFILES.find(x => String(x.id) === String(id)); if (!p) return;
+  const n = PERM_USERS.filter(u => String(u.perfil_id) === String(id)).length;
+  if (n) { toast(`El perfil ${p.nombre} lo usan ${n} usuario${n === 1 ? '' : 's'}: cambiales el perfil primero`, 'warn'); return; }
+  if (!confirm(`¿Eliminar el perfil "${p.nombre}"?`)) return;
+  const r = await SB.from('perfiles').delete().eq('id', id);
+  if (r.error) { toast('Error: ' + r.error.message, 'er'); return; }
+  toast('Perfil eliminado', 'ok'); await abrirPerfiles();
+}
+
 // ===================== COPIAS REGISTRALES (tabla copas_registrales) =====================
 // v3.9.84: sidebar "en curso" / "finalizadas" (finalizada = con fecha de Entregada), detalle y alta a pantalla completa,
 //          estado + observaciones (SQL copias_estado.sql). La lista de estados se cambia acá:
@@ -7794,6 +8216,8 @@ const _copaEsc = v => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;')
 function abrirCopas(tab) {
   if (typeof _puedeCopias === 'function' && !_puedeCopias()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
   COPAS_TAB = tab === 'fin' ? 'fin' : 'curso';
+  if (permVe(COPAS_TAB === 'fin' ? 'copias.finalizadas' : 'copias.curso') === false) COPAS_TAB = COPAS_TAB === 'fin' ? 'curso' : 'fin';   // v3.9.96
+  _permSec = COPAS_TAB === 'fin' ? 'copias.finalizadas' : 'copias.curso';
   const s = document.getElementById('copa-srch'); if (s) s.value = '';
   showV('copas');
 }
@@ -10327,6 +10751,7 @@ function abrirNuevoPresupuestoSoc(id) {
 }
 
 async function guardarPresupuestoSoc() {
+  if (!permPuedeEditar('soc.presupuestos')) { toast('Solo lectura: no tenés permiso para modificar presupuestos de sociedades', 'warn'); return; }   // v3.9.96
   const id = document.getElementById('sp-id').value;
   const isEdit = !!id;
   const tipo = document.getElementById('sp-tipo').value;
@@ -10637,6 +11062,7 @@ async function abrirNuevaSociedad(id, duplicar) {
 }
 
 async function guardarSociedad() {
+  if (!permPuedeEditar(_permSec && _permSec.startsWith('soc.') ? _permSec : 'soc.sociedades')) { toast('Solo lectura: no tenés permiso para modificar sociedades', 'warn'); return; }   // v3.9.96
   const id = document.getElementById('soc-id').value;
   const isEdit = !!id;
 
@@ -12604,9 +13030,11 @@ function aplicarModoSidebar(modo) {
 const _BLOQ_CONTAB = ['abarco'];
 function _bloqContab() { return _BLOQ_CONTAB.includes(String(ME?.usr || '').toLowerCase()); }
 // v3.9.55: tarjeta y sección Córdoba: admin, claudionieva y yohanavarro · v3.9.94: + abarco
-function _puedeCordoba() { return !!ME && (ME.rol === 'admin' || ['claudionieva','yohanavarro','abarco'].includes(ME.usr)); }
+function _puedeCordoba() { return !!ME && _permOLegacy('cordoba', () => ME.rol === 'admin' || ['claudionieva','yohanavarro','abarco'].includes(ME.usr)); }
+// v3.9.96: editar en Córdoba por sección ('tramites' | 'plata')
+function _puedeCordobaEditar(sec) { return _puedeCordoba() && permPuedeEditar('cordoba.' + sec); }
 // v3.9.94: Copias Registrales: admin, rrodriguez y abarco
-function _puedeCopias() { return !!ME && (ME.rol === 'admin' || ['rrodriguez','abarco'].includes(ME.usr)); }
+function _puedeCopias() { return !!ME && _permOLegacy('copias', () => ME.rol === 'admin' || ['rrodriguez','abarco'].includes(ME.usr)); }
 function abrirCordoba() {
   if (!_puedeCordoba()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
   showV('cordoba');
@@ -12622,6 +13050,7 @@ function abrirCordoba() {
   document.head.appendChild(s);
 }
 function _puedeContabilidad2() {
+  if (ME && permConfigurado()) return !!permVeModulo('contab');   // v3.9.96
   if (_bloqContab()) return false;
   return (typeof canEdit !== 'function' || canEdit()) && (ME?.rol === 'admin' || ['claudionieva','golcese','tolcese','Invitado','malvarez'].includes(ME?.usr)); // v3.9.63: + malvarez
 }
@@ -12744,7 +13173,7 @@ function showV(v) {
       setTimeout(renderReportes, 50);
     }
   }
-  ['sol','gestores','concesionarias','prendas','prenda-edit','nueva','usuarios','config','micuenta','reportes','backup','contabilidad','contabilidad2','cordoba','creditos','bancos','datero','calendario','presupuestos','historico-presup','calculadores','codigopostal','genpdf','envios-gestor','administracion','calc-galicia-mail','sociedades','soc-nueva','soc-seguimiento','soc-seguimiento-lista','soc-presupuestos','soc-presupuesto-form','panel-principal','seguros','seguros-nueva','central-deudores','copas','copa-form','prendas-finalizadas','prendas-entregadas','prendas-canceladas'].forEach(id => {
+  ['sol','gestores','concesionarias','prendas','prenda-edit','nueva','usuarios','config','micuenta','reportes','backup','contabilidad','contabilidad2','cordoba','creditos','bancos','datero','calendario','presupuestos','historico-presup','calculadores','codigopostal','genpdf','envios-gestor','administracion','calc-galicia-mail','sociedades','soc-nueva','soc-seguimiento','soc-seguimiento-lista','soc-presupuestos','soc-presupuesto-form','panel-principal','seguros','seguros-nueva','central-deudores','copas','copa-form','permisos','prendas-finalizadas','prendas-entregadas','prendas-canceladas'].forEach(id => {
     const el = document.getElementById('v-'+id);
     if (el) el.style.display = id===v ? '' : 'none';
 
@@ -13738,9 +14167,11 @@ async function delRec(id) {
 async function loadUsers() {
   document.getElementById('user-list').innerHTML='<span class="spinner"></span> Cargando...';
   try {
-    const { data, error } = await SB.from('usuarios').select('usr,nom,rol,activo,last_seen').order('nom');
+    let { data, error } = await SB.from('usuarios').select('usr,nom,rol,activo,last_seen,perfil_id,permisos').order('nom');
+    if (error) ({ data, error } = await SB.from('usuarios').select('usr,nom,rol,activo,last_seen').order('nom'));   // sin permisos.sql
     if (error) throw error;
     const users = data || [];
+    try { if (!PERM_PERFILES_OK) { const pr = await SB.from('perfiles').select('*').order('nombre'); if (!pr.error) { PERM_PERFILES = pr.data || []; PERM_PERFILES_OK = true; } } } catch(e) {}
     const ahora = new Date();
     document.getElementById('user-list').innerHTML = users.length === 0
       ? '<p style="color:var(--muted);font-size:13px;padding:12px 0">Sin usuarios registrados</p>'
@@ -13767,6 +14198,7 @@ async function loadUsers() {
                 <span style="font-size:10px;font-weight:600;color:${isOnline?'var(--green)':'var(--muted)'}">${isOnline?'● Conectado':'○ Desconectado'}</span>
               </div>
               <div style="font-size:11px;color:var(--muted);margin-top:2px">${cantLabel}</div>
+              <div style="font-size:11px;margin-top:2px;color:${u.usr==='admin'?'var(--blue)':permConfigurado(u)?'#15803d':'var(--muted)'}">${u.usr==='admin'?'🔐 Todos los permisos':permConfigurado(u)?'🔐 '+(u.perfil_id?'Perfil: '+_pe((PERM_PERFILES.find(p=>String(p.id)===String(u.perfil_id))||{}).nombre||'—')+(u.permisos&&Object.keys(u.permisos).length?' + '+Object.keys(u.permisos).length+(Object.keys(u.permisos).length===1?' excepción':' excepciones'):''):'Permisos a mano'):'🔐 Reglas de siempre (sin configurar)'}</div>
             </div>
           </div>
           <div style="display:flex;align-items:center;gap:10px">
@@ -13778,6 +14210,7 @@ async function loadUsers() {
               <option value="administracion" ${u.rol==='administracion'?'selected':''}>🏢 Administración</option>
               <option value="usuario_administracion" ${u.rol==='usuario_administracion'?'selected':''}>👤+ Usuario + Administración</option>
             </select>
+            <button class="btn btn-s" style="font-size:12px;padding:5px 10px" onclick="abrirPermisosUsuario('${u.usr}')">🔐 Permisos</button>
             <button class="btn btn-d" style="font-size:12px;padding:5px 10px" onclick="delUser('${u.usr}')">Eliminar</button>
           </div>
         </div>`;
