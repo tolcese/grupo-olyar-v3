@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.101</title>
+<title>Grupo Olyar — Solicitudes v3.9.102</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.101';
+    var APP_VER='v3.9.102';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -5851,7 +5851,9 @@ const _domNorm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 // v3.9.101: DNI normalizado (solo números; si es CUIT/CUIL de 11 dígitos se toma el DNI del medio; sin ceros adelante)
 const _dniNorm = s => { let d = String(s || '').replace(/\D/g, ''); if (d.length === 11) d = d.slice(2, 10); d = d.replace(/^0+/, ''); return d.length >= 6 ? d : ''; };
 const _pcEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-async function abrirPresupDesdeCba(r) {
+// v3.9.102: el trámite puede quedar VINCULADO a un presupuesto (cba_tramites.presupuesto_id; SQL cba_presupuesto.sql).
+// Si está vinculado, el botón lo abre directo. Si no: busca por DNI, dominio (sin "0KM") o nombre, y deja buscar cualquier otro a mano.
+async function abrirPresupDesdeCba(r, elegir) {
   const nv = typeof permNivel === 'function' ? permNivel('presup.presupuestos') : null;
   const niv = nv === null ? (typeof permLegacy === 'function' && ME ? permLegacy(ME, 'presup.presupuestos') : 'editar') : nv;
   if (niv === 'no') { toast('No tenés permiso para ver Presupuestos', 'warn'); return; }
@@ -5860,36 +5862,91 @@ async function abrirPresupDesdeCba(r) {
     if (error) throw error;
     PRESUP_CACHE = data || [];
   } catch (e) { toast('No se pudieron cargar los presupuestos: ' + (e.message || e), 'er'); return; }
-  // v3.9.101: se busca por DNI del comprador y también por dominio (cualquiera de los dos)
-  const dni = _dniNorm(r.dni), dom = _domNorm(r.dominio);
-  const porDni = p => !!dni && _dniNorm(p.dni) === dni, porDom = p => !!dom && _domNorm(p.dominio) === dom;
-  // y por nombre (mismas palabras, sin importar el orden ni los acentos) si el presupuesto no tiene DNI cargado
-  const pal = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().split(/[^A-Z]+/).filter(w => w.length >= 3);
-  const nomT = pal(r.comprador);
-  const porNom = p => { if (nomT.length < 2 || _dniNorm(p.dni)) return false; const c = pal(p.cliente); return c.length >= 2 && (nomT.every(w => c.includes(w)) || c.every(w => nomT.includes(w))); };
+  window._presupCbaTram = r;
+  const vinc = r.presupuesto_id ? PRESUP_CACHE.find(p => String(p.id) === String(r.presupuesto_id)) : null;
+  if (vinc && !elegir) { _presupCbaIr(vinc.id); return; }
+  const dni = _dniNorm(r.dni), dom = _domSin0km(r.dominio);
+  const porDni = p => !!dni && _dniNorm(p.dni) === dni, porDom = p => !!dom && _domSin0km(p.dominio) === dom;
+  const nomT = _palabras(r.comprador);
+  const porNom = p => { if (nomT.length < 2) return false; const c = _palabras(p.cliente); return c.length >= 2 && (nomT.every(w => c.includes(w)) || c.every(w => nomT.includes(w))); };
   const lista = PRESUP_CACHE.filter(p => porDni(p) || porDom(p) || porNom(p));
   const motivo = p => [porDni(p) ? 'mismo DNI' : '', porDom(p) ? 'mismo dominio' : '', porNom(p) ? 'mismo nombre' : ''].filter(Boolean).join(' y ');
-  const quien = [dni ? 'DNI ' + _pcEsc(r.dni) : '', dom ? 'dominio ' + _pcEsc(String(r.dominio).toUpperCase()) : ''].filter(Boolean).join(' ni con el ');
-  window._presupCbaTram = r;
-  if (lista.length === 1) { _presupCbaIr(lista[0].id); return; }
-  const fmtD = v => v ? String(v).slice(0, 10).split('-').reverse().join('/') : '—';
-  const mon = v => v ? '$' + Math.round(v).toLocaleString('es-AR') : '—';
+  window._presupCbaMot = motivo;
+  const quien = [dni ? 'DNI ' + _pcEsc(r.dni) : '', dom ? 'dominio ' + _pcEsc(String(r.dominio).toUpperCase()) : '', nomT.length >= 2 ? 'nombre ' + _pcEsc(r.comprador) : ''].filter(Boolean).join(', ');
   const puedeCrear = niv === 'editar';
-  const filas = lista.map(p => `<button onclick="_presupCbaIr(${JSON.stringify(p.id).replace(/"/g, '&quot;')})" style="display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer;font-size:13px">
-      <span style="width:80px;color:var(--muted)">${fmtD(p.fecha)}</span><span style="flex:1"><b>${_pcEsc(p.cliente || '—')}</b><br><span style="color:var(--muted);font-size:12px">${[_pcEsc(p.agencia || ''), _pcEsc(p.estado || ''), p.dni ? 'DNI ' + _pcEsc(p.dni) : '', _pcEsc(p.dominio || ''), '<i>' + motivo(p) + '</i>'].filter(Boolean).join(' · ')}</span></span><b>${mon(p.total)}</b></button>`).join('');
   _presupCbaCerrar();
   const ov = document.createElement('div');
   ov.id = 'presup-cba-modal';
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,15,15,.45);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
-  ov.innerHTML = `<div style="background:#fff;border-radius:14px;width:100%;max-width:520px;max-height:90vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.25)">
+  ov.innerHTML = `<div style="background:#fff;border-radius:14px;width:100%;max-width:600px;max-height:90vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.25)">
     <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)"><b style="font-size:15.5px">📄 Presupuesto de ${_pcEsc(r.comprador || String(r.dominio || '').toUpperCase())}</b><button onclick="_presupCbaCerrar()" style="border:none;background:none;font-size:16px;cursor:pointer">✕</button></div>
-    <div style="padding:16px 18px;font-size:13.5px">${lista.length ? `<div style="margin-bottom:10px">Hay ${lista.length} presupuestos que coinciden (DNI, dominio o nombre). Elegí cuál abrir:</div>${filas}`
-      : `<div>No hay ningún presupuesto con el <b>${quien || 'DNI ni dominio (el trámite no los tiene cargados)'}</b>.</div>${puedeCrear ? '<div style="color:var(--muted);font-size:12.5px;margin-top:6px">Podés crear uno nuevo: se completan dominio, comprador, DNI, agencia, registro y vehículo con los datos del trámite.</div>' : ''}`}</div>
+    <div style="padding:16px 18px;font-size:13.5px">
+      ${r.presupuesto_id && !vinc ? '<div style="background:#fef3c7;border-radius:8px;padding:8px 10px;margin-bottom:10px">El presupuesto que estaba vinculado ya no existe. Elegí otro.</div>' : ''}
+      ${vinc ? `<div style="background:#eff6ff;border-radius:8px;padding:8px 10px;margin-bottom:10px">Hoy está vinculado a: <b>${_pcEsc(vinc.cliente || '—')}</b> (${_pcEsc(vinc.dominio || 'sin dominio')}). Elegí otro para cambiarlo.</div>` : ''}
+      ${lista.length ? `<div style="margin-bottom:8px">Coinciden (${quien}):</div>${lista.map(_presupCbaFila).join('')}`
+        : `<div>No encontré ninguno por ${quien || 'DNI, dominio ni nombre (el trámite no los tiene cargados)'}.</div>`}
+      <div style="margin:14px 0 6px;font-weight:700">🔎 Buscar y vincular otro presupuesto</div>
+      <input type="text" id="presup-cba-q" placeholder="Escribí apellido, DNI o dominio…" oninput="_presupCbaBuscar(this.value)" autocomplete="off" style="width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:8px;padding:9px 11px;font-size:13.5px">
+      <div id="presup-cba-res" style="margin-top:8px"></div>
+      <div style="color:var(--muted);font-size:12px;margin-top:6px">Al elegir uno queda vinculado al trámite: la próxima vez el botón lo abre directo.</div>
+    </div>
     <div style="display:flex;justify-content:flex-end;gap:10px;padding:12px 18px;border-top:1px solid var(--line)">
       <button class="btn btn-s" onclick="_presupCbaCerrar()">Cancelar</button>
-      ${puedeCrear ? `<button class="btn btn-${lista.length ? 's' : 'p'}" onclick="_presupCbaIr(null)">+ Crear presupuesto con los datos del trámite</button>` : ''}</div></div>`;
+      ${vinc ? `<button class="btn btn-s" onclick="_presupCbaDesvincular()">Quitar vínculo</button>` : ''}
+      ${puedeCrear ? `<button class="btn btn-s" onclick="_presupCbaIr(null)">+ Crear presupuesto con los datos del trámite</button>` : ''}</div></div>`;
   ov.addEventListener('mousedown', e => { if (e.target === ov) _presupCbaCerrar(); });
   document.body.appendChild(ov);
+  if (!lista.length) setTimeout(() => { const q = document.getElementById('presup-cba-q'); if (q) q.focus(); }, 30);
+}
+const _domSin0km = s => _domNorm(s).replace(/^0KM/, '');
+const _palabras = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().split(/[^A-Z]+/).filter(w => w.length >= 3);
+function _presupCbaFila(p) {
+  const fmtD = v => v ? String(v).slice(0, 10).split('-').reverse().join('/') : '—';
+  const mon = v => v ? '$' + Math.round(v).toLocaleString('es-AR') : '—';
+  const mot = window._presupCbaMot ? window._presupCbaMot(p) : '';
+  return `<button onclick="_presupCbaElegir(${JSON.stringify(String(p.id)).replace(/"/g, '&quot;')})" style="display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:9px 12px;margin-bottom:7px;cursor:pointer;font-size:13px">
+      <span style="width:80px;color:var(--muted)">${fmtD(p.fecha)}</span><span style="flex:1"><b>${_pcEsc(p.cliente || '—')}</b><br><span style="color:var(--muted);font-size:12px">${[_pcEsc(p.agencia || ''), _pcEsc(p.estado || ''), p.dni ? 'DNI ' + _pcEsc(p.dni) : '', _pcEsc(p.dominio || ''), mot ? '<i>' + mot + '</i>' : ''].filter(Boolean).join(' · ')}</span></span><b>${mon(p.total)}</b></button>`;
+}
+function _presupCbaBuscar(q) {
+  const box = document.getElementById('presup-cba-res'); if (!box) return;
+  const t = String(q || '').trim();
+  if (t.length < 2) { box.innerHTML = ''; return; }
+  const pal = _palabras(t), dig = t.replace(/\D/g, ''), dom = _domNorm(t);
+  const res = PRESUP_CACHE.filter(p => {
+    const c = _palabras(p.cliente);
+    if (pal.length && pal.every(w => c.some(x => x.startsWith(w)))) return true;
+    if (dig.length >= 4 && String(p.dni || '').replace(/\D/g, '').includes(dig)) return true;
+    if (dom.length >= 3 && _domNorm(p.dominio).includes(dom)) return true;
+    return false;
+  }).slice(0, 25);
+  const mot = window._presupCbaMot; window._presupCbaMot = null;
+  box.innerHTML = res.length ? res.map(_presupCbaFila).join('') + (res.length === 25 ? '<div style="color:var(--muted);font-size:12px">Hay más: escribí algo más preciso.</div>' : '') : '<div style="color:var(--muted);font-size:12.5px">Sin resultados.</div>';
+  window._presupCbaMot = mot;
+}
+// vincula (si puede editar trámites de Córdoba) y abre el presupuesto
+async function _presupCbaElegir(id) {
+  const r = window._presupCbaTram; if (!r) return;
+  if (String(r.presupuesto_id || '') !== String(id)) await _presupCbaGuardarVinculo(r, id);
+  _presupCbaIr(PRESUP_CACHE.find(p => String(p.id) === String(id)) ? PRESUP_CACHE.find(p => String(p.id) === String(id)).id : id);
+}
+async function _presupCbaGuardarVinculo(r, id) {
+  if (typeof _puedeCordobaEditar === 'function' && !_puedeCordobaEditar('tramites')) { toast('Se abre el presupuesto, pero no quedó vinculado: no tenés permiso para modificar trámites', 'warn'); return false; }
+  const ant = r.presupuesto_id || null;
+  const { data, error } = await SB.from('cba_tramites').update({ presupuesto_id: id === null ? null : String(id) }).eq('id', r.id).select();
+  if (error) {
+    toast(/presupuesto_id|schema cache|column/i.test(String(error.message)) ? 'No quedó vinculado: falta correr cba_presupuesto.sql en Supabase' : 'No se pudo vincular: ' + error.message, 'warn');
+    return false;
+  }
+  r.presupuesto_id = id === null ? null : String(id);
+  try { const x = window.CBA && window.CBA.rows && window.CBA.rows.find(t => String(t.id) === String(r.id)); if (x) x.presupuesto_id = r.presupuesto_id; } catch (e) {}
+  if (typeof registrarHistorial === 'function') registrarHistorial('cba_tramites', r.id, [{ campo: 'Presupuesto vinculado', ant, nuevo: r.presupuesto_id }]);
+  try { _olyarNotify('cba'); } catch (e) {}
+  toast(id === null ? 'Vínculo quitado' : 'Presupuesto vinculado al trámite ✓', 'ok');
+  return true;
+}
+async function _presupCbaDesvincular() {
+  const r = window._presupCbaTram; if (!r) return;
+  if (await _presupCbaGuardarVinculo(r, null)) { _presupCbaCerrar(); if (window.CBA && window.CBA.modo === 'form') window.CBA.render(); }
 }
 function _presupCbaCerrar() { const m = document.getElementById('presup-cba-modal'); if (m) m.remove(); }
 function _presupCbaBtn(on) {
@@ -6307,8 +6364,9 @@ async function guardarPresupuesto() {
       const { error } = await SB.from('presupuestos').update(row).eq('id', PRESUP_EDIT_ID);
       if (error) throw error;
     } else {
-      const { error } = await SB.from('presupuestos').insert(row);
+      const { data: _nuevoP, error } = await SB.from('presupuestos').insert(row).select().single();
       if (error) throw error;
+      if (window._volverCba && window._presupCbaTram && _nuevoP && _nuevoP.id !== undefined) await _presupCbaGuardarVinculo(window._presupCbaTram, _nuevoP.id);   // v3.9.102: creado desde un trámite de Córdoba → queda vinculado
     }
     toast('Presupuesto guardado ✓', 'ok');
     await loadPresupuestos();

@@ -1,5 +1,6 @@
 // ══════════════════════════════════════════════════════════════
 // CÓRDOBA — seguimiento de trámites de registro (v3.9.56 / v3.9.57)
+// v3.9.102: el trámite queda VINCULADO al presupuesto elegido (cba_tramites.presupuesto_id; SQL cba_presupuesto.sql).
 // v3.9.101: el botón de presupuesto busca por DNI, dominio o nombre (si el presupuesto no tiene DNI).
 // v3.9.100: botón "📄 Ver presupuesto del trámite" (arriba de Plata del trámite): abre el presupuesto con el mismo dominio y vuelve al trámite.
 // v3.9.96: permisos Ver/Editar por sección (tramites / plata) desde Usuarios → Permisos.
@@ -379,7 +380,8 @@
       </div>
       ${r ? `<div class="cba-f" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px">
         <button class="btn2 pri" onclick="CBA.verPresupuesto(${r.id})">📄 Ver presupuesto del trámite</button>
-        <span class="cba-mini" style="margin:0">Busca en Presupuestos por DNI${r.dni ? ' <b>' + esc(r.dni) + '</b>' : ''}, dominio <b>${esc(r.dominio || '—')}</b> o nombre del comprador. Al volver o guardar, regresás a este trámite.</span>
+        ${r.presupuesto_id ? `<span class="cba-mini" style="margin:0">🔗 Vinculado a un presupuesto · <a href="#" onclick="CBA.verPresupuesto(${r.id},true);return false">cambiar</a></span>`
+          : `<span class="cba-mini" style="margin:0">Todavía no está vinculado: te muestra los que coinciden por DNI, dominio o nombre, o buscás otro a mano.</span>`}
       </div>` : ''}
       <div class="cba-form cba-f">
         <h3>💰 Plata del trámite</h3>
@@ -639,12 +641,11 @@
   // v3.9.100: botón "Ver presupuesto del trámite" (busca en Presupuestos por dominio; ver abrirPresupDesdeCba en index)
   const _marcarSucio = e => { if (e.target && e.target.closest && e.target.closest('#cba-datos')) CBA._sucio = true; };
   document.addEventListener('input', _marcarSucio); document.addEventListener('change', _marcarSucio);
-  CBA.verPresupuesto = function (id) {
+  CBA.verPresupuesto = function (id, elegir) {
     const r = CBA.rows.find(x => String(x.id) === String(id)); if (!r) return;
     if (CBA._sucio) { toast('Tenés cambios sin guardar en el trámite: tocá Guardar primero (o Cancelar si no querés guardarlos).', 'warn'); return; }
-    if (!r.dominio && !r.dni) { toast('El trámite no tiene DNI ni dominio cargado', 'warn'); return; }
     if (typeof abrirPresupDesdeCba !== 'function') { toast('Actualizá la página (falta la versión nueva del sistema)', 'warn'); return; }
-    abrirPresupDesdeCba(r);
+    abrirPresupDesdeCba(r, !!elegir);
   };
   CBA.init = function () {
     if (!puede()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
