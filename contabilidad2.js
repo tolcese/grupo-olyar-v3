@@ -6,6 +6,7 @@
 // v3.9.42: montos calculados con % de Parámetros + ajustes manuales (tabla c2_ajustes) + SÍ/NO comisión gestor.
 // v3.9.43: SÍ/NO retribución banco (campo retrib_aplica).
 // v3.9.44: impuesto al crédito fijo 1,2 % (IMP_CREDITO_PCT).
+// v3.9.99: sección SUELDOS (SQL c2_sueldos.sql): liquidaciones del estudio, pagos en Caja, costo empresa al Resultado del mes trabajado.
 // v3.9.98: Gastos → filtro de categorías con tildes (varias a la vez).
 // v3.9.96: permisos por sección (C2.puedeSeccion / puedeEscribir / puedeCerrar respetan Usuarios → Permisos).
 // v3.9.79: Resultado del mes = ganancia COBRADA + gastos (con signo: ingresos − egresos) + resultado trámites. Planilla "Resultado del mes" en la foto.
@@ -79,6 +80,7 @@
     const pCaja = cargarCaja();
     const pAj = cargarAjustes();
     const pCi = cargarCierres();
+    const pSue = cargarSueldos();   // v3.9.99
     try {
       const [rc, rk, rb] = await Promise.all([
         _sbAll(() => SB.from('contabilidad').select('*').order('solicitud_id')),
@@ -99,6 +101,7 @@
     await pCaja;
     await pAj;
     await pCi;
+    await pSue;
     C2.cargando = false;
     C2.render();
   };
@@ -314,7 +317,7 @@
 #c2-modal .c2m-g{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 #c2-modal label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#57534e}
 #c2-modal label.c2m-chk{flex-direction:row;align-items:center;gap:8px;font-weight:600;margin-top:12px}
-#c2-modal input[type=text],#c2-modal input[type=date],#c2-modal input[type=number],#c2-modal select{border:1.5px solid #e7e5e4;border-radius:8px;padding:8px 10px;font-size:13.5px;font-weight:400;color:#1c1917;background:#fff}
+#c2-modal input[type=text],#c2-modal input[type=date],#c2-modal input[type=month],#c2-modal input[type=number],#c2-modal select{border:1.5px solid #e7e5e4;border-radius:8px;padding:8px 10px;font-size:13.5px;font-weight:400;color:#1c1917;background:#fff}
 #c2-modal .c2m-err{display:none;margin:0 18px 4px;padding:8px 10px;border-radius:8px;background:#fee2e2;color:#991b1b;font-size:12.5px;font-weight:600}
 #c2-modal .c2-btn{border:1.5px solid #e7e5e4;background:#fff;border-radius:9px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer}
 #c2-modal .c2-btn.pri{background:#c2410c;border-color:#c2410c;color:#fff}
@@ -335,6 +338,7 @@
     ['cobrarpagar', 'Cobrar y pagar', 3],
     ['caja', 'Caja y bancos', 2],
     ['gastos', 'Gastos', 4],
+    ['sueldos', 'Sueldos', 4],
     ['tramites', 'Trámites', 4],
     ['cierres', 'Cierres de mes', 5],
     ['parametros', 'Parámetros', 1],
@@ -345,6 +349,7 @@
     // v3.9.50: al entrar a Caja desde otra sección se limpian los filtros (si no, un filtro viejo de cuenta escondía movimientos)
     if (sec === 'caja' && C2.seccion !== 'caja') { C2.cajaTab = 'movimientos'; if (!C2._mantenerFiltro) C2.cajaF = { cuenta: '', desde: '', hasta: '', concepto: '', q: '', anulados: false }; }
     C2._mantenerFiltro = false;
+    if (sec === 'sueldos' && C2.seccion !== 'sueldos') { C2.sueEmpl = null; C2.sueLiqSel = null; }   // v3.9.99
     if (sec !== 'caja') C2._resaltar = null;
     C2.seccion = sec;
     C2.opId = opId || null;
@@ -367,6 +372,7 @@
     else if (C2.seccion === 'caja') body = vistaCaja();
     else if (C2.seccion === 'cobrarpagar') body = vistaCobrarPagar();
     else if (C2.seccion === 'gastos') body = vistaGastos();
+    else if (C2.seccion === 'sueldos') body = vistaSueldos();
     else if (C2.seccion === 'tramites') body = vistaTramites();
     else if (C2.seccion === 'resumen') body = vistaResumen();
     else if (C2.seccion === 'cierres') body = vistaCierres();
@@ -1056,6 +1062,7 @@
 
   // ── Vista ──
   function descMov(m) {
+    if (m.sueldo_liq_id) { const l = C2.sue.liq.find(x => String(x.id) === String(m.sueldo_liq_id)); const e = l && C2.sue.empl.find(x => String(x.id) === String(l.empleado_id)); return 'Sueldos · ' + (e ? e.nombre : '—'); }   // v3.9.99
     if (m.cba_tramite_id) { const c = cbaC(m.cba_concepto_id); return 'Trámite · ' + (c ? c.nombre : '—'); }
     if (m.gasto_cat_id) { const g = gcat(m.gasto_cat_id); return 'Gastos · ' + (g ? g.nombre : '—'); }
     if (m.tipo === 'transferencia') { const d = cuenta(m.cuenta_destino_id); const o = cuenta(m.cuenta_id); return 'Transferencia ' + (o ? o.nombre : '—') + ' → ' + (d ? d.nombre : '—'); }
@@ -1761,10 +1768,11 @@
   // v3.9.79: total de gastos con signo y neto por categoría (sirve también para fotos viejas guardadas)
   const gTot = F => F.gastos.total !== undefined ? F.gastos.total : -(F.gastos.neto || 0);
   const gNet = g => (g.ingreso || 0) - (g.egreso || 0);
+  const sTot = F => (F && F.sueldos ? F.sueldos.costo || 0 : 0);   // v3.9.99
   const sg = v => `<span class="${v < 0 ? 'neg' : 'pos'}">${v > 0 ? '+' : ''}${$c(v)}</span>`;
   // v3.9.79: planilla del resultado: ganancia cobrada + gastos + trámites (fotos viejas: con lo que se guardó)
   function planillaResultado(F, C) {
-    const filas = [['Operaciones del mes', 'Ganancia cobrada', x => x.ops.gananciaCobrada], ['Gastos por categoría', 'Gastos netos (ingresos − egresos)', x => gTot(x)], ['Trámites de Córdoba', 'Resultado de trámites', x => x.tramites.resultado]];
+    const filas = [['Operaciones del mes', 'Ganancia cobrada', x => x.ops.gananciaCobrada], ['Gastos por categoría', 'Gastos netos (ingresos − egresos)', x => gTot(x)], ['Trámites de Córdoba', 'Resultado de trámites', x => x.tramites.resultado], ['Sueldos', 'Costo empresa del mes trabajado (haberes + cargas)', x => -sTot(x)]];
     const dif = (a, b) => { const v = a - b; return Math.abs(v) < 1 ? '<span class="c2-f" style="font-size:11px">=</span>' : `<span class="c2-f" style="font-size:11px;color:${v > 0 ? '#15803d' : '#b91c1c'}">${v > 0 ? '▲' : '▼'} ${$c(Math.abs(v))}</span>`; };
     const vieja = f => f && f.base !== 'cobrada';
     const tot = x => vieja(x) ? x.resultado : filas.reduce((a, r) => a + (r[2](x) || 0), 0);
@@ -1807,7 +1815,7 @@
     // caja: movimientos activos del mes (sin transferencias)
     const ms = k.movs.filter(m => !m.anulado && enMes(m.fecha) && m.tipo !== 'transferencia');
     const porConc = {};
-    ms.forEach(m => { const n = descMov(m); const o = porConc[n] = porConc[n] || { nombre: n, ingreso: 0, egreso: 0 }; o[m.tipo] += num(m.monto) || 0; });
+    ms.forEach(m => { const n = m.sueldo_liq_id ? 'Sueldos (pagos)' : descMov(m); const o = porConc[n] = porConc[n] || { nombre: n, ingreso: 0, egreso: 0 }; o[m.tipo] += num(m.monto) || 0; });
     const caja = { ingresos: ms.filter(m => m.tipo === 'ingreso').reduce((a, m) => a + (num(m.monto) || 0), 0), egresos: ms.filter(m => m.tipo === 'egreso').reduce((a, m) => a + (num(m.monto) || 0), 0),
       porConcepto: Object.values(porConc).sort((a, b) => (b.ingreso + b.egreso) - (a.ingreso + a.egreso)) };
     // gastos por categoría
@@ -1827,8 +1835,11 @@
         k.movs.filter(m => enMes(m.fecha)).forEach(m => { const e = efecto(m, c.id); if (e > 0) ing += e; else egr -= e; });
         return { id: c.id, nombre: c.nombre, saldoIni: Math.round(sIni * 100) / 100, ingresos: Math.round(ing * 100) / 100, egresos: Math.round(egr * 100) / 100, saldoFin: C2.saldoCuenta(c, fin) };
       });
-    const resultado = O.gananciaCobrada + G.total + T.resultado;   // v3.9.79: con la ganancia cobrada
-    return { mes: ym, generado: new Date().toISOString(), base: 'cobrada', ops: O, caja, gastos: G, tramites: T, cuentas, resultado };
+    // v3.9.99: sueldos del MES TRABAJADO (costo empresa = haberes + cargas). Los pagos no cuentan acá: son caja.
+    const SM = sueldosMes(ym);
+    const SU = { n: SM.n, haberes: SM.haberes, descuentos: SM.descuentos, cargas: SM.cargas, costo: SM.costo, neto: SM.neto, pagado: SM.pagado, saldo: SM.saldo, revision: SM.revision, porCentro: SM.porCentro };
+    const resultado = O.gananciaCobrada + G.total + T.resultado - SU.costo;   // v3.9.79: con la ganancia cobrada · v3.9.99: − sueldos
+    return { mes: ym, generado: new Date().toISOString(), base: 'cobrada', ops: O, caja, gastos: G, tramites: T, sueldos: SU, cuentas, resultado };
   };
 
   // ── checklist de pendientes del mes ──
@@ -1846,6 +1857,12 @@
       const conEF = new Set(C2.caja.movs.filter(m => !m.anulado && m.cba_tramite_id && cbaEsEF(m)).map(m => String(m.cba_tramite_id)));
       const l = x.tram.filter(t => !t.ef_no && (num(t.ef_monto) || 0) > 0 && enMes(t.ingreso_oficina) && !conEF.has(String(t.id)));
       out.push({ txt: 'Efectivo entregado en trámites de Córdoba sin ingresar a caja', n: l.length, monto: l.reduce((a, t) => a + (num(t.ef_monto) || 0), 0), bloquea: true, tab: 'cba' });
+    }
+    if (C2.sue.ok) {   // v3.9.99
+      const SM = sueldosMes(ym), dob = sueGastosDobles().filter(m => enMes(m.fecha));
+      out.push({ txt: 'Liquidaciones de sueldo para revisar (el costo puede estar incompleto)', n: SM.revision, monto: SM.lista.filter(x => x.revision).reduce((a, x) => a + x.costo, 0), bloquea: true, tab: 'sueldos' });
+      out.push({ txt: 'Gastos con categoría de sueldos (se contarían dos veces con Sueldos)', n: dob.length, monto: dob.reduce((a, m) => a + (num(m.monto) || 0), 0), bloquea: true, tab: 'gastos' });
+      out.push({ txt: 'Sueldos del mes con saldo a pagar al personal', n: SM.conSaldo, monto: SM.saldo, bloquea: false, tab: 'sueldos' });
     }
     out.push(grupo('agencia', 'Agencias pendientes de pago', false), grupo('gestor', 'Gestores pendientes de pago', false),
       grupo('retribucion', 'Retribuciones sin cobrar', false), grupo('comercial', 'Comisiones comerciales sin pagar', false), grupo('extras', 'Pagos extras sin pagar', false));
@@ -1865,6 +1882,7 @@
         <div class="c2-kpi"><div class="l">Ganancia cobrada</div><div class="v ${O.gananciaCobrada < 0 ? 'neg' : 'pos'}">${$c(O.gananciaCobrada)}</div></div>
         <div class="c2-kpi"><div class="l">Gastos netos</div><div class="v ${gTot(F) < 0 ? 'neg' : 'pos'}">${$c(gTot(F))}</div></div>
         <div class="c2-kpi"><div class="l">Resultado trámites</div><div class="v ${F.tramites.resultado < 0 ? 'neg' : 'pos'}">${$c(F.tramites.resultado)}</div></div>
+        <div class="c2-kpi"><div class="l">Sueldos (costo empresa)</div><div class="v ${sTot(F) > 0 ? 'neg' : ''}">${$c(-sTot(F))}</div>${F.sueldos && F.sueldos.revision ? `<div class="c2-f" style="font-size:10.5px;color:#b91c1c">${F.sueldos.revision} para revisar</div>` : ''}</div>
         <div class="c2-kpi" style="border-color:#c2410c"><div class="l">Resultado del mes</div><div class="v ${F.resultado < 0 ? 'neg' : 'pos'}">${$c(F.resultado)}</div><div class="c2-f" style="font-size:10.5px">sin IIBB</div></div>
       </div>
       ${planillaResultado(F, C)}
@@ -1890,6 +1908,11 @@
           <div class="c2-card"><h3>Trámites de Córdoba</h3>
             <table class="c2-t" style="margin-top:8px"><tbody><tr><td>Ingresos</td><td class="n pos">${$c(F.tramites.ingresos)}</td></tr><tr><td>Egresos</td><td class="n neg">${$c(F.tramites.egresos)}</td></tr>
               <tr class="tot"><td>Resultado (${F.tramites.n} trámite${F.tramites.n !== 1 ? 's' : ''})</td><td class="n">${$c(F.tramites.resultado)}</td></tr></tbody></table></div>
+          ${F.sueldos ? `<div class="c2-card"><h3>Sueldos del mes trabajado</h3><div class="c2-sub">${F.sueldos.n} liquidaci${F.sueldos.n !== 1 ? 'ones' : 'ón'}${F.sueldos.revision ? ` · <span class="neg">${F.sueldos.revision} para revisar</span>` : ''}</div>
+            <table class="c2-t" style="margin-top:8px"><tbody><tr><td>Haberes</td><td class="n">${$c(F.sueldos.haberes)}</td></tr><tr><td>Cargas de la empresa</td><td class="n">${$c(F.sueldos.cargas)}</td></tr>
+              <tr class="tot"><td>Costo empresa</td><td class="n neg">${$c(F.sueldos.costo)}</td></tr>
+              ${(F.sueldos.porCentro || []).length > 1 ? F.sueldos.porCentro.map(c => `<tr><td class="c2-f">· ${esc(c.nombre)}</td><td class="n c2-f">${$c(c.costo)}</td></tr>`).join('') : ''}
+              <tr><td>Neto al personal</td><td class="n">${$c(F.sueldos.neto)}</td></tr><tr><td>Pagado</td><td class="n pos">${$c(F.sueldos.pagado)}</td></tr><tr><td>Saldo a empleados</td><td class="n">${$c(F.sueldos.saldo)}</td></tr></tbody></table></div>` : ''}
         </div>
       </div>
       <div class="c2-card"><h3>Cuentas</h3>
@@ -1906,6 +1929,503 @@
   }
 
   const sinSQL = head => head + `<div class="c2-card c2-empty" style="margin-top:16px">⚠️ Falta preparar los cierres de mes.<br><small>Hay que correr <b>c2_cierres.sql</b> en el SQL Editor de Supabase y después tocar 🔄 Actualizar datos.</small></div>`;
+
+  // ══════════════════════════════════════════════════════════════
+  // SUELDOS (v3.9.99) — SQL c2_sueldos.sql
+  // Tablas: c2_sueldo_empresas (CUIT empleador), c2_sueldo_centros (centro de costo), c2_empleados, c2_sueldo_liq.
+  // "Cargar liquidación" copia los datos del estudio contable: no calcula el sueldo ni paga.
+  // Costo empresa = haberes + cargas patronales → Resultado del MES TRABAJADO (período).
+  // Neto = lo que se le debe al empleado. Los pagos son egresos en Caja (c2_movimientos.sueldo_liq_id),
+  // SIN categoría de gasto: mueven la caja en la fecha real pero no tocan el Resultado (si no, se contaría dos veces).
+  // Estado de cada liquidación: Pendiente / Parcial / Pagado según los pagos. Sin un importe validado → "Revisar".
+  // ══════════════════════════════════════════════════════════════
+  C2.sue = { ok: false, err: null, emp: [], cen: [], empl: [], liq: [] };
+  C2.sueF = { periodo: '', empresa: '', centro: '', estado: '' };
+  C2.sueTab = 'liquidaciones';
+  C2.sueEmpl = null;
+  C2.sueLiqSel = null;
+  const SUE_BUCKET = 'sueldos';
+  const SUE_TIPOS = [['mensual', 'Mensual'], ['sac', 'Aguinaldo (SAC)'], ['vacaciones', 'Vacaciones'], ['final', 'Liquidación final'], ['otro', 'Otro']];
+  const SUE_MEDIOS = ['Transferencia bancaria', 'Efectivo', 'Cheque', 'Otro'];
+  const sueTipo = t => (SUE_TIPOS.find(x => x[0] === t) || [t, t || '—'])[1];
+  const sEmp = id => C2.sue.emp.find(x => String(x.id) === String(id));
+  const sCen = id => C2.sue.cen.find(x => String(x.id) === String(id));
+  const sEmpl = id => C2.sue.empl.find(x => String(x.id) === String(id));
+  const sLiq = id => C2.sue.liq.find(x => String(x.id) === String(id));
+  const ymDe = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  const sueEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  async function cargarSueldos() {
+    const S = C2.sue;
+    try {
+      const [a, b, c, d] = await Promise.all([
+        SB.from('c2_sueldo_empresas').select('*').order('nombre'),
+        SB.from('c2_sueldo_centros').select('*').order('nombre'),
+        SB.from('c2_empleados').select('*').order('nombre'),
+        _sbAll(() => SB.from('c2_sueldo_liq').select('*').order('id'))
+      ]);
+      const e = a.error || b.error || c.error || d.error;
+      if (e) throw e;
+      S.emp = a.data || []; S.cen = b.data || []; S.empl = c.data || []; S.liq = d.data || [];
+      S.ok = true; S.err = null;
+    } catch (e) {
+      S.ok = false;
+      const m = String(e.message || e);
+      S.err = /does not exist|relation|schema cache|Could not find/i.test(m) ? 'faltaSQL' : m;
+      console.warn('C2 sueldos:', m);
+    }
+  }
+  C2.recargarSueldos = async function () { await Promise.all([cargarSueldos(), cargarCaja()]); C2.render(); };
+  // ¿c2_movimientos ya tiene la columna sueldo_liq_id? (si no hay movimientos no se puede saber: se asume que sí)
+  const sueColMov = () => !C2.caja.movs.length || 'sueldo_liq_id' in C2.caja.movs[0];
+
+  const pagosLiq = id => C2.caja.movs.filter(m => !m.anulado && m.sueldo_liq_id && String(m.sueldo_liq_id) === String(id));
+  function liqCalc(l) {
+    const h = num(l.haberes), d = num(l.descuentos), n = num(l.neto), c = num(l.cargas);
+    const pag = Math.round(pagosLiq(l.id).reduce((a, m) => a + (num(m.monto) || 0), 0) * 100) / 100;
+    const saldo = n === null ? null : Math.round((n - pag) * 100) / 100;
+    const incompleto = h === null || d === null || n === null || c === null;
+    const revision = !l.anulado && (l.revision === 'pendiente' || incompleto);
+    let estado = 'pendiente';
+    if (n === null) estado = pag > 0 ? 'parcial' : 'pendiente';
+    else if (saldo <= 0.5) estado = 'pagado';
+    else if (pag > 0) estado = 'parcial';
+    return { l, h, d, n, c, costo: (h || 0) + (c || 0), pag, saldo, incompleto, revision, estado, empl: sEmpl(l.empleado_id) };
+  }
+  const SUE_EST = { pendiente: ['bl', 'Pendiente'], parcial: ['am', 'Parcial'], pagado: ['gr', 'Pagado'] };
+  const sueBadge = x => x.l.anulado ? '<span class="c2-b gy">Anulada</span>'
+    : `<span class="c2-b ${SUE_EST[x.estado][0]}">${SUE_EST[x.estado][1]}</span>${x.revision ? ' <span class="c2-b re" title="Falta algún importe validado por el estudio o se marcó para revisar">Revisar</span>' : ''}${x.saldo !== null && x.saldo < -0.5 ? ' <span class="c2-b re">pagado de más</span>' : ''}`;
+  const sueNom = x => x.empl ? x.empl.nombre : '(empleado borrado)';
+
+  // números de un período (para la pantalla, la foto del mes y el cierre)
+  function sueldosMes(ym, filtro) {
+    const f = filtro || {};
+    const l = C2.sue.ok ? C2.sue.liq.filter(x => !x.anulado && x.periodo === ym && (!f.empresa || String(x.empresa_id) === String(f.empresa)) && (!f.centro || String(x.centro_id) === String(f.centro))).map(liqCalc) : [];
+    const s = k => Math.round(l.reduce((a, x) => a + (x[k] || 0), 0) * 100) / 100;
+    const porCentro = {};
+    l.forEach(x => { const c = sCen(x.l.centro_id); const n = c ? c.nombre : 'Sin centro de costo'; porCentro[n] = (porCentro[n] || 0) + x.costo; });
+    return { n: l.length, haberes: s('h'), descuentos: s('d'), cargas: s('c'), costo: s('costo'), neto: s('n'), pagado: s('pag'),
+      saldo: Math.round(l.reduce((a, x) => a + Math.max(x.saldo || 0, 0), 0) * 100) / 100,
+      revision: l.filter(x => x.revision).length, conSaldo: l.filter(x => x.n !== null && x.saldo > 0.5).length,
+      porCentro: Object.keys(porCentro).sort().map(k => ({ nombre: k, costo: Math.round(porCentro[k] * 100) / 100 })), lista: l };
+  }
+  C2.sueldosMes = sueldosMes;
+
+  // gastos cargados con categorías de sueldo desde el primer período de Sueldos (se contarían dos veces)
+  function sueGastosDobles() {
+    if (!C2.sue.ok || !C2.caja.ok) return [];
+    const pers = C2.sue.liq.filter(l => !l.anulado).map(l => l.periodo).sort();
+    if (!pers.length) return [];
+    const desde = pers[0] + '-01';
+    const cats = new Set(C2.caja.gcat.filter(g => /sueldo|salario|aguinaldo|sac\b/i.test(g.nombre)).map(g => String(g.id)));
+    return C2.caja.movs.filter(m => !m.anulado && m.gasto_cat_id && cats.has(String(m.gasto_cat_id)) && String(m.fecha) >= desde);
+  }
+
+  function suePeriodos() {
+    const s = new Set(), d = new Date();
+    for (let i = -1; i < 13; i++) s.add(ymDe(new Date(d.getFullYear(), d.getMonth() - i, 1)));
+    C2.sue.liq.forEach(l => { if (l.periodo) s.add(l.periodo); });
+    return [...s].sort().reverse();
+  }
+  const sueOpts = (lista, sel, vacio, act) => (vacio ? `<option value="">${vacio}</option>` : '') + lista.filter(x => (act ? x[act] : true) || String(x.id) === String(sel))
+    .map(x => `<option value="${x.id}"${String(x.id) === String(sel) ? ' selected' : ''}>${sueEsc(x.nombre)}${x.cuit ? ' · ' + sueEsc(x.cuit) : ''}${act && !x[act] ? ' (inactivo)' : ''}</option>`).join('');
+
+  C2.sueFiltrar = function (k, v) { C2.sueF[k] = v; C2.render(); };
+  C2.sueAbrir = function (emplId, liqId) { C2.sueEmpl = emplId; C2.sueLiqSel = liqId || null; C2.render(); try { document.getElementById('v-contabilidad2').scrollIntoView({ block: 'start' }); } catch (e) {} };
+  C2.sueVolver = function () { C2.sueEmpl = null; C2.sueLiqSel = null; C2.render(); };
+
+  function vistaSueldos() {
+    const S = C2.sue, w = C2.puedeEscribir() && S.ok && C2.caja.ok;
+    const head = `<div class="c2-kick">Contabilidad</div><div class="c2-h1">Sueldos</div>
+      <div class="c2-sub">Liquidaciones y pagos por período. Cargar una liquidación registra los datos del estudio contable: no calcula el sueldo ni hace una transferencia.${C2.puedeEscribir() ? '' : ' Solo lectura.'}</div>`;
+    if (S.err === 'faltaSQL' || (S.ok && !sueColMov())) return head + `<div class="c2-card c2-empty" style="margin-top:16px">⚠️ Todavía no están creadas las tablas de Sueldos.<br><small>Hay que correr <b>c2_sueldos.sql</b> en el SQL Editor de Supabase y después tocar 🔄 Actualizar datos.</small></div>`;
+    if (S.err) return head + `<div class="c2-card c2-empty" style="margin-top:16px">Error al cargar Sueldos: ${esc(S.err)}</div>`;
+    if (!C2.caja.ok) return head + `<div class="c2-card c2-empty" style="margin-top:16px">Caja y bancos no está disponible.</div>`;
+    if (C2.sueEmpl) return vistaSueldoEmpleado(C2.sueEmpl, w);
+    const tabs = `<div class="c2-tabs"><button class="${C2.sueTab === 'liquidaciones' ? 'on' : ''}" onclick="C2.sueTab='liquidaciones';C2.render()">Liquidaciones</button><button class="${C2.sueTab === 'empleados' ? 'on' : ''}" onclick="C2.sueTab='empleados';C2.render()">Empleados, empresas y centros</button></div>`;
+    return head + tabs + (C2.sueTab === 'empleados' ? vistaSueldosAbm(w) : vistaSueldosLiq(w));
+  }
+
+  function vistaSueldosLiq(w) {
+    const S = C2.sue, f = C2.sueF;
+    if (!f.periodo) f.periodo = mesAnterior(hoy().slice(0, 7));
+    const M = sueldosMes(f.periodo, f);
+    const lista = M.lista.filter(x => !f.estado || (f.estado === 'revision' ? x.revision : x.estado === f.estado))
+      .sort((a, b) => sueNom(a).localeCompare(sueNom(b)) || a.l.id - b.l.id);
+    const s = k => lista.reduce((a, x) => a + (x[k] || 0), 0);
+    const kCosto = s('costo'), kNeto = s('n'), kPag = s('pag'), kSaldo = lista.reduce((a, x) => a + Math.max(x.saldo || 0, 0), 0);
+    const rev = lista.filter(x => x.revision).length;
+    const dobles = sueGastosDobles();
+    const filas = lista.map(x => `<tr class="click" onclick="C2.sueAbrir(${x.l.empleado_id},${x.l.id})">
+        <td style="font-weight:700">${sueEsc(sueNom(x))}${x.l.tipo && x.l.tipo !== 'mensual' ? ` <span class="c2-b gy">${sueTipo(x.l.tipo)}</span>` : ''}</td>
+        <td>${sueEsc((sCen(x.l.centro_id) || {}).nombre || '—')}</td>
+        <td class="n">${x.n === null ? '<span class="c2-f">falta</span>' : $c(x.n)}</td><td class="n">${$c(x.pag)}</td>
+        <td class="n" style="font-weight:700">${x.saldo === null ? '—' : $c(Math.max(x.saldo, 0))}</td><td>${sueBadge(x)}</td></tr>`).join('');
+    const sel = (k, opts, ph) => `<select onchange="C2.sueFiltrar('${k}',this.value)">${ph}${opts}</select>`;
+    return `<div class="c2-fil">
+        ${sel('periodo', suePeriodos().map(p => `<option value="${p}"${p === f.periodo ? ' selected' : ''}>${nomMes(p)}${C2.mesCerrado(p + '-01') ? ' 🔒' : ''}</option>`).join(''), '')}
+        ${sel('empresa', sueOpts(S.emp, f.empresa, ''), '<option value="">Todas las empresas / CUIT</option>')}
+        ${sel('centro', sueOpts(S.cen, f.centro, ''), '<option value="">Todos los centros de costo</option>')}
+        <select onchange="C2.sueFiltrar('estado',this.value)">${[['', 'Todos los estados'], ['pendiente', 'Pendiente'], ['parcial', 'Parcial'], ['pagado', 'Pagado'], ['revision', 'Para revisar']].map(([v, t]) => `<option value="${v}"${f.estado === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
+        ${w ? `<button class="c2-btn pri" style="margin-left:auto" onclick="C2.sueAbrirLiq(null,null)">+ Cargar liquidación</button>` : ''}
+      </div>
+      <div class="c2-kpis" style="grid-template-columns:repeat(4,1fr)">
+        <div class="c2-kpi"><div class="l">Costo empresa</div><div class="v">${$c(kCosto)}</div><div class="c2-f" style="font-size:10.5px">haberes + cargas · gasto del mes</div></div>
+        <div class="c2-kpi"><div class="l">Neto liquidado</div><div class="v">${$c(kNeto)}</div><div class="c2-f" style="font-size:10.5px">lo que corresponde al personal</div></div>
+        <div class="c2-kpi"><div class="l">Pagado a empleados</div><div class="v pos">${$c(kPag)}</div><div class="c2-f" style="font-size:10.5px">de estas liquidaciones</div></div>
+        <div class="c2-kpi"><div class="l">Saldo a empleados</div><div class="v ${kSaldo > 0.5 ? 'neg' : ''}">${$c(kSaldo)}</div><div class="c2-f" style="font-size:10.5px">lo que falta pagarles</div></div>
+      </div>
+      ${rev ? `<div class="c2-note" style="background:#fee2e2;margin-bottom:12px">⚠️ ${rev} liquidación${rev !== 1 ? 'es' : ''} para revisar: falta algún importe validado por el estudio. El costo empresa puede estar incompleto.</div>` : ''}
+      ${dobles.length ? `<div class="c2-note" style="background:#fef3c7;margin-bottom:12px">⚠️ Hay ${dobles.length} gasto${dobles.length !== 1 ? 's' : ''} con categoría de sueldos (${$c(dobles.reduce((a, m) => a + (num(m.monto) || 0), 0))}) desde que empezaste a cargar liquidaciones. Si son pagos de sueldos ya cargados acá, se cuentan dos veces en el Resultado: abrí la liquidación y usá <b>🔗 Vincular movimiento de Caja</b>.</div>` : ''}
+      <div class="c2-card"><h3>Liquidaciones del período</h3><div class="c2-sub">${nomMes(f.periodo)} · tocá una fila para ver liquidaciones, pagos y comprobantes del empleado</div>
+        <div style="overflow-x:auto;margin-top:10px">${lista.length ? `<table class="c2-t"><thead><tr><th>Empleado</th><th>Centro de costo</th><th class="n">Neto</th><th class="n">Pagado</th><th class="n">Saldo</th><th>Estado</th></tr></thead><tbody>${filas}
+          <tr class="tot"><td colspan="2">Total (${lista.length})</td><td class="n">${$c(kNeto)}</td><td class="n">${$c(kPag)}</td><td class="n">${$c(kSaldo)}</td><td></td></tr></tbody></table>`
+        : `<div class="c2-empty">Sin liquidaciones${f.estado || f.empresa || f.centro ? ' con estos filtros' : ' cargadas para ' + nomMes(f.periodo)}.${w && !S.empl.length ? `<br><br><button class="c2-btn pri" onclick="C2.sueTab='empleados';C2.render()">Primero cargá los empleados</button>` : ''}</div>`}</div></div>
+      <div class="c2-f" style="font-size:11.5px">El costo de cada sueldo va al Resultado del mes trabajado. Los pagos salen de Caja en la fecha en que se hacen. El saldo de esta tabla es solo con el personal: aportes y contribuciones se revisan aparte, con el respaldo y el vencimiento que confirma el estudio.</div>`;
+  }
+
+  function vistaSueldoEmpleado(id, w) {
+    const S = C2.sue, e = sEmpl(id);
+    const volver = `<div class="c2-kick"><a href="#" onclick="C2.sueVolver();return false" style="color:inherit">← Sueldos</a></div>`;
+    if (!e) return volver + '<div class="c2-card c2-empty">No se encontró el empleado.</div>';
+    const liqs = S.liq.filter(l => String(l.empleado_id) === String(id)).sort((a, b) => (a.anulado - b.anulado) || String(b.periodo).localeCompare(String(a.periodo)) || b.id - a.id).map(liqCalc);
+    const act = liqs.filter(x => !x.l.anulado);
+    const tot = k => act.reduce((a, x) => a + (x[k] || 0), 0);
+    const saldoT = act.reduce((a, x) => a + Math.max(x.saldo || 0, 0), 0);
+    const emp = sEmp(e.empresa_id), cen = sCen(e.centro_id);
+    const verAdj = p => p ? `<a href="#" onclick="C2.sueVerAdj('${sueEsc(p)}');return false">📎 ver archivo</a>` : '';
+    const card = x => {
+      const l = x.l, cerrado = C2.mesCerrado(l.periodo + '-01');
+      const pagos = C2.caja.movs.filter(m => m.sueldo_liq_id && String(m.sueldo_liq_id) === String(l.id)).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)) || a.id - b.id);
+      const dato = (t, v, extra) => `<div><div class="c2-f" style="font-size:11px">${t}</div><div style="font-weight:800;font-size:15px">${v === null ? '<span class="c2-b re">falta</span>' : $c(v)}</div>${extra || ''}</div>`;
+      const filasP = pagos.map(m => `<tr${m.anulado ? ` style="opacity:.5;text-decoration:line-through" title="Anulado por ${sueEsc(m.anulado_por || '—')}: ${sueEsc(m.motivo_anulacion || '')}"` : ''}>
+          <td>${fD(m.fecha)}</td><td>${sueEsc((cuenta(m.cuenta_id) || {}).nombre || '—')}</td><td>${sueEsc(m.medio || '')}</td>
+          <td>${sueEsc(m.comprobante || '')} ${verAdj(m.adjunto)}</td><td class="n" style="font-weight:700">${$c(num(m.monto))}</td>
+          <td style="white-space:nowrap;text-align:right"><a href="#" onclick="C2.verMov(${m.id});return false">ver en caja ›</a>${w && !m.anulado && !C2.mesCerrado(m.fecha) ? ` <button class="c2-btn" style="padding:2px 8px;font-size:11.5px;color:#b91c1c;border-color:#fca5a5" onclick="C2.abrirAnular(${m.id})">Anular</button>` : ''}</td></tr>`).join('');
+      const sel = String(C2.sueLiqSel) === String(l.id);
+      return `<div class="c2-card" id="sue-liq-${l.id}" style="${sel ? 'border-color:#c2410c;' : ''}${l.anulado ? 'opacity:.6' : ''}">
+        <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">
+          <div><h3>${nomMes(l.periodo)} · ${sueTipo(l.tipo)} ${cerrado ? '<span class="c2-b gy">🔒 mes cerrado</span>' : ''}</h3>
+            <div class="c2-sub">${sueEsc((sEmp(l.empresa_id) || {}).nombre || 'Sin empresa')}${sEmp(l.empresa_id) && sEmp(l.empresa_id).cuit ? ' · CUIT ' + sueEsc(sEmp(l.empresa_id).cuit) : ''} · ${sueEsc((sCen(l.centro_id) || {}).nombre || 'sin centro de costo')}</div></div>
+          <div>${sueBadge(x)}</div></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:12px 0">
+          ${dato('Haberes totales', x.h)}${dato('Descuentos del empleado', x.d)}${dato('Neto a pagar', x.n)}${dato('Cargas de la empresa', x.c)}
+          ${dato('Costo empresa', x.costo, x.h === null || x.c === null ? '<div class="c2-f" style="font-size:10.5px;color:#b91c1c">incompleto</div>' : '')}
+          ${dato('Pagado', x.pag)}${dato('Saldo', x.saldo === null ? null : Math.max(x.saldo, 0))}
+        </div>
+        ${l.referencia || l.adjunto || l.observaciones ? `<div style="font-size:13px;margin-bottom:8px">${l.referencia ? 'Respaldo: <b>' + sueEsc(l.referencia) + '</b> ' : ''}${verAdj(l.adjunto)}${l.observaciones ? `<div class="c2-sub" style="margin-top:4px">${sueEsc(l.observaciones)}</div>` : ''}</div>` : ''}
+        ${l.anulado ? `<div class="c2-note" style="background:#f1f5f9">Anulada por ${sueEsc(l.anulado_por || '—')} el ${fD(String(l.anulado_at || '').slice(0, 10))}: ${sueEsc(l.motivo_anulacion || '')}</div>` : ''}
+        <div style="overflow-x:auto">${pagos.length ? `<table class="c2-t" style="min-width:640px"><thead><tr><th>Fecha real</th><th>Cuenta</th><th>Medio</th><th>Comprobante</th><th class="n">Monto</th><th></th></tr></thead><tbody>${filasP}</tbody></table>` : (l.anulado ? '' : '<div class="c2-sub">Todavía no hay pagos registrados.</div>')}</div>
+        ${w && !l.anulado ? `<div class="c2-fil" style="margin-bottom:0">
+          ${x.n !== null && x.saldo > 0.5 ? `<button class="c2-btn pri" onclick="C2.sueAbrirPago(${l.id})">💸 Registrar pago</button><button class="c2-btn" onclick="C2.sueAbrirVincular(${l.id})">🔗 Vincular movimiento de Caja</button>` : ''}
+          ${cerrado ? '' : `<button class="c2-btn" onclick="C2.sueAbrirLiq(${l.id})">✏️ Editar</button>${pagosLiq(l.id).length ? '' : `<button class="c2-btn" style="color:#b91c1c;border-color:#fca5a5" onclick="C2.sueAbrirAnularLiq(${l.id})">Anular liquidación</button>`}`}
+        </div>` : ''}
+        <div class="c2-f" style="font-size:11px;margin-top:8px">Cargada por ${sueEsc(l.creado_por || '—')}${l.created_at ? ' el ' + fD(String(l.created_at).slice(0, 10)) : ''}${l.modificado_por ? ` · modificada por ${sueEsc(l.modificado_por)} el ${fD(String(l.modificado_at || '').slice(0, 10))}` : ''}</div>
+      </div>`;
+    };
+    if (C2.sueLiqSel) setTimeout(() => { const t = document.getElementById('sue-liq-' + C2.sueLiqSel); if (t) t.scrollIntoView({ block: 'center' }); }, 60);
+    return volver + `<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-end">
+        <div><div class="c2-h1">${sueEsc(e.nombre)} ${e.activo ? '' : '<span class="c2-b gy" style="font-size:12px;vertical-align:middle">inactivo</span>'}</div>
+        <div class="c2-sub">${e.cuil ? 'CUIL ' + sueEsc(e.cuil) + ' · ' : ''}${sueEsc(emp ? emp.nombre : 'sin empresa')} · ${sueEsc(cen ? cen.nombre : 'sin centro de costo')}</div></div>
+        ${w ? `<div style="display:flex;gap:8px"><button class="c2-btn" onclick="C2.sueAbm('empl',${e.id})">Editar empleado</button><button class="c2-btn pri" onclick="C2.sueAbrirLiq(null,${e.id})">+ Cargar liquidación</button></div>` : ''}
+      </div>
+      <div class="c2-kpis" style="grid-template-columns:repeat(3,1fr)">
+        <div class="c2-kpi"><div class="l">Neto liquidado (todas)</div><div class="v">${$c(tot('n'))}</div></div>
+        <div class="c2-kpi"><div class="l">Pagado</div><div class="v pos">${$c(tot('pag'))}</div></div>
+        <div class="c2-kpi"><div class="l">Saldo a pagarle</div><div class="v ${saldoT > 0.5 ? 'neg' : ''}">${$c(saldoT)}</div></div>
+      </div>
+      ${liqs.length ? liqs.map(card).join('') : '<div class="c2-card c2-empty">Todavía no tiene liquidaciones.</div>'}`;
+  }
+
+  function vistaSueldosAbm(w) {
+    const S = C2.sue;
+    const nLiq = id => S.liq.filter(l => !l.anulado && String(l.empleado_id) === String(id)).length;
+    const est = a => `<span class="c2-b ${a ? 'gr' : 'gy'}">${a ? 'activo' : 'inactivo'}</span>`;
+    const ed = (t, id) => w ? `<button class="c2-btn" style="padding:3px 9px;font-size:12px" onclick="event.stopPropagation();C2.sueAbm('${t}',${id})">Editar</button>` : '';
+    const cab = (t, sub, tipo, btn) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h3>${t}</h3><div class="c2-sub">${sub}</div></div>${w ? `<button class="c2-btn pri" onclick="C2.sueAbm('${tipo}')">${btn}</button>` : ''}</div>`;
+    return `<div class="c2-card">${cab('Empleados', 'Cada empleado tiene una empresa (CUIT empleador) y un centro de costo por defecto. Tocá el nombre para ver sus liquidaciones.', 'empl', '+ Nuevo empleado')}
+        <div style="overflow-x:auto;margin-top:10px">${S.empl.length ? `<table class="c2-t"><thead><tr><th>Empleado</th><th>CUIL</th><th>Empresa</th><th>Centro de costo</th><th class="n">Liquidaciones</th><th>Estado</th><th></th></tr></thead><tbody>
+          ${S.empl.map(e => `<tr class="click" onclick="C2.sueAbrir(${e.id})"><td style="font-weight:700">${sueEsc(e.nombre)}</td><td class="c2-f">${sueEsc(e.cuil || '—')}</td><td>${sueEsc((sEmp(e.empresa_id) || {}).nombre || '—')}</td><td>${sueEsc((sCen(e.centro_id) || {}).nombre || '—')}</td><td class="n">${nLiq(e.id)}</td><td>${est(e.activo)}</td><td style="text-align:right">${ed('empl', e.id)}</td></tr>`).join('')}
+        </tbody></table>` : '<div class="c2-empty">Todavía no hay empleados.</div>'}</div></div>
+      <div class="c2-grid2" style="grid-template-columns:1fr 1fr">
+        <div class="c2-card">${cab('Empresas (CUIT empleador)', 'Quién emplea y liquida.', 'emp', '+ Nueva empresa')}
+          <div style="margin-top:10px">${S.emp.length ? `<table class="c2-t"><thead><tr><th>Empresa</th><th>CUIT</th><th>Estado</th><th></th></tr></thead><tbody>
+            ${S.emp.map(x => `<tr><td style="font-weight:700">${sueEsc(x.nombre)}</td><td class="c2-f">${sueEsc(x.cuit || '—')}</td><td>${est(x.activa)}</td><td style="text-align:right">${ed('emp', x.id)}</td></tr>`).join('')}</tbody></table>` : '<div class="c2-empty">Sin empresas.</div>'}</div></div>
+        <div class="c2-card">${cab('Centros de costo', 'Sirven para ver el área; no cambian quién emplea.', 'cen', '+ Nuevo centro')}
+          <div style="margin-top:10px">${S.cen.length ? `<table class="c2-t"><thead><tr><th>Centro de costo</th><th>Estado</th><th></th></tr></thead><tbody>
+            ${S.cen.map(x => `<tr><td style="font-weight:700">${sueEsc(x.nombre)}</td><td>${est(x.activo)}</td><td style="text-align:right">${ed('cen', x.id)}</td></tr>`).join('')}</tbody></table>` : '<div class="c2-empty">Sin centros de costo.</div>'}</div></div>
+      </div>
+      <div class="c2-f" style="font-size:11.5px">No se borran: los que ya no se usan se pasan a inactivos (siguen apareciendo en las liquidaciones viejas).</div>`;
+  }
+
+  // ── CUIT / CUIL ──
+  function cuitNorm(v) {
+    const d = String(v || '').replace(/\D/g, '');
+    if (!d) return { ok: true, v: '' };
+    if (d.length !== 11) return { ok: false };
+    const m = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+    let s = 0; for (let i = 0; i < 10; i++) s += Number(d[i]) * m[i];
+    let dv = 11 - (s % 11); if (dv === 11) dv = 0; if (dv === 10) dv = 9;
+    return { ok: dv === Number(d[10]), v: d.slice(0, 2) + '-' + d.slice(2, 10) + '-' + d.slice(10) };
+  }
+
+  // ── alta / edición de empleados, empresas y centros ──
+  const SUE_ABM = {
+    empl: { tabla: 'c2_empleados', lista: () => C2.sue.empl, t: 'empleado', act: 'activo' },
+    emp: { tabla: 'c2_sueldo_empresas', lista: () => C2.sue.emp, t: 'empresa', act: 'activa' },
+    cen: { tabla: 'c2_sueldo_centros', lista: () => C2.sue.cen, t: 'centro de costo', act: 'activo' }
+  };
+  C2.sueAbm = function (tipo, id) {
+    if (!C2.puedeEscribir() || !C2.sue.ok) return;
+    const A = SUE_ABM[tipo], x = id ? A.lista().find(o => String(o.id) === String(id)) : null;
+    let campos = `<label style="grid-column:1/-1">Nombre${tipo === 'emp' ? ' o razón social' : ''}<input type="text" id="sue-a-nom" value="${sueEsc(x ? x.nombre : '')}" autocomplete="off" placeholder="${tipo === 'cen' ? 'Ej.: Comercializadora' : tipo === 'emp' ? 'Ej.: Golcese Group SAS' : 'Apellido y nombre'}"></label>`;
+    if (tipo === 'emp') campos += `<label>CUIT<input type="text" id="sue-a-cuit" value="${sueEsc(x ? x.cuit || '' : '')}" placeholder="30-12345678-9" inputmode="numeric"></label>`;
+    if (tipo === 'empl') campos += `<label>CUIL (opcional)<input type="text" id="sue-a-cuit" value="${sueEsc(x ? x.cuil || '' : '')}" placeholder="20-12345678-9" inputmode="numeric"></label>
+        <label>Empresa (CUIT empleador)<select id="sue-a-emp">${sueOpts(C2.sue.emp, x ? x.empresa_id : (C2.sue.emp.filter(e => e.activa).length === 1 ? C2.sue.emp.find(e => e.activa).id : ''), '— elegí —', 'activa')}</select></label>
+        <label>Centro de costo<select id="sue-a-cen">${sueOpts(C2.sue.cen, x ? x.centro_id : '', '— sin centro —', 'activo')}</select></label>
+        <label style="grid-column:1/-1">Observaciones (opcional)<input type="text" id="sue-a-obs" value="${sueEsc(x ? x.observaciones || '' : '')}"></label>`;
+    if (x) campos += `<label class="c2m-chk" style="grid-column:1/-1"><input type="checkbox" id="sue-a-act"${x[A.act] ? ' checked' : ''}> Activo${tipo === 'emp' ? 'a' : ''}</label>`;
+    C2.modal((x ? 'Editar ' : 'Nuevo ') + A.t, `<div class="c2m-g">${campos}</div>${tipo === 'empl' && !C2.sue.emp.length ? '<div class="c2-f" style="margin-top:8px">Todavía no cargaste empresas: podés guardar el empleado y elegirla después.</div>' : ''}`,
+      `<button class="c2-btn pri" onclick="C2.sueGuardarAbm('${tipo}',${x ? x.id : 'null'})">Guardar</button>`);
+  };
+  C2.sueGuardarAbm = async function (tipo, id) {
+    const A = SUE_ABM[tipo], nom = String(val('sue-a-nom') || '').trim().replace(/\s+/g, ' ');
+    if (nom.length < 2) return mErr('Escribí el nombre');
+    if (A.lista().some(o => String(o.id) !== String(id) && o.nombre.trim().toLowerCase() === nom.toLowerCase())) return mErr('Ya hay un' + (tipo === 'emp' ? 'a' : '') + ' ' + A.t + ' con ese nombre');
+    const row = { nombre: nom };
+    if (tipo === 'emp' || tipo === 'empl') {
+      const c = cuitNorm(val('sue-a-cuit'));
+      if (!c.ok) return mErr((tipo === 'emp' ? 'CUIT' : 'CUIL') + ' inválido: tienen que ser 11 números y el último tiene que ser el dígito verificador');
+      if (tipo === 'emp' && !c.v) return mErr('Poné el CUIT');
+      if (tipo === 'emp') row.cuit = c.v; else row.cuil = c.v || null;
+      if (c.v && A.lista().some(o => String(o.id) !== String(id) && (o.cuit || o.cuil) === c.v)) return mErr('Ese ' + (tipo === 'emp' ? 'CUIT' : 'CUIL') + ' ya está cargado');
+    }
+    if (tipo === 'empl') { row.empresa_id = val('sue-a-emp') ? Number(val('sue-a-emp')) : null; row.centro_id = val('sue-a-cen') ? Number(val('sue-a-cen')) : null; row.observaciones = String(val('sue-a-obs') || '').trim() || null; }
+    if (id) row[A.act] = !!val('sue-a-act');
+    bloquear(true); mErr('');
+    const ant = id ? A.lista().find(o => String(o.id) === String(id)) : null;
+    const res = id ? await SB.from(A.tabla).update(row).eq('id', id).select() : await SB.from(A.tabla).insert({ ...row, creado_por: quien() }).select().single();
+    if (res.error) { bloquear(false); return mErr('Error: ' + res.error.message); }
+    if (typeof registrarHistorial === 'function') {
+      if (ant) { const cambios = Object.keys(row).filter(k => String(ant[k] ?? '') !== String(row[k] ?? '')).map(k => ({ campo: k, ant: ant[k] ?? null, nuevo: row[k] })); if (cambios.length) registrarHistorial(A.tabla, id, cambios); }
+      else registrarHistorial(A.tabla, res.data.id, [{ campo: 'alta', ant: null, nuevo: nom }]);
+    }
+    C2.cerrarModal(); toast(A.t.charAt(0).toUpperCase() + A.t.slice(1) + ' guardad' + (tipo === 'empl' ? 'o' : 'a') + ' ✓', 'ok');
+    await cargarSueldos(); C2.render();
+  };
+
+  // ── archivos (Storage, bucket "sueldos") ──
+  async function sueSubir(inputId, carpeta) {
+    const inp = document.getElementById(inputId);
+    const file = inp && inp.files && inp.files[0];
+    if (!file) return null;
+    if (file.size > 10 * 1024 * 1024) throw new Error('el archivo pesa más de 10 MB');
+    const limpio = file.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.\-]+/g, '_').slice(-80);
+    const path = carpeta + '/' + Date.now() + '_' + limpio;
+    const r = await SB.storage.from(SUE_BUCKET).upload(path, file, { upsert: false, contentType: file.type || undefined });
+    if (r.error) throw r.error;
+    return path;
+  }
+  const sueArchivoOk = inputId => { const i = document.getElementById(inputId); const f = i && i.files && i.files[0]; return !f || f.size <= 10 * 1024 * 1024; };
+  C2.sueVerAdj = async function (path) {
+    const win = window.open('', '_blank');
+    const r = await SB.storage.from(SUE_BUCKET).createSignedUrl(path, 600);
+    if (r.error || !r.data) { if (win) win.close(); toast('No se pudo abrir el archivo: ' + ((r.error && r.error.message) || 'sin respuesta'), 'er'); return; }
+    if (win) win.location = r.data.signedUrl; else window.location.href = r.data.signedUrl;
+  };
+
+  // ── cargar / editar liquidación ──
+  C2.sueAbrirLiq = function (id, emplId) {
+    if (!C2.puedeEscribir() || !C2.sue.ok) return;
+    const S = C2.sue, l = id ? sLiq(id) : null;
+    if (id && (!l || l.anulado)) { toast('Esa liquidación ya no se puede editar', 'warn'); return; }
+    if (l && C2.mesCerrado(l.periodo + '-01')) { toast(msgCerrado(l.periodo + '-01'), 'warn'); return; }
+    if (!l && !S.empl.some(e => e.activo)) { toast('Primero cargá los empleados', 'warn'); C2.sueEmpl = null; C2.sueTab = 'empleados'; C2.render(); return; }
+    const eSel = l ? l.empleado_id : (emplId || '');
+    const e0 = sEmpl(eSel);
+    const per = l ? l.periodo : (C2.sueF.periodo || mesAnterior(hoy().slice(0, 7)));
+    const mt = v => v === null || v === undefined || v === '' ? '' : montoTxt(v);
+    C2.modal(l ? '✏️ Editar liquidación' : '➕ Cargar liquidación', `<div class="c2m-g">
+        <label style="grid-column:1/-1">Empleado<select id="sue-l-empl" onchange="C2._sueEmplDef(this.value)">${sueOpts(S.empl, eSel, '— elegí —', 'activo')}</select></label>
+        <label>Período trabajado<input type="month" id="sue-l-per" value="${per}" max="${hoy().slice(0, 7)}"></label>
+        <label>Tipo<select id="sue-l-tipo">${SUE_TIPOS.map(([v, t]) => `<option value="${v}"${(l ? l.tipo : 'mensual') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label>CUIT empleador<select id="sue-l-emp">${sueOpts(S.emp, l ? l.empresa_id : (e0 ? e0.empresa_id : ''), '— seleccioná el que corresponda —', 'activa')}</select></label>
+        <label>Centro de costo<select id="sue-l-cen">${sueOpts(S.cen, l ? l.centro_id : (e0 ? e0.centro_id : ''), '— sin centro —', 'activo')}</select></label>
+        <label>Haberes totales<input type="text" inputmode="decimal" id="sue-l-hab" value="${mt(l && l.haberes)}" placeholder="0" oninput="C2._sueNeto()"></label>
+        <label>Descuentos del empleado<input type="text" inputmode="decimal" id="sue-l-desc" value="${mt(l && l.descuentos)}" placeholder="0" oninput="C2._sueNeto()"></label>
+        <label>Neto a pagar<input type="text" inputmode="decimal" id="sue-l-neto" value="${mt(l && l.neto)}" placeholder="haberes − descuentos" oninput="this.dataset.manual=this.value?'1':''"${l && l.neto !== null ? ' data-manual="1"' : ''}></label>
+        <label>Cargas a cargo de la empresa<input type="text" inputmode="decimal" id="sue-l-cargas" value="${mt(l && l.cargas)}" placeholder="0" oninput="C2._sueNeto()"></label>
+        <div style="grid-column:1/-1;font-size:13px" id="sue-l-costo"></div>
+        <label>Respaldo / referencia (opcional)<input type="text" id="sue-l-ref" value="${sueEsc(l ? l.referencia || '' : '')}" placeholder="Ej.: recibo 0012, mail del estudio 03/12"></label>
+        <label>Adjuntar liquidación (PDF o foto, opcional)<input type="file" id="sue-l-file" accept=".pdf,image/*">${l && l.adjunto ? '<span class="c2-f" style="font-size:11px">ya tiene un archivo: si subís otro, lo reemplaza</span>' : ''}</label>
+        <label style="grid-column:1/-1">Observaciones (opcional)<input type="text" id="sue-l-obs" value="${sueEsc(l ? l.observaciones || '' : '')}"></label>
+        <label class="c2m-chk" style="grid-column:1/-1"><input type="checkbox" id="sue-l-rev"${l && l.revision === 'pendiente' ? ' checked' : ''}> Dejar pendiente de revisión</label>
+      </div>
+      <div class="c2-f" style="margin-top:8px">Copiá los importes de la liquidación validada por el estudio contable. Si falta un importe, dejalo vacío (queda para revisar): no lo reemplaces por cero.</div>`,
+      `<button class="c2-btn pri" onclick="C2.sueGuardarLiq(${l ? l.id : 'null'})">Guardar</button>`);
+    C2._sueNeto();
+  };
+  C2._sueEmplDef = function (id) {
+    const e = sEmpl(id); if (!e) return;
+    const se = document.getElementById('sue-l-emp'), sc = document.getElementById('sue-l-cen');
+    if (se && e.empresa_id) se.value = String(e.empresa_id);
+    if (sc) sc.value = e.centro_id ? String(e.centro_id) : '';
+  };
+  C2._sueNeto = function () {
+    const h = numIn(val('sue-l-hab')), d = numIn(val('sue-l-desc')), c = numIn(val('sue-l-cargas'));
+    const n = document.getElementById('sue-l-neto');
+    if (n && !n.dataset.manual && h !== null && d !== null) n.value = montoTxt(Math.round((h - d) * 100) / 100);
+    const o = document.getElementById('sue-l-costo');
+    if (o) o.innerHTML = h === null && c === null ? '' : `Costo empresa: <b>${$c((h || 0) + (c || 0))}</b> <span class="c2-f">(haberes + cargas${h === null || c === null ? ' · incompleto' : ''})</span>`;
+  };
+  C2.sueGuardarLiq = async function (id) {
+    const S = C2.sue, ant = id ? sLiq(id) : null;
+    const empl = val('sue-l-empl'), per = String(val('sue-l-per') || ''), tipo = val('sue-l-tipo'), empresa = val('sue-l-emp'), centro = val('sue-l-cen');
+    const h = numIn(val('sue-l-hab')), d = numIn(val('sue-l-desc')), c = numIn(val('sue-l-cargas'));
+    let n = numIn(val('sue-l-neto'));
+    if (!empl) return mErr('Elegí el empleado');
+    if (!/^\d{4}-\d{2}$/.test(per)) return mErr('Poné el período trabajado (mes y año)');
+    if (per > hoy().slice(0, 7)) return mErr('El período no puede ser un mes que todavía no empezó');
+    if (C2.mesCerrado(per + '-01')) return mErr(msgCerrado(per + '-01'));
+    if (!empresa) return mErr('Seleccioná el CUIT empleador');
+    if ([h, d, n, c].some(v => v !== null && v < 0)) return mErr('Los importes no pueden ser negativos');
+    if (n === null && h !== null && d !== null) n = Math.round((h - d) * 100) / 100;
+    if (h !== null && d !== null && n !== null && Math.abs(h - d - n) > 1) return mErr(`El neto no coincide: haberes − descuentos = ${$c(h - d)}. Revisá los importes del estudio.`);
+    if (n !== null && n <= 0) return mErr('El neto a pagar tiene que ser mayor a cero');
+    if (h === null && n === null) return mErr('Cargá al menos los haberes o el neto');
+    if (tipo !== 'otro' && S.liq.some(l => !l.anulado && String(l.id) !== String(id) && String(l.empleado_id) === String(empl) && l.periodo === per && l.tipo === tipo)) return mErr(`Ese empleado ya tiene una liquidación ${sueTipo(tipo).toLowerCase()} de ${nomMes(per)}. Abrila desde la lista para editarla.`);
+    if (id) { const pag = pagosLiq(id).reduce((a, m) => a + (num(m.monto) || 0), 0); if (pag > 0.5 && (n === null || n + 0.5 < pag)) return mErr(`Ya tiene pagos por ${$c(pag)}: el neto no puede quedar por debajo de eso.`); if (pag > 0.5 && String(ant.empleado_id) !== String(empl)) return mErr('Ya tiene pagos: no se puede cambiar el empleado. Anulá los pagos primero.'); }
+    if (!sueArchivoOk('sue-l-file')) return mErr('El archivo pesa más de 10 MB');
+    const incompleto = [h, d, n, c].some(v => v === null);
+    const row = { empleado_id: Number(empl), periodo: per, tipo, empresa_id: Number(empresa), centro_id: centro ? Number(centro) : null, haberes: h, descuentos: d, neto: n, cargas: c,
+      revision: val('sue-l-rev') || incompleto ? 'pendiente' : 'ok', referencia: String(val('sue-l-ref') || '').trim() || null, observaciones: String(val('sue-l-obs') || '').trim() || null };
+    bloquear(true); mErr('');
+    try {
+      let liqId = id;
+      if (id) {
+        const cambios = Object.keys(row).filter(k => (typeof row[k] === 'number' ? num(ant[k]) !== row[k] : String(ant[k] ?? '') !== String(row[k] ?? ''))).map(k => ({ campo: 'sueldo · ' + k, ant: ant[k] ?? null, nuevo: row[k] }));
+        const tieneArch = document.getElementById('sue-l-file') && document.getElementById('sue-l-file').files.length;
+        if (!cambios.length && !tieneArch) { C2.cerrarModal(); return; }
+        if (cambios.length) {
+          const r = await SB.from('c2_sueldo_liq').update({ ...row, modificado_por: quien(), modificado_at: new Date().toISOString() }).eq('id', id).eq('anulado', false).select();
+          if (r.error) throw r.error;
+          if (!(r.data || []).length) throw new Error('no se pudo modificar');
+          if (typeof registrarHistorial === 'function') registrarHistorial('c2_sueldo_liq', id, cambios);
+        }
+      } else {
+        const r = await SB.from('c2_sueldo_liq').insert({ ...row, creado_por: quien() }).select().single();
+        if (r.error) throw r.error;
+        liqId = r.data.id;
+        if (typeof registrarHistorial === 'function') registrarHistorial('c2_sueldo_liq', liqId, [{ campo: 'alta', ant: null, nuevo: (sEmpl(empl) || {}).nombre + ' · ' + per + ' · neto ' + (n ?? '—') }]);
+      }
+      let avisoArch = '';
+      try { const p = await sueSubir('sue-l-file', 'liq/' + liqId); if (p) { const r2 = await SB.from('c2_sueldo_liq').update({ adjunto: p }).eq('id', liqId); if (r2.error) throw r2.error; } }
+      catch (err) { avisoArch = ' (el archivo NO se pudo subir: ' + (err.message || err) + ')'; }
+      C2.cerrarModal();
+      toast((id ? 'Liquidación modificada' : 'Liquidación cargada') + (row.revision === 'pendiente' ? ' · queda para revisar' : '') + ' ✓' + avisoArch, avisoArch ? 'warn' : 'ok');
+      C2.sueF.periodo = per;
+      await cargarSueldos();
+      if (C2.sueEmpl || !id) { C2.sueEmpl = Number(empl); C2.sueLiqSel = liqId; }
+      C2.render();
+    } catch (err) { bloquear(false); mErr('Error: ' + (err.message || err)); }
+  };
+
+  C2.sueAbrirAnularLiq = function (id) {
+    if (!C2.puedeEscribir()) return;
+    const l = sLiq(id); if (!l || l.anulado) return;
+    if (C2.mesCerrado(l.periodo + '-01')) { toast(msgCerrado(l.periodo + '-01'), 'warn'); return; }
+    if (pagosLiq(id).length) { toast('Tiene pagos registrados: anulá los pagos primero', 'warn'); return; }
+    C2.modal('Anular liquidación', `<div style="font-size:13.5px;margin-bottom:10px">${sueEsc((sEmpl(l.empleado_id) || {}).nombre || '—')} · ${nomMes(l.periodo)} · ${sueTipo(l.tipo)} · neto <b>${l.neto === null ? '—' : $c(num(l.neto))}</b></div>
+      <label class="c2m-l">Motivo (obligatorio)<input type="text" id="sue-an-mot" placeholder="Ej.: cargada dos veces"></label>`,
+      `<button class="c2-btn" style="background:#b91c1c;border-color:#b91c1c;color:#fff" onclick="C2.sueConfirmarAnularLiq(${id})">Anular</button>`);
+  };
+  C2.sueConfirmarAnularLiq = async function (id) {
+    const mot = String(val('sue-an-mot') || '').trim();
+    if (mot.length < 3) return mErr('Escribí el motivo');
+    bloquear(true); mErr('');
+    const r = await SB.from('c2_sueldo_liq').update({ anulado: true, anulado_por: quien(), anulado_at: new Date().toISOString(), motivo_anulacion: mot }).eq('id', id).eq('anulado', false);
+    if (r.error) { bloquear(false); return mErr('Error: ' + r.error.message); }
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_sueldo_liq', id, [{ campo: 'anulado', ant: 'false', nuevo: 'true · ' + mot }]);
+    C2.cerrarModal(); toast('Liquidación anulada', 'ok');
+    await cargarSueldos(); C2.render();
+  };
+
+  // ── registrar pago (egreso en Caja vinculado a la liquidación) ──
+  C2.sueAbrirPago = function (liqId) {
+    if (!C2.puedeEscribir()) return;
+    const l = sLiq(liqId); if (!l || l.anulado) return;
+    const x = liqCalc(l);
+    if (x.n === null) { toast('Falta el neto a pagar: completá la liquidación primero', 'warn'); return; }
+    if (x.saldo <= 0.5) { toast('Esta liquidación ya está pagada', 'warn'); return; }
+    if (!C2.caja.cuentas.some(c => c.activa)) { toast('Primero cargá una cuenta en Caja y bancos', 'warn'); return; }
+    C2.modal('💸 Registrar pago', `<div style="font-size:13.5px;margin-bottom:10px"><b>${sueEsc(sueNom(x))}</b> · ${nomMes(l.periodo)} · ${sueTipo(l.tipo)}<br>Neto ${$c(x.n)} · pagado ${$c(x.pag)} · <b>saldo ${$c(x.saldo)}</b></div>
+      <div class="c2m-g">
+        <label>Fecha real del pago<input type="date" id="sue-p-fecha" value="${hoy()}" min="${arranque()}" max="${hoy()}"></label>
+        <label>Monto<input type="text" inputmode="decimal" id="sue-p-monto" value="${montoTxt(x.saldo)}"></label>
+        <label>Medio<select id="sue-p-medio">${SUE_MEDIOS.map(m => `<option>${m}</option>`).join('')}</select></label>
+        <label>Cuenta<select id="sue-p-cuenta">${optCuentas(C2._ultCuenta)}</select></label>
+        <label>Comprobante / referencia (opcional)<input type="text" id="sue-p-comp" placeholder="Ej.: nº de operación"></label>
+        <label>Adjuntar comprobante (opcional)<input type="file" id="sue-p-file" accept=".pdf,image/*"></label>
+      </div>
+      <div class="c2-f" style="margin-top:8px">Este botón registra un pago que ya hiciste: no envía dinero. Sale de la cuenta en la fecha real y no cambia el Resultado (el costo ya está en ${nomMes(l.periodo)}). Si el movimiento ya está en Caja y bancos, usá <b>🔗 Vincular movimiento</b> en vez de cargar otra salida.</div>`,
+      `<button class="c2-btn pri" onclick="C2.sueGuardarPago(${l.id})">Registrar pago</button>`);
+  };
+  C2.sueGuardarPago = async function (liqId) {
+    const l = sLiq(liqId); if (!l) return;
+    const x = liqCalc(l);
+    const fecha = val('sue-p-fecha'), cta = val('sue-p-cuenta'), monto = numIn(val('sue-p-monto')), medio = val('sue-p-medio'), comp = String(val('sue-p-comp') || '').trim();
+    const e = validarFechaCuenta(fecha, cta); if (e) return mErr(e);
+    if (!monto || monto <= 0) return mErr('El monto tiene que ser mayor a cero');
+    if (monto > x.saldo + 0.5) return mErr(`El monto supera el saldo de ${$c(x.saldo)}`);
+    if (!sueArchivoOk('sue-p-file')) return mErr('El archivo pesa más de 10 MB');
+    bloquear(true); mErr('');
+    const row = { fecha, tipo: 'egreso', cuenta_id: Number(cta), monto, sueldo_liq_id: l.id, medio, comprobante: comp || null,
+      detalle: 'Sueldo ' + nomMes(l.periodo) + (l.tipo !== 'mensual' ? ' (' + sueTipo(l.tipo) + ')' : '') + ' · ' + sueNom(x), creado_por: quien() };
+    const res = await SB.from('c2_movimientos').insert(row).select().single();
+    if (res.error) { bloquear(false); return mErr('Error: ' + res.error.message); }
+    let avisoArch = '';
+    try { const p = await sueSubir('sue-p-file', 'pagos/' + res.data.id); if (p) { const r2 = await SB.from('c2_movimientos').update({ adjunto: p }).eq('id', res.data.id); if (r2.error) throw r2.error; } }
+    catch (err) { avisoArch = ' (el comprobante NO se pudo subir: ' + (err.message || err) + ')'; }
+    C2._ultCuenta = cta;
+    C2.cerrarModal(); toast('Pago registrado ✓' + avisoArch, avisoArch ? 'warn' : 'ok');
+    C2.sueLiqSel = l.id;
+    await cargarCaja(); C2.render();
+  };
+
+  // ── vincular un egreso que ya está en Caja (por ejemplo, cargado como gasto) ──
+  C2.sueAbrirVincular = function (liqId) {
+    if (!C2.puedeEscribir()) return;
+    const l = sLiq(liqId); if (!l || l.anulado) return;
+    const x = liqCalc(l);
+    if (x.n === null || x.saldo <= 0.5) { toast(x.n === null ? 'Falta el neto a pagar' : 'Esta liquidación ya está pagada', 'warn'); return; }
+    const desde = mesAnterior(l.periodo) + '-01';
+    const esSue = m => { const g = m.gasto_cat_id && gcat(m.gasto_cat_id); return g && /sueldo|salario|aguinaldo|sac\b/i.test(g.nombre) ? 1 : 0; };
+    const cand = C2.caja.movs.filter(m => !m.anulado && m.tipo === 'egreso' && !m.sueldo_liq_id && !m.vinculo && !m.solicitud_id && !m.cba_tramite_id && String(m.fecha) >= desde && (num(m.monto) || 0) <= x.saldo + 0.5 && !C2.mesCerrado(m.fecha))
+      .sort((a, b) => esSue(b) - esSue(a) || String(b.fecha).localeCompare(String(a.fecha))).slice(0, 60);
+    const filas = cand.map(m => `<label style="display:flex;flex-direction:row;gap:10px;align-items:center;font-weight:400;color:#1c1917;padding:7px 4px;border-bottom:1px solid #eee;cursor:pointer;font-size:13px">
+        <input type="radio" name="sue-v" value="${m.id}"><span style="width:78px">${fD(m.fecha)}</span><span style="flex:1">${sueEsc(descMov(m))}${m.detalle ? ' · <span class="c2-f">' + sueEsc(m.detalle) + '</span>' : ''}<br><span class="c2-f" style="font-size:11px">${sueEsc((cuenta(m.cuenta_id) || {}).nombre || '')}</span></span><b>${$c(num(m.monto))}</b></label>`).join('');
+    C2.modal('🔗 Vincular movimiento de Caja', `<div style="font-size:13.5px;margin-bottom:8px"><b>${sueEsc(sueNom(x))}</b> · ${nomMes(l.periodo)} · saldo <b>${$c(x.saldo)}</b></div>
+      ${cand.length ? `<div style="max-height:340px;overflow:auto;border:1px solid #eee;border-radius:8px;padding:0 8px">${filas}</div>
+      <div class="c2-f" style="margin-top:8px">Egresos desde el ${fD(desde)} que no superan el saldo (primero los de categorías de sueldo). Si era un gasto con categoría, deja de contar como gasto: el costo ya está en la liquidación. No se cambia la fecha ni la cuenta.</div>`
+      : '<div class="c2-empty">No hay egresos en Caja que se puedan vincular (desde el ' + fD(desde) + ', sin vincular y por un monto que no supere el saldo).</div>'}`,
+      cand.length ? `<button class="c2-btn pri" onclick="C2.sueConfirmarVincular(${l.id})">Vincular</button>` : '');
+  };
+  C2.sueConfirmarVincular = async function (liqId) {
+    const sel = document.querySelector('#c2-modal input[name="sue-v"]:checked');
+    if (!sel) return mErr('Elegí el movimiento');
+    const m = C2.caja.movs.find(x => String(x.id) === sel.value); if (!m) return;
+    const l = sLiq(liqId), x = liqCalc(l);
+    if ((num(m.monto) || 0) > x.saldo + 0.5) return mErr('El movimiento supera el saldo');
+    bloquear(true); mErr('');
+    const cat = m.gasto_cat_id ? (gcat(m.gasto_cat_id) || {}).nombre : null;
+    const r = await SB.from('c2_movimientos').update({ sueldo_liq_id: l.id, gasto_cat_id: null }).eq('id', m.id).eq('anulado', false).select();
+    if (r.error) { bloquear(false); return mErr('Error: ' + r.error.message); }
+    if (!(r.data || []).length) { bloquear(false); return mErr('No se pudo vincular (puede que la base no permita modificar movimientos)'); }
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_movimientos', m.id, [{ campo: 'sueldo · vinculado', ant: cat ? 'gasto ' + cat : null, nuevo: 'liquidación ' + l.id + ' · ' + sueNom(x) + ' ' + l.periodo }]);
+    C2.cerrarModal(); toast('Movimiento vinculado ✓' + (cat ? ' (dejó de contar como gasto de ' + cat + ')' : ''), 'ok');
+    C2.sueLiqSel = l.id;
+    await cargarCaja(); C2.render();
+  };
 
   // ── RESUMEN DEL MES ──
   function vistaResumen() {
@@ -1971,7 +2491,7 @@
       <div class="c2-sub">${c && c.estado === 'reabierto' ? `Reabierto por <b>${esc(c.reabierto_por || '—')}</b> el ${fD(String(c.reabierto_at).slice(0, 10))}: ${esc(c.motivo_reapertura || '')}. ` : ''}Revisá lo pendiente, conciliá las cuentas con el extracto al ${fD(fin)} y cerrá.</div>
       <div class="c2-card" style="margin-top:14px"><h3>1 · Revisión</h3>
         <table class="c2-t" style="margin-top:8px"><tbody>${chk.map(x => `<tr><td>${x.n ? (x.bloquea ? '⚠️' : 'ℹ️') : '✅'} ${esc(x.txt)}</td><td class="n">${x.n ? `${x.n} · ${$c(x.monto)}` : '<span class="c2-f">nada</span>'}</td>
-          <td style="text-align:right">${x.n && x.tab !== 'cba' ? `<a href="#" onclick="C2.cpTab='${x.tab}';C2.ir('cobrarpagar');return false">ver ›</a>` : x.n ? `<a href="#" onclick="C2.trF.solo='ef';C2.ir('tramites');return false">ver ›</a>` : ''}</td></tr>`).join('')}</tbody></table>
+          <td style="text-align:right">${x.n && x.tab === 'sueldos' ? `<a href="#" onclick="C2.sueF={periodo:'${ym}',empresa:'',centro:'',estado:''};C2.sueTab='liquidaciones';C2.ir('sueldos');return false">ver ›</a>` : x.n && x.tab === 'gastos' ? `<a href="#" onclick="C2.ir('gastos');return false">ver ›</a>` : x.n && x.tab !== 'cba' ? `<a href="#" onclick="C2.cpTab='${x.tab}';C2.ir('cobrarpagar');return false">ver ›</a>` : x.n ? `<a href="#" onclick="C2.trF.solo='ef';C2.ir('tramites');return false">ver ›</a>` : ''}</td></tr>`).join('')}</tbody></table>
         <div class="c2-f" style="font-size:11.5px;margin-top:8px">⚠️ conviene regularizarlo antes de cerrar (si cerrás igual, queda anotado en el cierre). ℹ️ es informativo.</div></div>
       <div class="c2-card"><h3>2 · Conciliación con el extracto</h3><div class="c2-sub">Cargá el saldo de cada cuenta según el extracto al ${fD(fin)}. Si no coincide con el del sistema, escribí el motivo.</div>
         <div style="overflow-x:auto"><table class="c2-t" style="margin-top:8px;min-width:760px"><thead><tr><th>Cuenta</th><th class="n">Saldo sistema</th><th class="n">Saldo extracto</th><th class="n">Diferencia</th><th>Motivo</th></tr></thead><tbody>${filasConc}</tbody></table></div></div>
@@ -2043,15 +2563,16 @@
     const O = F.ops, tr = (a, b) => `<tr><td>${a}</td><td class="n">${b}</td></tr>`;
     const html = `<html><head><title>${nomMes(ym)} — Contabilidad</title><style>${css}</style></head><body>
       <h1>LUKAYA! · ${nomMes(ym)}</h1><div class="sub">${cerrado ? `Cierre de mes · cerrado por ${esc(c.cerrado_por || '—')} el ${fD(String(c.cerrado_at).slice(0, 10))}` : 'Resumen del mes (abierto, valores al ' + fD(hoy()) + ')'}</div>
-      <div class="k"><div>Operaciones<b>${O.n}</b></div><div>Ganancia cobrada<b>${$c(O.gananciaCobrada)}</b></div><div>Gastos netos<b>${$c(gTot(F))}</b></div><div>Resultado trámites<b>${$c(F.tramites.resultado)}</b></div><div>Resultado del mes<b>${$c(F.resultado)}</b></div></div>
+      <div class="k"><div>Operaciones<b>${O.n}</b></div><div>Ganancia cobrada<b>${$c(O.gananciaCobrada)}</b></div><div>Gastos netos<b>${$c(gTot(F))}</b></div><div>Resultado trámites<b>${$c(F.tramites.resultado)}</b></div><div>Sueldos (costo empresa)<b>${$c(-sTot(F))}</b></div><div>Resultado del mes<b>${$c(F.resultado)}</b></div></div>
       <h3>Operaciones del mes</h3><table>${tr('Cantidad', O.n)}${tr('Volumen', $c(O.volumen))}${tr('Comisión bruta', $c(O.bruta))}${tr('Impuesto al crédito', $c(O.imp))}${tr('Comisión LUKAYA', $c(O.comLuk))}${tr('Retribución bancos', $c(O.retrib))}${tr('Comisión gestores', $c(O.gest))}${tr('Comisiones comerciales', $c(O.comCom))}${tr('Pagos extras', $c(O.extras))}<tr class="t"><td>Ganancia devengada</td><td class="n">${$c(O.ganancia)}</td></tr>${tr('Ganancia cobrada', $c(O.gananciaCobrada))}</table>
-      <h3>Resultado del mes</h3><table>${tr('Operaciones del mes · Ganancia cobrada', $c(O.gananciaCobrada))}${tr('Gastos por categoría · Gastos netos', $c(gTot(F)))}${tr('Trámites de Córdoba · Resultado', $c(F.tramites.resultado))}<tr class="t"><td>Resultado del mes (sin IIBB)</td><td class="n">${$c(F.resultado)}</td></tr></table>
+      <h3>Resultado del mes</h3><table>${tr('Operaciones del mes · Ganancia cobrada', $c(O.gananciaCobrada))}${tr('Gastos por categoría · Gastos netos', $c(gTot(F)))}${tr('Trámites de Córdoba · Resultado', $c(F.tramites.resultado))}${tr('Sueldos · Costo empresa del mes trabajado', $c(-sTot(F)))}<tr class="t"><td>Resultado del mes (sin IIBB)</td><td class="n">${$c(F.resultado)}</td></tr></table>
       <h3>Gastos por categoría</h3><table>${F.gastos.porCat.map(g => tr(esc(g.nombre), $c(gNet(g)))).join('')}<tr class="t"><td>Total gastos netos</td><td class="n">${$c(gTot(F))}</td></tr></table>
       <h3>Trámites de Córdoba</h3><table>${tr('Ingresos', $c(F.tramites.ingresos))}${tr('Egresos', $c(F.tramites.egresos))}<tr class="t"><td>Resultado</td><td class="n">${$c(F.tramites.resultado)}</td></tr></table>
+      ${F.sueldos ? `<h3>Sueldos del mes trabajado</h3><table>${tr('Liquidaciones', F.sueldos.n + (F.sueldos.revision ? ' (' + F.sueldos.revision + ' para revisar)' : ''))}${tr('Haberes', $c(F.sueldos.haberes))}${tr('Cargas de la empresa', $c(F.sueldos.cargas))}<tr class="t"><td>Costo empresa</td><td class="n">${$c(F.sueldos.costo)}</td></tr>${tr('Neto al personal', $c(F.sueldos.neto))}${tr('Pagado', $c(F.sueldos.pagado))}${tr('Saldo a empleados', $c(F.sueldos.saldo))}</table>` : ''}
       <h3>Cuentas</h3><table><tr><th>Cuenta</th><th class="n">Saldo inicio</th><th class="n">Ingresos</th><th class="n">Egresos</th><th class="n">Saldo cierre</th></tr>${F.cuentas.map(x => `<tr><td>${esc(x.nombre)}</td><td class="n">${$c(x.saldoIni)}</td><td class="n">${$c(x.ingresos)}</td><td class="n">${$c(x.egresos)}</td><td class="n">${$c(x.saldoFin)}</td></tr>`).join('')}</table>
       ${conc.length ? `<h3>Conciliación con el extracto</h3><table><tr><th>Cuenta</th><th class="n">Sistema</th><th class="n">Extracto</th><th class="n">Diferencia</th><th>Motivo</th></tr>${conc.map(x => `<tr><td>${esc(x.nombre)}</td><td class="n">${$c(x.sistema)}</td><td class="n">${$c(x.extracto)}</td><td class="n">${$c(x.dif)}</td><td>${esc(x.motivo || '')}</td></tr>`).join('')}</table>` : ''}
       ${F.pendientes && F.pendientes.length ? `<h3>Pendientes al cerrar</h3><table>${F.pendientes.map(p => tr(esc(p.txt), p.n + ' · ' + $c(p.monto))).join('')}</table>` : ''}
-      <div class="sub" style="margin-top:14px">${F.base === 'cobrada' ? 'Resultado del mes = ganancia cobrada + gastos netos (ingresos − egresos) + resultado de trámites (sin Ingresos Brutos).' : 'Resultado del mes = ganancia devengada − gastos netos + resultado de trámites (sin Ingresos Brutos; cerrado antes de la v3.9.79).'}</div></body></html>`;
+      <div class="sub" style="margin-top:14px">${F.base === 'cobrada' ? 'Resultado del mes = ganancia cobrada + gastos netos (ingresos − egresos) + resultado de trámites' + (F.sueldos ? ' − costo empresa de sueldos del mes trabajado' : '') + ' (sin Ingresos Brutos).' : 'Resultado del mes = ganancia devengada − gastos netos + resultado de trámites (sin Ingresos Brutos; cerrado antes de la v3.9.79).'}</div></body></html>`;
     const win = window.open('', '_blank', 'width=900,height=1000');
     win.document.write(html); win.document.close(); win.focus(); setTimeout(() => win.print(), 300);
   };
@@ -2062,9 +2583,15 @@
     const res = [['LUKAYA! — ' + nomMes(ym)], [c && c.estado === 'cerrado' ? 'Cerrado por ' + (c.cerrado_por || '—') + ' el ' + fD(String(c.cerrado_at).slice(0, 10)) : 'Abierto (valores al ' + fD(hoy()) + ')'], [],
       ['Concepto', 'Monto'], ['Operaciones liquidadas', O.n], ['Volumen', r(O.volumen)], ['Comisión bruta', r(O.bruta)], ['Impuesto al crédito', r(O.imp)], ['Comisión LUKAYA', r(O.comLuk)],
       ['Retribución bancos', r(O.retrib)], ['Comisión gestores', r(O.gest)], ['Comisiones comerciales', r(O.comCom)], ['Pagos extras', r(O.extras)], ['Ganancia devengada', r(O.ganancia)], ['Ganancia cobrada', r(O.gananciaCobrada)],
-      [], ['Resultado del mes'], ['Operaciones del mes · Ganancia cobrada', r(O.gananciaCobrada)], ['Gastos por categoría · Gastos netos (ingresos − egresos)', r(gTot(F))], ['Trámites de Córdoba · Resultado', r(F.tramites.resultado)], ['Resultado del mes (sin IIBB)', r(F.resultado)]];
+      [], ['Resultado del mes'], ['Operaciones del mes · Ganancia cobrada', r(O.gananciaCobrada)], ['Gastos por categoría · Gastos netos (ingresos − egresos)', r(gTot(F))], ['Trámites de Córdoba · Resultado', r(F.tramites.resultado)], ['Sueldos · Costo empresa del mes trabajado', r(-sTot(F))], ['Resultado del mes (sin IIBB)', r(F.resultado)]];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(res), 'Resumen');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Categoría', 'Ingresos', 'Egresos', 'Neto (ingresos − egresos)']].concat(F.gastos.porCat.map(g => [g.nombre, r(g.ingreso), r(g.egreso), r(gNet(g))]), [['Total', r(F.gastos.ingresos), r(F.gastos.egresos), r(gTot(F))]])), 'Gastos');
+    if (F.sueldos) {   // v3.9.99
+      const SL = sueldosMes(ym).lista;
+      const filasS = c && c.estado === 'cerrado' ? [] : SL.map(x => [sueNom(x), sueTipo(x.l.tipo), (sEmp(x.l.empresa_id) || {}).nombre || '', (sCen(x.l.centro_id) || {}).nombre || '', r(x.h), r(x.d), r(x.n), r(x.c), r(x.costo), r(x.pag), r(Math.max(x.saldo || 0, 0)), x.revision ? 'revisar' : '']);
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Empleado', 'Tipo', 'Empresa', 'Centro de costo', 'Haberes', 'Descuentos', 'Neto', 'Cargas', 'Costo empresa', 'Pagado', 'Saldo', '']].concat(filasS,
+        [['Total', '', '', '', r(F.sueldos.haberes), r(F.sueldos.descuentos), r(F.sueldos.neto), r(F.sueldos.cargas), r(F.sueldos.costo), r(F.sueldos.pagado), r(F.sueldos.saldo), '']])), 'Sueldos');
+    }
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Cuenta', 'Saldo inicio', 'Ingresos', 'Egresos', 'Saldo cierre']].concat(F.cuentas.map(x => [x.nombre, r(x.saldoIni), r(x.ingresos), r(x.egresos), r(x.saldoFin)]))), 'Cuentas');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Concepto', 'Ingresos', 'Egresos']].concat(F.caja.porConcepto.map(x => [x.nombre, r(x.ingreso), r(x.egreso)]))), 'Caja');
     if (c && c.estado === 'cerrado' && (c.conciliacion || []).length) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Cuenta', 'Sistema', 'Extracto', 'Diferencia', 'Motivo']].concat(c.conciliacion.map(x => [x.nombre, r(x.sistema), r(x.extracto), r(x.dif), x.motivo || '']))), 'Conciliación');
