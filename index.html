@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.106</title>
+<title>Grupo Olyar — Solicitudes v3.9.107</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.106';
+    var APP_VER='v3.9.107';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -2865,6 +2865,7 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
   </div>
   <div id="seg-soc-lista" style="display:flex;flex-direction:column;gap:12px"></div>
   <div id="seg-soc-empty" style="display:none;text-align:center;padding:40px;color:var(--muted)">Sin operaciones con comentarios</div>
+  <div class="pagination" id="seg-soc-pag" style="display:none;border:1.5px solid var(--line);border-radius:12px;margin-top:12px"></div>
 </div>
 
 <div id="v-soc-presupuestos" style="display:none">
@@ -3251,6 +3252,7 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
           <tbody id="soc-tbody"></tbody>
         </table>
         <div id="soc-empty" style="display:none;text-align:center;padding:40px;color:var(--muted)">Sin operaciones registradas</div>
+        <div class="pagination" id="soc-pag" style="display:none"></div>
       </div>
     </div>
 
@@ -10554,6 +10556,34 @@ function fmtFechaSoc(v) {
   return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : v;
 }
 
+// ══ v3.9.107: paginación de a 20 en Sociedades (vista general, Finalizadas y Seguimiento) ══
+const SOC_PAG = 20;
+window._socPag = window._socPag || {};
+// devuelve {pag, ini, fin}; vuelve a la página 1 si cambiaron los filtros (firma)
+function _socPagina(k, total, firma) {
+  const st = window._socPag[k] = window._socPag[k] || { pag: 1, firma: '' };
+  if (st.firma !== firma) { st.pag = 1; st.firma = firma; }
+  const max = Math.max(1, Math.ceil(total / SOC_PAG));
+  st.pag = Math.min(Math.max(st.pag, 1), max);
+  const ini = (st.pag - 1) * SOC_PAG;
+  return { pag: st.pag, max, ini, fin: Math.min(ini + SOC_PAG, total) };
+}
+function _socPagHTML(divId, k, P, total, fn) {
+  const d = document.getElementById(divId); if (!d) return;
+  if (total <= SOC_PAG) { d.style.display = 'none'; d.innerHTML = ''; return; }
+  d.style.display = 'flex';
+  d.innerHTML = `<div class="pag-info">Mostrando ${P.ini + 1}–${P.fin} de ${total} registros</div>
+    <div class="pag-btns"><button class="pag-btn" ${P.pag <= 1 ? 'disabled' : ''} onclick="_socIrPag('${k}',-1,'${fn}')">← Anterior</button>
+    <span class="pag-num">Página ${P.pag} de ${P.max}</span>
+    <button class="pag-btn" ${P.pag >= P.max ? 'disabled' : ''} onclick="_socIrPag('${k}',1,'${fn}')">Siguiente →</button></div>`;
+}
+function _socIrPag(k, d, fn) {
+  const st = window._socPag[k]; if (!st) return;
+  st.pag += d;
+  if (typeof window[fn] === 'function') window[fn]();
+  try { document.getElementById(k === 'seg' ? 'v-soc-seguimiento-lista' : 'v-sociedades').scrollIntoView({ block: 'start' }); } catch (e) {}
+}
+
 function estadoSociedad(r) {
   if (r.prendaFechaEnvio && r.prendaFechaEntrega) return 'FINALIZADA';
   if (r.fecha) {
@@ -10686,13 +10716,20 @@ function renderSociedades() {
   if (!data.length) {
     tbody.innerHTML = '';
     if (empty) empty.style.display = '';
+    const _pg = document.getElementById('soc-pag'); if (_pg) _pg.style.display = 'none';
     return;
   }
   if (empty) empty.style.display = 'none';
 
+  // v3.9.107: de a 20
+  const _firma = JSON.stringify([window._socTab || 'todas', q, filtroEstado, filtroLocalidad, filtroGestor, filtroDigital, filtroHonorarios, envioDesde, envioHasta, entregaDesde, entregaHasta]);
+  const _P = _socPagina(window._socTab === 'finalizadas' ? 'fin' : 'gral', data.length, _firma);
+  _socPagHTML('soc-pag', window._socTab === 'finalizadas' ? 'fin' : 'gral', _P, data.length, 'renderSociedades');
+  data = data.slice(_P.ini, _P.fin);
+
   tbody.innerHTML = data.map((r, i) => `
     <tr style="border-bottom:1px solid var(--line);cursor:pointer" onmouseover="this.style.background='var(--surface)'" onmouseout="this.style.background=''" onclick="openSociedadPanel('${r.id}')">
-      <td style="padding:8px 10px;color:var(--muted);font-size:11px">${i+1}</td>
+      <td style="padding:8px 10px;color:var(--muted);font-size:11px">${_P.ini+i+1}</td>
       <td style="padding:8px 10px">${estadoSociedadBadge(r)}</td>
       <td style="padding:8px 10px;white-space:nowrap">${fmtFechaSoc(r.fecha)}</td>
       <td style="padding:8px 10px;font-weight:700">${r.nombreSociedad||'—'}</td>
@@ -11172,9 +11209,15 @@ function renderSeguimientoSociedades() {
   if (!data.length) {
     lista.innerHTML = '';
     if (empty) empty.style.display = '';
+    const _pg = document.getElementById('seg-soc-pag'); if (_pg) _pg.style.display = 'none';
     return;
   }
   if (empty) empty.style.display = 'none';
+
+  // v3.9.107: de a 20
+  const _P = _socPagina('seg', data.length, q);
+  _socPagHTML('seg-soc-pag', 'seg', _P, data.length, 'renderSeguimientoSociedades');
+  data = data.slice(_P.ini, _P.fin);
 
   const fmtD = v => { if (!v) return '—'; const p = v.split('-'); return p.length === 3 ? p[2]+'/'+p[1]+'/'+p[0] : v; };
 
