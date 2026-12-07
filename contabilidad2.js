@@ -6,6 +6,7 @@
 // v3.9.42: montos calculados con % de Parámetros + ajustes manuales (tabla c2_ajustes) + SÍ/NO comisión gestor.
 // v3.9.43: SÍ/NO retribución banco (campo retrib_aplica).
 // v3.9.44: impuesto al crédito fijo 1,2 % (IMP_CREDITO_PCT).
+// v3.9.98: Gastos → filtro de categorías con tildes (varias a la vez).
 // v3.9.96: permisos por sección (C2.puedeSeccion / puedeEscribir / puedeCerrar respetan Usuarios → Permisos).
 // v3.9.79: Resultado del mes = ganancia COBRADA + gastos (con signo: ingresos − egresos) + resultado trámites. Planilla "Resultado del mes" en la foto.
 // v3.9.74: etapa 5 — Resumen del mes y Cierres de mes (SQL c2_cierres.sql; candado por trigger + chequeos en la app).
@@ -1394,7 +1395,20 @@
   // ══════════════════════════════════════════════════════════════
   const gcat = id => C2.caja.gcat.find(g => String(g.id) === String(id));
   const esGasto = m => !!m.gasto_cat_id && (m.tipo === 'ingreso' || m.tipo === 'egreso');
-  C2.gastF = { desde: '', hasta: '', cuenta: '', cat: '', tipo: '', q: '', anulados: false };
+  C2.gastF = { desde: '', hasta: '', cuenta: '', cat: [], tipo: '', q: '', anulados: false };   // v3.9.98: cat = varias categorías a la vez
+  const _gCats = () => (Array.isArray(C2.gastF.cat) ? C2.gastF.cat : (C2.gastF.cat ? [C2.gastF.cat] : [])).map(String);
+  // v3.9.98: tildar / destildar una categoría del filtro (desde la lista desplegable o tocando su tarjeta)
+  C2.gastToggleCat = function (id, abierta) {
+    const l = _gCats(), i = l.indexOf(String(id));
+    if (i >= 0) l.splice(i, 1); else l.push(String(id));
+    C2.gastF.cat = l; C2._gcatPop = !!abierta; C2.render();
+  };
+  C2.gastCatsTodas = function (todas) { C2.gastF.cat = todas ? C2.caja.gcat.map(g => String(g.id)) : []; C2._gcatPop = true; C2.render(); };
+  C2.gastCatPop = function (ev) { if (ev) ev.stopPropagation(); C2._gcatPop = !C2._gcatPop; const p = document.getElementById('c2-gcat-pop'); if (p) p.style.display = C2._gcatPop ? '' : 'none'; };
+  document.addEventListener('click', e => {
+    if (!C2._gcatPop || (e.target.closest && e.target.closest('#c2-gcat-wrap'))) return;
+    C2._gcatPop = false; const p = document.getElementById('c2-gcat-pop'); if (p) p.style.display = 'none';
+  });
   C2.gastTab = 'movimientos';
   C2.gastFiltrar = function (k, v) { C2.gastF[k] = v; C2.render(); };
   const mesDe = f => String(f || '').slice(0, 7);
@@ -1413,7 +1427,7 @@
     if (id && (!m || m.anulado)) { toast('Ese gasto ya no se puede editar', 'warn'); return; }
     if (m && C2.mesCerrado(m.fecha)) { toast(msgCerrado(m.fecha), 'warn'); return; }   // v3.9.74
     const tipo = m ? m.tipo : 'egreso';
-    const catSel = m ? m.gasto_cat_id : C2.gastF.cat;
+    const catSel = m ? m.gasto_cat_id : (_gCats().length === 1 ? _gCats()[0] : '');
     C2.modal(m ? '✏️ Editar gasto' : '➕ Nuevo gasto', `<div class="c2m-g">
         <label>Tipo<select id="c2g-tipo"><option value="egreso"${tipo === 'egreso' ? ' selected' : ''}>➖ Egreso (sale plata)</option><option value="ingreso"${tipo === 'ingreso' ? ' selected' : ''}>➕ Ingreso (entra plata)</option></select></label>
         <label>Categoría<select id="c2g-cat" onchange="document.getElementById('c2g-nuevawrap').style.display=this.value==='__nueva'?'':'none';if(this.value==='__nueva')setTimeout(()=>document.getElementById('c2g-nueva').focus(),20)"><option value="">— elegí —</option>${optCats(catSel)}<option value="__nueva">➕ Nueva categoría…</option></select></label>
@@ -1518,7 +1532,7 @@
     const r = await SB.from('c2_gastos_cat').delete().eq('id', id);
     if (r.error) { bloquear(false); return mErr('Error: ' + r.error.message); }
     if (typeof registrarHistorial === 'function') registrarHistorial('c2_gastos_cat', id, [{ campo: 'eliminada', ant: g.nombre, nuevo: null }]);
-    if (String(C2.gastF.cat) === String(id)) C2.gastF.cat = '';
+    C2.gastF.cat = _gCats().filter(x => x !== String(id));
     C2.cerrarModal(); toast('Categoría eliminada', 'ok');
     await cargarCaja(); C2.render();
   };
@@ -1552,7 +1566,7 @@
   }
 
   function vistaGastosMovs(w) {
-    const k = C2.caja, f = C2.gastF;
+    const k = C2.caja, f = C2.gastF, selCats = _gCats();
     const todos = k.movs.filter(esGasto);
     const activos = todos.filter(m => !m.anulado);
     const mesHoy = hoy().slice(0, 7);
@@ -1563,14 +1577,14 @@
     let lista = todos.filter(m => {
       if (!f.anulados && m.anulado) return false;
       if (f.cuenta && String(m.cuenta_id) !== String(f.cuenta)) return false;
-      if (f.cat && String(m.gasto_cat_id) !== String(f.cat)) return false;
+      if (selCats.length && !selCats.includes(String(m.gasto_cat_id))) return false;
       if (f.tipo && m.tipo !== f.tipo) return false;
       if (f.desde && String(m.fecha) < f.desde) return false;
       if (f.hasta && String(m.fecha) > f.hasta) return false;
       if (f.q) { const c = cuenta(m.cuenta_id), g = gcat(m.gasto_cat_id); if (![m.detalle, g && g.nombre, c && c.nombre, m.creado_por, m.monto].join(' ').toLowerCase().includes(f.q.toLowerCase())) return false; }
       return true;
     }).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.id - a.id);
-    const filtrando = f.cuenta || f.cat || f.tipo || f.desde || f.hasta || f.q;
+    const filtrando = f.cuenta || selCats.length || f.tipo || f.desde || f.hasta || f.q;
     const egF = suma(lista, 'egreso'), inF = suma(lista, 'ingreso');
     let filas = '', mesAct = null;
     lista.forEach(m => {
@@ -1607,19 +1621,28 @@
         <div class="c2-kpi"><div class="l">${filtrando ? 'Neto filtrado' : 'Neto desde el arranque'}</div><div class="v ${inF - egF < 0 ? 'neg' : 'pos'}">${$c(inF - egF)}</div></div>
       </div>
       ${w ? `<div style="margin:0 0 14px"><button class="c2-btn pri" onclick="C2.abrirGasto()">➕ Nuevo gasto</button></div>` : ''}
-      ${cats.length ? `<div class="c2-sub" style="margin:0 0 6px">Por categoría · ${filtrando ? 'con los filtros aplicados' : 'todos los gastos'} · tocá una para filtrar</div>
-      <div class="c2-ctas">${cats.map(o => `<div class="c2-cta${String(f.cat) === String(o.id) ? ' on' : ''}" onclick="C2.gastFiltrar('cat','${String(f.cat) === String(o.id) ? '' : o.id}')"><div class="l">${esc((gcat(o.id) || {}).nombre || '—')} <span class="c2-f" style="font-size:11px">×${o.c}</span></div><div class="v" style="font-size:17px"><span class="${o.i - o.e < 0 ? 'neg' : 'pos'}">${o.i - o.e > 0 ? '+' : ''}${$c(o.i - o.e)}</span></div>${o.e && o.i ? `<div class="c2-f" style="font-size:11px">egresos ${$c(o.e)} · ingresos ${$c(o.i)}</div>` : ''}</div>`).join('')}
+      ${cats.length ? `<div class="c2-sub" style="margin:0 0 6px">Por categoría · ${filtrando ? 'con los filtros aplicados' : 'todos los gastos'} · tocá para sumarla o sacarla del filtro</div>
+      <div class="c2-ctas">${cats.map(o => `<div class="c2-cta${selCats.includes(String(o.id)) ? ' on' : ''}" onclick="C2.gastToggleCat('${o.id}')"><div class="l">${esc((gcat(o.id) || {}).nombre || '—')} <span class="c2-f" style="font-size:11px">×${o.c}</span></div><div class="v" style="font-size:17px"><span class="${o.i - o.e < 0 ? 'neg' : 'pos'}">${o.i - o.e > 0 ? '+' : ''}${$c(o.i - o.e)}</span></div>${o.e && o.i ? `<div class="c2-f" style="font-size:11px">egresos ${$c(o.e)} · ingresos ${$c(o.i)}</div>` : ''}</div>`).join('')}
         <div class="c2-cta" style="border-color:#c2410c;cursor:default"><div class="l">Total por categoría</div><div class="v" style="font-size:17px"><span class="${inF - egF < 0 ? 'neg' : 'pos'}">${inF - egF > 0 ? '+' : ''}${$c(inF - egF)}</span></div></div></div>` : ''}
       <div class="c2-card">
           <div class="c2-fil" style="margin-top:0">
-            <select onchange="C2.gastFiltrar('cat',this.value)"><option value="">Todas las categorías</option>${k.gcat.map(g => sel('cat', g.id, esc(g.nombre))).join('')}</select>
+            <div id="c2-gcat-wrap" style="position:relative;display:inline-block">
+              <button type="button" class="c2-btn" onclick="C2.gastCatPop(event)" style="min-width:190px;text-align:left${selCats.length ? ';border-color:#1d6fce;color:#1d6fce;font-weight:700' : ''}">${!selCats.length ? 'Todas las categorías' : selCats.length === 1 ? esc((gcat(selCats[0]) || {}).nombre || '1 categoría') : selCats.length + ' categorías'} ▾</button>
+              <div id="c2-gcat-pop" style="${C2._gcatPop ? '' : 'display:none;'}position:absolute;z-index:60;top:calc(100% + 4px);left:0;background:#fff;border:1.5px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.15);padding:8px;min-width:250px;max-height:360px;overflow:auto">
+                <div style="display:flex;gap:6px;justify-content:space-between;padding:2px 4px 8px;border-bottom:1px solid var(--line);margin-bottom:4px">
+                  <button type="button" class="c2-btn" style="padding:3px 9px;font-size:12px" onclick="event.stopPropagation();C2.gastCatsTodas(true)">Tildar todas</button>
+                  <button type="button" class="c2-btn" style="padding:3px 9px;font-size:12px" onclick="event.stopPropagation();C2.gastCatsTodas(false)">Ninguna (= todas)</button>
+                </div>
+                ${k.gcat.map(g => `<label style="display:flex;gap:8px;align-items:center;padding:5px 6px;border-radius:6px;cursor:pointer;font-size:13px${g.activo ? '' : ';color:var(--muted)'}" onmouseenter="this.style.background='#f5f9ff'" onmouseleave="this.style.background=''"><input type="checkbox"${selCats.includes(String(g.id)) ? ' checked' : ''} onchange="C2.gastToggleCat('${g.id}',true)"> ${esc(g.nombre)}${g.activo ? '' : ' <span style="font-size:11px">(inactiva)</span>'}</label>`).join('')}
+              </div>
+            </div>
             <select onchange="C2.gastFiltrar('tipo',this.value)">${sel('tipo', '', 'Ingresos y egresos')}${sel('tipo', 'egreso', 'Solo egresos')}${sel('tipo', 'ingreso', 'Solo ingresos')}</select>
             <select onchange="C2.gastFiltrar('cuenta',this.value)"><option value="">Todas las cuentas</option>${k.cuentas.map(c => sel('cuenta', c.id, esc(c.nombre))).join('')}</select>
             <span class="c2-kick">desde</span><input type="date" value="${f.desde}" onchange="C2.gastFiltrar('desde',this.value)">
             <span class="c2-kick">hasta</span><input type="date" value="${f.hasta}" onchange="C2.gastFiltrar('hasta',this.value)">
             <input id="c2-gq" placeholder="🔍 Detalle, categoría, monto…" value="${esc(f.q)}" oninput="C2.gastF.q=this.value;clearTimeout(C2._t);C2._t=setTimeout(()=>{C2.render();const i=document.getElementById('c2-gq');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)" style="min-width:180px">
             <label class="c2-kick" style="display:flex;gap:5px;align-items:center"><input type="checkbox"${f.anulados ? ' checked' : ''} onchange="C2.gastFiltrar('anulados',this.checked)"> ver anulados</label>
-            <button class="c2-btn" onclick="C2.gastF={desde:'',hasta:'',cuenta:'',cat:'',tipo:'',q:'',anulados:false};C2.render()">✕ Limpiar</button>
+            <button class="c2-btn" onclick="C2.gastF={desde:'',hasta:'',cuenta:'',cat:[],tipo:'',q:'',anulados:false};C2._gcatPop=false;C2.render()">✕ Limpiar</button>
           </div>
           <div class="c2-sub" style="margin-bottom:8px">${lista.length} movimiento${lista.length !== 1 ? 's' : ''} · Ingresos <b class="pos">${$c(inF)}</b> · Egresos <b class="neg">${$c(egF)}</b></div>
           <div style="overflow-x:auto">
