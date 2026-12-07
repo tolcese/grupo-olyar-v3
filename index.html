@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.104</title>
+<title>Grupo Olyar — Solicitudes v3.9.105</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.104';
+    var APP_VER='v3.9.105';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -3167,7 +3167,7 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
         <div><div class="ph-t" id="soc-view-title">🏛️ Sociedades</div><div class="ph-s" id="soc-view-sub">Gestión de operaciones de sociedades</div></div>
         <div style="display:flex;gap:8px">
           <button class="btn btn-s" id="soc-presup-inline-btn" onclick="showV('soc-presupuestos');loadPresupuestosSociedades()" style="display:none">📄 Presupuestos</button>
-          <button class="btn btn-s" id="soc-presup-prend-btn" onclick="irPresupDesdeSoc()" style="display:none">📄 Presupuestos prendarios</button>
+          <button class="btn btn-s" id="soc-presup-prend-btn" onclick="irPresupDesdeSoc()" style="display:none">📄 Presupuestos</button>
           <button class="btn btn-p" onclick="abrirNuevaSociedad()">＋ Nueva operación</button>
         </div>
       </div>
@@ -5984,7 +5984,7 @@ function _presupCbaVolver() {
 }
 
 
-// ══ v3.9.104: botón "📄 Presupuestos prendarios" en la vista general de Sociedades (y "← Volver a Sociedades") ══
+// ══ v3.9.104/105: botón "📄 Presupuestos" en la vista general de Sociedades (y "← Volver a Sociedades") ══
 function _puedeVerPresupPrend() {
   if (!ME) return false;
   const nv = typeof permNivel === 'function' ? permNivel('presup.presupuestos') : null;
