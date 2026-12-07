@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.102</title>
+<title>Grupo Olyar — Solicitudes v3.9.103</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.102';
+    var APP_VER='v3.9.103';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -448,6 +448,8 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
 #pp-card-seguros{display:none !important;}
 /* v3.9.73: tarjeta Contabilidad (la vieja) oculta para todos; Contabilidad 2 sigue. Para mostrarla, borrar esta línea */
 #pp-card-contabilidad{display:none !important;}
+/* v3.9.103: Presupuestos Sociedades deja de existir (los datos quedan en la tabla presupuestos_sociedades y en el backup) */
+#sb-soc-presupuestos,#soc-presup-inline-btn,#v-soc-presupuestos,#v-soc-presupuesto-form{display:none !important;}
 /* v3.9.65/66: Calculadores sin Santander ni Bancor (para volver a mostrar uno, sacarlo de esta línea) */
 #calc-santander,#calc-bancor{display:none !important;}
 .panel-overlay{position:fixed;inset:0;background:rgba(15,23,42,.4);z-index:400;opacity:0;pointer-events:none;transition:opacity .25s;}
@@ -7941,7 +7943,7 @@ const PERM_SECCIONES = [
   ['comercial.valuacion', 'Valuación DNRPA'], ['comercial.codigo_postal', 'Código Postal'], ['comercial.notas', 'Block de notas'], ['comercial.calendario', 'Calendario'],
   ['comercial.calculadores', 'Calculadores'], ['comercial.calc_galicia', 'Calculador p/mail Galicia'], ['comercial.genpdf', 'Generador PDF'],
   ['presup.presupuestos', 'Presupuestos'], ['presup.historico', 'Histórico de presupuestos'], ['presup.precios', 'Lista de precios'],
-  ['soc.sociedades', 'Sociedades'], ['soc.finalizadas', 'Prendas Sociedades finalizadas'], ['soc.seguimiento', 'Seguimiento Sociedades'], ['soc.presupuestos', 'Presupuestos Sociedades'],
+  ['soc.sociedades', 'Sociedades'], ['soc.finalizadas', 'Prendas Sociedades finalizadas'], ['soc.seguimiento', 'Seguimiento Sociedades'],
   ['contab.resumen', 'Resumen del mes'], ['contab.liquidacion', 'Liquidación por operación'], ['contab.cobrarpagar', 'Cobrar y pagar'], ['contab.caja', 'Caja y bancos'],
   ['contab.gastos', 'Gastos'], ['contab.sueldos', 'Sueldos'], ['contab.tramites', 'Trámites'], ['contab.cierres', 'Cierres de mes (cerrar y reabrir)'], ['contab.parametros', 'Parámetros'], ['contab.controles', 'Controles'],
   ['cordoba.tramites', 'Trámites de registro'], ['cordoba.plata', 'Plata del trámite (va a Caja)'],
@@ -7959,7 +7961,7 @@ const PERM_VISTAS = {
   'calc-galicia-mail': 'comercial.calc_galicia', 'genpdf': 'comercial.genpdf',
   'presupuestos': 'presup.presupuestos', 'historico-presup': 'presup.historico',
   'sociedades': 'soc.sociedades', 'soc-nueva': 'soc.sociedades', 'soc-seguimiento': 'soc.seguimiento', 'soc-seguimiento-lista': 'soc.seguimiento',
-  'soc-presupuestos': 'soc.presupuestos', 'soc-presupuesto-form': 'soc.presupuestos',
+
   'cordoba': 'cordoba.tramites', 'administracion': 'admin.administracion', 'seguros': 'seguros.seguros', 'seguros-nueva': 'seguros.seguros',
   'micuenta': 'sistema.micuenta', 'config': 'sistema.config', 'usuarios': 'sistema.usuarios', 'permisos': 'sistema.usuarios', 'backup': 'sistema.backup'
 };
@@ -7981,7 +7983,7 @@ const PERM_SIDEBAR = [
   ['[onclick*="openNotasBlock"]', 'comercial.notas'], ["[onclick*=\"showV('calendario')\"]", 'comercial.calendario'], ["[onclick*=\"showV('calculadores')\"]", 'comercial.calculadores'],
   ['#sb-genpdf', 'comercial.genpdf'], ['#sb-calc-galicia-mail', 'comercial.calc_galicia'],
   ["[onclick*=\"setSocTab('todas')\"]", 'soc.sociedades'], ["[onclick*=\"setSocTab('finalizadas')\"]", 'soc.finalizadas'],
-  ['#sb-soc-seguimiento', 'soc.seguimiento'], ['#sb-soc-presupuestos', 'soc.presupuestos'],
+  ['#sb-soc-seguimiento', 'soc.seguimiento'],
   ['#sb-presupuestos', 'presup.presupuestos'], ['#sb-historico-presup', 'presup.historico'],
   ['#sb-copas-curso', 'copias.curso'], ['#sb-copas-fin', 'copias.finalizadas'], ['#sb-administracion', 'admin.administracion'],
   ["[onclick*=\"showV('micuenta')\"]", 'sistema.micuenta'], ['#sb-config', 'sistema.config'], ['#sb-usuarios', 'sistema.usuarios'], ['#sb-backup', 'sistema.backup']
@@ -13128,7 +13130,7 @@ function aplicarModoSidebar(modo) {
     const lblCuenta = document.getElementById('sb-lbl-cuenta');
     if (lblCuenta) lblCuenta.style.display = '';
   } else if (modo === 'sociedades') {
-    // Mostrar solo: Sociedades, Prendas Sociedades Finalizadas, Seguimiento, Presupuestos Sociedades
+    // Mostrar solo: Sociedades, Prendas Sociedades Finalizadas, Seguimiento (Presupuestos Sociedades se quitó en v3.9.103)
     document.querySelectorAll('.sb-item[onclick*="sociedades"]').forEach(btn => btn.style.display = '');
     document.querySelectorAll('.sb-item[onclick*="soc-presupuestos"]').forEach(btn => btn.style.display = '');
     const sbSegSoc = document.getElementById('sb-soc-seguimiento');
@@ -13294,6 +13296,7 @@ function volverAlPanelPrincipal() {
 }
 
 function showV(v) {
+  if (v === 'soc-presupuestos' || v === 'soc-presupuesto-form') v = 'sociedades';   // v3.9.103: Presupuestos Sociedades ya no existe
   if (window._volverCba && v !== 'presupuestos') { window._volverCba = null; window._volverCbaModo = null; try { _presupCbaBtn(false); } catch (e) {} }   // v3.9.100
   // v3.9.36: si se abrió una solicitud desde Contabilidad 2, "Volver" (o guardar) regresa a esa operación
   if (window._volverC2) {
