@@ -1,5 +1,6 @@
 // ══════════════════════════════════════════════════════════════
 // CÓRDOBA — seguimiento de trámites de registro (v3.9.56 / v3.9.57)
+// v3.9.112: Agencia con la lista de Concesionarias (sugerencias + filtro). La columna Resultado de la v3.9.111 se sacó (la plata se define después).
 // v3.9.102: el trámite queda VINCULADO al presupuesto elegido (cba_tramites.presupuesto_id; SQL cba_presupuesto.sql).
 // v3.9.101: el botón de presupuesto busca por DNI, dominio o nombre (si el presupuesto no tiene DNI).
 // v3.9.100: botón "📄 Ver presupuesto del trámite" (arriba de Plata del trámite): abre el presupuesto con el mismo dominio y vuelve al trámite.
@@ -19,7 +20,7 @@
   const CBA = window.CBA = {
     rows: [], listas: [], ok: false, err: null, cargando: false, cargado: false,
     modo: 'lista', formId: null, pag: 1,   // v3.9.58: página actual de la vista general (20 por página)   // v3.9.57: 'lista' = vista general, 'form' = pantalla de ingreso / edición
-    f: { q: '', tramite: '', registro: '', desde: '', hasta: '' },
+    f: { q: '', tramite: '', registro: '', desde: '', hasta: '', agencia: '' },
     orden: { k: 'ingreso_oficina', dir: 'desc' }
   };
 
@@ -42,6 +43,11 @@
   // v3.9.96: Ver / Editar por sección (Usuarios → 🔐 Permisos): 'tramites' | 'plata'
   const puedeEd = sec => puede() && (typeof _puedeCordobaEditar !== 'function' || _puedeCordobaEditar(sec));
   const puedeBorrar = () => ME?.rol === 'admin';
+  // agencia normalizada para comparar ("AUTOCITY", "Auto City" → "AUTOCITY")
+  const agNorm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  // si lo escrito coincide con una concesionaria, se guarda con el nombre de la lista
+  const agCanon = s => { const t = String(s || '').trim().replace(/\s+/g, ' '); if (!t) return null; const k = agNorm(t); const c = (CBA.conc || []).find(x => agNorm(x) === k); return c || t; };
+
 
   // Columnas de la vista general (mismo orden que el Excel, sin Número de trámite)
   const COLS = [
@@ -82,6 +88,8 @@
       const e = a.error || b.error; if (e) throw e;
       CBA.rows = a.data || []; CBA.listas = b.data || [];
       CBA.ok = true; CBA.err = null;
+      // v3.9.111: nombres de Concesionarias (para el campo Agencia)
+      try { const rc = await SB.from('concesionarias').select('nombre').order('nombre'); CBA.conc = (rc.data || []).map(x => String(x.nombre || '').trim()).filter(Boolean); } catch (e) { CBA.conc = CBA.conc || []; }
       await cargarCaja();
     } catch (e) {
       const m = String(e.message || e);
@@ -199,6 +207,7 @@
     let l = CBA.rows.filter(r => {
       if (f.tramite && r.tramite !== f.tramite) return false;
       if (f.registro && r.registro !== f.registro) return false;
+      if (f.agencia && agNorm(r.agencia) !== f.agencia) return false;   // v3.9.111
       if (f.desde && String(r.ingreso_oficina) < f.desde) return false;
       if (f.hasta && String(r.ingreso_oficina) > f.hasta) return false;
       if (q && ![r.dominio, r.agencia, r.comprador, r.dni, r.vehiculo, r.tramite, r.registro, r.a_quien, r.obs, r.escribania_txt].join(' ').toLowerCase().includes(q)) return false;
@@ -238,6 +247,9 @@
     const ops = tipo => CBA.listas.filter(x => x.tipo === tipo && (x.activo || CBA.rows.some(r => r[tipo] === x.valor)))
       .map(x => `<option${f[tipo] === x.valor ? ' selected' : ''}>${esc(x.valor)}</option>`).join('');
     const th = CBA_th;
+    // agencias para el filtro: las de la lista de Concesionarias usadas + las escritas a mano, agrupadas sin importar mayúsculas
+    const agMap = {}; CBA.rows.forEach(r => { const k = agNorm(r.agencia); if (k && !agMap[k]) agMap[k] = agCanon(r.agencia); });
+    const agOps = Object.keys(agMap).sort((a, b) => agMap[a].localeCompare(agMap[b], 'es')).map(k => `<option value="${esc(k)}"${f.agencia === k ? ' selected' : ''}>${esc(agMap[k])}</option>`).join('');
     const filas = pagina.map(r => `<tr onclick="CBA.abrir(${r.id})" title="Tocá para editar">
         <td>${fD(r.ingreso_oficina)}</td>
         <td class="dom">${esc(r.dominio)}</td>
@@ -259,7 +271,7 @@
         <td>${fD(r.entrega_doc_cliente)}</td>
         <td class="obs" title="${esc(r.obs || '')}">${esc(r.obs || '')}</td>
       </tr>`).join('');
-    const filtrando = f.q || f.tramite || f.registro || f.desde || f.hasta;
+    const filtrando = f.q || f.tramite || f.registro || f.desde || f.hasta || f.agencia;
     return `
       <div class="cba-kpis">
         <div class="cba-kpi"><div class="l">Trámites</div><div class="v">${CBA.rows.length}</div></div>
@@ -272,9 +284,10 @@
             oninput="CBA.f.q=this.value;CBA.pag=1;clearTimeout(CBA._t);CBA._t=setTimeout(()=>{CBA.render();const i=document.getElementById('cba-q');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)">
           <select onchange="CBA.filtrar('tramite',this.value)"><option value="">Todos los trámites</option>${ops('tramite')}</select>
           <select onchange="CBA.filtrar('registro',this.value)"><option value="">Todos los registros</option>${ops('registro')}</select>
+          <select onchange="CBA.filtrar('agencia',this.value)"><option value="">Todas las agencias</option>${agOps}</select>
           <span class="cba-k">Ingreso desde</span><input type="date" value="${f.desde}" onchange="CBA.filtrar('desde',this.value)">
           <span class="cba-k">hasta</span><input type="date" value="${f.hasta}" onchange="CBA.filtrar('hasta',this.value)">
-          ${filtrando ? `<button class="btn btn-s" onclick="CBA.f={q:'',tramite:'',registro:'',desde:'',hasta:''};CBA.pag=1;CBA.render()">✕ Limpiar</button>` : ''}
+          ${filtrando ? `<button class="btn btn-s" onclick="CBA.f={q:'',tramite:'',registro:'',desde:'',hasta:'',agencia:''};CBA.pag=1;CBA.render()">✕ Limpiar</button>` : ''}
           <span class="cba-k" style="margin-left:auto">${l.length} de ${CBA.rows.length} · tocá una fila para editar</span>
         </div>
         ${l.length ? `<div class="cba-wrap${total > POR_PAG ? '' : ' solo'}"><table class="cba-t"><thead><tr>${COLS.map(c => th(c[0], c[1])).join('')}</tr></thead><tbody>${filas}</tbody></table></div>
@@ -341,7 +354,8 @@
       <div class="g">
         ${fe('ingreso_oficina', 'Ingreso oficina *')}
         ${tx('dominio', 'Dominio *', 'style="text-transform:uppercase" autocomplete="off"')}
-        ${tx('agencia', 'Agencia')}
+        ${tx('agencia', 'Agencia', 'list="cba-agencias" autocomplete="off" placeholder="Elegí de la lista o escribí"')}
+        <datalist id="cba-agencias">${Object.values((CBA.conc || []).concat(CBA.rows.map(x => agCanon(x.agencia)).filter(Boolean)).reduce((m, n) => { const k = agNorm(n); if (k && !m[k]) m[k] = n; return m; }, {})).sort((a, b) => a.localeCompare(b, 'es')).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
         ${tx('comprador', 'Comprador')}
         ${tx('dni', 'DNI / CUIT', 'inputmode="numeric"')}
         ${tx('vehiculo', 'Vehículo')}
@@ -414,7 +428,7 @@
     const fe = k => v('cba-' + k) || null;
     const row = {
       ingreso_oficina: fe('ingreso_oficina'), dominio: (t('dominio') || '').toUpperCase().replace(/\s/g, '') || null,
-      agencia: t('agencia'), comprador: t('comprador'), dni: (t('dni') || '').replace(/[.\-\s]/g, '') || null, vehiculo: t('vehiculo'),
+      agencia: agCanon(t('agencia')), comprador: t('comprador'), dni: (t('dni') || '').replace(/[.\-\s]/g, '') || null, vehiculo: t('vehiculo'),
       ef_no: !!v('cba-ef_no'), ef_monto: null,
       escribania: fe('escribania'), escribania_txt: t('escribania_txt'), control: fe('control'), entrega: fe('entrega'), a_quien: t('a_quien'),
       ingreso_registro: fe('ingreso_registro'), retiro_prenda: fe('retiro_prenda'), retiro_doc: fe('retiro_doc'),
