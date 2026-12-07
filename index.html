@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.105</title>
+<title>Grupo Olyar — Solicitudes v3.9.106</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.105';
+    var APP_VER='v3.9.106';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -3178,7 +3178,6 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
           <option value="">Todos los estados</option>
           <option value="INICIADA">Iniciada</option>
           <option value="EN TRÁMITE">En trámite</option>
-          <option value="FINALIZADA">Finalizada</option>
         </select>
         <button class="btn btn-s" onclick="toggleFiltrosSociedades()" id="soc-filtros-toggle-btn" style="font-size:12px;padding:8px 14px">🔍 Más filtros</button>
         <button class="btn btn-s" onclick="limpiarFiltrosSociedades()" style="font-size:12px;padding:8px 14px">✕ Limpiar filtros</button>
@@ -10589,6 +10588,9 @@ function setSocTab(tab) {
     if (title) title.textContent = '🏛️ Sociedades';
     if (sub) sub.textContent = 'Gestión de operaciones de sociedades';
   }
+  // v3.9.106: en Finalizadas el filtro de estado no sirve (son todas finalizadas); en la vista general solo Iniciada / En trámite
+  const selEst = document.getElementById('soc-filtro-estado');
+  if (selEst) { selEst.value = ''; selEst.style.display = tab === 'finalizadas' ? 'none' : ''; }
   renderSociedades();
 }
 
@@ -10647,6 +10649,8 @@ function renderSociedades() {
   let data = SOCIEDADES;
   if (window._socTab === 'finalizadas') {
     data = data.filter(r => estadoSociedad(r) === 'FINALIZADA');
+  } else {
+    data = data.filter(r => estadoSociedad(r) !== 'FINALIZADA');   // v3.9.106: las finalizadas van solo a "Prendas Sociedades Finalizadas"
   }
   if (filtroEstado) {
     data = data.filter(r => estadoSociedad(r) === filtroEstado);
