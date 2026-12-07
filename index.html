@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.99</title>
+<title>Grupo Olyar — Solicitudes v3.9.100</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.99';
+    var APP_VER='v3.9.100';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -5839,9 +5839,76 @@ function editarPresupuesto(id) {
 }
 
 function volverListaPresupuestos() {
+  if (window._volverCba) { _presupCbaVolver(); return; }   // v3.9.100: vino de un trámite de Córdoba → vuelve al trámite
   document.getElementById('v-presupuesto-form').style.display = 'none';
   document.getElementById('presup-list-section').style.display = '';
   renderPresupuestos();
+}
+
+
+// ══ v3.9.100: desde un trámite de Córdoba → presupuesto con el mismo DOMINIO; al volver o guardar regresa al trámite ══
+const _domNorm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const _pcEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function abrirPresupDesdeCba(r) {
+  const nv = typeof permNivel === 'function' ? permNivel('presup.presupuestos') : null;
+  const niv = nv === null ? (typeof permLegacy === 'function' && ME ? permLegacy(ME, 'presup.presupuestos') : 'editar') : nv;
+  if (niv === 'no') { toast('No tenés permiso para ver Presupuestos', 'warn'); return; }
+  try {
+    const { data, error } = await SB.from('presupuestos').select('*').order('created_at', { ascending: false });
+    if (error) throw error;
+    PRESUP_CACHE = data || [];
+  } catch (e) { toast('No se pudieron cargar los presupuestos: ' + (e.message || e), 'er'); return; }
+  const lista = PRESUP_CACHE.filter(p => _domNorm(p.dominio) && _domNorm(p.dominio) === _domNorm(r.dominio));
+  window._presupCbaTram = r;
+  if (lista.length === 1) { _presupCbaIr(lista[0].id); return; }
+  const fmtD = v => v ? String(v).slice(0, 10).split('-').reverse().join('/') : '—';
+  const mon = v => v ? '$' + Math.round(v).toLocaleString('es-AR') : '—';
+  const puedeCrear = niv === 'editar';
+  const filas = lista.map(p => `<button onclick="_presupCbaIr(${JSON.stringify(p.id).replace(/"/g, '&quot;')})" style="display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer;font-size:13px">
+      <span style="width:80px;color:var(--muted)">${fmtD(p.fecha)}</span><span style="flex:1"><b>${_pcEsc(p.cliente || '—')}</b><br><span style="color:var(--muted);font-size:12px">${_pcEsc(p.agencia || '')}${p.estado ? ' · ' + _pcEsc(p.estado) : ''}</span></span><b>${mon(p.total)}</b></button>`).join('');
+  _presupCbaCerrar();
+  const ov = document.createElement('div');
+  ov.id = 'presup-cba-modal';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,15,15,.45);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
+  ov.innerHTML = `<div style="background:#fff;border-radius:14px;width:100%;max-width:520px;max-height:90vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.25)">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)"><b style="font-size:15.5px">📄 Presupuesto del dominio ${_pcEsc(String(r.dominio || '').toUpperCase())}</b><button onclick="_presupCbaCerrar()" style="border:none;background:none;font-size:16px;cursor:pointer">✕</button></div>
+    <div style="padding:16px 18px;font-size:13.5px">${lista.length ? `<div style="margin-bottom:10px">Hay ${lista.length} presupuestos con ese dominio. Elegí cuál abrir:</div>${filas}`
+      : `<div>No hay ningún presupuesto con el dominio <b>${_pcEsc(String(r.dominio || '').toUpperCase())}</b>.</div>${puedeCrear ? '<div style="color:var(--muted);font-size:12.5px;margin-top:6px">Podés crear uno nuevo: se completan dominio, comprador, DNI, agencia, registro y vehículo con los datos del trámite.</div>' : ''}`}</div>
+    <div style="display:flex;justify-content:flex-end;gap:10px;padding:12px 18px;border-top:1px solid var(--line)">
+      <button class="btn btn-s" onclick="_presupCbaCerrar()">Cancelar</button>
+      ${puedeCrear ? `<button class="btn btn-${lista.length ? 's' : 'p'}" onclick="_presupCbaIr(null)">+ Crear presupuesto con los datos del trámite</button>` : ''}</div></div>`;
+  ov.addEventListener('mousedown', e => { if (e.target === ov) _presupCbaCerrar(); });
+  document.body.appendChild(ov);
+}
+function _presupCbaCerrar() { const m = document.getElementById('presup-cba-modal'); if (m) m.remove(); }
+function _presupCbaBtn(on) {
+  const b = document.querySelector('#v-presupuesto-form button[onclick="volverListaPresupuestos()"]');
+  if (b) b.textContent = on ? '← Volver al trámite' : '← Volver';
+}
+async function _presupCbaIr(id) {
+  const r = window._presupCbaTram; if (!r) return;
+  _presupCbaCerrar();
+  const modoAnt = window._modoPrincipal;
+  await irAModoPrincipal('presupuestos');
+  window._volverCba = r.id; window._volverCbaModo = modoAnt;   // después de showV (showV lo limpia si se va a otra pantalla)
+  if (id !== null && id !== undefined) editarPresupuesto(id);
+  else {
+    nuevoPresupuesto();
+    const set = (k, v) => { const el = document.getElementById('pf-' + k); if (el && v) el.value = v; };
+    set('dominio', String(r.dominio || '').toUpperCase()); set('cliente', r.comprador); set('dni', r.dni); set('agencia', r.agencia); set('registro', r.registro); set('marca', r.vehiculo);
+  }
+  _presupCbaBtn(true);
+  try { document.getElementById('v-presupuesto-form').scrollIntoView({ block: 'start' }); } catch (e) {}
+}
+function _presupCbaVolver() {
+  const id = window._volverCba, modo = window._volverCbaModo;
+  window._volverCba = null; window._volverCbaModo = null;
+  _presupCbaBtn(false);
+  document.getElementById('v-presupuesto-form').style.display = 'none';
+  document.getElementById('presup-list-section').style.display = '';
+  if (modo && typeof aplicarModoSidebar === 'function') { window._modoPrincipal = modo; try { aplicarModoSidebar(modo); } catch (e) {} }
+  window._cbaAbrir = id;
+  abrirCordoba();
 }
 
 let _formulariosItems = [];
@@ -13158,6 +13225,7 @@ function volverAlPanelPrincipal() {
 }
 
 function showV(v) {
+  if (window._volverCba && v !== 'presupuestos') { window._volverCba = null; window._volverCbaModo = null; try { _presupCbaBtn(false); } catch (e) {} }   // v3.9.100
   // v3.9.36: si se abrió una solicitud desde Contabilidad 2, "Volver" (o guardar) regresa a esa operación
   if (window._volverC2) {
     if (v === 'sol') {

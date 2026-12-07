@@ -1,5 +1,6 @@
 // ══════════════════════════════════════════════════════════════
 // CÓRDOBA — seguimiento de trámites de registro (v3.9.56 / v3.9.57)
+// v3.9.100: botón "📄 Ver presupuesto del trámite" (arriba de Plata del trámite): abre el presupuesto con el mismo dominio y vuelve al trámite.
 // v3.9.96: permisos Ver/Editar por sección (tramites / plata) desde Usuarios → Permisos.
 // v3.9.62: plata de cada trámite (ingresos/egresos → Caja y bancos y Contabilidad 2 → Trámites). SQL cba_caja.sql.
 // v3.9.59: vista general paginada de a 20 (como Comercializadora).
@@ -320,7 +321,7 @@
     if (!id && !puedeEd('tramites')) { toast('Solo lectura: no tenés permiso para cargar trámites', 'warn'); return; }
     if (id && !CBA.rows.find(x => String(x.id) === String(id))) { toast('No se encontró el trámite', 'warn'); return; }
     cerrar();
-    CBA.modo = 'form'; CBA.formId = id || null; CBA.movForm = null; CBA._verAnul = false;
+    CBA.modo = 'form'; CBA.formId = id || null; CBA.movForm = null; CBA._verAnul = false; CBA._sucio = false;
     CBA.render();
     try { document.getElementById('v-cordoba').scrollIntoView({ block: 'start' }); } catch (e) {}
     setTimeout(() => { const i = document.getElementById('cba-dominio'); if (i && !id) i.focus(); }, 30);
@@ -371,10 +372,14 @@
           <div><div class="ph-t">${titulo}</div><div class="ph-s">📍 Córdoba · ${r ? 'completá o corregí los datos del trámite' : 'cargá los datos del nuevo trámite'}</div></div>
         </div>
       </div>
-      <div class="cba-form cba-f">${html}
+      <div class="cba-form cba-f" id="cba-datos">${html}
         <div class="err" id="cba-err"></div>
         <div class="ft">${meta}${r && puedeBorrar() ? `<button class="btn2 del" onclick="CBA.borrar(${r.id})">🗑 Borrar</button>` : ''}<button class="btn2" onclick="CBA.volver()">Cancelar</button><button class="btn2 pri" onclick="CBA.guardar(${r ? r.id : 'null'})">Guardar</button></div>
       </div>
+      ${r ? `<div class="cba-f" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px">
+        <button class="btn2 pri" onclick="CBA.verPresupuesto(${r.id})">📄 Ver presupuesto del trámite</button>
+        <span class="cba-mini" style="margin:0">Abre en Presupuestos el presupuesto con el dominio <b>${esc(r.dominio || '—')}</b>. Al volver o guardar, regresás a este trámite.</span>
+      </div>` : ''}
       <div class="cba-form cba-f">
         <h3>💰 Plata del trámite</h3>
         <div class="cba-mini">Ingresos (efectivo entregado, honorarios) y egresos (presentación de prenda, sellado…). Se guardan al instante en Caja y bancos, aparte del botón Guardar de arriba.</div>
@@ -630,6 +635,16 @@
     await cargarCaja(); pintarMovs();
   };
 
+  // v3.9.100: botón "Ver presupuesto del trámite" (busca en Presupuestos por dominio; ver abrirPresupDesdeCba en index)
+  const _marcarSucio = e => { if (e.target && e.target.closest && e.target.closest('#cba-datos')) CBA._sucio = true; };
+  document.addEventListener('input', _marcarSucio); document.addEventListener('change', _marcarSucio);
+  CBA.verPresupuesto = function (id) {
+    const r = CBA.rows.find(x => String(x.id) === String(id)); if (!r) return;
+    if (CBA._sucio) { toast('Tenés cambios sin guardar en el trámite: tocá Guardar primero (o Cancelar si no querés guardarlos).', 'warn'); return; }
+    if (!r.dominio) { toast('El trámite no tiene dominio cargado', 'warn'); return; }
+    if (typeof abrirPresupDesdeCba !== 'function') { toast('Actualizá la página (falta la versión nueva del sistema)', 'warn'); return; }
+    abrirPresupDesdeCba(r);
+  };
   CBA.init = function () {
     if (!puede()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
     cerrar(); CBA.modo = 'lista'; CBA.formId = null; CBA.movForm = null; CBA.pag = 1;
