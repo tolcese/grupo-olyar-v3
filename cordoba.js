@@ -1,5 +1,6 @@
 // ══════════════════════════════════════════════════════════════
 // CÓRDOBA — seguimiento de trámites de registro (v3.9.56 / v3.9.57)
+// v3.9.101: el botón de presupuesto busca por DNI, dominio o nombre (si el presupuesto no tiene DNI).
 // v3.9.100: botón "📄 Ver presupuesto del trámite" (arriba de Plata del trámite): abre el presupuesto con el mismo dominio y vuelve al trámite.
 // v3.9.96: permisos Ver/Editar por sección (tramites / plata) desde Usuarios → Permisos.
 // v3.9.62: plata de cada trámite (ingresos/egresos → Caja y bancos y Contabilidad 2 → Trámites). SQL cba_caja.sql.
@@ -378,7 +379,7 @@
       </div>
       ${r ? `<div class="cba-f" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px">
         <button class="btn2 pri" onclick="CBA.verPresupuesto(${r.id})">📄 Ver presupuesto del trámite</button>
-        <span class="cba-mini" style="margin:0">Abre en Presupuestos el presupuesto con el dominio <b>${esc(r.dominio || '—')}</b>. Al volver o guardar, regresás a este trámite.</span>
+        <span class="cba-mini" style="margin:0">Busca en Presupuestos por DNI${r.dni ? ' <b>' + esc(r.dni) + '</b>' : ''}, dominio <b>${esc(r.dominio || '—')}</b> o nombre del comprador. Al volver o guardar, regresás a este trámite.</span>
       </div>` : ''}
       <div class="cba-form cba-f">
         <h3>💰 Plata del trámite</h3>
@@ -641,7 +642,7 @@
   CBA.verPresupuesto = function (id) {
     const r = CBA.rows.find(x => String(x.id) === String(id)); if (!r) return;
     if (CBA._sucio) { toast('Tenés cambios sin guardar en el trámite: tocá Guardar primero (o Cancelar si no querés guardarlos).', 'warn'); return; }
-    if (!r.dominio) { toast('El trámite no tiene dominio cargado', 'warn'); return; }
+    if (!r.dominio && !r.dni) { toast('El trámite no tiene DNI ni dominio cargado', 'warn'); return; }
     if (typeof abrirPresupDesdeCba !== 'function') { toast('Actualizá la página (falta la versión nueva del sistema)', 'warn'); return; }
     abrirPresupDesdeCba(r);
   };
