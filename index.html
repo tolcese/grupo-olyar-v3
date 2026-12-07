@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.103</title>
+<title>Grupo Olyar — Solicitudes v3.9.104</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.103';
+    var APP_VER='v3.9.104';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -1494,7 +1494,7 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
     <div id="v-presupuestos" style="display:none">
       <div class="ph">
         <div><div class="ph-t">📄 Presupuestos</div><div class="ph-s">Confección y gestión de presupuestos prendarios</div></div>
-        <div style="display:flex;gap:8px"><button class="btn btn-s" onclick="abrirPreciosPresup()">💲 Precios</button><button class="btn btn-p" onclick="nuevoPresupuesto()">+ Nuevo presupuesto</button></div>
+        <div style="display:flex;gap:8px"><button class="btn btn-s" id="presup-volver-soc" onclick="volverSocDesdePresup()" style="display:none">← Volver a Sociedades</button><button class="btn btn-s" onclick="abrirPreciosPresup()">💲 Precios</button><button class="btn btn-p" onclick="nuevoPresupuesto()">+ Nuevo presupuesto</button></div>
       </div>
       <div id="presup-list-section">
         <div style="overflow-x:auto">
@@ -3167,6 +3167,7 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
         <div><div class="ph-t" id="soc-view-title">🏛️ Sociedades</div><div class="ph-s" id="soc-view-sub">Gestión de operaciones de sociedades</div></div>
         <div style="display:flex;gap:8px">
           <button class="btn btn-s" id="soc-presup-inline-btn" onclick="showV('soc-presupuestos');loadPresupuestosSociedades()" style="display:none">📄 Presupuestos</button>
+          <button class="btn btn-s" id="soc-presup-prend-btn" onclick="irPresupDesdeSoc()" style="display:none">📄 Presupuestos prendarios</button>
           <button class="btn btn-p" onclick="abrirNuevaSociedad()">＋ Nueva operación</button>
         </div>
       </div>
@@ -4855,6 +4856,7 @@ function openSidebar() {
   { const _bop=document.getElementById('btn-orden-pago'); if (_bop) _bop.style.display = _puedeOrdenPago() ? '' : 'none'; }
   document.getElementById('sb-soc-presupuestos').style.display = ME?.rol === 'admin' ? '' : 'none';
   document.getElementById('soc-presup-inline-btn').style.display = ME?.rol === 'admin' ? '' : 'none';
+  { const _b = document.getElementById('soc-presup-prend-btn'); if (_b) _b.style.display = _puedeVerPresupPrend() ? '' : 'none'; }   // v3.9.104
 
   if (ME?.rol === 'admin') renderSidebarPV();
 }
@@ -5979,6 +5981,30 @@ function _presupCbaVolver() {
   if (modo && typeof aplicarModoSidebar === 'function') { window._modoPrincipal = modo; try { aplicarModoSidebar(modo); } catch (e) {} }
   window._cbaAbrir = id;
   abrirCordoba();
+}
+
+
+// ══ v3.9.104: botón "📄 Presupuestos prendarios" en la vista general de Sociedades (y "← Volver a Sociedades") ══
+function _puedeVerPresupPrend() {
+  if (!ME) return false;
+  const nv = typeof permNivel === 'function' ? permNivel('presup.presupuestos') : null;
+  const niv = nv === null ? (typeof permLegacy === 'function' ? permLegacy(ME, 'presup.presupuestos') : 'editar') : nv;
+  return niv !== 'no';
+}
+async function irPresupDesdeSoc() {
+  if (!_puedeVerPresupPrend()) { toast('No tenés permiso para ver Presupuestos', 'warn'); return; }
+  const modoAnt = window._modoPrincipal;
+  await irAModoPrincipal('presupuestos');
+  window._volverSoc = { modo: modoAnt };   // después de showV (showV lo limpia si se va a otra pantalla)
+  const b = document.getElementById('presup-volver-soc'); if (b) b.style.display = '';
+}
+function volverSocDesdePresup() {
+  const m = window._volverSoc && window._volverSoc.modo;
+  window._volverSoc = null;
+  const b = document.getElementById('presup-volver-soc'); if (b) b.style.display = 'none';
+  if (typeof loadSociedades === 'function') { irAModoPrincipal('sociedades'); return; }
+  if (m && typeof aplicarModoSidebar === 'function') { window._modoPrincipal = m; aplicarModoSidebar(m); }
+  showV('sociedades');
 }
 
 let _formulariosItems = [];
@@ -13297,6 +13323,8 @@ function volverAlPanelPrincipal() {
 
 function showV(v) {
   if (v === 'soc-presupuestos' || v === 'soc-presupuesto-form') v = 'sociedades';   // v3.9.103: Presupuestos Sociedades ya no existe
+  if (v === 'sociedades') { const _bp = document.getElementById('soc-presup-prend-btn'); if (_bp) _bp.style.display = _puedeVerPresupPrend() ? '' : 'none'; }   // v3.9.104
+  if (window._volverSoc && v !== 'presupuestos') { window._volverSoc = null; const _bv = document.getElementById('presup-volver-soc'); if (_bv) _bv.style.display = 'none'; }   // v3.9.104
   if (window._volverCba && v !== 'presupuestos') { window._volverCba = null; window._volverCbaModo = null; try { _presupCbaBtn(false); } catch (e) {} }   // v3.9.100
   // v3.9.36: si se abrió una solicitud desde Contabilidad 2, "Volver" (o guardar) regresa a esa operación
   if (window._volverC2) {
