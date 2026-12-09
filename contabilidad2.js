@@ -237,12 +237,18 @@
 #v-contabilidad2 .c2-nav{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:14px 10px;position:sticky;top:10px}
 #v-contabilidad2 .c2-brand{display:flex;gap:10px;align-items:center;padding:4px 8px 14px}
 #v-contabilidad2 .c2-logo{width:34px;height:34px;border-radius:9px;background:#111;color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:14px}
-#v-contabilidad2 .c2-nav button{display:block;width:100%;text-align:left;border:none;background:none;padding:9px 12px;border-radius:9px;font-size:13.5px;color:var(--ink);cursor:pointer;margin-bottom:2px}
+#v-contabilidad2 .c2-nav button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;border:none;background:none;padding:9px 12px;border-radius:9px;font-size:13.5px;color:var(--ink);cursor:pointer;margin-bottom:2px}
 #v-contabilidad2 .c2-nav button:hover{background:var(--surface,#f4f4f2)}
 #v-contabilidad2 .c2-nav button.on{background:#fff1e8;color:#c2410c;font-weight:700}
 #v-contabilidad2 .c2-nav button[disabled]{color:#a8a29e;cursor:default;background:none}
 #v-contabilidad2 .c2-nav button small{font-size:10px;margin-left:4px}
-#v-contabilidad2 .c2-kick{font-size:12px;color:var(--muted);font-weight:600}
+#v-contabilidad2 .c2-ng{margin-bottom:8px}
+#v-contabilidad2 .c2-ngt{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:8px 12px 4px}
+#v-contabilidad2 .c2-cnt{font-style:normal;font-size:11px;font-weight:800;min-width:20px;height:20px;padding:0 6px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+#v-contabilidad2 .c2-cnt.am{background:#fef3c7;color:#92400e}
+#v-contabilidad2 .c2-cnt.rj{background:#fee2e2;color:#b91c1c}
+#v-contabilidad2 .c2-cnt.gy{background:#f1f5f9;color:#475569}
+#v-contabilidad2 .c2-kick{font-size:11.5px;color:var(--muted);font-weight:700;letter-spacing:.03em;text-transform:uppercase}
 #v-contabilidad2 .c2-h1{font-size:24px;font-weight:900;color:var(--ink);margin:2px 0 4px}
 #v-contabilidad2 .c2-sub{font-size:13px;color:var(--muted)}
 #v-contabilidad2 .c2-card{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:16px}
@@ -332,7 +338,7 @@
 #c2-modal .c2-f{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:#57534e}
 #c2-modal .c2-note{background:#f5f5f4;border-radius:10px;padding:10px 12px;font-size:12.5px;color:#44403c}
 @media (max-width:600px){#c2-modal .c2m-g{grid-template-columns:1fr}}
-@media (max-width:1100px){#v-contabilidad2 .c2{grid-template-columns:1fr}#v-contabilidad2 .c2-nav{position:static}#v-contabilidad2 .c2-grid2{grid-template-columns:1fr}#v-contabilidad2 .c2-kpis{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:1100px){#v-contabilidad2 .c2{grid-template-columns:1fr}#v-contabilidad2 .c2-nav{position:static;display:flex;gap:6px;overflow-x:auto;padding:10px}#v-contabilidad2 .c2-brand{display:none}#v-contabilidad2 .c2-ng{display:flex;gap:4px;margin:0;padding-right:6px;border-right:1px solid var(--line)}#v-contabilidad2 .c2-ngt{display:none}#v-contabilidad2 .c2-nav button{width:auto;white-space:nowrap}#v-contabilidad2 .c2-nav>div:last-child{border:none}#v-contabilidad2 .c2-grid2{grid-template-columns:1fr}#v-contabilidad2 .c2-kpis{grid-template-columns:repeat(2,1fr)}}
 `;
     document.head.appendChild(s);
   }
@@ -351,6 +357,27 @@
     ['parametros', 'Parámetros', 1],
     ['controles', 'Controles', 1]
   ];
+  // v3.9.114: menú agrupado. El nombre del grupo también va arriba del título de cada sección.
+  const GRUPOS = [
+    ['Día a día', ['caja', 'cobrarpagar']],
+    ['Operaciones', ['liquidacion', 'tramites', 'copias']],
+    ['Costos', ['gastos', 'sueldos']],
+    ['Fin de mes', ['resumen', 'cierres']],
+    ['Configuración', ['parametros', 'controles']]
+  ];
+  const NAV_TXT = { liquidacion: 'Liquidación Comer', tramites: 'Trámites Córdoba', resumen: 'Resumen del mes' };
+  const grupoDe = sec => (GRUPOS.find(g => g[1].includes(sec)) || ['Contabilidad'])[0];
+  const kicker = () => `<div class="c2-kick">Contabilidad · ${grupoDe(C2.seccion)}</div>`;
+  // cuántas cosas pendientes hay en cada sección (número al lado del botón del menú)
+  function pendientesNav() {
+    const out = {}, prueba = (k, fn) => { try { const v = fn(); if (v && v.n) out[k] = v; } catch (e) { /* si algo no cargó, no muestra número */ } };
+    prueba('cobrarpagar', () => C2.caja.ok ? { n: C2.pendientes().length, t: 'operaciones con algo pendiente de cobrar o pagar', c: 'gy' } : null);
+    prueba('copias', () => C2.cop.ok ? { n: C2.cop.copias.filter(copEnContab).map(C2.copCalc).filter(x => x.estado === 'sin' && x.c.fecha_entregada).length, t: 'copias finalizadas sin facturar', c: 'am' } : null);
+    prueba('cierres', () => C2.cierresOk ? { n: mesesDisponibles().filter(m => m < hoy().slice(0, 7) && !(cierreDe(m) && cierreDe(m).estado === 'cerrado')).length, t: 'meses anteriores sin cerrar', c: 'am' } : null);
+    prueba('controles', () => ({ n: C2.controles().filter(o => o.liq).length, t: 'operaciones liquidadas con diferencias para revisar', c: 'rj' }));
+    return out;
+  }
+
   C2.ir = function (sec, opId) {
     if (!C2.puedeSeccion(sec)) { const ok = SECCIONES.find(([k]) => C2.puedeSeccion(k)); if (!ok) return; sec = ok[0]; opId = null; }   // v3.9.96
     // v3.9.50: al entrar a Caja desde otra sección se limpian los filtros (si no, un filtro viejo de cuenta escondía movimientos)
@@ -370,9 +397,11 @@
     if (!root) return;
     css();
     if (!C2.puedeSeccion(C2.seccion || 'resumen')) { const ok = SECCIONES.find(([k]) => C2.puedeSeccion(k)); if (ok) { C2.seccion = ok[0]; C2.opId = null; } }   // v3.9.96
-    const nav = SECCIONES.filter(([k]) => C2.puedeSeccion(k)).map(([k, t, etapa]) => true
-      ? `<button class="${C2.seccion === k ? 'on' : ''}" onclick="C2.ir('${k}')">${t}</button>`
-      : `<button disabled title="Próxima etapa">${t}<small>(etapa ${etapa})</small></button>`).join('');
+    const P = C2.cargado ? pendientesNav() : {}, tit = k => NAV_TXT[k] || (SECCIONES.find(x => x[0] === k) || [, k])[1];
+    const nav = GRUPOS.map(([g, ks]) => {
+      const bs = ks.filter(k => C2.puedeSeccion(k)).map(k => `<button class="${C2.seccion === k ? 'on' : ''}" onclick="C2.ir('${k}')"><span>${tit(k)}</span>${P[k] ? `<i class="c2-cnt ${P[k].c}" title="${P[k].n} ${P[k].t}">${P[k].n > 99 ? '99+' : P[k].n}</i>` : ''}</button>`).join('');
+      return bs ? `<div class="c2-ng"><div class="c2-ngt">${g}</div>${bs}</div>` : '';
+    }).join('');
     let body;
     if (!C2.cargado) body = `<div class="c2-card c2-empty">${C2.cargando ? '⏳ Cargando datos contables…' : 'Sin datos.'}</div>`;
     else if (C2.seccion === 'liquidacion' && C2.opId) body = vistaOperacion(C2.opId);
@@ -419,7 +448,7 @@
       </tr>`;
     }).join('');
     return `
-      <div class="c2-kick">Contabilidad</div>
+      ${kicker()}
       <div class="c2-h1">Liquidación por operación</div>
       <div class="c2-sub">${f.alcance === 'avanza' ? 'Todas las solicitudes en AVANZA' : 'Créditos en estado Liquidado o Pagado (Prendas → Crédito)'} · Fechas = fecha de Liquidado</div>
       <div class="c2-kpis">
@@ -544,7 +573,7 @@
       return `<tr><td>${colorBanco(b)}</td><td class="n">${pct(pctBruta(b))}</td><td>${e ? '<span class="c2-b bl">propio del banco</span>' : '<span class="c2-b gy">general</span>'}</td></tr>`;
     }).join('');
     return `
-      <div class="c2-kick">Contabilidad</div>
+      ${kicker()}
       <div class="c2-h1">Parámetros</div>
       <div class="c2-sub">Porcentajes que se usan en los cálculos. Son los mismos de la Contabilidad anterior: se editan ahí, en ⚙️ Cambio de Coeficientes.</div>
       <div class="c2-card" style="margin-top:16px">
@@ -601,7 +630,7 @@
         <td>${o.probs.map(p => `<span class="c2-b ${p[0]}" style="margin:2px 4px 2px 0">${esc(p[1])}</span>`).join('')}</td>
       </tr>`).join('');
     return `
-      <div class="c2-kick">Contabilidad</div>
+      ${kicker()}
       <div class="c2-h1">Controles</div>
       <div class="c2-sub">En amarillo: ajustes manuales hechos acá. En azul: diferencias con lo guardado en la Contabilidad vieja (por ejemplo, operaciones guardadas con otro %).</div>
       <div class="c2-fil">
@@ -1084,7 +1113,7 @@
 
   function vistaCaja() {
     const k = C2.caja, w = C2.puedeEscribir();
-    const head = `<div class="c2-kick">Contabilidad</div><div class="c2-h1">Caja y bancos</div>
+    const head = `${kicker()}<div class="c2-h1">Caja y bancos</div>
       <div class="c2-sub">Saldos y movimientos de cada cuenta desde el ${fD(arranque())}.${w ? '' : ' Solo lectura: registran movimientos admin, claudionieva y malvarez.'}</div>`;
     if (k.err === 'faltaSQL') return head + `<div class="c2-card c2-empty" style="margin-top:16px">⚠️ Todavía no están creadas las tablas de Caja y bancos.<br><small>Hay que correr <b>c2_etapa2.sql</b> en el SQL Editor de Supabase y después tocar 🔄 Actualizar datos.</small></div>`;
     if (k.err) return head + `<div class="c2-card c2-empty" style="margin-top:16px">Error al cargar Caja y bancos: ${esc(k.err)}</div>`;
@@ -1387,7 +1416,7 @@
       pasar: 'Pagos y cobros tildados en la Contabilidad vieja (desde el ' + fD(arranque()) + ') que todavía no tienen movimiento en caja.'
     }[C2.cpTab];
     return `
-      <div class="c2-kick">Contabilidad</div>
+      ${kicker()}
       <div class="c2-h1">Cobrar y pagar</div>
       <div class="c2-sub">Lo pendiente de las operaciones en Liquidado o Pagado. Días = desde la fecha de Liquidado.${w ? '' : C2.caja.ok ? ' Solo lectura: registran admin, claudionieva y malvarez.' : ''}</div>
       <div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(165px,1fr))">${kpis}</div>
@@ -1559,7 +1588,7 @@
   // ── vista ──
   function vistaGastos() {
     const k = C2.caja, w = C2.puedeEscribir() && k.ok && k.gcatOk;
-    const head = `<div class="c2-kick">Contabilidad</div><div class="c2-h1">Gastos</div>
+    const head = `${kicker()}<div class="c2-h1">Gastos</div>
       <div class="c2-sub">Gastos e ingresos que no son de una operación, por categoría. Cada uno queda como movimiento en Caja y bancos.${C2.puedeEscribir() ? '' : ' Solo lectura: cargan admin, claudionieva y malvarez.'}</div>`;
     if (k.err === 'faltaSQL') return head + `<div class="c2-card c2-empty" style="margin-top:16px">⚠️ Todavía no están creadas las tablas de Caja y bancos (c2_etapa2.sql).</div>`;
     if (k.err) return head + `<div class="c2-card c2-empty" style="margin-top:16px">Error al cargar Caja y bancos: ${esc(k.err)}</div>`;
@@ -1690,7 +1719,7 @@
 
   function vistaTramites() {
     const k = C2.caja, x = k.cba, f = C2.trF;
-    const head = `<div class="c2-kick">Contabilidad</div><div class="c2-h1">Trámites</div>
+    const head = `${kicker()}<div class="c2-h1">Trámites</div>
       <div class="c2-sub">Plata de los trámites de la sección Córdoba. Se carga desde Córdoba, dentro de cada trámite; acá se consulta.</div>`;
     if (k.err) return head + `<div class="c2-card c2-empty" style="margin-top:16px">Error al cargar Caja y bancos: ${esc(k.err)}</div>`;
     if (!x.ok) return head + `<div class="c2-card c2-empty" style="margin-top:16px">⚠️ Falta preparar la plata de los trámites.<br><small>Hay que correr <b>cba_caja.sql</b> en el SQL Editor de Supabase y después tocar 🔄 Actualizar datos.</small></div>`;
@@ -2063,7 +2092,7 @@
 
   function vistaSueldos() {
     const S = C2.sue, w = C2.puedeEscribir() && S.ok && C2.caja.ok;
-    const head = `<div class="c2-kick">Contabilidad</div><div class="c2-h1">Sueldos</div>
+    const head = `${kicker()}<div class="c2-h1">Sueldos</div>
       <div class="c2-sub">Liquidaciones y pagos por período. Cargar una liquidación registra los datos del estudio contable: no calcula el sueldo ni hace una transferencia.${C2.puedeEscribir() ? '' : ' Solo lectura.'}</div>`;
     if (S.err === 'faltaSQL' || (S.ok && !sueColMov())) return head + `<div class="c2-card c2-empty" style="margin-top:16px">⚠️ Todavía no están creadas las tablas de Sueldos.<br><small>Hay que correr <b>c2_sueldos.sql</b> en el SQL Editor de Supabase y después tocar 🔄 Actualizar datos.</small></div>`;
     if (S.err) return head + `<div class="c2-card c2-empty" style="margin-top:16px">Error al cargar Sueldos: ${esc(S.err)}</div>`;
@@ -2462,7 +2491,7 @@
     const F = ci && ci.estado === 'cerrado' && ci.foto ? ci.foto : C2.fotoMes(ym);
     const Cmp = ca && ca.estado === 'cerrado' && ca.foto ? ca.foto : (meses.includes(ant) ? C2.fotoMes(ant) : null);
     const estado = ci && ci.estado === 'cerrado' ? `<span class="c2-b gy">🔒 cerrado · foto del ${fD(String(ci.cerrado_at).slice(0, 10))}</span>` : `<span class="c2-b gr">🟢 abierto · en vivo</span>`;
-    return `<div class="c2-kick">Contabilidad</div><div class="c2-h1">Resumen del mes</div>
+    return `${kicker()}<div class="c2-h1">Resumen del mes</div>
       <div class="c2-sub">Números del mes ${ci && ci.estado === 'cerrado' ? 'tal como quedaron al cerrarlo' : 'actualizados al momento'}, comparados con el mes anterior.</div>
       <div class="c2-fil"><select onchange="C2.resMes=this.value;C2.render()">${meses.map(m => `<option value="${m}"${m === ym ? ' selected' : ''}>${nomMes(m)}${cierreDe(m) && cierreDe(m).estado === 'cerrado' ? ' 🔒' : ''}</option>`).join('')}</select>${estado}
         <button class="c2-btn" onclick="C2.imprimirFoto('${ym}')">🖨️ Imprimir / PDF</button><button class="c2-btn" onclick="C2.excelFoto('${ym}')">📊 Excel</button></div>
@@ -2471,7 +2500,8 @@
 
   // ── CIERRES DE MES ──
   function vistaCierres() {
-    const head = `<div class="c2-kick">Contabilidad</div><div class="c2-h1">Cierres de mes</div>`;
+    const head = `${kicker()}<div class="c2-h1">Cierres de mes</div>
+      <div class="c2-sub">Al cerrar un mes queda guardada una foto de sus números y ya no se pueden cargar movimientos con fecha de ese mes.</div>`;
     if (!C2.cierresOk) return sinSQL(head);
     if (!C2.caja.ok) return head + `<div class="c2-card c2-empty" style="margin-top:16px">Caja y bancos no está disponible.</div>`;
     if (C2.cierreMes) return vistaCierreMes(C2.cierreMes);
@@ -2870,7 +2900,7 @@
 
   function vistaCopias() {
     const k = C2.cop, w = C2.puedeEscribir();
-    const head = `<div class="c2-kick">Contabilidad</div><div class="c2-h1">Copias Registrales</div>
+    const head = `${kicker()}<div class="c2-h1">Copias Registrales</div>
       <div class="c2-sub">Las copias entran acá cuando se finalizan en Copias Registrales (Prenda entregada). Cobro al banco (tarifa fija por zona) y gastos de cada copia; cuenta para el Resultado del mes desde la fecha de la factura.${w ? '' : ' Solo lectura.'}</div>`;
     if (k.err === 'faltaSQL') return head + `<div class="c2-card c2-empty" style="margin-top:16px">⚠️ Falta preparar Copias en Contabilidad.<br><small>Hay que correr <b>c2_copias.sql</b> en el SQL Editor de Supabase y después tocar 🔄 Actualizar datos.</small></div>`;
     if (k.err) return head + `<div class="c2-card c2-empty" style="margin-top:16px">Error al cargar Copias: ${esc(k.err)}</div>`;
