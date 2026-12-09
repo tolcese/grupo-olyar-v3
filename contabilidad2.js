@@ -304,6 +304,11 @@
 #v-contabilidad2 .c2-tabs{display:flex;gap:6px;margin:14px 0}
 #v-contabilidad2 .c2-tabs button{border:1.5px solid var(--line);background:#fff;border-radius:9px;padding:7px 14px;font-size:var(--c2-fs);font-weight:600;cursor:pointer}
 #v-contabilidad2 .c2-tabs button.on{background:var(--c2-acc-bg);border-color:var(--c2-acc-line);color:var(--c2-acc)}
+#v-contabilidad2 .c2-lg{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:900px){#v-contabilidad2 .c2-lg{grid-template-columns:minmax(0,1fr)}}
+#v-contabilidad2 .c2-lf{margin-bottom:10px}#v-contabilidad2 .c2-lf .t{font-size:var(--c2-fs-sm);font-weight:700}#v-contabilidad2 .c2-lf .t span{color:var(--muted);font-weight:600}
+#v-contabilidad2 .c2-lf .b{height:9px;background:#f1f5f9;border-radius:6px;margin:4px 0 2px;overflow:hidden}#v-contabilidad2 .c2-lf .b i{display:block;height:100%;border-radius:6px}
+#v-contabilidad2 .c2-lf .v{font-size:var(--c2-fs-sm);font-weight:800}
 #v-contabilidad2 .c2-ctas{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin:0 0 14px}
 #v-contabilidad2 .c2-cta{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer}
 #v-contabilidad2 .c2-cta:hover{border-color:var(--c2-acc-line)}
@@ -467,9 +472,54 @@
   };
 
   // ── LISTA ──
+  // v3.9.134: Abonada = todo pagado y cobrado (estado Cerrada). Pendientes y Abonadas en pestañas separadas + gráfico.
+  C2.liqTab = 'pend';
+  const liqAbonada = x => estadoOp(x)[0] === 'Cerrada';
+  // lo que falta de cada operación (para el gráfico "Qué falta")
+  function liqFalta(x) {
+    return { agencia: x.agenciaPagada ? 0 : Math.max(x.aLiquidar, 0), retrib: retribOk(x) ? 0 : x.it.retrib.valor, gestor: gestorOk(x) ? 0 : x.it.gest.valor + x.gestoria,
+      comercial: comercialOk(x) ? 0 : x.comCom, extras: extrasOk(x) ? 0 : x.extras };
+  }
+  function liqGrafico(todas) {
+    // últimos 12 meses con operaciones (por fecha de Liquidado): ganancia abonada + pendiente, barras apiladas
+    const porM = {};
+    todas.forEach(x => { const m = String(x.fechaLiq || '').slice(0, 7); if (!m) return; const o = porM[m] = porM[m] || { a: 0, p: 0, na: 0, np: 0 }; if (liqAbonada(x)) { o.a += x.ganancia; o.na++; } else { o.p += x.ganancia; o.np++; } });
+    const ms = Object.keys(porM).sort().slice(-12);
+    if (!ms.length) return '';
+    const max = Math.max(1, ...ms.map(m => Math.max(porM[m].a, 0) + Math.max(porM[m].p, 0)));
+    const W = 640, H = 190, top = 18, bot = 34, bw = Math.min(38, (W - 20) / ms.length - 10), paso = (W - 20) / ms.length;
+    const y = v => top + (H - top - bot) * (1 - Math.max(v, 0) / max);
+    const MC = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    const k = v => Math.abs(v) >= 1e6 ? (v / 1e6).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' M' : Math.round(v / 1e3).toLocaleString('es-AR') + ' mil';
+    const barras = ms.map((m, i) => {
+      const o = porM[m], x0 = 10 + i * paso + (paso - bw) / 2, ya = y(o.a), yp = y(Math.max(o.a, 0) + Math.max(o.p, 0));
+      const tit = `${nomMesC(m)}&#10;Abonadas: ${o.na} · ${$(o.a)}&#10;Pendientes: ${o.np} · ${$(o.p)}`;
+      return `<g><title>${tit}</title>
+        <rect x="${x0}" y="${ya}" width="${bw}" height="${Math.max(H - bot - ya, 0)}" rx="3" fill="#16a34a"/>
+        <rect x="${x0}" y="${yp}" width="${bw}" height="${Math.max(ya - yp, 0)}" rx="3" fill="#f59e0b"/>
+        <text x="${x0 + bw / 2}" y="${yp - 5}" text-anchor="middle" font-size="10" fill="#475569" font-weight="700">${k(o.a + o.p)}</text>
+        <text x="${x0 + bw / 2}" y="${H - bot + 14}" text-anchor="middle" font-size="10.5" fill="#64748b">${MC[Number(m.slice(5)) - 1]}</text>
+        <text x="${x0 + bw / 2}" y="${H - bot + 26}" text-anchor="middle" font-size="9" fill="#94a3b8">${m.slice(2, 4)}</text></g>`;
+    }).join('');
+    // qué falta (de las pendientes)
+    const F = { agencia: 0, retrib: 0, gestor: 0, comercial: 0, extras: 0 }, N = { agencia: 0, retrib: 0, gestor: 0, comercial: 0, extras: 0 };
+    todas.filter(x => !liqAbonada(x)).forEach(x => { const f = liqFalta(x); Object.keys(F).forEach(c => { if (f[c] > 0.5) { F[c] += f[c]; N[c]++; } }); });
+    const NOM = { agencia: 'Pagar a agencias', retrib: 'Cobrar retribución del banco', gestor: 'Pagar a gestores', comercial: 'Pagar comisión comercial', extras: 'Pagar extras' };
+    const fmax = Math.max(1, ...Object.values(F));
+    const falta = Object.keys(F).filter(c => N[c]).map(c => `<div class="c2-lf"><div class="t">${NOM[c]} <span>×${N[c]}</span></div><div class="b"><i style="width:${Math.max(3, F[c] / fmax * 100)}%;background:${c === 'retrib' ? '#2563eb' : '#f59e0b'}"></i></div><div class="v">${$(F[c])}</div></div>`).join('');
+    return `<div class="c2-card c2-lg">
+      <div><h3 style="margin:0 0 2px">Ganancia por mes</h3><div class="c2-sub" style="margin:0 0 6px">por fecha de Liquidado · <span style="color:#16a34a">■</span> abonadas · <span style="color:#f59e0b">■</span> pendientes · pasá el mouse por una barra</div>
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block"><line x1="6" x2="${W - 6}" y1="${H - bot}" y2="${H - bot}" stroke="#e2e8f0"/>${barras}</svg></div>
+      <div><h3 style="margin:0 0 2px">Qué falta</h3><div class="c2-sub" style="margin:0 0 10px">de las operaciones pendientes</div>${falta || '<div class="c2-f" style="padding:10px 0">✅ No falta pagar ni cobrar nada.</div>'}</div>
+    </div>`;
+  }
+  const nomMesC = ym => { const t = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' }); return t.charAt(0).toUpperCase() + t.slice(1); };
+
   function vistaLista() {
     const f = C2.filtro;
-    const ops = C2.operaciones();
+    const todas = C2.operaciones();
+    const nAb = todas.filter(liqAbonada).length, nPe = todas.length - nAb;
+    const ops = todas.filter(x => C2.liqTab === 'abon' ? liqAbonada(x) : !liqAbonada(x));
     const sum = k => ops.reduce((s, x) => s + (x[k] || 0), 0);
     const filas = ops.map(x => {
       const [et, col] = estadoOp(x);
@@ -490,6 +540,9 @@
       ${kicker()}
       <div class="c2-h1">Liquidación por operación</div>
       <div class="c2-sub">${f.alcance === 'avanza' ? 'Todas las solicitudes en AVANZA' : 'Créditos en estado Liquidado o Pagado (Prendas → Crédito)'} · Fechas = fecha de Liquidado</div>
+      ${liqGrafico(todas)}
+      <div class="c2-tabs"><button class="${C2.liqTab !== 'abon' ? 'on' : ''}" onclick="C2.liqTab='pend';C2.render()">⏳ Pendientes <b>${nPe}</b></button><button class="${C2.liqTab === 'abon' ? 'on' : ''}" onclick="C2.liqTab='abon';C2.render()">✅ Abonadas <b>${nAb}</b></button></div>
+      <div class="c2-sub" style="margin:-6px 0 10px">${C2.liqTab === 'abon' ? 'Ya se pagó la agencia, el gestor, la comisión y los extras, y se cobró la retribución del banco.' : 'Les falta pagar o cobrar algo: la columna Estado dice qué.'}</div>
       <div class="c2-kpis">
         <div class="c2-kpi"><div class="l">Operaciones</div><div class="v">${ops.length}</div></div>
         <div class="c2-kpi"><div class="l">Volumen</div><div class="v">${$(sum('I'))}</div></div>
@@ -511,7 +564,7 @@
         <div style="overflow-x:auto">
         ${ops.length ? `<table class="c2-t ancha"><thead><tr><th>Liquidado</th><th>Cliente</th><th>Banco</th><th>Agencia</th><th>Gestor</th><th class="n">Importe</th><th class="n">A liquidar agencia</th><th class="n">Ganancia</th><th>Estado</th></tr></thead><tbody>${filas}
           <tr class="tot"><td colspan="5">Total (${ops.length} operaci${ops.length !== 1 ? 'ones' : 'ón'})</td><td class="n">${$(sum('I'))}</td><td class="n">${$(sum('aLiquidar'))}</td><td class="n">${$(sum('ganancia'))}</td><td></td></tr></tbody></table>`
-        : `<div class="c2-empty">No hay operaciones con estos filtros.${f.desde || f.hasta || f.q ? `<br><a href="#" onclick="C2.filtro={alcance:C2.filtro.alcance,desde:'',hasta:'',q:''};C2.render();return false">✕ Limpiar filtros</a>` : ''}${f.alcance === 'liquidadas' ? '<br><small>Las operaciones entran cuando el crédito pasa a <b>Liquidado</b> en Prendas → Editar → Crédito.</small>' : ''}</div>`}
+        : `<div class="c2-empty">${todas.length && !(f.desde || f.hasta || f.q) ? (C2.liqTab === 'abon' ? 'Todavía no hay operaciones abonadas del todo.' : '✅ No hay operaciones pendientes.') : 'No hay operaciones con estos filtros.'}${f.desde || f.hasta || f.q ? `<br><a href="#" onclick="C2.filtro={alcance:C2.filtro.alcance,desde:'',hasta:'',q:''};C2.render();return false">✕ Limpiar filtros</a>` : ''}${f.alcance === 'liquidadas' ? '<br><small>Las operaciones entran cuando el crédito pasa a <b>Liquidado</b> en Prendas → Editar → Crédito.</small>' : ''}</div>`}
         </div>
       </div>`;
   }
@@ -1779,6 +1832,8 @@
       <div class="c2-sub">Plata de los trámites de la sección Córdoba. Se carga desde Córdoba, dentro de cada trámite; acá se consulta.</div>`;
     if (k.err) return head + avisoCarga('Caja y bancos', k.err);
     if (!x.ok) return head + avisoSQL('la plata de los trámites', 'cba_caja.sql');
+    const tabsTr = `<div class="c2-tabs">${[['tramites', 'Trámites'], ['config', 'Configuración']].map(([t, n]) => `<button class="${C2.trTab === t ? 'on' : ''}" onclick="C2.trTab='${t}';C2.render()">${n}</button>`).join('')}</div>`;   // v3.9.134
+    if (C2.trTab === 'config') return head + tabsTr + vistaTrConfig(C2.puedeEscribir());
     const movs = k.movs.filter(m => m.cba_tramite_id && !m.anulado);
     const porT = {};
     movs.forEach(m => { const o = porT[m.cba_tramite_id] = porT[m.cba_tramite_id] || { i: 0, e: 0, n: 0, ef: false, ult: '' }; o[m.tipo === 'ingreso' ? 'i' : 'e'] += num(m.monto) || 0; o.n++; if (cbaEsEF(m)) o.ef = true; if (String(m.fecha) > o.ult) o.ult = String(m.fecha); });
@@ -1819,7 +1874,7 @@
     }).join('');
     const opsTram = [...new Set(x.tram.map(t => t.tramite).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'))
       .map(v => `<option${f.tramite === v ? ' selected' : ''}>${esc(v)}</option>`).join('');
-    return head + `
+    return head + tabsTr + `
       <div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
         <div class="c2-kpi"><div class="l">Ingresos del mes</div><div class="v pos">${$c(iM)}</div></div>
         <div class="c2-kpi"><div class="l">Egresos del mes</div><div class="v neg">${$c(eM)}</div></div>
@@ -1844,6 +1899,65 @@
         </div>
       </div>`;
   }
+
+  // ── v3.9.134: Configuración de Trámites Córdoba (conceptos con los que se carga la plata de cada trámite) ──
+  C2.trTab = 'tramites';
+  const TR_USO = { arancel_registro: 'Presupuesto · aranceles', sellado_base: 'Presupuesto · sellado base', sellado_prenda: 'Presupuesto · sellado prenda', transferencia: 'Presupuesto · transferencia' };
+  const trSist = c => !!c.presup_campo || String(c.nombre || '').trim().toLowerCase() === 'efectivo entregado';
+  function vistaTrConfig(w) {
+    const x = C2.caja.cba, movs = C2.caja.movs.filter(m => m.cba_concepto_id && !m.anulado);
+    const usos = id => movs.filter(m => String(m.cba_concepto_id) === String(id)).length;
+    const inp = 'border:1.5px solid var(--line);border-radius:8px;padding:6px 9px;font:inherit';
+    const fila = c => `<tr>
+        <td style="font-weight:700">${w && !trSist(c) ? `<input type="text" id="c2tc-n-${c.id}" value="${esc(c.nombre)}" style="${inp};width:100%;max-width:280px">` : esc(c.nombre)}</td>
+        <td>${trSist(c) ? `<span class="c2-b bl">${c.presup_campo ? TR_USO[c.presup_campo] || 'Presupuesto' : 'EF entregado'}</span>` : '<span style="color:var(--muted)">manual</span>'}</td>
+        <td class="n">${usos(c.id)}</td>
+        <td>${w ? `<label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="c2tc-a-${c.id}"${c.activo ? ' checked' : ''}> activo</label>` : `<span class="c2-b ${c.activo ? 'gr' : 'gy'}">${c.activo ? 'activo' : 'inactivo'}</span>`}</td>
+      </tr>`;
+    const tabla = (tipo, tit) => { const l = x.con.filter(c => c.tipo === tipo); return `<h3 style="margin:14px 0 6px">${tit} <span class="c2-f" style="font-weight:600">(${l.length})</span></h3>
+      <table class="c2-t"><thead><tr><th>Concepto</th><th>Uso</th><th class="n">Movs.</th><th>Estado</th></tr></thead><tbody>${l.map(fila).join('') || '<tr><td colspan="4" class="c2-empty">Sin conceptos</td></tr>'}</tbody></table>`; };
+    return `<div class="c2-card" style="max-width:760px">
+      <h3>Configuración de Trámites Córdoba</h3>
+      <div class="c2-sub">Conceptos con los que se carga la plata de cada trámite (Córdoba → abrir un trámite → 💰 Plata del trámite).<br>Los de sistema (en azul) los usan el presupuesto y el EF entregado: se pueden desactivar pero no cambiarles el nombre. Un concepto desactivado no aparece para cargar, pero sus movimientos siguen contando.</div>
+      ${tabla('ingreso', 'Ingresos')}
+      ${tabla('egreso', 'Egresos')}
+      ${w ? `<div style="margin-top:12px"><button class="c2-btn pri" onclick="C2.trGuardarConfig()">Guardar</button></div>
+      <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)"><h3 style="margin:0 0 8px">+ Nuevo concepto</h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="c2tc-nt" style="${inp}"><option value="egreso">Egreso</option><option value="ingreso">Ingreso</option></select>
+        <input type="text" id="c2tc-nn" placeholder="Nombre del concepto" style="${inp};min-width:240px"><button class="c2-btn pri" onclick="C2.trAgregarConcepto()">Agregar</button></div></div>` : ''}
+    </div>`;
+  }
+  C2.trGuardarConfig = async function () {
+    if (!C2.puedeEscribir()) return;
+    const cambios = [], ups = [];
+    for (const c of C2.caja.cba.con) {
+      const n = trSist(c) ? c.nombre : String(val('c2tc-n-' + c.id) ?? c.nombre).trim(), a = !!val('c2tc-a-' + c.id);
+      if (n.length < 2) { toast('Falta el nombre de un concepto', 'warn'); return; }
+      if (C2.caja.cba.con.some(o => o.id !== c.id && o.tipo === c.tipo && String(o.nombre).trim().toLowerCase() === n.toLowerCase())) { toast('"' + n + '" está repetido', 'warn'); return; }
+      const d = {};
+      if (n !== c.nombre) { d.nombre = n; cambios.push({ campo: 'Concepto Córdoba ' + c.id, ant: c.nombre, nuevo: n }); }
+      if (a !== !!c.activo) { d.activo = a; cambios.push({ campo: 'Concepto Córdoba ' + n, ant: c.activo ? 'activo' : 'inactivo', nuevo: a ? 'activo' : 'inactivo' }); }
+      if (Object.keys(d).length) ups.push([c.id, d]);
+    }
+    if (!ups.length) { toast('No hay cambios', 'ok'); return; }
+    for (const [id, d] of ups) { const r = await SB.from('cba_conceptos').update(d).eq('id', id); if (r.error) { toast('Error: ' + errTxt(r.error), 'er'); return; } }
+    if (typeof registrarHistorial === 'function') registrarHistorial('cba_conceptos', 'config', cambios);
+    toast('Configuración guardada ✓', 'ok');
+    await C2.recargarCaja();
+  };
+  C2.trAgregarConcepto = async function () {
+    if (!C2.puedeEscribir()) return;
+    const tipo = val('c2tc-nt') || 'egreso', n = String(val('c2tc-nn') || '').trim();
+    if (n.length < 2) { toast('Escribí el nombre del concepto', 'warn'); return; }
+    const ya = C2.caja.cba.con.find(o => o.tipo === tipo && String(o.nombre).trim().toLowerCase() === n.toLowerCase());
+    if (ya && ya.activo) { toast('Ya existe ese concepto', 'warn'); return; }
+    const r = ya ? await SB.from('cba_conceptos').update({ activo: true }).eq('id', ya.id)
+      : await SB.from('cba_conceptos').insert({ tipo, nombre: n, orden: C2.caja.cba.con.filter(o => o.tipo === tipo).reduce((m, o) => Math.max(m, o.orden || 0), 0) + 1, creado_por: quien() });
+    if (r.error) { toast('Error: ' + errTxt(r.error), 'er'); return; }
+    if (typeof registrarHistorial === 'function') registrarHistorial('cba_conceptos', 'config', [{ campo: 'Concepto Córdoba', ant: null, nuevo: (ya ? 'reactivado: ' : 'nuevo: ') + tipo + ' · ' + n }]);
+    toast(ya ? 'Concepto reactivado ✓' : 'Concepto agregado ✓', 'ok');
+    await C2.recargarCaja();
+  };
 
   // ══════════════════════════════════════════════════════════════
   // ETAPA 5 — RESUMEN DEL MES y CIERRES DE MES (v3.9.74) — SQL c2_cierres.sql
