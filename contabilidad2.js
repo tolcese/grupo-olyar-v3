@@ -772,7 +772,7 @@
       // v3.9.62: trámites de Córdoba y sus conceptos (si falta cba_caja.sql, la sección Trámites lo avisa)
       try {
         const [ct, cc] = await Promise.all([
-          _sbAll(() => SB.from('cba_tramites').select('id,ingreso_oficina,dominio,comprador,agencia,tramite,registro,ef_monto,ef_no').order('id')),
+          _sbAll(() => SB.from('cba_tramites').select('id,ingreso_oficina,dominio,comprador,agencia,tramite,registro,ef_monto,ef_no,ef_cerrado').order('id')),
           SB.from('cba_conceptos').select('*').order('orden').order('nombre')
         ]);
         const okCols = k.movs.length === 0 || 'cba_tramite_id' in k.movs[0];
@@ -1782,7 +1782,7 @@
     const movs = k.movs.filter(m => m.cba_tramite_id && !m.anulado);
     const porT = {};
     movs.forEach(m => { const o = porT[m.cba_tramite_id] = porT[m.cba_tramite_id] || { i: 0, e: 0, n: 0, ef: false, ult: '' }; o[m.tipo === 'ingreso' ? 'i' : 'e'] += num(m.monto) || 0; o.n++; if (cbaEsEF(m)) o.ef = true; if (String(m.fecha) > o.ult) o.ult = String(m.fecha); });
-    const efPend = t => !t.ef_no && (num(t.ef_monto) || 0) > 0 && !(porT[t.id] && porT[t.id].ef);
+    const efPend = t => !t.ef_no && !t.ef_cerrado && (num(t.ef_monto) || 0) > 0 && !(porT[t.id] && porT[t.id].ef);   // v3.9.132
     // KPIs del mes (por fecha del movimiento)
     const mes = hoy().slice(0, 7);
     const mm = movs.filter(m => String(m.fecha).slice(0, 7) === mes);
@@ -1962,7 +1962,7 @@
     const x = C2.caja.cba;
     if (x && x.ok) {
       const conEF = new Set(C2.caja.movs.filter(m => !m.anulado && m.cba_tramite_id && cbaEsEF(m)).map(m => String(m.cba_tramite_id)));
-      const l = x.tram.filter(t => !t.ef_no && (num(t.ef_monto) || 0) > 0 && enMes(t.ingreso_oficina) && !conEF.has(String(t.id)) && !cbaExcl(ym, t.id));   // v3.9.131: sin las excepciones
+      const l = x.tram.filter(t => !t.ef_no && !t.ef_cerrado && (num(t.ef_monto) || 0) > 0 && enMes(t.ingreso_oficina) && !conEF.has(String(t.id)) && !cbaExcl(ym, t.id));   // v3.9.131: sin las excepciones
       out.push({ txt: 'Efectivo entregado en trámites de Córdoba sin ingresar a caja', n: l.length, monto: l.reduce((a, t) => a + (num(t.ef_monto) || 0), 0), bloquea: true, tab: 'cba' });
     }
     if (C2.sue.ok) {   // v3.9.99

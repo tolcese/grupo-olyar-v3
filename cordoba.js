@@ -1,4 +1,7 @@
 // ══════════════════════════════════════════════════════════════
+// v3.9.132: lista con pestañas (En curso / Para entregar / Trabados / Terminados), barra de pasos, días sin moverse, indicadores,
+//          🧹 Poner al día (terminar viejos, EF sin caja, fechas mal), control de fechas, formulario con resumen, 📲 WhatsApp,
+//          sugerencia de presupuesto al cargar, Excel. SQL: cba_mejoras.sql (terminado, terminado_por, ef_cerrado, telefono).
 // CÓRDOBA — seguimiento de trámites de registro (v3.9.56 / v3.9.57)
 // v3.9.112: Agencia con la lista de Concesionarias (sugerencias + filtro). La columna Resultado de la v3.9.111 se sacó (la plata se define después).
 // v3.9.102: el trámite queda VINCULADO al presupuesto elegido (cba_tramites.presupuesto_id; SQL cba_presupuesto.sql).
@@ -19,7 +22,7 @@
 
   const CBA = window.CBA = {
     rows: [], listas: [], ok: false, err: null, cargando: false, cargado: false,
-    modo: 'lista', formId: null, pag: 1,   // v3.9.58: página actual de la vista general (20 por página)   // v3.9.57: 'lista' = vista general, 'form' = pantalla de ingreso / edición
+    modo: 'lista', formId: null, pag: 1, tab: 'curso', selViejos: {},   // v3.9.58: página actual de la vista general (20 por página)   // v3.9.57: 'lista' = vista general, 'form' = pantalla de ingreso / edición
     f: { q: '', tramite: '', registro: '', desde: '', hasta: '', agencia: '' },
     orden: { k: 'ingreso_oficina', dir: 'desc' }
   };
@@ -72,7 +75,7 @@
     ['obs', 'Obs', 'obs']
   ];
   const NOMBRE = Object.fromEntries(COLS.map(c => [c[0], c[1]]));
-  NOMBRE.ef_monto = 'EF entregado'; NOMBRE.ef_no = 'EF entregado (NO)'; NOMBRE.escribania_txt = 'Escribanía (texto)';
+  NOMBRE.ef_monto = 'EF entregado'; NOMBRE.telefono = 'WhatsApp'; NOMBRE.presupuesto_id = 'Presupuesto vinculado'; NOMBRE.ef_no = 'EF entregado (NO)'; NOMBRE.escribania_txt = 'Escribanía (texto)';
   // v3.9.124: ESTADO DEL TRÁMITE — las fechas de seguimiento de siempre, en orden, como pasos con tilde + fecha (igual que Copias Registrales).
   // No cambia la base: el tilde es "tiene fecha". Estado actual = último paso con fecha.
   const PASOS = [['escribania', 'Escribanía'], ['control', 'Control'], ['entrega', 'Entrega'], ['ingreso_registro', 'Ingreso registro'], ['retiro_prenda', 'Retiro prenda'],
@@ -82,6 +85,11 @@
   CBA.etTilde = function (k) {
     const c = document.getElementById('cba-t-' + k), d = document.getElementById('cba-' + k); if (!c || !d) return;
     if (c.checked && !d.value) d.value = hoy();   // al tildar sin fecha, pone la de hoy
+    if (c.checked) {   // v3.9.132: pasos anteriores vacíos → ofrece marcarlos con la misma fecha
+      const i = PASOS.findIndex(x => x[0] === k);
+      const vac = PASOS.slice(0, i).filter(([kk]) => { const e = document.getElementById('cba-' + kk); return e && !e.value && !(kk === 'escribania' && String(v('cba-escribania_txt') || '').trim()); });
+      if (vac.length && confirm('Quedan pasos anteriores sin fecha: ' + vac.map(x => x[1]).join(', ') + '.\n\n¿Los marco también con la fecha ' + fD(d.value) + '?\n(Cancelar = dejarlos vacíos)')) vac.forEach(([kk]) => { const e = document.getElementById('cba-' + kk); if (e) e.value = d.value; });
+    }
     if (!c.checked) d.value = '';                  // destildar = sin fecha
     CBA.etRecompute();
   };
@@ -89,6 +97,8 @@
     let u = null;
     PASOS.forEach(([k, t]) => { const d = document.getElementById('cba-' + k), c = document.getElementById('cba-t-' + k); if (!d) return; if (c) c.checked = !!d.value; if (d.value) u = { estado: t, fecha: d.value }; });
     const e = document.getElementById('cba-estado-txt'); if (e) e.innerHTML = u ? `<b>${esc(u.estado)}</b> · ${fD(u.fecha)}` : '<b>Ingresado</b> (sin pasos completos)';
+    const fm = document.getElementById('cba-fmal');   // v3.9.132: aviso de fechas que no cierran, en vivo
+    if (fm) { const x = { ingreso_oficina: v('cba-ingreso_oficina') }; PASOS.forEach(([k]) => { x[k] = v('cba-' + k) || null; }); const l = CBA.fechasMal ? CBA.fechasMal(x) : []; fm.innerHTML = l.length ? `<div class="cba-nota" style="background:#fef3c7;margin-top:8px">⚠️ ${l.map(esc).join('<br>⚠️ ')}</div>` : ''; }
   };
   const efTxt = r => r.ef_no ? 'NO' : (num(r.ef_monto) !== null ? $(num(r.ef_monto)) : '');
   const escTxt = r => [fD(r.escribania), r.escribania_txt || ''].filter(Boolean).join(' · ');
@@ -194,6 +204,43 @@
 .cba-f .btn2.del{color:#b91c1c;border-color:#fca5a5}
 .cba-f .btn2[disabled]{opacity:.45;cursor:not-allowed}
 @media (max-width:700px){.cba-f .g{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* v3.9.132 */
+#v-cordoba .cba-kpi.click{cursor:pointer;transition:border-color .15s}#v-cordoba .cba-kpi.click:hover{border-color:#1d6fce}
+#v-cordoba .cba-kpi .v.neg{color:#b91c1c}
+#v-cordoba .cba-aviso{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fffbeb;border:1.5px solid #fde68a;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:13px}
+#v-cordoba .cba-tabs{display:flex;gap:4px;flex-wrap:wrap;margin:-4px 0 12px;border-bottom:1.5px solid var(--line)}
+#v-cordoba .cba-tabs button{border:none;background:none;padding:9px 12px;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer;border-bottom:2.5px solid transparent;margin-bottom:-1.5px;font-family:inherit}
+#v-cordoba .cba-tabs button.on{color:#1d6fce;border-bottom-color:#1d6fce}
+#v-cordoba .cba-tabs button span{display:inline-block;min-width:20px;padding:1px 6px;border-radius:10px;background:#f1f5f9;color:#475569;font-size:11px;margin-left:3px}
+#v-cordoba .cba-tabs button.on span{background:#dbeafe;color:#1d4ed8}
+#v-cordoba table.cba-t td.cut{max-width:210px;overflow:hidden;text-overflow:ellipsis}
+#v-cordoba table.cba-t td{vertical-align:middle}
+#v-cordoba .cba-est.ent{background:#dbeafe;color:#1d4ed8}
+#v-cordoba .cba-bar{display:inline-flex;gap:3px;margin-top:4px}
+#v-cordoba .cba-bar i{width:9px;height:9px;border-radius:50%;background:#e2e8f0;display:inline-block}
+#v-cordoba .cba-bar i.on{background:#22c55e}#v-cordoba .cba-bar i.skip{background:#cbd5e1}
+#v-cordoba .cba-dias{font-size:12px;font-weight:700;color:#475569}#v-cordoba .cba-dias.trab{color:#b45309}#v-cordoba .cba-dias.viejo{color:#b91c1c}
+#v-cordoba .cba-h3{font-size:15px;font-weight:800;margin:0 0 4px}
+#v-cordoba .cba-malrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}#v-cordoba .cba-malrow a{margin-left:auto}
+#v-cordoba .cba-lay{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:16px;align-items:start;max-width:1320px}
+#v-cordoba .cba-lay.solo{grid-template-columns:minmax(0,1fr);max-width:1000px}
+#v-cordoba .cba-lay .cba-form{max-width:none}
+#v-cordoba .cba-aside{position:sticky;top:12px;margin-top:14px;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:14px;font-size:13px}
+#v-cordoba .cba-asb{background:#0f172a;color:#fff;border-radius:11px;padding:12px 14px;margin:-2px -2px 12px}
+#v-cordoba .cba-asb .cba-bar i{width:12px;height:12px;background:#334155}#v-cordoba .cba-asb .cba-bar i.on{background:#22c55e}
+#v-cordoba .cba-asr{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #f1f5f9}
+#v-cordoba .cba-asr span{color:var(--muted);font-weight:600;font-size:12px}#v-cordoba .cba-asr.tot b{font-size:16px}
+#v-cordoba .cba-asw{background:#fef3c7;color:#92400e;border-radius:8px;padding:6px 9px;font-size:12px;font-weight:600;margin:4px 0 8px}
+#v-cordoba .cba-acc{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+#v-cordoba .cba-acc .btn2{width:100%}
+.cba-f .btn2.wa{border-color:#25d366;color:#128c7e}
+.cba-f .cba-sh{display:flex;align-items:center;gap:10px;margin:18px 0 10px;padding-bottom:6px;border-bottom:1px solid #e7e5e4}
+.cba-f .cba-sh:first-child{margin-top:0}
+.cba-f .cba-sh .n{width:24px;height:24px;border-radius:50%;background:#0f172a;color:#fff;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
+.cba-f .cba-sh .t{font-size:14.5px;font-weight:800;color:#1c1917}.cba-f .cba-sh .s{margin-left:auto;font-size:11.5px;color:#78716c}
+.cba-f .cba-psug{border:1.5px solid #bfdbfe;background:#f8fbff;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:13px}
+.cba-f .cba-psr{flex-direction:row;align-items:flex-start;gap:8px;font-weight:400;color:#1c1917;padding:4px 0;cursor:pointer}
+@media (max-width:980px){#v-cordoba .cba-lay{grid-template-columns:minmax(0,1fr)}#v-cordoba .cba-aside{position:static;margin-top:0}}
 `;
     document.head.appendChild(s);
   }
@@ -203,6 +250,7 @@
     const root = document.getElementById('v-cordoba'); if (!root) return;
     css();
     if (CBA.modo === 'form' && CBA.ok) { root.innerHTML = vistaForm(); return; }
+    if (CBA.modo === 'aldia' && CBA.ok) { root.innerHTML = vistaAlDia(); return; }   // v3.9.132
     const head = `<div class="ph">
         <div style="display:flex;align-items:center;gap:12px">
           <button class="btn btn-s" onclick="showV('panel-principal')" style="padding:6px 12px">← Volver</button>
@@ -220,19 +268,53 @@
     root.innerHTML = head + body;
   };
 
+  // ══ v3.9.132: VISTA GENERAL nueva — pestañas por estado, barra de pasos, días sin moverse, indicadores útiles ══
+  // Terminado = tiene "Entrega doc a cliente" o se marcó terminado (cba_tramites.terminado). SQL: cba_mejoras.sql.
+  // Para entregar = ya se retiró la documentación (o se entregó la prenda a la agencia) pero falta entregar al cliente.
+  // Trabado = no terminado y sin moverse hace más de DIAS_TRABADO días (cuenta desde el último paso con fecha o el ingreso).
+  const DIAS_TRABADO = 15, DIAS_VIEJO = 60;
+  const diasDesde = f => f ? Math.max(0, Math.round((new Date(hoy() + 'T12:00:00') - new Date(String(f).slice(0, 10) + 'T12:00:00')) / 86400000)) : null;
+  const finDe = r => r.entrega_doc_cliente || r.terminado || null;
+  const ultMov = r => { let u = r.ingreso_oficina || null; PASOS.forEach(([k]) => { if (r[k] && (!u || String(r[k]) > String(u))) u = r[k]; }); return u; };
+  const tabDe = r => finDe(r) ? 'term' : (r.retiro_doc || r.entrega_prenda_agencia) ? 'entregar' : 'curso';
+  const trabado = r => !finDe(r) && (diasDesde(ultMov(r)) || 0) > DIAS_TRABADO;
+  const nPasos = r => PASOS.filter(([k]) => r[k]).length;
+  const efPend = r => !r.ef_no && !r.ef_cerrado && (num(r.ef_monto) || 0) > 0 && !(CBA.caja.ok && movsDe(r.id).some(m => !m.anulado && esEF(m)));
+  // fechas que no cierran: un paso antes del ingreso (error) o pasos desordenados (aviso)
+  function fechasMal(r) {
+    const out = [], ing = r.ingreso_oficina ? String(r.ingreso_oficina).slice(0, 10) : null;
+    PASOS.forEach(([k, t]) => { if (r[k] && ing && String(r[k]).slice(0, 10) < ing) out.push(`"${t}" (${fD(r[k])}) es anterior al ingreso (${fD(ing)})`); });
+    let prev = null;
+    PASOS.forEach(([k, t]) => { if (!r[k]) return; const f = String(r[k]).slice(0, 10); if (prev && f < prev.f) out.push(`"${t}" (${fD(f)}) quedó antes que "${prev.t}" (${fD(prev.f)})`); if (!prev || f >= prev.f) prev = { f, t }; });
+    return out;
+  }
+  CBA.fechasMal = fechasMal;
+  const estChip = r => {
+    const f = finDe(r), u = estadoDe(r);
+    if (f) return `<span class="cba-est fin">${r.entrega_doc_cliente ? 'Entregado' : 'Terminado'}</span>`;
+    if (!u) return '<span class="cba-est cero">Ingresado</span>';
+    return `<span class="cba-est${tabDe(r) === 'entregar' ? ' ent' : ''}">${esc(u.estado)}</span>`;
+  };
+  const barra = r => `<span class="cba-bar" title="${PASOS.map(([k, t]) => (r[k] ? '✓ ' : '· ') + t + (r[k] ? ' ' + fD(r[k]) : '')).join('&#10;')}">${PASOS.map(([k]) => `<i class="${r[k] ? 'on' : finDe(r) ? 'skip' : ''}"></i>`).join('')}</span>`;
+  const diasTxt = r => { if (finDe(r)) return `<span class="cba-mini">terminó ${fD(finDe(r))}</span>`; const d = diasDesde(ultMov(r)); return `<span class="cba-dias${d > DIAS_VIEJO ? ' viejo' : d > DIAS_TRABADO ? ' trab' : ''}">${d === 0 ? 'hoy' : 'hace ' + d + ' día' + (d === 1 ? '' : 's')}</span>`; };
+
+  const TABS = [['curso', '🔄 En curso'], ['entregar', '📦 Para entregar'], ['trab', '⏰ Trabados'], ['term', '✅ Terminados'], ['todos', 'Todos']];
+  const enTab = (r, t) => t === 'todos' ? true : t === 'trab' ? trabado(r) : tabDe(r) === t;
+
   function filtrados() {
-    const f = CBA.f, q = f.q.trim().toLowerCase();
+    const f = CBA.f, q = f.q.trim().toLowerCase(), tab = CBA.tab || 'curso';
     let l = CBA.rows.filter(r => {
+      if (!enTab(r, tab)) return false;
       if (f.tramite && r.tramite !== f.tramite) return false;
       if (f.registro && r.registro !== f.registro) return false;
       if (f.agencia && agNorm(r.agencia) !== f.agencia) return false;   // v3.9.111
       if (f.desde && String(r.ingreso_oficina) < f.desde) return false;
       if (f.hasta && String(r.ingreso_oficina) > f.hasta) return false;
-      if (q && ![r.dominio, r.agencia, r.comprador, r.dni, r.vehiculo, r.tramite, r.registro, r.a_quien, r.obs, r.escribania_txt].join(' ').toLowerCase().includes(q)) return false;
+      if (q && ![r.dominio, r.agencia, r.comprador, r.dni, r.vehiculo, r.tramite, r.registro, r.a_quien, r.obs, r.escribania_txt, r.telefono].join(' ').toLowerCase().includes(q)) return false;
       return true;
     });
     const k = CBA.orden.k, sg = CBA.orden.dir === 'asc' ? 1 : -1;
-    const val = r => k === 'ef' ? (r.ef_no ? -1 : num(r.ef_monto)) : k === 'escribania' ? (r.escribania || r.escribania_txt || '') : r[k];
+    const val = r => k === 'ef' ? (r.ef_no ? -1 : num(r.ef_monto)) : k === 'estado' ? (finDe(r) ? 99 : nPasos(r)) : k === 'dias' ? (finDe(r) ? -1 : diasDesde(ultMov(r))) : r[k];
     const vacio = v => v === null || v === undefined || v === '';
     l.sort((a, b) => {
       const va = val(a), vb = val(b);
@@ -245,59 +327,58 @@
 
   CBA.ordenar = function (k) {
     const o = CBA.orden;
-    if (o.k === k) o.dir = o.dir === 'asc' ? 'desc' : 'asc'; else { o.k = k; o.dir = 'asc'; }
+    if (o.k === k) o.dir = o.dir === 'asc' ? 'desc' : 'asc'; else { o.k = k; o.dir = k === 'dias' || k === 'ingreso_oficina' ? 'desc' : 'asc'; }
     CBA.pag = 1;
     CBA.render();
   };
   CBA.filtrar = function (k, v) { CBA.f[k] = v; CBA.pag = 1; CBA.render(); };
+  CBA.irTab = function (t) { CBA.tab = t; CBA.pag = 1; if (t === 'trab' && CBA.orden.k !== 'dias') CBA.orden = { k: 'dias', dir: 'desc' }; CBA.render(); };
   const POR_PAG = 20;
   CBA.irPag = function (d) { CBA.pag += d; CBA.render(); try { document.getElementById('v-cordoba').scrollIntoView({ block: 'start' }); } catch (e) {} };
 
   function vistaGeneral() {
-    const f = CBA.f, l = filtrados();
+    const f = CBA.f, l = filtrados(), tab = CBA.tab || 'curso';
     const total = l.length, maxPag = Math.max(1, Math.ceil(total / POR_PAG));
     CBA.pag = Math.min(Math.max(CBA.pag || 1, 1), maxPag);
     const ini = (CBA.pag - 1) * POR_PAG, fin = Math.min(ini + POR_PAG, total);
     const pagina = l.slice(ini, fin);
     const mes = hoy().slice(0, 7);
-    const delMes = CBA.rows.filter(r => String(r.ingreso_oficina).slice(0, 7) === mes).length;
-    const sinEntregar = CBA.rows.filter(r => !r.entrega_doc_cliente).length;
+    const R = CBA.rows;
+    const nCurso = R.filter(r => !finDe(r)).length, nTrab = R.filter(trabado).length, efP = R.filter(efPend);
+    const nTermMes = R.filter(r => String(finDe(r) || '').slice(0, 7) === mes).length;
+    const viejos = R.filter(r => !finDe(r) && (diasDesde(ultMov(r)) || 0) > DIAS_VIEJO).length;
+    const nMal = R.filter(r => fechasMal(r).length).length;
     const ops = tipo => CBA.listas.filter(x => x.tipo === tipo && (x.activo || CBA.rows.some(r => r[tipo] === x.valor)))
       .map(x => `<option${f[tipo] === x.valor ? ' selected' : ''}>${esc(x.valor)}</option>`).join('');
     const th = CBA_th;
-    // agencias para el filtro: las de la lista de Concesionarias usadas + las escritas a mano, agrupadas sin importar mayúsculas
     const agMap = {}; CBA.rows.forEach(r => { const k = agNorm(r.agencia); if (k && !agMap[k]) agMap[k] = agCanon(r.agencia); });
     const agOps = Object.keys(agMap).sort((a, b) => agMap[a].localeCompare(agMap[b], 'es')).map(k => `<option value="${esc(k)}"${f.agencia === k ? ' selected' : ''}>${esc(agMap[k])}</option>`).join('');
-    const filas = pagina.map(r => `<tr onclick="CBA.abrir(${r.id})" title="Tocá para editar">
+    const filas = pagina.map(r => {
+      const mal = fechasMal(r), ep = efPend(r);
+      return `<tr onclick="CBA.abrir(${r.id})" title="Tocá para abrir">
         <td>${fD(r.ingreso_oficina)}</td>
-        <td class="dom">${esc(r.dominio)}</td>
-        <td>${(u => u ? `<span class="cba-est${r.entrega_doc_cliente ? ' fin' : ''}">${esc(u.estado)}</span> <span class="cba-mini">${fD(u.fecha)}</span>` : '<span class="cba-est cero">Ingresado</span>')(estadoDe(r))}</td>
-        <td>${esc(r.agencia || '')}</td>
-        <td>${esc(r.comprador || '')}</td>
-        <td>${esc(r.dni || '')}</td>
-        <td>${esc(r.vehiculo || '')}</td>
-        <td style="text-align:right">${r.ef_no ? '<span class="cba-no">NO</span>' : esc(efTxt(r))}</td>
-        <td>${esc(r.tramite || '')}</td>
-        <td>${esc(r.registro || '')}</td>
-        <td>${esc(escTxt(r))}</td>
-        <td>${fD(r.control)}</td>
-        <td>${fD(r.entrega)}</td>
-        <td>${esc(r.a_quien || '')}</td>
-        <td>${fD(r.ingreso_registro)}</td>
-        <td>${fD(r.retiro_prenda)}</td>
-        <td>${fD(r.retiro_doc)}</td>
-        <td>${fD(r.entrega_prenda_agencia)}</td>
-        <td>${fD(r.entrega_doc_cliente)}</td>
-        <td class="obs" title="${esc(r.obs || '')}">${esc(r.obs || '')}</td>
-      </tr>`).join('');
+        <td class="dom">${esc(r.dominio)}${r.presupuesto_id ? ' <span title="Vinculado a un presupuesto">📄</span>' : ''}${mal.length ? ` <span title="${esc(mal.join('\n'))}">⚠️</span>` : ''}</td>
+        <td>${estChip(r)}<div>${barra(r)}</div></td>
+        <td>${diasTxt(r)}</td>
+        <td class="cut">${esc(r.comprador || '')}${r.dni ? `<div class="cba-mini">${esc(r.dni)}</div>` : ''}</td>
+        <td class="cut">${esc(r.tramite || '')}<div class="cba-mini">${esc(r.registro || '')}</div></td>
+        <td class="cut">${esc(r.agencia || '')}</td>
+        <td style="text-align:right">${r.ef_no ? '<span class="cba-no">NO</span>' : num(r.ef_monto) ? `${$c(num(r.ef_monto))}${ep ? '<div class="cba-mini" style="color:#b45309">⚠️ sin caja</div>' : r.ef_cerrado ? '<div class="cba-mini">no corresponde</div>' : ''}` : ''}</td>
+      </tr>`; }).join('');
     const filtrando = f.q || f.tramite || f.registro || f.desde || f.hasta || f.agencia;
+    const cnt = t => R.filter(r => enTab(r, t)).length;
+    const kpi = (l, v, sub, on, cls) => `<div class="cba-kpi${on ? ' click' : ''}"${on ? ` onclick="${on}"` : ''}><div class="l">${l}</div><div class="v ${cls || ''}">${v}</div>${sub ? `<div class="cba-mini">${sub}</div>` : ''}</div>`;
     return `
       <div class="cba-kpis">
-        <div class="cba-kpi"><div class="l">Trámites</div><div class="v">${CBA.rows.length}</div></div>
-        <div class="cba-kpi"><div class="l">Ingresados este mes</div><div class="v">${delMes}</div></div>
-        <div class="cba-kpi"><div class="l">Sin entrega de doc a cliente</div><div class="v">${sinEntregar}</div></div>
+        ${kpi('Sin terminar', nCurso, 'en curso + para entregar', "CBA.irTab('curso')")}
+        ${kpi('⏰ Trabados', nTrab, `sin moverse hace +${DIAS_TRABADO} días`, "CBA.irTab('trab')", nTrab ? 'neg' : '')}
+        ${kpi('💵 EF sin ingresar a caja', efP.length, efP.length ? $c(efP.reduce((a, r) => a + (num(r.ef_monto) || 0), 0)) : 'todo al día', puedeEd('tramites') && efP.length ? 'CBA.irAlDia()' : '', efP.length ? 'neg' : '')}
+        ${kpi('✅ Terminados este mes', nTermMes, '')}
       </div>
+      ${(viejos || efP.length || nMal) && puedeEd('tramites') ? `<div class="cba-aviso">🧹 ${[viejos ? `<b>${viejos}</b> trámite${viejos === 1 ? '' : 's'} sin moverse hace más de ${DIAS_VIEJO} días` : '', efP.length ? `<b>${efP.length}</b> EF sin ingresar a caja` : '', nMal ? `<b>${nMal}</b> con fechas que no cierran (⚠️)` : ''].filter(Boolean).join(' · ')}
+        <button class="btn2 pri" style="margin-left:auto" onclick="CBA.irAlDia()">Poner al día ›</button></div>` : ''}
       <div class="cba-card">
+        <div class="cba-tabs">${TABS.map(([t, n]) => `<button class="${tab === t ? 'on' : ''}" onclick="CBA.irTab('${t}')">${n} <span>${cnt(t)}</span></button>`).join('')}</div>
         <div class="cba-fil">
           <input id="cba-q" placeholder="🔍 Dominio, comprador, DNI, agencia, obs…" value="${esc(f.q)}" style="min-width:250px"
             oninput="CBA.f.q=this.value;CBA.pag=1;clearTimeout(CBA._t);CBA._t=setTimeout(()=>{CBA.render();const i=document.getElementById('cba-q');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)">
@@ -307,24 +388,132 @@
           <span class="cba-k">Ingreso desde</span><input type="date" value="${f.desde}" onchange="CBA.filtrar('desde',this.value)">
           <span class="cba-k">hasta</span><input type="date" value="${f.hasta}" onchange="CBA.filtrar('hasta',this.value)">
           ${filtrando ? `<button class="btn btn-s" onclick="CBA.f={q:'',tramite:'',registro:'',desde:'',hasta:'',agencia:''};CBA.pag=1;CBA.render()">✕ Limpiar</button>` : ''}
-          <span class="cba-k" style="margin-left:auto">${l.length} de ${CBA.rows.length} · tocá una fila para editar</span>
+          <span class="cba-k" style="margin-left:auto">${l.length} trámite${l.length === 1 ? '' : 's'}</span>
+          <button class="btn btn-s" onclick="CBA.excel()" title="Todas las columnas, con los filtros de arriba">📊 Excel</button>
         </div>
-        ${l.length ? `<div class="cba-wrap${total > POR_PAG ? '' : ' solo'}"><table class="cba-t"><thead><tr>${COLS.map((c, i) => th(c[0], c[1]) + (i === 1 ? '<th>Estado</th>' : '')).join('')}</tr></thead><tbody>${filas}</tbody></table></div>
+        ${l.length ? `<div class="cba-wrap${total > POR_PAG ? '' : ' solo'}"><table class="cba-t"><thead><tr>${th('ingreso_oficina', 'Ingreso')}${th('dominio', 'Dominio')}${th('estado', 'Estado')}${th('dias', 'Último movimiento')}${th('comprador', 'Comprador')}${th('tramite', 'Trámite · Registro')}${th('agencia', 'Agencia')}${th('ef', 'EF')}</tr></thead><tbody>${filas}</tbody></table></div>
         ${total > POR_PAG ? `<div class="pagination">
-          <div class="pag-info">Mostrando ${ini + 1}–${fin} de ${total} registros</div>
+          <div class="pag-info">Mostrando ${ini + 1}–${fin} de ${total}</div>
           <div class="pag-btns">
             <button class="pag-btn" onclick="CBA.irPag(-1)"${CBA.pag <= 1 ? ' disabled' : ''}>← Anterior</button>
             <span class="pag-num">Página ${CBA.pag} de ${maxPag}</span>
             <button class="pag-btn" onclick="CBA.irPag(1)"${CBA.pag >= maxPag ? ' disabled' : ''}>Siguiente →</button>
           </div>
         </div>` : ''}`
-        : `<div class="cba-empty">${CBA.rows.length ? 'No hay trámites con estos filtros.' : 'Todavía no hay trámites cargados.' + (puedeEd('tramites') ? '<br><br><button class="btn btn-p" onclick="CBA.abrir()">➕ Nuevo ingreso</button>' : '')}</div>`}
+        : `<div class="cba-empty">${CBA.rows.length ? (tab === 'trab' && !filtrando ? '🎉 No hay trámites trabados.' : 'No hay trámites acá' + (filtrando ? ' con estos filtros.' : '.')) : 'Todavía no hay trámites cargados.' + (puedeEd('tramites') ? '<br><br><button class="btn btn-p" onclick="CBA.abrir()">➕ Nuevo ingreso</button>' : '')}</div>`}
       </div>`;
   }
   function CBA_th(k, t) {
     const on = CBA.orden.k === k;
     return `<th class="${on ? 'on' : ''}" onclick="CBA.ordenar('${k}')">${t}${on ? (CBA.orden.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>`;
   }
+  // 📊 Excel con TODAS las columnas (las de siempre) de lo filtrado
+  CBA.excel = async function () {
+    try {
+      if (!window.XLSX) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+      const l = filtrados();
+      const head = ['Ingreso oficina', 'Dominio', 'Estado', 'Agencia', 'Comprador', 'DNI', 'WhatsApp', 'Vehículo', 'EF entregado', 'Trámite', 'Registro', 'Escribanía', 'Control', 'Entrega', 'A quién', 'Fecha ingreso registro', 'Retiro prenda', 'Retiro doc', 'Entrega de prenda agencia', 'Entrega doc a cliente', 'Terminado', 'Obs'];
+      const d = x => x ? String(x).slice(0, 10).split('-').reverse().join('/') : '';
+      const rows = l.map(r => [d(r.ingreso_oficina), r.dominio, finDe(r) ? (r.entrega_doc_cliente ? 'Entregado' : 'Terminado') : (estadoDe(r) || { estado: 'Ingresado' }).estado, r.agencia || '', r.comprador || '', r.dni || '', r.telefono || '', r.vehiculo || '',
+        r.ef_no ? 'NO' : (num(r.ef_monto) || ''), r.tramite || '', r.registro || '', escTxt(r), d(r.control), d(r.entrega), r.a_quien || '', d(r.ingreso_registro), d(r.retiro_prenda), d(r.retiro_doc), d(r.entrega_prenda_agencia), d(r.entrega_doc_cliente), d(r.terminado), r.obs || '']);
+      const ws = XLSX.utils.aoa_to_sheet([head].concat(rows)); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Córdoba');
+      XLSX.writeFile(wb, 'Cordoba_tramites_' + hoy() + '.xlsx');
+    } catch (e) { toast('No se pudo armar el Excel: ' + (e.message || e), 'er'); }
+  };
+
+  // ══ v3.9.132: 🧹 PONER AL DÍA — trámites viejos sin terminar, EF sin ingresar a caja y fechas que no cierran ══
+  CBA.irAlDia = function () { if (!puedeEd('tramites')) return; CBA.modo = 'aldia'; CBA.selViejos = {}; CBA.render(); try { document.getElementById('v-cordoba').scrollIntoView({ block: 'start' }); } catch (e) {} };
+  function vistaAlDia() {
+    const R = CBA.rows;
+    const viejos = R.filter(r => !finDe(r) && (diasDesde(ultMov(r)) || 0) > DIAS_VIEJO).sort((a, b) => String(a.ingreso_oficina).localeCompare(String(b.ingreso_oficina)));
+    const efP = R.filter(efPend).sort((a, b) => String(a.ingreso_oficina).localeCompare(String(b.ingreso_oficina)));
+    const mal = R.filter(r => fechasMal(r).length);
+    const sel = CBA.selViejos || {}, nSel = viejos.filter(r => sel[r.id]).length;
+    const pm = puedeEd('plata');
+    return `<div class="ph"><div style="display:flex;align-items:center;gap:12px">
+        <button class="btn btn-s" onclick="CBA.volver()" style="padding:6px 12px">← Volver</button>
+        <div><div class="ph-t">🧹 Poner al día</div><div class="ph-s">📍 Córdoba · lo que quedó colgado de antes</div></div></div></div>
+      <div class="cba-card" style="margin-top:14px">
+        <h3 class="cba-h3">1 · Trámites sin moverse hace más de ${DIAS_VIEJO} días (${viejos.length})</h3>
+        <div class="cba-mini" style="margin-bottom:10px">Si ya se terminaron y no se cargó la entrega, tildalos y marcalos como terminados (queda anotado quién y cuándo; no inventa la fecha de entrega). Si alguno sigue en curso, abrilo y cargá el paso.</div>
+        ${viejos.length ? `<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+            <label class="cba-mini" style="display:flex;gap:6px;align-items:center;font-weight:700"><input type="checkbox"${nSel === viejos.length ? ' checked' : ''} onchange="CBA.selTodos(this.checked)"> Tildar todos</label>
+            <button class="btn2 pri" style="margin-left:auto"${nSel ? '' : ' disabled'} onclick="CBA.terminarSel()">✔ Marcar ${nSel || ''} como terminado${nSel === 1 ? '' : 's'}</button></div>
+          <div class="cba-wrap solo"><table class="cba-t"><thead><tr><th></th><th>Ingreso</th><th>Dominio</th><th>Estado</th><th>Último movimiento</th><th>Comprador</th><th>Trámite</th><th></th></tr></thead><tbody>
+          ${viejos.map(r => `<tr><td onclick="event.stopPropagation()"><input type="checkbox"${sel[r.id] ? ' checked' : ''} onchange="CBA.selViejos[${r.id}]=this.checked;CBA.render()"></td><td>${fD(r.ingreso_oficina)}</td><td class="dom">${esc(r.dominio)}</td><td>${estChip(r)} ${barra(r)}</td><td>${diasTxt(r)}</td><td class="cut">${esc(r.comprador || '')}</td><td class="cut">${esc(r.tramite || '')}</td><td><a href="#" onclick="CBA.abrir(${r.id});return false">abrir ›</a></td></tr>`).join('')}
+          </tbody></table></div>` : '<div class="cba-empty" style="padding:16px">✅ Nada viejo colgado.</div>'}
+      </div>
+      <div class="cba-card" style="margin-top:14px">
+        <h3 class="cba-h3">2 · EF entregado que no entró a caja (${efP.length})</h3>
+        <div class="cba-mini" style="margin-bottom:10px">Si la plata entró, cargala en caja. Si no corresponde (no se recibió, se devolvió, se cargó por error), marcalo con el motivo: deja de aparecer como pendiente acá y en el Cierre de mes.</div>
+        ${efP.length ? `<div class="cba-wrap solo"><table class="cba-t"><thead><tr><th>Ingreso</th><th>Dominio</th><th>Comprador</th><th>Trámite</th><th style="text-align:right">EF</th><th></th></tr></thead><tbody>
+          ${efP.map(r => `<tr><td>${fD(r.ingreso_oficina)}</td><td class="dom">${esc(r.dominio)}</td><td class="cut">${esc(r.comprador || '')}</td><td class="cut">${esc(r.tramite || '')}</td><td style="text-align:right;font-weight:800">${$c(num(r.ef_monto))}</td>
+            <td style="text-align:right;white-space:nowrap">${pm ? `<button class="btn2 pri" style="padding:4px 10px;font-size:12px" onclick="CBA.efACaja(${r.id})">💵 Ingresar a caja</button> <button class="btn2" style="padding:4px 10px;font-size:12px" onclick="CBA.efNoCorresponde(${r.id})">No corresponde</button>` : '<span class="cba-mini">sin permiso de plata</span>'}</td></tr>`).join('')}
+          </tbody></table></div>` : '<div class="cba-empty" style="padding:16px">✅ Todo el EF entró a caja.</div>'}
+      </div>
+      <div class="cba-card" style="margin-top:14px">
+        <h3 class="cba-h3">3 · Fechas que no cierran (${mal.length})</h3>
+        <div class="cba-mini" style="margin-bottom:10px">Abrí cada uno y corregí la fecha que está mal (suele ser un error de tipeo en el mes o el año).</div>
+        ${mal.length ? mal.map(r => `<div class="cba-malrow"><b class="dom">${esc(r.dominio)}</b> · ${esc(r.comprador || '')}<div class="cba-mini">${fechasMal(r).map(esc).join('<br>')}</div><a href="#" onclick="CBA.abrir(${r.id});return false">corregir ›</a></div>`).join('') : '<div class="cba-empty" style="padding:16px">✅ Todas las fechas en orden.</div>'}
+      </div>`;
+  }
+  CBA.selTodos = function (b) {
+    CBA.selViejos = {};
+    if (b) CBA.rows.filter(r => !finDe(r) && (diasDesde(ultMov(r)) || 0) > DIAS_VIEJO).forEach(r => { CBA.selViejos[r.id] = true; });
+    CBA.render();
+  };
+  CBA.terminarSel = function () {
+    const ids = Object.keys(CBA.selViejos || {}).filter(k => CBA.selViejos[k]).map(Number);
+    if (!ids.length) return;
+    modal('✔ Marcar como terminados', `<div>Vas a marcar <b>${ids.length}</b> trámite${ids.length === 1 ? '' : 's'} como <b>terminado${ids.length === 1 ? '' : 's'}</b> con fecha de hoy (${fD(hoy())}).</div>
+      <div class="cba-mini" style="margin-top:8px">No se cambia ninguna fecha de los pasos. Se puede deshacer desde cada trámite (↩ Reabrir).</div>`,
+      `<span class="meta"></span><button class="btn2" onclick="CBA.cerrar()">Volver</button><button class="btn2 pri" onclick="CBA.confirmarTerminar()">Marcar ${ids.length}</button>`);
+  };
+  CBA.confirmarTerminar = async function () {
+    const ids = Object.keys(CBA.selViejos || {}).filter(k => CBA.selViejos[k]).map(Number);
+    if (!ids.length) return;
+    bloquear(true); err('');
+    const res = await SB.from('cba_tramites').update({ terminado: hoy(), terminado_por: quien(), actualizado_por: quien(), updated_at: new Date().toISOString() }).in('id', ids).select('id');
+    if (res.error) { bloquear(false); return err(/terminado/i.test(res.error.message) ? 'Falta correr cba_mejoras.sql en Supabase' : 'Error: ' + res.error.message); }
+    if (typeof registrarHistorial === 'function') ids.forEach(id => registrarHistorial('cba_tramites', id, [{ campo: 'Terminado', ant: null, nuevo: hoy() + ' (poner al día)' }]));
+    try { if (typeof _olyarNotify === 'function') _olyarNotify('cba'); } catch (e) {}
+    cerrar(); toast(ids.length + ' trámite' + (ids.length === 1 ? '' : 's') + ' marcado' + (ids.length === 1 ? '' : 's') + ' como terminado ✓', 'ok');
+    CBA.selViejos = {};
+    await CBA.cargar(true); CBA.render();
+  };
+  // terminado / reabrir desde el trámite
+  CBA.setTerminado = async function (id, si) {
+    if (!puedeEd('tramites')) return;
+    if (CBA._sucio) { toast('Tenés cambios sin guardar: tocá Guardar primero', 'warn'); return; }
+    const r = CBA.rows.find(x => String(x.id) === String(id)); if (!r) return;
+    const res = await SB.from('cba_tramites').update({ terminado: si ? hoy() : null, terminado_por: si ? quien() : null, actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('id', id);
+    if (res.error) { toast(/terminado/i.test(res.error.message) ? 'Falta correr cba_mejoras.sql en Supabase' : 'Error: ' + res.error.message, 'er'); return; }
+    if (typeof registrarHistorial === 'function') registrarHistorial('cba_tramites', id, [{ campo: 'Terminado', ant: r.terminado || null, nuevo: si ? hoy() : null }]);
+    try { if (typeof _olyarNotify === 'function') _olyarNotify('cba'); } catch (e) {}
+    toast(si ? 'Marcado como terminado ✓' : 'Trámite reabierto', 'ok');
+    await CBA.cargar(true); CBA.render();
+  };
+  // EF: ingresar a caja (abre el trámite con el ingreso listo) o "no corresponde" (con motivo)
+  CBA.efACaja = function (id) { CBA.abrir(id); setTimeout(() => { CBA.nuevoMov('ingreso', true); try { document.getElementById('cba-movs').scrollIntoView({ block: 'center' }); } catch (e) {} }, 60); };
+  CBA.efNoCorresponde = function (id) {
+    const r = CBA.rows.find(x => String(x.id) === String(id)); if (!r || !puedeEd('plata')) return;
+    modal('EF que no corresponde ingresar', `<div style="margin-bottom:10px"><b>${esc(r.dominio)}</b> · ${esc(r.comprador || '')} · EF ${$c(num(r.ef_monto))}</div>
+      <label>Motivo (obligatorio)<input type="text" id="cba-ef-mot" placeholder="Ej.: no se recibió / se devolvió al cliente / cargado por error"></label>
+      <div class="cba-mini" style="margin-top:8px">El monto queda en el trámite como dato, pero deja de figurar como pendiente de caja.</div>`,
+      `<span class="meta"></span><button class="btn2" onclick="CBA.cerrar()">Volver</button><button class="btn2 pri" onclick="CBA.confirmarEfNo(${r.id})">Confirmar</button>`);
+    setTimeout(() => { const i = document.getElementById('cba-ef-mot'); if (i) i.focus(); }, 30);
+  };
+  CBA.confirmarEfNo = async function (id) {
+    const mot = String(v('cba-ef-mot') || '').trim();
+    if (mot.length < 3) return err('Escribí el motivo');
+    bloquear(true); err('');
+    const res = await SB.from('cba_tramites').update({ ef_cerrado: mot, actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('id', id);
+    if (res.error) { bloquear(false); return err(/ef_cerrado/i.test(res.error.message) ? 'Falta correr cba_mejoras.sql en Supabase' : 'Error: ' + res.error.message); }
+    if (typeof registrarHistorial === 'function') registrarHistorial('cba_tramites', id, [{ campo: 'EF no corresponde', ant: null, nuevo: mot }]);
+    try { if (typeof _olyarNotify === 'function') _olyarNotify('cba'); } catch (e) {}
+    cerrar(); toast('Listo: el EF ya no figura como pendiente', 'ok');
+    await CBA.cargar(true); if (CBA.modo === 'form') { CBA.render(); } else CBA.render();
+  };
 
   // ── modal ──
   function modal(titulo, html, pie) {
@@ -355,12 +544,12 @@
     if (!id && !puedeEd('tramites')) { toast('Solo lectura: no tenés permiso para cargar trámites', 'warn'); return; }
     if (id && !CBA.rows.find(x => String(x.id) === String(id))) { toast('No se encontró el trámite', 'warn'); return; }
     cerrar();
-    CBA.modo = 'form'; CBA.formId = id || null; CBA.movForm = null; CBA._verAnul = false; CBA._sucio = false;
+    CBA._deAlDia = CBA.modo === 'aldia'; CBA.modo = 'form'; CBA.formId = id || null; CBA.movForm = null; CBA._verAnul = false; CBA._sucio = false;
     CBA.render();
     try { document.getElementById('v-cordoba').scrollIntoView({ block: 'start' }); } catch (e) {}
     setTimeout(() => { const i = document.getElementById('cba-dominio'); if (i && !id) i.focus(); }, 30);
   };
-  CBA.volver = function () { cerrar(); CBA.modo = 'lista'; CBA.formId = null; CBA.movForm = null; CBA.render(); };
+  CBA.volver = function () { cerrar(); const deAlDia = CBA._deAlDia && CBA.modo === 'form'; CBA.modo = deAlDia ? 'aldia' : 'lista'; CBA._deAlDia = false; CBA.formId = null; CBA.movForm = null; CBA.render(); };
 
   function vistaForm() {
     const id = CBA.formId;
@@ -368,55 +557,90 @@
     const d = r || { ingreso_oficina: hoy() };
     const fe = (k, t) => `<label>${t}<input type="date" id="cba-${k}" value="${d[k] ? String(d[k]).slice(0, 10) : ''}" max="${hoy()}"></label>`;
     const tx = (k, t, extra) => `<label>${t}<input type="text" id="cba-${k}" value="${esc(d[k] || '')}" ${extra || ''}></label>`;
+    const sh = (n, t, sub) => `<div class="cba-sh"><span class="n">${n}</span><span class="t">${t}</span>${sub ? `<span class="s">${sub}</span>` : ''}</div>`;
     const html = `
-      <div class="sec">Datos del ingreso</div>
+      ${sh(1, '📥 Ingreso')}
       <div class="g">
         ${fe('ingreso_oficina', 'Ingreso oficina *')}
-        ${tx('dominio', 'Dominio *', 'style="text-transform:uppercase" autocomplete="off"')}
+        ${tx('dominio', 'Dominio *', 'style="text-transform:uppercase" autocomplete="off"' + (r ? '' : ' onblur="CBA.buscarPresup()"'))}
         ${tx('agencia', 'Agencia', 'list="cba-agencias" autocomplete="off" placeholder="Elegí de la lista o escribí"')}
         <datalist id="cba-agencias">${Object.values((CBA.conc || []).concat(CBA.rows.map(x => agCanon(x.agencia)).filter(Boolean)).reduce((m, n) => { const k = agNorm(n); if (k && !m[k]) m[k] = n; return m; }, {})).sort((a, b) => a.localeCompare(b, 'es')).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-        ${tx('comprador', 'Comprador')}
-        ${tx('dni', 'DNI / CUIT', 'inputmode="numeric"')}
-        ${tx('vehiculo', 'Vehículo')}
-        <label>EF entregado<span class="row2"><input type="text" inputmode="decimal" id="cba-ef_monto" placeholder="$ 0" value="${!d.ef_no && num(d.ef_monto) !== null ? Math.round(num(d.ef_monto)).toLocaleString('es-AR') : ''}"${d.ef_no ? ' disabled' : ''}>
-          <label class="chk"><input type="checkbox" id="cba-ef_no"${d.ef_no ? ' checked' : ''} onchange="var m=document.getElementById('cba-ef_monto');m.disabled=this.checked;if(this.checked)m.value=''"> NO</label></span></label>
         <label>Trámite${lista('tramite', d.tramite)}</label>
         <label>Registro${lista('registro', d.registro)}</label>
       </div>
-      <div class="sec">Estado del trámite</div>
+      ${sh(2, '👤 Comprador y vehículo')}
+      <div class="g">
+        ${tx('comprador', 'Comprador', r ? '' : 'onblur="CBA.buscarPresup()"')}
+        ${tx('dni', 'DNI / CUIT', 'inputmode="numeric"' + (r ? '' : ' onblur="CBA.buscarPresup()"'))}
+        ${tx('telefono', 'WhatsApp', 'type="tel" placeholder="Ej.: 351 1234567"')}
+        ${tx('vehiculo', 'Vehículo')}
+        <label>EF entregado<span class="row2"><input type="text" inputmode="decimal" id="cba-ef_monto" placeholder="$ 0" value="${!d.ef_no && num(d.ef_monto) !== null ? Math.round(num(d.ef_monto)).toLocaleString('es-AR') : ''}"${d.ef_no ? ' disabled' : ''}>
+          <label class="chk"><input type="checkbox" id="cba-ef_no"${d.ef_no ? ' checked' : ''} onchange="var m=document.getElementById('cba-ef_monto');m.disabled=this.checked;if(this.checked)m.value=''"> NO</label></span></label>
+      </div>
+      ${r ? '' : '<div id="cba-psug"></div><input type="hidden" id="cba-presupuesto_id" value="">'}
+      ${sh(3, '🧭 Pasos del trámite', 'tildá cada paso cuando se hace')}
       <div class="pe-et-steps">
         ${PASOS.map(([k, t]) => {
           const val = d[k] ? String(d[k]).slice(0, 10) : '';
-          const extra = k === 'escribania' ? `<input type="text" id="cba-escribania_txt" list="cba-esc-ops" placeholder="o texto (NO, CERT…)" value="${esc(d.escribania_txt || '')}" style="max-width:150px"><datalist id="cba-esc-ops"><option value="NO"><option value="CERT"><option value="REGISTRO"><option value="SI"></datalist>`
+          const extra = k === 'escribania' ? `<input type="text" id="cba-escribania_txt" list="cba-esc-ops" placeholder="o texto (NO, CERT…)" value="${esc(d.escribania_txt || '')}" style="max-width:150px"><datalist id="cba-esc-ops"><option value="NO"><option value="CERT"><option value="REGISTRO"></datalist>`
             : k === 'entrega' ? `<input type="text" id="cba-a_quien" placeholder="A quién" value="${esc(d.a_quien || '')}" style="max-width:170px">` : '';
           return `<div class="pe-et-row" style="max-width:720px"><span class="pe-et-label">${esc(t)}</span>${extra}<input class="pe-et-date" type="date" id="cba-${k}" value="${val}" max="${hoy()}" onchange="CBA.etRecompute()"><input type="checkbox" id="cba-t-${k}"${val ? ' checked' : ''} onchange="CBA.etTilde('${k}')"></div>`;
         }).join('')}
       </div>
-      <div class="cba-mini" style="margin-top:8px">Estado actual: <span id="cba-estado-txt">${(u => u ? `<b>${esc(u.estado)}</b> · ${fD(u.fecha)}` : '<b>Ingresado</b> (sin pasos completos)')(estadoDe(d))}</span> · tildá el paso cuando se hace (pone la fecha de hoy si está vacía)</div>
-      <div class="sec">Observaciones</div>
+      <div class="cba-mini" style="margin-top:8px">Estado actual: <span id="cba-estado-txt">${(u => u ? `<b>${esc(u.estado)}</b> · ${fD(u.fecha)}` : '<b>Ingresado</b> (sin pasos completos)')(estadoDe(d))}</span></div>
+      <div id="cba-fmal"></div>
+      ${sh(4, '📝 Observaciones')}
       <textarea id="cba-obs" rows="3" style="width:100%;box-sizing:border-box">${esc(d.obs || '')}</textarea>`;
     const meta = r ? `<span class="meta">Cargó ${esc(r.creado_por || '—')} el ${fD(String(r.created_at).slice(0, 10))}${r.actualizado_por ? ` · última edición: ${esc(r.actualizado_por)} ${fD(String(r.updated_at).slice(0, 10))}` : ''}</span>` : '<span class="meta">* obligatorio</span>';
     const titulo = r ? `✏️ ${esc(r.dominio)} · ${esc(r.tramite || 'Trámite')}` : '➕ Nuevo ingreso';
     setTimeout(() => { try { CBA.etRecompute(); } catch (e) {} }, 0);   // v3.9.124
+    // resumen al costado (v3.9.132)
+    let aside = '';
+    if (r) {
+      const act = CBA.caja.ok ? movsDe(r.id).filter(m => !m.anulado) : [];
+      const ing = act.filter(m => m.tipo === 'ingreso').reduce((s, m) => s + (num(m.monto) || 0), 0), egr = act.filter(m => m.tipo === 'egreso').reduce((s, m) => s + (num(m.monto) || 0), 0);
+      const f = finDe(r), dd = diasDesde(ultMov(r));
+      aside = `<aside class="cba-aside">
+        <div class="cba-asb">
+          <div class="cba-mini" style="color:#cbd5e1">Estado</div>
+          <div style="margin:4px 0 8px">${estChip(r)}</div>
+          ${barra(r)}
+          <div class="cba-mini" style="color:#cbd5e1;margin-top:8px">${f ? (r.entrega_doc_cliente ? 'Entregado el ' + fD(r.entrega_doc_cliente) : `Terminado el ${fD(r.terminado)}${r.terminado_por ? ' por ' + esc(r.terminado_por) : ''}`) : `${nPasos(r)} de ${PASOS.length} pasos · último movimiento ${dd === 0 ? 'hoy' : 'hace ' + dd + ' día' + (dd === 1 ? '' : 's')}${dd > DIAS_TRABADO ? ' ⏰' : ''}`}</div>
+        </div>
+        <div class="cba-asr"><span>EF entregado</span><b>${r.ef_no ? 'NO' : num(r.ef_monto) ? $c(num(r.ef_monto)) : '—'}</b></div>
+        ${efPend(r) ? '<div class="cba-asw">⚠️ El EF todavía no entró a caja</div>' : r.ef_cerrado ? `<div class="cba-mini" style="margin:-4px 0 8px">EF no corresponde: ${esc(r.ef_cerrado)}</div>` : ''}
+        <div class="cba-asr"><span>Ingresos</span><b class="pos">${$c(ing)}</b></div>
+        <div class="cba-asr"><span>Egresos</span><b class="neg">${$c(egr)}</b></div>
+        <div class="cba-asr tot"><span>Resultado</span><b class="${ing - egr < 0 ? 'neg' : 'pos'}">${$c(ing - egr)}</b></div>
+        <div class="cba-asr"><span>Presupuesto</span><b>${r.presupuesto_id ? '🔗 vinculado' : '<span class="cba-mini">sin vincular</span>'}</b></div>
+        <div class="cba-acc">
+          <button class="btn2 pri" onclick="CBA.guardar(${r.id})">💾 Guardar</button>
+          <button class="btn2" onclick="CBA.verPresupuesto(${r.id})">📄 ${r.presupuesto_id ? 'Ver presupuesto' : 'Buscar presupuesto'}</button>
+          ${r.presupuesto_id ? `<a href="#" class="cba-mini" style="text-align:center" onclick="CBA.verPresupuesto(${r.id},true);return false">cambiar el presupuesto vinculado</a>` : ''}
+          <button class="btn2 wa" onclick="CBA.whatsapp(${r.id})">📲 Avisar por WhatsApp</button>
+          ${puedeEd('tramites') ? (r.terminado ? `<button class="btn2" onclick="CBA.setTerminado(${r.id},false)">↩ Reabrir trámite</button>` : !r.entrega_doc_cliente ? `<button class="btn2" onclick="CBA.setTerminado(${r.id},true)">✔ Marcar como terminado</button>` : '') : ''}
+        </div>
+      </aside>`;
+    }
     return `<div class="ph">
         <div style="display:flex;align-items:center;gap:12px">
           <button class="btn btn-s" onclick="CBA.volver()" style="padding:6px 12px">← Volver</button>
           <div><div class="ph-t">${titulo}</div><div class="ph-s">📍 Córdoba · ${r ? 'completá o corregí los datos del trámite' : 'cargá los datos del nuevo trámite'}</div></div>
         </div>
       </div>
-      <div class="cba-form cba-f" id="cba-datos">${html}
-        <div class="err" id="cba-err"></div>
-        <div class="ft">${meta}${r && puedeBorrar() ? `<button class="btn2 del" onclick="CBA.borrar(${r.id})">🗑 Borrar</button>` : ''}<button class="btn2" onclick="CBA.volver()">Cancelar</button><button class="btn2 pri" onclick="CBA.guardar(${r ? r.id : 'null'})">Guardar</button></div>
-      </div>
-      ${r ? `<div class="cba-f" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px">
-        <button class="btn2 pri" onclick="CBA.verPresupuesto(${r.id})">📄 Ver presupuesto del trámite</button>
-        ${r.presupuesto_id ? `<span class="cba-mini" style="margin:0">🔗 Vinculado a un presupuesto · <a href="#" onclick="CBA.verPresupuesto(${r.id},true);return false">cambiar</a></span>`
-          : `<span class="cba-mini" style="margin:0">Todavía no está vinculado: te muestra los que coinciden por DNI, dominio o nombre, o buscás otro a mano.</span>`}
-      </div>` : ''}
-      <div class="cba-form cba-f">
-        <h3>💰 Plata del trámite</h3>
-        <div class="cba-mini">Ingresos (efectivo entregado, honorarios) y egresos (presentación de prenda, sellado…). Se guardan al instante en Caja y bancos, aparte del botón Guardar de arriba.</div>
-        ${r ? `<div id="cba-movs">${movsHTML(r)}</div>` : '<div class="cba-nota">Guardá el trámite primero; después vas a poder cargar la plata.</div>'}
+      <div class="cba-lay${r ? '' : ' solo'}">
+        <div class="cba-main">
+          <div class="cba-form cba-f" id="cba-datos">${html}
+            <div class="err" id="cba-err"></div>
+            <div class="ft">${meta}${r && puedeBorrar() ? `<button class="btn2 del" onclick="CBA.borrar(${r.id})">🗑 Borrar</button>` : ''}<button class="btn2" onclick="CBA.volver()">Cancelar</button><button class="btn2 pri" onclick="CBA.guardar(${r ? r.id : 'null'})">Guardar</button></div>
+          </div>
+          <div class="cba-form cba-f">
+            <div class="cba-sh"><span class="n">5</span><span class="t">💰 Plata del trámite</span></div>
+            <div class="cba-mini">Ingresos (efectivo entregado, honorarios) y egresos (presentación de prenda, sellado…). Se guardan al instante en Caja y bancos, aparte del botón Guardar.</div>
+            ${r ? `<div id="cba-movs">${movsHTML(r)}</div>` : '<div class="cba-nota">Guardá el trámite primero; después vas a poder cargar la plata.</div>'}
+          </div>
+        </div>
+        ${aside}
       </div>`;
   }
 
@@ -444,7 +668,7 @@
     const fe = k => v('cba-' + k) || null;
     const row = {
       ingreso_oficina: fe('ingreso_oficina'), dominio: (t('dominio') || '').toUpperCase().replace(/\s/g, '') || null,
-      agencia: agCanon(t('agencia')), comprador: t('comprador'), dni: (t('dni') || '').replace(/[.\-\s]/g, '') || null, vehiculo: t('vehiculo'),
+      agencia: agCanon(t('agencia')), comprador: t('comprador'), dni: (t('dni') || '').replace(/[.\-\s]/g, '') || null, vehiculo: t('vehiculo'), telefono: t('telefono'),
       ef_no: !!v('cba-ef_no'), ef_monto: null,
       escribania: fe('escribania'), escribania_txt: t('escribania_txt'), control: fe('control'), entrega: fe('entrega'), a_quien: t('a_quien'),
       ingreso_registro: fe('ingreso_registro'), retiro_prenda: fe('retiro_prenda'), retiro_doc: fe('retiro_doc'),
@@ -460,6 +684,12 @@
     const fechas = COLS.filter(c => c[2] === 'fecha').map(c => c[0]).concat(['escribania']);
     const fut = fechas.find(k => row[k] && row[k] > hoy());
     if (fut) return err('La fecha de "' + NOMBRE[fut] + '" no puede ser futura');
+    // v3.9.132: control de fechas — ningún paso antes del ingreso; pasos desordenados: avisa y pregunta
+    const antes = PASOS.find(([k]) => row[k] && row[k] < row.ingreso_oficina);
+    if (antes) return err('"' + antes[1] + '" (' + fD(row[antes[0]]) + ') no puede ser anterior al ingreso a la oficina (' + fD(row.ingreso_oficina) + ')');
+    const mal = fechasMal(row);
+    if (mal.length && !confirm('Ojo, los pasos quedan desordenados:\n\n' + mal.join('\n') + '\n\n¿Guardar igual?')) return;
+    if (!id) { const ps = v('cba-presupuesto_id'); if (ps) row.presupuesto_id = ps; }   // v3.9.132: presupuesto sugerido al cargar
     bloquear(true); err('');
     try {
       row.tramite = await valorLista('tramite');
@@ -483,7 +713,7 @@
       }
       CBA.modo = 'lista'; CBA.formId = null;
       await CBA.cargar(true);
-    } catch (e) { bloquear(false); err('Error: ' + (e.message || e)); }
+    } catch (e) { bloquear(false); const m = String(e.message || e); err(/telefono|terminado|ef_cerrado/i.test(m) && /column|schema/i.test(m) ? 'Falta correr cba_mejoras.sql en Supabase. No se guardó.' : 'Error: ' + m); }
   };
 
   CBA.borrar = function (id) {
@@ -588,7 +818,7 @@
     const act = ms.filter(m => !m.anulado), anul = ms.length - act.length;
     const ing = act.filter(m => m.tipo === 'ingreso').reduce((s, m) => s + (num(m.monto) || 0), 0);
     const egr = act.filter(m => m.tipo === 'egreso').reduce((s, m) => s + (num(m.monto) || 0), 0);
-    const efPend = !r.ef_no && num(r.ef_monto) > 0 && !act.some(esEF);
+    const efPend = !r.ef_no && !r.ef_cerrado && num(r.ef_monto) > 0 && !act.some(esEF);
     const pm = puedeEd('plata');   // v3.9.96
     const filas = ms.filter(m => !m.anulado || CBA._verAnul).map(m => {
       const c = conc(m.cba_concepto_id), a = cta(m.cuenta_id);
@@ -625,7 +855,7 @@
         <div><span>Egresos</span><b class="neg">${$c(egr)}</b></div>
         <div><span>Resultado</span><b class="${ing - egr < 0 ? 'neg' : 'pos'}">${$c(ing - egr)}</b></div>
       </div>
-      ${efPend && pm && !f ? `<div class="cba-nota" style="background:#fef3c7">El trámite tiene <b>EF entregado ${$c(num(r.ef_monto))}</b> que todavía no entró en caja. <button class="btn2 pri" style="padding:4px 10px;font-size:12px;margin-left:6px" onclick="CBA.nuevoMov('ingreso',true)">Ingresar a caja</button></div>` : ''}
+      ${efPend && pm && !f ? `<div class="cba-nota" style="background:#fef3c7">El trámite tiene <b>EF entregado ${$c(num(r.ef_monto))}</b> que todavía no entró en caja. <button class="btn2 pri" style="padding:4px 10px;font-size:12px;margin-left:6px" onclick="CBA.nuevoMov('ingreso',true)">Ingresar a caja</button> <button class="btn2" style="padding:4px 10px;font-size:12px;margin-left:4px" onclick="CBA.efNoCorresponde(${r.id})">No corresponde</button></div>` : ''}
       ${ms.length ? `<div style="overflow-x:auto"><table class="cba-mt"><thead><tr><th>Fecha</th><th>Concepto</th><th>Cuenta</th><th class="n">Ingreso</th><th class="n">Egreso</th><th>Cargó</th><th></th></tr></thead><tbody>${filas || '<tr><td colspan="7" class="cba-mini" style="text-align:center;padding:12px">Sin movimientos activos</td></tr>'}</tbody></table></div>` : '<div class="cba-mini" style="padding:6px 0 10px">Todavía no hay movimientos de plata en este trámite.</div>'}
       ${anul ? `<label class="cba-mini" style="display:flex;gap:6px;align-items:center;margin-top:6px;font-weight:600"><input type="checkbox"${CBA._verAnul ? ' checked' : ''} onchange="CBA._verAnul=this.checked;CBA.pintarMovs()"> ver anulados (${anul})</label>` : ''}
       ${form || (pm ? `<div style="display:flex;gap:8px;margin-top:12px"><button class="btn2 pri" onclick="CBA.nuevoMov('ingreso')">➕ Ingreso</button><button class="btn2" onclick="CBA.nuevoMov('egreso')">➖ Egreso</button></div>` : '')}`;
@@ -705,6 +935,81 @@
     try { if (typeof _olyarNotify === 'function') _olyarNotify('cba'); } catch (e) {}
     cerrar(); toast('Movimiento anulado', 'ok');
     await cargarCaja(); pintarMovs();
+  };
+
+  // ══ v3.9.132: al cargar un NUEVO ingreso, ofrece el presupuesto que coincide (DNI, dominio o nombre) para dejarlo vinculado ══
+  CBA.buscarPresup = async function () {
+    const box = document.getElementById('cba-psug'); if (!box || CBA.formId) return;
+    const dni = typeof _dniNorm === 'function' ? _dniNorm(v('cba-dni')) : '', dom = typeof _domSin0km === 'function' ? _domSin0km(v('cba-dominio')) : '';
+    const pal = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().split(/[^A-Z]+/).filter(w => w.length > 1);
+    const nom = pal(v('cba-comprador'));
+    if (!dni && !dom && nom.length < 2) { box.innerHTML = ''; return; }
+    try {
+      if (!CBA._presLista || Date.now() - CBA._presLista.t > 60000) {
+        const rs = await SB.from('presupuestos').select('id,numero,fecha,cliente,dni,dominio,total,estado,telefono').order('created_at', { ascending: false }).limit(400);
+        if (rs.error) throw rs.error;
+        const ru = await SB.from('cba_tramites').select('presupuesto_id').not('presupuesto_id', 'is', null);
+        CBA._presLista = { t: Date.now(), l: rs.data || [], usados: new Set((ru.data || []).map(x => String(x.presupuesto_id))) };
+      }
+    } catch (e) { box.innerHTML = ''; return; }
+    const P = CBA._presLista;
+    const coinc = P.l.filter(p => !P.usados.has(String(p.id)) && p.estado !== 'Rechazado').map(p => {
+      const why = [];
+      if (dni && typeof _dniNorm === 'function' && _dniNorm(p.dni) === dni) why.push('mismo DNI');
+      if (dom && typeof _domSin0km === 'function' && _domSin0km(p.dominio) === dom) why.push('mismo dominio');
+      const c = pal(p.cliente); if (nom.length >= 2 && c.length >= 2 && (nom.every(w => c.includes(w)) || c.every(w => nom.includes(w)))) why.push('mismo nombre');
+      return { p, why };
+    }).filter(x => x.why.length).slice(0, 3);
+    const sel = v('cba-presupuesto_id');
+    box.innerHTML = coinc.length ? `<div class="cba-psug"><div style="font-weight:800;margin-bottom:6px">📄 Hay ${coinc.length === 1 ? 'un presupuesto' : coinc.length + ' presupuestos'} que coincide${coinc.length === 1 ? '' : 'n'}</div>
+      ${coinc.map(({ p, why }) => `<label class="cba-psr"><input type="radio" name="cba-psel" value="${esc(p.id)}"${String(sel) === String(p.id) ? ' checked' : ''} onchange="CBA.elegirPresup('${esc(p.id)}')">
+        <span><b>${esc(p.cliente || '—')}</b> · ${esc(p.dominio || 'sin dominio')} · ${$c(num(p.total) || 0)} <span class="cba-mini">${p.numero ? esc(p.numero) + ' · ' : ''}${fD(p.fecha)} · ${esc(p.estado || 'Pendiente')} · ${why.join(' y ')}</span></span></label>`).join('')}
+      <label class="cba-psr"><input type="radio" name="cba-psel" value=""${sel ? '' : ' checked'} onchange="CBA.elegirPresup('')"><span>No vincular</span></label>
+      <div class="cba-mini">Al guardar queda vinculado al trámite (sirve para ver lo presupuestado contra lo gastado).</div></div>` : '';
+  };
+  CBA.elegirPresup = function (id) {
+    const h = document.getElementById('cba-presupuesto_id'); if (h) h.value = id || '';
+    const p = id && CBA._presLista ? CBA._presLista.l.find(x => String(x.id) === String(id)) : null;
+    if (p) {   // completa lo que esté vacío
+      const set = (k, val) => { const e = document.getElementById('cba-' + k); if (e && !String(e.value).trim() && val) e.value = val; };
+      set('comprador', p.cliente); set('dni', p.dni); set('telefono', p.telefono); set('dominio', p.dominio ? String(p.dominio).toUpperCase() : '');
+    }
+  };
+
+  // ══ v3.9.132: 📲 AVISAR POR WHATSAPP — al cliente con el estado del trámite (mensaje editable) ══
+  CBA.whatsapp = async function (id) {
+    const r = CBA.rows.find(x => String(x.id) === String(id)); if (!r) return;
+    let tel = r.telefono || '';
+    if (!tel && r.presupuesto_id) { try { const rp = await SB.from('presupuestos').select('telefono').eq('id', r.presupuesto_id).maybeSingle(); tel = (rp.data && rp.data.telefono) || ''; } catch (e) {} }
+    const nombre = String(r.comprador || '').trim().split(/\s+/).slice(-1)[0] || '';
+    const nomP = nombre ? nombre.charAt(0) + nombre.slice(1).toLowerCase() : '';
+    const qu = `el trámite de ${r.tramite ? r.tramite.toLowerCase() : 'registro'} del dominio ${r.dominio}`;
+    const u = estadoDe(r);
+    const cuerpo = r.entrega_doc_cliente || r.terminado ? `${qu} ya está terminado.`
+      : r.retiro_doc ? `ya tenemos lista la documentación de ${qu}. Coordinamos para que la retires.`
+      : r.ingreso_registro ? `${qu} ya ingresó al registro${r.registro ? ' (' + r.registro + ')' : ''}. Te avisamos cuando esté listo.`
+      : u ? `${qu} está en marcha (último paso: ${u.estado.toLowerCase()}). Te avisamos cuando avance.`
+      : `recibimos la documentación de ${qu}. Te avisamos cuando avance.`;
+    const texto = `Hola${nomP ? ' ' + nomP : ''}! Te escribimos de LUKAYA!: ${cuerpo}`;
+    CBA._waTel = tel;
+    modal('📲 Avisar por WhatsApp', `<label>Mensaje<textarea id="cba-wa-txt" rows="5" style="width:100%;box-sizing:border-box">${esc(texto)}</textarea></label>
+      <label style="margin-top:10px">WhatsApp del cliente<input type="tel" id="cba-wa-tel" value="${esc(tel)}" placeholder="Ej.: 351 1234567 (vacío = elegís el contacto en WhatsApp)"></label>
+      ${!r.telefono && tel ? '<div class="cba-mini" style="margin-top:6px">El número viene del presupuesto vinculado.</div>' : ''}
+      <label class="chk" style="margin-top:8px"><input type="checkbox" id="cba-wa-save"${r.telefono || !tel ? '' : ' checked'}> Guardar este número en el trámite</label>`,
+      `<span class="meta"></span><button class="btn2" onclick="CBA.cerrar()">Cancelar</button><button class="btn2 pri" style="background:#25d366;border-color:#25d366" onclick="CBA.whatsappOk(${r.id})">Abrir WhatsApp</button>`);
+  };
+  CBA.whatsappOk = async function (id) {
+    const txt = String(v('cba-wa-txt') || '').trim(), tel = String(v('cba-wa-tel') || '').trim();
+    if (!txt) return err('Escribí el mensaje');
+    const nro = tel ? (typeof presupTelWa === 'function' ? presupTelWa(tel) : tel.replace(/\D/g, '')) : '';
+    window.open('https://wa.me/' + nro + '?text=' + encodeURIComponent(txt), '_blank');
+    const r = CBA.rows.find(x => String(x.id) === String(id));
+    if (tel && v('cba-wa-save') && r && r.telefono !== tel && puedeEd('tramites')) {
+      const res = await SB.from('cba_tramites').update({ telefono: tel }).eq('id', id);
+      if (!res.error) { r.telefono = tel; const i = document.getElementById('cba-telefono'); if (i && !i.value) i.value = tel; }
+    }
+    if (typeof registrarHistorial === 'function') registrarHistorial('cba_tramites', id, [{ campo: 'WhatsApp', ant: null, nuevo: (tel || 'contacto elegido') + ' · ' + txt.slice(0, 120) }]);
+    cerrar();
   };
 
   // v3.9.100: botón "Ver presupuesto del trámite" (busca en Presupuestos por dominio; ver abrirPresupDesdeCba en index)
