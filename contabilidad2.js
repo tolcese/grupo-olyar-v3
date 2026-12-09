@@ -442,7 +442,7 @@
     else body = '<div class="c2-card c2-empty">Próxima etapa</div>';
     root.innerHTML = `<div class="c2">
       <div class="c2-nav">
-        <div class="c2-brand"><div class="c2-logo">GO</div><div><div style="font-weight:900;font-size:var(--c2-fs-lg)">Grupo Olyar</div><div style="font-size:var(--c2-fs-sm);color:var(--muted)">Contabilidad</div></div></div>
+        <div class="c2-brand"><div class="c2-logo">GG</div><div><div style="font-weight:900;font-size:var(--c2-fs-lg)">GOLCESE GROUP</div><div style="font-size:var(--c2-fs-sm);color:var(--muted)">Contabilidad</div></div></div>
         ${nav}
         <div style="border-top:1px solid var(--line);margin:10px 4px 0;padding-top:10px"><button onclick="C2.cargar(true)">🔄 Actualizar datos</button></div>
       </div>
