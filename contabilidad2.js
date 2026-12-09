@@ -1875,12 +1875,12 @@
     const filas = [['Operaciones del mes', 'Ganancia cobrada', x => x.ops.gananciaCobrada], ['Gastos por categoría', 'Gastos netos (ingresos − egresos)', x => gTot(x)], ['Trámites de Córdoba', 'Resultado de trámites', x => x.tramites.resultado], ['Sueldos', 'Costo empresa del mes trabajado (haberes + cargas)', x => -sTot(x)], ['Copias Registrales', 'Facturado al banco − gastos de esas copias', x => cpTot(x)], ['Empleado de Banco', 'Facturado al banco − gastos de esas operaciones', x => ebTot(x)], ['Sociedades', 'Facturado a clientes − gastos de esas operaciones', x => soTot(x)]];
     const dif = (a, b) => { const v = a - b; return Math.abs(v) < 1 ? '<span class="c2-f" style="font-size:var(--c2-fs-xs)">=</span>' : `<span class="c2-f" style="font-size:var(--c2-fs-xs);color:${v > 0 ? 'var(--c2-pos)' : 'var(--c2-neg)'}">${v > 0 ? '▲' : '▼'} ${$c(Math.abs(v))}</span>`; };
     const vieja = f => f && f.base !== 'cobrada';
-    const tot = x => vieja(x) ? x.resultado : filas.reduce((a, r) => a + (r[2](x) || 0), 0);
+    const tot = x => x && x.cero ? 0 : vieja(x) ? x.resultado : filas.reduce((a, r) => a + (r[2](x) || 0), 0);   // v3.9.131: cerrado en $0
     return `<div class="c2-card" style="border-color:var(--c2-acc)"><h3>Resultado del mes</h3><div class="c2-sub">Lo positivo suma, lo negativo (en rojo) resta</div>
       <table class="c2-t" style="margin-top:8px"><thead><tr><th>Origen</th><th>Concepto</th><th class="n">${esc(nomMes(F.mes))}</th>${C ? `<th class="n">${esc(nomMes(C.mes))}</th><th class="n">Dif.</th>` : ''}</tr></thead><tbody>
         ${filas.map(r => `<tr><td style="font-weight:700">${r[0]}</td><td class="c2-f">${r[1]}</td><td class="n" style="font-weight:700">${sg(r[2](F))}</td>${C ? `<td class="n">${sg(r[2](C))}</td><td class="n">${dif(r[2](F), r[2](C))}</td>` : ''}</tr>`).join('')}
         <tr class="tot"><td colspan="2">Resultado del mes <span class="c2-f" style="font-size:var(--c2-fs-xs);font-weight:400">(sin IIBB)</span></td><td class="n" style="font-size:var(--c2-fs-lg)">${sg(tot(F))}</td>${C ? `<td class="n">${sg(tot(C))}</td><td class="n">${dif(tot(F), tot(C))}</td>` : ''}</tr>
-      </tbody></table>${vieja(F) || vieja(C) ? '<div class="c2-f" style="font-size:var(--c2-fs-xs);margin-top:6px">Los meses cerrados antes de la v3.9.79 guardaron el resultado con la ganancia devengada.</div>' : ''}</div>`;
+      </tbody></table>${F.cero ? `<div class="c2-note" style="background:var(--c2-pend-bg);margin-top:8px">🔒 Cerrado en $0 por excepción. Resultado calculado: ${sg(F.cero.calculado)} · ${esc(F.cero.motivo || '')}</div>` : ''}${vieja(F) || vieja(C) ? '<div class="c2-f" style="font-size:var(--c2-fs-xs);margin-top:6px">Los meses cerrados antes de la v3.9.79 guardaron el resultado con la ganancia devengada.</div>' : ''}</div>`;
   }
   C2.mesCerrado = f => { if (!f) return false; const c = cierreDe(String(f).slice(0, 7)); return !!(c && c.estado === 'cerrado'); };
   const msgCerrado = f => `El mes ${nomMes(String(f).slice(0, 7))} está cerrado. Para corregirlo hay que reabrirlo desde Cierres de mes.`;
@@ -1902,6 +1902,10 @@
     return out;
   }
 
+  // v3.9.131: EXCEPCIONES del Cierre de mes — trámites de Córdoba que NO se toman en ese mes (ni en el resultado ni en lo pendiente).
+  // 2026-12: trámite 72 · 0KM-AI619RU · Inscripción (IGNACIO GARATE, presupuesto P-0020-2026). Pedido del 09/12/2026.
+  const CIERRE_EXCL_CBA = { '2026-12': ['72'] };
+  const cbaExcl = (ym, id) => (CIERRE_EXCL_CBA[ym] || []).includes(String(id));
   // ── cálculo de la foto de un mes ──
   C2.fotoMes = function (ym) {
     const ini = ym + '-01', fin = finMes(ym), k = C2.caja;
@@ -1924,7 +1928,7 @@
     const G = { porCat: Object.values(gc).sort((a, b) => b.egreso - a.egreso) };
     G.egresos = G.porCat.reduce((a, o) => a + o.egreso, 0); G.ingresos = G.porCat.reduce((a, o) => a + o.ingreso, 0); G.neto = G.egresos - G.ingresos; G.total = G.ingresos - G.egresos;   // v3.9.79: total con signo (lo positivo suma, lo negativo resta)
     // trámites de Córdoba
-    const mt = ms.filter(m => m.cba_tramite_id);
+    const mt = ms.filter(m => m.cba_tramite_id && !cbaExcl(ym, m.cba_tramite_id));   // v3.9.131: sin las excepciones
     const T = { ingresos: mt.filter(m => m.tipo === 'ingreso').reduce((a, m) => a + (num(m.monto) || 0), 0), egresos: mt.filter(m => m.tipo === 'egreso').reduce((a, m) => a + (num(m.monto) || 0), 0), n: new Set(mt.map(m => m.cba_tramite_id)).size };
     T.resultado = T.ingresos - T.egresos;
     // cuentas
@@ -1958,7 +1962,7 @@
     const x = C2.caja.cba;
     if (x && x.ok) {
       const conEF = new Set(C2.caja.movs.filter(m => !m.anulado && m.cba_tramite_id && cbaEsEF(m)).map(m => String(m.cba_tramite_id)));
-      const l = x.tram.filter(t => !t.ef_no && (num(t.ef_monto) || 0) > 0 && enMes(t.ingreso_oficina) && !conEF.has(String(t.id)));
+      const l = x.tram.filter(t => !t.ef_no && (num(t.ef_monto) || 0) > 0 && enMes(t.ingreso_oficina) && !conEF.has(String(t.id)) && !cbaExcl(ym, t.id));   // v3.9.131: sin las excepciones
       out.push({ txt: 'Efectivo entregado en trámites de Córdoba sin ingresar a caja', n: l.length, monto: l.reduce((a, t) => a + (num(t.ef_monto) || 0), 0), bloquea: true, tab: 'cba' });
     }
     if (C2.sue.ok) {   // v3.9.99
@@ -2011,7 +2015,7 @@
         <div class="c2-kpi"><div class="l">Resultado Empleado de Banco</div><div class="v ${ebTot(F) < 0 ? 'neg' : 'pos'}">${$c(ebTot(F))}</div>${F.empbanco ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${F.empbanco.n} facturada${F.empbanco.n !== 1 ? 's' : ''}</div>` : ''}</div>
         <div class="c2-kpi"><div class="l">Resultado sociedades</div><div class="v ${soTot(F) < 0 ? 'neg' : 'pos'}">${$c(soTot(F))}</div>${F.sociedades ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${F.sociedades.n} facturada${F.sociedades.n !== 1 ? 's' : ''}</div>` : ''}</div>
         <div class="c2-kpi"><div class="l">Sueldos (costo empresa)</div><div class="v ${sTot(F) > 0 ? 'neg' : ''}">${$c(-sTot(F))}</div>${F.sueldos && F.sueldos.revision ? `<div class="c2-f" style="font-size:var(--c2-fs-xs);color:var(--c2-neg)">${F.sueldos.revision} para revisar</div>` : ''}</div>
-        <div class="c2-kpi" style="border-color:var(--c2-acc)"><div class="l">Resultado del mes</div><div class="v ${F.resultado < 0 ? 'neg' : 'pos'}">${$c(F.resultado)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">sin IIBB</div></div>
+        <div class="c2-kpi" style="border-color:var(--c2-acc)"><div class="l">Resultado del mes</div><div class="v ${F.resultado < 0 ? 'neg' : 'pos'}">${$c(F.resultado)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${F.cero ? 'cerrado en $0 por excepción' : 'sin IIBB'}</div></div>
       </div>
       ${planillaResultado(F, C)}
       <div class="c2-grid2" style="grid-template-columns:1fr 1fr">
@@ -2777,6 +2781,9 @@
         ${!terminado ? `<div class="c2-note">El mes todavía no terminó: se puede cerrar a partir del ${fD(diaDespues(fin))}.</div>`
         : w ? `${bloq.length ? `<div class="c2-note" style="background:var(--c2-pend-bg);margin-bottom:10px">Hay ${bloq.reduce((a, x) => a + x.n, 0)} pendiente(s) marcados con ⚠️. Podés cerrar igual: quedan anotados en el cierre.</div>` : ''}
           <div class="c2-err" id="c2-cierre-err" style="display:none;margin-bottom:10px;padding:8px 10px;border-radius:8px;background:var(--c2-neg-bg);color:var(--c2-neg);font-size:var(--c2-fs-sm);font-weight:600"></div>
+          <label style="display:flex;gap:8px;align-items:center;margin-bottom:8px;font-size:var(--c2-fs-sm);font-weight:700"><input type="checkbox" id="c2-cero" onchange="document.getElementById('c2-cero-box').style.display=this.checked?'block':'none'"> Cerrar con resultado $0 (excepción)</label>
+          <div id="c2-cero-box" style="display:none;margin-bottom:10px"><input type="text" id="c2-cero-mot" placeholder="Motivo (obligatorio). Ej.: mes de arranque, sin ganancia" style="width:100%;max-width:460px;border:1.5px solid var(--line);border-radius:8px;padding:7px 9px">
+            <div class="c2-f" style="font-size:var(--c2-fs-xs);margin-top:4px">El Resultado del mes queda en $0 (el calculado queda anotado). Las cuentas sin saldo del extracto se toman con el saldo del sistema.</div></div>
           <button class="c2-btn pri" onclick="C2.cerrarMes('${ym}')">🔒 Cerrar ${nomMes(ym)}</button>
           <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Al cerrar se guarda la foto de abajo y se bloquean los movimientos con fecha de ${nomMes(ym)}.</div>`
         : '<div class="c2-sub">Solo lectura: con tu usuario podés consultar, pero no cerrar ni reabrir meses.</div>'}</div>
@@ -2792,9 +2799,12 @@
     if (!C2.puedeCerrar()) return;
     if (ym >= hoy().slice(0, 7)) return e('El mes todavía no terminó');
     const F = C2.fotoMes(ym), dr = C2.concDraft[ym] || {};
+    const cero = !!document.getElementById('c2-cero')?.checked, motCero = String(document.getElementById('c2-cero-mot')?.value || '').trim();   // v3.9.131
+    if (cero && motCero.length < 3) return e('Escribí el motivo para cerrar en $0');
     const conc = [];
     for (const cu of F.cuentas) {
-      const v = dr[cu.id] || {}; const ext = numIn(v.extracto);
+      const v = dr[cu.id] || {}; let ext = numIn(v.extracto);
+      if (ext === null && cero) ext = cu.saldoFin;   // v3.9.131: cerrando en $0, sin extracto se toma el saldo del sistema
       if (ext === null) return e('Falta el saldo del extracto de ' + cu.nombre);
       const dif = Math.round((ext - cu.saldoFin) * 100) / 100;
       if (Math.abs(dif) >= 0.01 && String(v.motivo || '').trim().length < 3) return e('Escribí el motivo de la diferencia en ' + cu.nombre);
@@ -2802,11 +2812,12 @@
     }
     const pend = C2.checklistMes(ym).filter(x => x.n).map(x => ({ txt: x.txt, n: x.n, monto: x.monto, bloquea: x.bloquea }));
     F.pendientes = pend;
+    if (cero) { F.cero = { calculado: F.resultado, motivo: motCero, por: quien() }; F.resultado = 0; }   // v3.9.131: cerrado en $0 por excepción
     e(''); document.querySelectorAll('#v-contabilidad2 .c2-btn.pri').forEach(b => { b.disabled = true; });
     const row = { mes: ym, estado: 'cerrado', cerrado_por: quien(), cerrado_at: new Date().toISOString(), foto: F, conciliacion: conc };
     const res = await SB.from('c2_cierres').upsert(row, { onConflict: 'mes' });
     if (res.error) { document.querySelectorAll('#v-contabilidad2 .c2-btn.pri').forEach(b => { b.disabled = false; }); return e('Error: ' + errTxt(res.error)); }
-    if (typeof registrarHistorial === 'function') registrarHistorial('c2_cierres', ym, [{ campo: 'cierre', ant: null, nuevo: 'cerrado · resultado ' + Math.round(F.resultado) + (pend.length ? ' · ' + pend.length + ' pendiente(s)' : '') }]);
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_cierres', ym, [{ campo: 'cierre', ant: null, nuevo: 'cerrado · resultado ' + Math.round(F.resultado) + (F.cero ? ' (en $0 por excepción, calculado ' + Math.round(F.cero.calculado) + ': ' + F.cero.motivo + ')' : '') + (pend.length ? ' · ' + pend.length + ' pendiente(s)' : '') }]);
     delete C2.concDraft[ym];
     toast(nomMes(ym) + ' cerrado 🔒', 'ok');
     await cargarCierres(); C2.render();
@@ -2843,7 +2854,7 @@
       <h1>LUKAYA! · ${nomMes(ym)}</h1><div class="sub">${cerrado ? `Cierre de mes · cerrado por ${esc(c.cerrado_por || '—')} el ${fD(String(c.cerrado_at).slice(0, 10))}` : 'Resumen del mes (abierto, valores al ' + fD(hoy()) + ')'}</div>
       <div class="k"><div>Operaciones<b>${O.n}</b></div><div>Ganancia cobrada<b>${$c(O.gananciaCobrada)}</b></div><div>Gastos netos<b>${$c(gTot(F))}</b></div><div>Resultado trámites<b>${$c(F.tramites.resultado)}</b></div><div>Sueldos (costo empresa)<b>${$c(-sTot(F))}</b></div><div>Resultado copias<b>${$c(cpTot(F))}</b></div><div>Resultado Empleado de Banco<b>${$c(ebTot(F))}</b></div><div>Resultado sociedades<b>${$c(soTot(F))}</b></div><div>Resultado del mes<b>${$c(F.resultado)}</b></div></div>
       <h3>Operaciones del mes</h3><table>${tr('Cantidad', O.n)}${tr('Volumen', $c(O.volumen))}${tr('Comisión bruta', $c(O.bruta))}${tr('Impuesto al crédito', $c(O.imp))}${tr('Comisión LUKAYA', $c(O.comLuk))}${tr('Retribución bancos', $c(O.retrib))}${tr('Comisión gestores', $c(O.gest))}${tr('Comisiones comerciales', $c(O.comCom))}${tr('Pagos extras', $c(O.extras))}<tr class="t"><td>Ganancia devengada</td><td class="n">${$c(O.ganancia)}</td></tr>${tr('Ganancia cobrada', $c(O.gananciaCobrada))}</table>
-      <h3>Resultado del mes</h3><table>${tr('Operaciones del mes · Ganancia cobrada', $c(O.gananciaCobrada))}${tr('Gastos por categoría · Gastos netos', $c(gTot(F)))}${tr('Trámites de Córdoba · Resultado', $c(F.tramites.resultado))}${tr('Sueldos · Costo empresa del mes trabajado', $c(-sTot(F)))}${tr('Copias Registrales · Facturado − gastos', $c(cpTot(F)))}<tr class="t"><td>Resultado del mes (sin IIBB)</td><td class="n">${$c(F.resultado)}</td></tr></table>
+      <h3>Resultado del mes</h3><table>${tr('Operaciones del mes · Ganancia cobrada', $c(O.gananciaCobrada))}${tr('Gastos por categoría · Gastos netos', $c(gTot(F)))}${tr('Trámites de Córdoba · Resultado', $c(F.tramites.resultado))}${tr('Sueldos · Costo empresa del mes trabajado', $c(-sTot(F)))}${tr('Copias Registrales · Facturado − gastos', $c(cpTot(F)))}<tr class="t"><td>Resultado del mes (sin IIBB)${F.cero ? ' · cerrado en $0 por excepción (calculado ' + $c(F.cero.calculado) + ')' : ''}</td><td class="n">${$c(F.resultado)}</td></tr></table>
       <h3>Gastos por categoría</h3><table>${F.gastos.porCat.map(g => tr(esc(g.nombre), $c(gNet(g)))).join('')}<tr class="t"><td>Total gastos netos</td><td class="n">${$c(gTot(F))}</td></tr></table>
       <h3>Trámites de Córdoba</h3><table>${tr('Ingresos', $c(F.tramites.ingresos))}${tr('Egresos', $c(F.tramites.egresos))}<tr class="t"><td>Resultado</td><td class="n">${$c(F.tramites.resultado)}</td></tr></table>
       ${F.copias ? `<h3>Copias Registrales</h3><table>${tr('Copias facturadas', F.copias.n)}${tr('Facturado al banco', $c(F.copias.cobro))}${tr('Gastos de esas copias', $c(-F.copias.gastos))}<tr class="t"><td>Resultado</td><td class="n">${$c(F.copias.resultado)}</td></tr></table>` : ''}
@@ -2864,7 +2875,7 @@
     const res = [['LUKAYA! — ' + nomMes(ym)], [c && c.estado === 'cerrado' ? 'Cerrado por ' + (c.cerrado_por || '—') + ' el ' + fD(String(c.cerrado_at).slice(0, 10)) : 'Abierto (valores al ' + fD(hoy()) + ')'], [],
       ['Concepto', 'Monto'], ['Operaciones liquidadas', O.n], ['Volumen', r(O.volumen)], ['Comisión bruta', r(O.bruta)], ['Impuesto al crédito', r(O.imp)], ['Comisión LUKAYA', r(O.comLuk)],
       ['Retribución bancos', r(O.retrib)], ['Comisión gestores', r(O.gest)], ['Comisiones comerciales', r(O.comCom)], ['Pagos extras', r(O.extras)], ['Ganancia devengada', r(O.ganancia)], ['Ganancia cobrada', r(O.gananciaCobrada)],
-      [], ['Resultado del mes'], ['Operaciones del mes · Ganancia cobrada', r(O.gananciaCobrada)], ['Gastos por categoría · Gastos netos (ingresos − egresos)', r(gTot(F))], ['Trámites de Córdoba · Resultado', r(F.tramites.resultado)], ['Sueldos · Costo empresa del mes trabajado', r(-sTot(F))], ['Copias Registrales · Facturado − gastos', r(cpTot(F))], ['Empleado de Banco · Facturado − gastos', r(ebTot(F))], ['Sociedades · Facturado − gastos', r(soTot(F))], ['Resultado del mes (sin IIBB)', r(F.resultado)]];
+      [], ['Resultado del mes'], ['Operaciones del mes · Ganancia cobrada', r(O.gananciaCobrada)], ['Gastos por categoría · Gastos netos (ingresos − egresos)', r(gTot(F))], ['Trámites de Córdoba · Resultado', r(F.tramites.resultado)], ['Sueldos · Costo empresa del mes trabajado', r(-sTot(F))], ['Copias Registrales · Facturado − gastos', r(cpTot(F))], ['Empleado de Banco · Facturado − gastos', r(ebTot(F))], ['Sociedades · Facturado − gastos', r(soTot(F))], ['Resultado del mes (sin IIBB)', r(F.resultado)]].concat(F.cero ? [['Cerrado en $0 por excepción · resultado calculado', r(F.cero.calculado)], ['Motivo', F.cero.motivo || '']] : []);
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(res), 'Resumen');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Categoría', 'Ingresos', 'Egresos', 'Neto (ingresos − egresos)']].concat(F.gastos.porCat.map(g => [g.nombre, r(g.ingreso), r(g.egreso), r(gNet(g))]), [['Total', r(F.gastos.ingresos), r(F.gastos.egresos), r(gTot(F))]])), 'Gastos');
     if (F.sueldos) {   // v3.9.99
