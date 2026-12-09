@@ -375,6 +375,22 @@
   const NAV_TXT = { liquidacion: 'Liquidación Comer', tramites: 'Trámites Córdoba', resumen: 'Resumen del mes' };
   const grupoDe = sec => (GRUPOS.find(g => g[1].includes(sec)) || ['Contabilidad'])[0];
   const kicker = () => `<div class="c2-kick">Contabilidad · ${grupoDe(C2.seccion)}</div>`;
+  // v3.9.117: avisos y mensajes con el mismo formato en todas las secciones
+  const aviso = (titulo, detalle) => `<div class="c2-card c2-empty c2-aviso" style="margin-top:16px">⚠️ <b>${titulo}</b>${detalle ? `<br><small>${detalle}</small>` : ''}</div>`;
+  const avisoSQL = (que, archivo) => aviso('Falta preparar ' + que, `Hay que correr <b>${archivo}</b> en Supabase y después tocar 🔄 Actualizar datos.`);
+  const avisoCarga = (que, e) => aviso('No se pudo cargar ' + que, esc(errTxt(e)) + '<br>Probá con 🔄 Actualizar datos. Si sigue, avisá.');
+  const SOLO_LECT = ' Solo lectura: con tu usuario podés consultar esta sección, pero no cargar.';
+  // traduce los errores más comunes de la base a algo entendible
+  function errTxt(e) {
+    const m = String((e && (e.message || e.error_description)) || e || '');
+    if (/Failed to fetch|NetworkError|Load failed|network/i.test(m)) return 'Sin conexión con la base. Revisá internet y probá de nuevo.';
+    if (/row-level security|permission denied|not authorized|JWT/i.test(m)) return 'La base no dejó guardar por permisos. (' + m + ')';
+    if (/duplicate key|already exists|unique/i.test(m)) return 'Ya existe un registro igual. (' + m + ')';
+    if (/check constraint/i.test(m)) return 'Un valor no es aceptado por la base: puede faltar correr un SQL. (' + m + ')';
+    if (/does not exist|schema cache|Could not find/i.test(m)) return 'Falta una tabla o columna en la base: hay que correr el SQL de esta sección. (' + m + ')';
+    return m || 'Error desconocido';
+  }
+  C2.errTxt = errTxt;
   // cuántas cosas pendientes hay en cada sección (número al lado del botón del menú)
   function pendientesNav() {
     const out = {}, prueba = (k, fn) => { try { const v = fn(); if (v && v.n) out[k] = v; } catch (e) { /* si algo no cargó, no muestra número */ } };
@@ -410,7 +426,7 @@
       return bs ? `<div class="c2-ng"><div class="c2-ngt">${g}</div>${bs}</div>` : '';
     }).join('');
     let body;
-    if (!C2.cargado) body = `<div class="c2-card c2-empty">${C2.cargando ? '⏳ Cargando datos contables…' : 'Sin datos.'}</div>`;
+    if (!C2.cargado) body = `<div class="c2-card c2-empty">${C2.cargando ? '⏳ Cargando datos contables…' : 'No hay datos cargados. Tocá 🔄 Actualizar datos.'}</div>`;
     else if (C2.seccion === 'liquidacion' && C2.opId) body = vistaOperacion(C2.opId);
     else if (C2.seccion === 'liquidacion') body = vistaLista();
     else if (C2.seccion === 'caja') body = vistaCaja();
@@ -479,7 +495,7 @@
         <div style="overflow-x:auto">
         ${ops.length ? `<table class="c2-t ancha"><thead><tr><th>Liquidado</th><th>Cliente</th><th>Banco</th><th>Agencia</th><th>Gestor</th><th class="n">Importe</th><th class="n">A liquidar agencia</th><th class="n">Ganancia</th><th>Estado</th></tr></thead><tbody>${filas}
           <tr class="tot"><td colspan="5">Total (${ops.length} operaci${ops.length !== 1 ? 'ones' : 'ón'})</td><td class="n">${$(sum('I'))}</td><td class="n">${$(sum('aLiquidar'))}</td><td class="n">${$(sum('ganancia'))}</td><td></td></tr></tbody></table>`
-        : `<div class="c2-empty">No hay operaciones con estos filtros.${f.alcance === 'liquidadas' ? '<br><small>Las operaciones entran cuando el crédito pasa a <b>Liquidado</b> en Prendas → Editar → Crédito.</small>' : ''}</div>`}
+        : `<div class="c2-empty">No hay operaciones con estos filtros.${f.desde || f.hasta || f.q ? `<br><a href="#" onclick="C2.filtro={alcance:C2.filtro.alcance,desde:'',hasta:'',q:''};C2.render();return false">✕ Limpiar filtros</a>` : ''}${f.alcance === 'liquidadas' ? '<br><small>Las operaciones entran cuando el crédito pasa a <b>Liquidado</b> en Prendas → Editar → Crédito.</small>' : ''}</div>`}
         </div>
       </div>`;
   }
@@ -915,7 +931,7 @@
       C2.cerrarModal();
       toast(ok ? 'Registrado ✓' : 'Movimiento registrado, pero NO se pudo tildar en la Contabilidad vieja. Tildalo a mano.', ok ? 'ok' : 'warn');
       await cargarCaja(); C2.render();
-    } catch (err) { bloquear(false); mErr('Error: ' + (err.message || err)); }
+    } catch (err) { bloquear(false); mErr('Error: ' + errTxt(err)); }
   };
 
   // ── Movimiento manual (ingreso / egreso / transferencia) ──
@@ -923,7 +939,7 @@
     if (!C2.puedeEscribir()) return;
     if (!C2.caja.cuentas.some(c => c.activa)) { toast('Primero cargá una cuenta', 'warn'); C2.cajaTab = 'config'; C2.render(); return; }
     const conOpts = C2.caja.conceptos.filter(c => c.activo && !c.vinculo && c.tipo === tipo).map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('');
-    const tit = tipo === 'ingreso' ? '➕ Nuevo ingreso' : tipo === 'egreso' ? '➖ Nuevo egreso' : '⇄ Transferencia entre cuentas';
+    const tit = tipo === 'ingreso' ? '💰 Nuevo ingreso' : tipo === 'egreso' ? '💸 Nuevo egreso' : '⇄ Transferencia entre cuentas';
     const ctaDef = C2.cajaF.cuenta || C2._ultCuenta;
     C2.modal(tit, `<div class="c2m-g">
         <label>Fecha<input type="date" id="c2m-fecha" value="${hoy()}" min="${arranque()}" max="${hoy()}"></label>
@@ -955,7 +971,7 @@
     if (!monto || monto <= 0) return mErr('El monto tiene que ser mayor a cero');
     bloquear(true); mErr('');
     const res = await SB.from('c2_movimientos').insert(row);
-    if (res.error) { bloquear(false); return mErr('Error: ' + res.error.message); }
+    if (res.error) { bloquear(false); return mErr('Error: ' + errTxt(res.error)); }
     C2._ultCuenta = cta;
     C2.cerrarModal(); toast('Movimiento guardado ✓', 'ok');
     await cargarCaja(); C2.render();
@@ -982,7 +998,7 @@
     const m = C2.caja.movs.find(x => String(x.id) === String(movId)); if (!m) return;
     bloquear(true); mErr('');
     const res = await SB.from('c2_movimientos').update({ anulado: true, anulado_por: quien(), anulado_at: new Date().toISOString(), motivo_anulacion: mot }).eq('id', m.id).eq('anulado', false);
-    if (res.error) { bloquear(false); return mErr('Error: ' + res.error.message); }
+    if (res.error) { bloquear(false); return mErr('Error: ' + errTxt(res.error)); }
     let ok = true;
     const imp = impDePago(m);
     if (imp && val('c2a-imp')) {
@@ -1037,7 +1053,7 @@
     bloquear(true); mErr('');
     const ant = id ? { ...cuenta(id) } : null;
     const res = id ? await SB.from('c2_cuentas').update(row).eq('id', id).select().single() : await SB.from('c2_cuentas').insert(row).select().single();
-    if (res.error) { bloquear(false); return mErr('Error: ' + res.error.message); }
+    if (res.error) { bloquear(false); return mErr('Error: ' + errTxt(res.error)); }
     if (typeof registrarHistorial === 'function') {
       const campos = ['nombre', 'tipo', 'fecha_inicio', 'saldo_inicial', 'activa'];
       const cambios = ant ? campos.filter(k => k in row && String(ant[k] ?? '') !== String(row[k] ?? '') && !(k === 'saldo_inicial' && num(ant[k]) === num(row[k]))).map(k => ({ campo: k, ant: ant[k], nuevo: row[k] }))
@@ -1072,7 +1088,7 @@
       if (tiene) { bloquear(false); return mErr('Para eliminar cuentas con movimientos anulados falta correr c2_eliminar_cuenta.sql en Supabase'); }
       res = await SB.from('c2_cuentas').delete().eq('id', id);
     }
-    if (res.error) { bloquear(false); return mErr('Error: ' + res.error.message); }
+    if (res.error) { bloquear(false); return mErr('Error: ' + errTxt(res.error)); }
     if (C2.cajaF.cuenta && String(C2.cajaF.cuenta) === String(id)) C2.cajaF.cuenta = '';
     if (String(C2._ultCuenta) === String(id)) C2._ultCuenta = '';
     if (typeof registrarHistorial === 'function') registrarHistorial('c2_cuentas', id, [{ campo: 'eliminada', ant: c.nombre + ' · saldo inicial ' + c.saldo_inicial, nuevo: null }]);
@@ -1101,7 +1117,7 @@
     if (C2.caja.conceptos.some(k => k.nombre.trim().toLowerCase() === nombre.toLowerCase() && k.tipo === (row.tipo || c.tipo) && String(k.id) !== String(id))) return mErr('Ya existe ese concepto');
     bloquear(true); mErr('');
     const res = id ? await SB.from('c2_conceptos').update(row).eq('id', id) : await SB.from('c2_conceptos').insert(row);
-    if (res.error) { bloquear(false); return mErr('Error: ' + res.error.message); }
+    if (res.error) { bloquear(false); return mErr('Error: ' + errTxt(res.error)); }
     C2.cerrarModal(); toast('Concepto guardado ✓', 'ok');
     await cargarCaja(); C2.render();
   };
@@ -1122,9 +1138,9 @@
   function vistaCaja() {
     const k = C2.caja, w = C2.puedeEscribir();
     const head = `${kicker()}<div class="c2-h1">Caja y bancos</div>
-      <div class="c2-sub">Saldos y movimientos de cada cuenta desde el ${fD(arranque())}.${w ? '' : ' Solo lectura: registran movimientos admin, claudionieva y malvarez.'}</div>`;
-    if (k.err === 'faltaSQL') return head + `<div class="c2-card c2-empty" style="margin-top:16px">⚠️ Todavía no están creadas las tablas de Caja y bancos.<br><small>Hay que correr <b>c2_etapa2.sql</b> en el SQL Editor de Supabase y después tocar 🔄 Actualizar datos.</small></div>`;
-    if (k.err) return head + `<div class="c2-card c2-empty" style="margin-top:16px">Error al cargar Caja y bancos: ${esc(k.err)}</div>`;
+      <div class="c2-sub">Saldos y movimientos de cada cuenta desde el ${fD(arranque())}.${w ? '' : SOLO_LECT}</div>`;
+    if (k.err === 'faltaSQL') return head + avisoSQL('Caja y bancos', 'c2_etapa2.sql');
+    if (k.err) return head + avisoCarga('Caja y bancos', k.err);
     const tabs = `<div class="c2-tabs"><button class="${C2.cajaTab === 'movimientos' ? 'on' : ''}" onclick="C2.cajaTab='movimientos';C2.render()">Movimientos</button><button class="${C2.cajaTab === 'config' ? 'on' : ''}" onclick="C2.cajaTab='config';C2.render()">Cuentas y conceptos</button></div>`;
     return head + tabs + (C2.cajaTab === 'config' ? vistaCajaConfig(w) : vistaCajaMovs(w));
   }
@@ -1235,8 +1251,8 @@
     return `
       <div class="c2-ctas">${tarjetas}<div class="c2-cta tot"><div class="l">Total en cuentas</div><div class="v ${total < 0 ? 'neg' : ''}">${$c(total)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${activas.length} cuenta${activas.length !== 1 ? 's' : ''}</div></div></div>
       ${w ? `<div style="display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 14px">
-        <button class="c2-btn pri" onclick="C2.abrirMov('ingreso')">➕ Ingreso</button>
-        <button class="c2-btn pri" onclick="C2.abrirMov('egreso')">➖ Egreso</button>
+        <button class="c2-btn pri" onclick="C2.abrirMov('ingreso')">💰 Ingreso</button>
+        <button class="c2-btn pri" onclick="C2.abrirMov('egreso')">💸 Egreso</button>
         <button class="c2-btn" onclick="C2.abrirMov('transferencia')">⇄ Transferencia</button></div>` : ''}
       <div class="c2-card">
         <div class="c2-fil" style="margin-top:0">
@@ -1255,13 +1271,13 @@
           if (f.desde) act.push('desde <b>' + fD(f.desde) + '</b>');
           if (f.hasta) act.push('hasta <b>' + fD(f.hasta) + '</b>');
           if (f.q) act.push('búsqueda <b>“' + esc(f.q) + '”</b>');
-          return act.length ? `<div class="c2-note" style="margin-bottom:10px;background:var(--c2-pend-bg)">🔎 Filtrando por ${act.join(' · ')}. Puede haber movimientos que no se ven. <a href="#" onclick="C2.cajaF={cuenta:'',desde:'',hasta:'',concepto:'',q:'',anulados:false};C2._resaltar=null;C2.render();return false"><b>Ver todos</b></a></div>` : '';
+          return act.length ? `<div class="c2-note" style="margin-bottom:10px;background:var(--c2-pend-bg)">🔍 Filtrando por ${act.join(' · ')}. Puede haber movimientos que no se ven. <a href="#" onclick="C2.cajaF={cuenta:'',desde:'',hasta:'',concepto:'',q:'',anulados:false};C2._resaltar=null;C2.render();return false"><b>Ver todos</b></a></div>` : '';
         })()}
         <div class="c2-sub" style="margin-bottom:8px">Tocá un encabezado para ordenar${C2.cajaOrden.k !== 'fecha' ? ` · <a href="#" onclick="C2.cajaOrden={k:'fecha',dir:'desc'};C2.render();return false">volver a ordenar por fecha</a>` : ''} · ${lista.length} movimiento${lista.length !== 1 ? 's' : ''} · Ingresos <b class="pos">${$c(ing)}</b> · Egresos <b class="neg">${$c(egr)}</b>${f.cuenta ? '' : ' · (las transferencias no suman: con todas las cuentas se compensan)'}</div>
         <div style="overflow-x:auto">
         ${lista.length ? `<table class="c2-t ancha"><thead><tr>${th('fecha', 'Fecha')}${th('cuenta', 'Cuenta')}${th('concepto', 'Concepto')}${th('detalle', 'Detalle')}${th('operacion', 'Operación (cliente)')}${th('ingreso', 'Ingreso', 'n')}${th('egreso', 'Egreso', 'n')}${f.cuenta ? '<th class="n">Saldo</th>' : ''}${th('usuario', 'Cargó')}<th></th></tr></thead><tbody>${filas}
           <tr class="tot"><td colspan="5">Total (${lista.length} movimiento${lista.length !== 1 ? 's' : ''})</td><td class="n pos">${$c(ing)}</td><td class="n neg">${$c(egr)}</td>${f.cuenta ? '<td></td>' : ''}<td colspan="2"></td></tr></tbody></table>`
-        : '<div class="c2-empty">No hay movimientos con estos filtros.</div>'}
+        : '<div class="c2-empty">No hay movimientos con estos filtros.<br><a href="#" onclick="C2.cajaF={cuenta:\'\',desde:\'\',hasta:\'\',concepto:\'\',q:\'\',anulados:false};C2.render();return false">✕ Limpiar filtros</a></div>'}
         </div>
       </div>`;
   }
@@ -1427,7 +1443,7 @@
     return `
       ${kicker()}
       <div class="c2-h1">Cobrar y pagar</div>
-      <div class="c2-sub">Lo pendiente de las operaciones en Liquidado o Pagado. Días = desde la fecha de Liquidado.${w ? '' : C2.caja.ok ? ' Solo lectura: registran admin, claudionieva y malvarez.' : ''}</div>
+      <div class="c2-sub">Lo pendiente de las operaciones en Liquidado o Pagado. Días = desde la fecha de Liquidado.${w ? '' : C2.caja.ok ? SOLO_LECT : ''}</div>
       <div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(165px,1fr))">${kpis}</div>
       <div class="c2-card">
         <div class="c2-fil" style="margin-top:0">
@@ -1486,7 +1502,7 @@
     const tipo = m ? m.tipo : 'egreso';
     const catSel = m ? m.gasto_cat_id : (_gCats().length === 1 ? _gCats()[0] : '');
     C2.modal(m ? '✏️ Editar gasto' : '➕ Nuevo gasto', `<div class="c2m-g">
-        <label>Tipo<select id="c2g-tipo"><option value="egreso"${tipo === 'egreso' ? ' selected' : ''}>➖ Egreso (sale plata)</option><option value="ingreso"${tipo === 'ingreso' ? ' selected' : ''}>➕ Ingreso (entra plata)</option></select></label>
+        <label>Tipo<select id="c2g-tipo"><option value="egreso"${tipo === 'egreso' ? ' selected' : ''}>💸 Egreso (sale plata)</option><option value="ingreso"${tipo === 'ingreso' ? ' selected' : ''}>💰 Ingreso (entra plata)</option></select></label>
         <label>Categoría<select id="c2g-cat" onchange="document.getElementById('c2g-nuevawrap').style.display=this.value==='__nueva'?'':'none';if(this.value==='__nueva')setTimeout(()=>document.getElementById('c2g-nueva').focus(),20)"><option value="">— elegí —</option>${optCats(catSel)}<option value="__nueva">➕ Nueva categoría…</option></select></label>
         <label id="c2g-nuevawrap" style="grid-column:1/-1;display:none">Nombre de la nueva categoría<input type="text" id="c2g-nueva" placeholder="Ej.: Publicidad" autocomplete="off"></label>
         <label>Fecha<input type="date" id="c2g-fecha" value="${m ? String(m.fecha).slice(0, 10) : hoy()}" min="${arranque()}" max="${hoy()}"></label>
@@ -1546,7 +1562,7 @@
       C2._ultCuenta = cta;
       C2.cerrarModal();
       await cargarCaja(); C2.render();
-    } catch (err) { bloquear(false); mErr('Error: ' + (err.message || err)); }
+    } catch (err) { bloquear(false); mErr('Error: ' + errTxt(err)); }
   };
 
   // ── categorías ──
@@ -1574,7 +1590,7 @@
       } else await crearCategoria(nombre);
       C2.cerrarModal(); toast('Categoría guardada ✓', 'ok');
       await cargarCaja(); C2.render();
-    } catch (err) { bloquear(false); mErr('Error: ' + (err.message || err)); }
+    } catch (err) { bloquear(false); mErr('Error: ' + errTxt(err)); }
   };
   C2.eliminarCategoria = function (id) {
     if (!C2.puedeEscribir()) return;
@@ -1587,7 +1603,7 @@
     const g = gcat(id); if (!g) return;
     bloquear(true); mErr('');
     const r = await SB.from('c2_gastos_cat').delete().eq('id', id);
-    if (r.error) { bloquear(false); return mErr('Error: ' + r.error.message); }
+    if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
     if (typeof registrarHistorial === 'function') registrarHistorial('c2_gastos_cat', id, [{ campo: 'eliminada', ant: g.nombre, nuevo: null }]);
     C2.gastF.cat = _gCats().filter(x => x !== String(id));
     C2.cerrarModal(); toast('Categoría eliminada', 'ok');
@@ -1598,10 +1614,10 @@
   function vistaGastos() {
     const k = C2.caja, w = C2.puedeEscribir() && k.ok && k.gcatOk;
     const head = `${kicker()}<div class="c2-h1">Gastos</div>
-      <div class="c2-sub">Gastos e ingresos que no son de una operación, por categoría. Cada uno queda como movimiento en Caja y bancos.${C2.puedeEscribir() ? '' : ' Solo lectura: cargan admin, claudionieva y malvarez.'}</div>`;
-    if (k.err === 'faltaSQL') return head + `<div class="c2-card c2-empty" style="margin-top:16px">⚠️ Todavía no están creadas las tablas de Caja y bancos (c2_etapa2.sql).</div>`;
-    if (k.err) return head + `<div class="c2-card c2-empty" style="margin-top:16px">Error al cargar Caja y bancos: ${esc(k.err)}</div>`;
-    if (!k.gcatOk) return head + `<div class="c2-card c2-empty" style="margin-top:16px">⚠️ Falta crear las categorías de Gastos.<br><small>Hay que correr <b>c2_gastos.sql</b> en el SQL Editor de Supabase y después tocar 🔄 Actualizar datos.</small></div>`;
+      <div class="c2-sub">Gastos e ingresos que no son de una operación, por categoría. Cada uno queda como movimiento en Caja y bancos.${C2.puedeEscribir() ? '' : SOLO_LECT}</div>`;
+    if (k.err === 'faltaSQL') return head + avisoSQL('Caja y bancos', 'c2_etapa2.sql');
+    if (k.err) return head + avisoCarga('Caja y bancos', k.err);
+    if (!k.gcatOk) return head + avisoSQL('las categorías de Gastos', 'c2_gastos.sql');
     const tabs = `<div class="c2-tabs"><button class="${C2.gastTab === 'movimientos' ? 'on' : ''}" onclick="C2.gastTab='movimientos';C2.render()">Gastos</button><button class="${C2.gastTab === 'categorias' ? 'on' : ''}" onclick="C2.gastTab='categorias';C2.render()">Categorías</button></div>`;
     return head + tabs + (C2.gastTab === 'categorias' ? vistaGastosCat(w) : vistaGastosMovs(w));
   }
@@ -1730,8 +1746,8 @@
     const k = C2.caja, x = k.cba, f = C2.trF;
     const head = `${kicker()}<div class="c2-h1">Trámites</div>
       <div class="c2-sub">Plata de los trámites de la sección Córdoba. Se carga desde Córdoba, dentro de cada trámite; acá se consulta.</div>`;
-    if (k.err) return head + `<div class="c2-card c2-empty" style="margin-top:16px">Error al cargar Caja y bancos: ${esc(k.err)}</div>`;
-    if (!x.ok) return head + `<div class="c2-card c2-empty" style="margin-top:16px">⚠️ Falta preparar la plata de los trámites.<br><small>Hay que correr <b>cba_caja.sql</b> en el SQL Editor de Supabase y después tocar 🔄 Actualizar datos.</small></div>`;
+    if (k.err) return head + avisoCarga('Caja y bancos', k.err);
+    if (!x.ok) return head + avisoSQL('la plata de los trámites', 'cba_caja.sql');
     const movs = k.movs.filter(m => m.cba_tramite_id && !m.anulado);
     const porT = {};
     movs.forEach(m => { const o = porT[m.cba_tramite_id] = porT[m.cba_tramite_id] || { i: 0, e: 0, n: 0, ef: false, ult: '' }; o[m.tipo === 'ingreso' ? 'i' : 'e'] += num(m.monto) || 0; o.n++; if (cbaEsEF(m)) o.ef = true; if (String(m.fecha) > o.ult) o.ult = String(m.fecha); });
@@ -1993,7 +2009,7 @@
       </div>`;
   }
 
-  const sinSQL = head => head + `<div class="c2-card c2-empty" style="margin-top:16px">⚠️ Falta preparar los cierres de mes.<br><small>Hay que correr <b>c2_cierres.sql</b> en el SQL Editor de Supabase y después tocar 🔄 Actualizar datos.</small></div>`;
+  const sinSQL = head => head + avisoSQL('los cierres de mes', 'c2_cierres.sql');
 
   // ══════════════════════════════════════════════════════════════
   // SUELDOS (v3.9.99) — SQL c2_sueldos.sql
@@ -2102,10 +2118,10 @@
   function vistaSueldos() {
     const S = C2.sue, w = C2.puedeEscribir() && S.ok && C2.caja.ok;
     const head = `${kicker()}<div class="c2-h1">Sueldos</div>
-      <div class="c2-sub">Liquidaciones y pagos por período. Cargar una liquidación registra los datos del estudio contable: no calcula el sueldo ni hace una transferencia.${C2.puedeEscribir() ? '' : ' Solo lectura.'}</div>`;
-    if (S.err === 'faltaSQL' || (S.ok && !sueColMov())) return head + `<div class="c2-card c2-empty" style="margin-top:16px">⚠️ Todavía no están creadas las tablas de Sueldos.<br><small>Hay que correr <b>c2_sueldos.sql</b> en el SQL Editor de Supabase y después tocar 🔄 Actualizar datos.</small></div>`;
-    if (S.err) return head + `<div class="c2-card c2-empty" style="margin-top:16px">Error al cargar Sueldos: ${esc(S.err)}</div>`;
-    if (!C2.caja.ok) return head + `<div class="c2-card c2-empty" style="margin-top:16px">Caja y bancos no está disponible.</div>`;
+      <div class="c2-sub">Liquidaciones y pagos por período. Cargar una liquidación registra los datos del estudio contable: no calcula el sueldo ni hace una transferencia.${C2.puedeEscribir() ? '' : SOLO_LECT}</div>`;
+    if (S.err === 'faltaSQL' || (S.ok && !sueColMov())) return head + avisoSQL('Sueldos', 'c2_sueldos.sql');
+    if (S.err) return head + avisoCarga('Sueldos', S.err);
+    if (!C2.caja.ok) return head + aviso('Caja y bancos no está disponible', 'Esta sección necesita Caja y bancos. Probá con 🔄 Actualizar datos.');
     if (C2.sueEmpl) return vistaSueldoEmpleado(C2.sueEmpl, w);
     const tabs = `<div class="c2-tabs"><button class="${C2.sueTab === 'liquidaciones' ? 'on' : ''}" onclick="C2.sueTab='liquidaciones';C2.render()">Liquidaciones</button><button class="${C2.sueTab === 'empleados' ? 'on' : ''}" onclick="C2.sueTab='empleados';C2.render()">Empleados, empresas y centros</button></div>`;
     return head + tabs + (C2.sueTab === 'empleados' ? vistaSueldosAbm(w) : vistaSueldosLiq(w));
@@ -2270,7 +2286,7 @@
     bloquear(true); mErr('');
     const ant = id ? A.lista().find(o => String(o.id) === String(id)) : null;
     const res = id ? await SB.from(A.tabla).update(row).eq('id', id).select() : await SB.from(A.tabla).insert({ ...row, creado_por: quien() }).select().single();
-    if (res.error) { bloquear(false); return mErr('Error: ' + res.error.message); }
+    if (res.error) { bloquear(false); return mErr('Error: ' + errTxt(res.error)); }
     if (typeof registrarHistorial === 'function') {
       if (ant) { const cambios = Object.keys(row).filter(k => String(ant[k] ?? '') !== String(row[k] ?? '')).map(k => ({ campo: k, ant: ant[k] ?? null, nuevo: row[k] })); if (cambios.length) registrarHistorial(A.tabla, id, cambios); }
       else registrarHistorial(A.tabla, res.data.id, [{ campo: 'alta', ant: null, nuevo: nom }]);
@@ -2392,7 +2408,7 @@
       await cargarSueldos();
       if (C2.sueEmpl || !id) { C2.sueEmpl = Number(empl); C2.sueLiqSel = liqId; }
       C2.render();
-    } catch (err) { bloquear(false); mErr('Error: ' + (err.message || err)); }
+    } catch (err) { bloquear(false); mErr('Error: ' + errTxt(err)); }
   };
 
   C2.sueAbrirAnularLiq = function (id) {
@@ -2409,7 +2425,7 @@
     if (mot.length < 3) return mErr('Escribí el motivo');
     bloquear(true); mErr('');
     const r = await SB.from('c2_sueldo_liq').update({ anulado: true, anulado_por: quien(), anulado_at: new Date().toISOString(), motivo_anulacion: mot }).eq('id', id).eq('anulado', false);
-    if (r.error) { bloquear(false); return mErr('Error: ' + r.error.message); }
+    if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
     if (typeof registrarHistorial === 'function') registrarHistorial('c2_sueldo_liq', id, [{ campo: 'anulado', ant: 'false', nuevo: 'true · ' + mot }]);
     C2.cerrarModal(); toast('Liquidación anulada', 'ok');
     await cargarSueldos(); C2.render();
@@ -2447,7 +2463,7 @@
     const row = { fecha, tipo: 'egreso', cuenta_id: Number(cta), monto, sueldo_liq_id: l.id, medio, comprobante: comp || null,
       detalle: 'Sueldo ' + nomMes(l.periodo) + (l.tipo !== 'mensual' ? ' (' + sueTipo(l.tipo) + ')' : '') + ' · ' + sueNom(x), creado_por: quien() };
     const res = await SB.from('c2_movimientos').insert(row).select().single();
-    if (res.error) { bloquear(false); return mErr('Error: ' + res.error.message); }
+    if (res.error) { bloquear(false); return mErr('Error: ' + errTxt(res.error)); }
     let avisoArch = '';
     try { const p = await sueSubir('sue-p-file', 'pagos/' + res.data.id); if (p) { const r2 = await SB.from('c2_movimientos').update({ adjunto: p }).eq('id', res.data.id); if (r2.error) throw r2.error; } }
     catch (err) { avisoArch = ' (el comprobante NO se pudo subir: ' + (err.message || err) + ')'; }
@@ -2484,7 +2500,7 @@
     bloquear(true); mErr('');
     const cat = m.gasto_cat_id ? (gcat(m.gasto_cat_id) || {}).nombre : null;
     const r = await SB.from('c2_movimientos').update({ sueldo_liq_id: l.id, gasto_cat_id: null }).eq('id', m.id).eq('anulado', false).select();
-    if (r.error) { bloquear(false); return mErr('Error: ' + r.error.message); }
+    if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
     if (!(r.data || []).length) { bloquear(false); return mErr('No se pudo vincular (puede que la base no permita modificar movimientos)'); }
     if (typeof registrarHistorial === 'function') registrarHistorial('c2_movimientos', m.id, [{ campo: 'sueldo · vinculado', ant: cat ? 'gasto ' + cat : null, nuevo: 'liquidación ' + l.id + ' · ' + sueNom(x) + ' ' + l.periodo }]);
     C2.cerrarModal(); toast('Movimiento vinculado ✓' + (cat ? ' (dejó de contar como gasto de ' + cat + ')' : ''), 'ok');
@@ -2512,7 +2528,7 @@
     const head = `${kicker()}<div class="c2-h1">Cierres de mes</div>
       <div class="c2-sub">Al cerrar un mes queda guardada una foto de sus números y ya no se pueden cargar movimientos con fecha de ese mes.</div>`;
     if (!C2.cierresOk) return sinSQL(head);
-    if (!C2.caja.ok) return head + `<div class="c2-card c2-empty" style="margin-top:16px">Caja y bancos no está disponible.</div>`;
+    if (!C2.caja.ok) return head + aviso('Caja y bancos no está disponible', 'Esta sección necesita Caja y bancos. Probá con 🔄 Actualizar datos.');
     if (C2.cierreMes) return vistaCierreMes(C2.cierreMes);
     const meses = mesesDisponibles(), mesHoy = hoy().slice(0, 7);
     const filas = meses.map(m => {
@@ -2523,7 +2539,7 @@
         <td class="n">${cerrado && c.foto ? `<span class="${c.foto.resultado < 0 ? 'neg' : 'pos'}" style="font-weight:800">${$c(c.foto.resultado)}</span>` : ''}</td>
         <td style="text-align:right"><button class="c2-btn" style="padding:3px 10px;font-size:var(--c2-fs-sm)">${cerrado ? 'Ver' : m === mesHoy ? 'Ver' : 'Revisar y cerrar'}</button></td></tr>`;
     }).join('');
-    return head + `<div class="c2-sub">Cerrar un mes guarda una foto de sus números y bloquea sus movimientos. ${C2.puedeCerrar() ? 'Pueden cerrar y reabrir: admin, claudionieva y malvarez.' : 'Solo lectura: cierran y reabren admin, claudionieva y malvarez.'}</div>
+    return head + `<div class="c2-sub">Cerrar un mes guarda una foto de sus números y bloquea sus movimientos. ${C2.puedeCerrar() ? 'Tu usuario puede cerrar y reabrir meses.' : 'Solo lectura: con tu usuario podés consultar, pero no cerrar ni reabrir meses.'}</div>
       <div class="c2-card" style="margin-top:16px"><table class="c2-t"><thead><tr><th>Mes</th><th>Estado</th><th>Detalle</th><th class="n">Resultado</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>`;
   }
 
@@ -2567,7 +2583,7 @@
           <div class="c2-err" id="c2-cierre-err" style="display:none;margin-bottom:10px;padding:8px 10px;border-radius:8px;background:var(--c2-neg-bg);color:var(--c2-neg);font-size:var(--c2-fs-sm);font-weight:600"></div>
           <button class="c2-btn pri" onclick="C2.cerrarMes('${ym}')">🔒 Cerrar ${nomMes(ym)}</button>
           <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Al cerrar se guarda la foto de abajo y se bloquean los movimientos con fecha de ${nomMes(ym)}.</div>`
-        : '<div class="c2-sub">Solo lectura: cierran admin, claudionieva y malvarez.</div>'}</div>
+        : '<div class="c2-sub">Solo lectura: con tu usuario podés consultar, pero no cerrar ni reabrir meses.</div>'}</div>
       <div class="c2-h1" style="font-size:var(--c2-fs-xl);margin-top:22px">Vista previa de la foto</div>
       ${fotoHTML(F, null)}`;
   }
@@ -2593,7 +2609,7 @@
     e(''); document.querySelectorAll('#v-contabilidad2 .c2-btn.pri').forEach(b => { b.disabled = true; });
     const row = { mes: ym, estado: 'cerrado', cerrado_por: quien(), cerrado_at: new Date().toISOString(), foto: F, conciliacion: conc };
     const res = await SB.from('c2_cierres').upsert(row, { onConflict: 'mes' });
-    if (res.error) { document.querySelectorAll('#v-contabilidad2 .c2-btn.pri').forEach(b => { b.disabled = false; }); return e('Error: ' + res.error.message); }
+    if (res.error) { document.querySelectorAll('#v-contabilidad2 .c2-btn.pri').forEach(b => { b.disabled = false; }); return e('Error: ' + errTxt(res.error)); }
     if (typeof registrarHistorial === 'function') registrarHistorial('c2_cierres', ym, [{ campo: 'cierre', ant: null, nuevo: 'cerrado · resultado ' + Math.round(F.resultado) + (pend.length ? ' · ' + pend.length + ' pendiente(s)' : '') }]);
     delete C2.concDraft[ym];
     toast(nomMes(ym) + ' cerrado 🔒', 'ok');
@@ -2611,7 +2627,7 @@
     if (mot.length < 3) return mErr('Escribí el motivo');
     bloquear(true); mErr('');
     const res = await SB.from('c2_cierres').update({ estado: 'reabierto', reabierto_por: quien(), reabierto_at: new Date().toISOString(), motivo_reapertura: mot }).eq('mes', ym);
-    if (res.error) { bloquear(false); return mErr('Error: ' + res.error.message); }
+    if (res.error) { bloquear(false); return mErr('Error: ' + errTxt(res.error)); }
     if (typeof registrarHistorial === 'function') registrarHistorial('c2_cierres', ym, [{ campo: 'reapertura', ant: 'cerrado', nuevo: 'reabierto · ' + mot }]);
     C2.cerrarModal(); toast(nomMes(ym) + ' reabierto', 'ok');
     await cargarCierres(); C2.render();
@@ -2754,7 +2770,7 @@
     const antVal = ajValores(x, campo === 'bruta' ? 'bruta' : k).actual;
     bloquear(true); mErr('');
     const res = await SB.from('c2_ajustes').upsert({ solicitud_id: id, campo, valor, motivo: mot, usuario: quien(), updated_at: new Date().toISOString() }, { onConflict: 'solicitud_id,campo' });
-    if (res.error) { bloquear(false); return mErr('Error: ' + res.error.message); }
+    if (res.error) { bloquear(false); return mErr('Error: ' + errTxt(res.error)); }
     if (typeof registrarHistorial === 'function') registrarHistorial('c2_ajustes', id, [{ campo: 'ajuste ' + AJN[campo], ant: ant ? num(ant.valor) : antVal, nuevo: valor + ' · ' + mot }]);
     C2.cerrarModal(); toast('Ajuste guardado ✓', 'ok');
     await cargarAjustes(); C2.render();
@@ -2764,7 +2780,7 @@
     const ant = (C2.aj[id] || {})[campo]; if (!ant) return;
     bloquear(true); mErr('');
     const res = await SB.from('c2_ajustes').delete().eq('solicitud_id', id).eq('campo', campo);
-    if (res.error) { bloquear(false); return mErr('Error: ' + res.error.message); }
+    if (res.error) { bloquear(false); return mErr('Error: ' + errTxt(res.error)); }
     if (typeof registrarHistorial === 'function') registrarHistorial('c2_ajustes', id, [{ campo: 'ajuste ' + AJN[campo], ant: num(ant.valor), nuevo: 'vuelve al calculado' }]);
     C2.cerrarModal(); toast('Volvió al valor calculado', 'ok');
     await cargarAjustes(); C2.render();
@@ -2785,7 +2801,7 @@
       ? await SB.from('c2_ajustes').upsert({ solicitud_id: id, campo, valor: 0, motivo: d.no, usuario: quien(), updated_at: new Date().toISOString() }, { onConflict: 'solicitud_id,campo' })
       : await SB.from('c2_ajustes').delete().eq('solicitud_id', id).eq('campo', campo);
     if (res.error) {
-      toast(/check constraint|violates/i.test(res.error.message) ? (campo === 'imp_aplica' ? 'Falta correr c2_imp_aplica.sql en Supabase' : 'Falta correr c2_ajustes_v2.sql en Supabase') : 'Error: ' + res.error.message, 'er');
+      toast(/check constraint|violates/i.test(res.error.message) ? (campo === 'imp_aplica' ? 'Falta correr c2_imp_aplica.sql en Supabase' : 'Falta correr c2_ajustes_v2.sql en Supabase') : 'Error: ' + errTxt(res.error), 'er');
       return;
     }
     if (typeof registrarHistorial === 'function') registrarHistorial('c2_ajustes', id, [{ campo: d.t, ant: si ? 'SÍ' : 'NO', nuevo: si ? 'NO' : 'SÍ' }]);
@@ -2910,9 +2926,9 @@
   function vistaCopias() {
     const k = C2.cop, w = C2.puedeEscribir();
     const head = `${kicker()}<div class="c2-h1">Copias Registrales</div>
-      <div class="c2-sub">Las copias entran acá cuando se finalizan en Copias Registrales (Prenda entregada). Cobro al banco (tarifa fija por zona) y gastos de cada copia; cuenta para el Resultado del mes desde la fecha de la factura.${w ? '' : ' Solo lectura.'}</div>`;
-    if (k.err === 'faltaSQL') return head + `<div class="c2-card c2-empty" style="margin-top:16px">⚠️ Falta preparar Copias en Contabilidad.<br><small>Hay que correr <b>c2_copias.sql</b> en el SQL Editor de Supabase y después tocar 🔄 Actualizar datos.</small></div>`;
-    if (k.err) return head + `<div class="c2-card c2-empty" style="margin-top:16px">Error al cargar Copias: ${esc(k.err)}</div>`;
+      <div class="c2-sub">Las copias entran acá cuando se finalizan en Copias Registrales (Prenda entregada). Cobro al banco (tarifa fija por zona) y gastos de cada copia; cuenta para el Resultado del mes desde la fecha de la factura.${w ? '' : SOLO_LECT}</div>`;
+    if (k.err === 'faltaSQL') return head + avisoSQL('Copias en Contabilidad', 'c2_copias.sql');
+    if (k.err) return head + avisoCarga('Copias', k.err);
     if (!k.ok) return head + '<div class="c2-card c2-empty" style="margin-top:16px">⏳ Cargando copias…</div>';
     if (C2.copId) return vistaCopia(C2.copId);
     const tabs = `<div class="c2-tabs">${[['copias', 'Copias'], ['facturas', 'Facturas al banco'], ['tarifas', 'Tarifas']].map(([t, n]) => `<button class="${C2.copTab === t ? 'on' : ''}" onclick="C2.copTab='${t}';C2.render()">${n}</button>`).join('')}</div>`;
@@ -2979,7 +2995,7 @@
         <div style="overflow-x:auto">
         ${lista.length ? `<table class="c2-t ancha${C2.copDesg ? '' : ' sin-desg'}"><thead><tr><th></th><th>Finalizada</th><th>Nombre</th><th>Dominio</th><th>Registro</th><th>Gestor</th><th>Zona</th><th class="n dz">Honorario</th><th class="n dz">IVA</th><th class="n dz">Envío</th><th class="n dz">Formularios</th><th class="n dz">Legalización</th><th class="n">Total banco</th><th class="n">Gastos</th><th class="n">Ganancia</th><th>Estado</th></tr></thead><tbody>${filas}
           <tr class="tot"><td colspan="7">Total (${lista.length} copia${lista.length !== 1 ? 's' : ''})</td><td class="n dz">${$c(tot.h)}</td><td class="n dz">${$c(tot.i)}</td><td class="n dz">${$c(tot.e)}</td><td class="n dz">${$c(tot.f)}</td><td class="n dz">${$c(tot.l)}</td><td class="n">${$c(tot.c)}</td><td class="n">${tot.g ? $c(-tot.g) : ''}</td><td class="n">${$c(tot.c - tot.g)}</td><td></td></tr></tbody></table>`
-        : (xs.length ? '<div class="c2-empty">No hay copias con estos filtros.</div>' : '<div class="c2-empty">Todavía no hay copias finalizadas.<br><small>Entran acá solas cuando en Copias Registrales se completa <b>Prenda entregada</b>.</small></div>')}
+        : (xs.length ? '<div class="c2-empty">No hay copias con estos filtros.<br><a href="#" onclick="C2.copF={q:\'\',estado:\'\',zona:\'\'};C2.render();return false">✕ Limpiar filtros</a></div>' : '<div class="c2-empty">Todavía no hay copias finalizadas.<br><small>Entran acá solas cuando en Copias Registrales se completa <b>Prenda entregada</b>.</small></div>')}
         </div>
       </div>`;
   }
@@ -3105,7 +3121,7 @@
     if (!cambios.length) { C2.cerrarModal(); return; }
     bloquear(true); mErr('');
     const res = await SB.from('c2_copias_liq').upsert(row, { onConflict: 'copia_id' });
-    if (res.error) { bloquear(false); return mErr('Error: ' + res.error.message); }
+    if (res.error) { bloquear(false); return mErr('Error: ' + errTxt(res.error)); }
     if (typeof registrarHistorial === 'function') registrarHistorial('copas_registrales', c.id, cambios);
     C2.cerrarModal(); toast('Montos guardados ✓', 'ok');
     await cargarCopias(); C2.render();
@@ -3133,7 +3149,7 @@
     if ((g.monto || null) === (v || null)) { C2.cerrarModal(); return; }
     bloquear(true); mErr('');
     const res = await SB.from('c2_copias_liq').upsert({ copia_id: String(c.id), ['gasto_' + k]: v, actualizado_por: quien(), updated_at: new Date().toISOString() }, { onConflict: 'copia_id' });
-    if (res.error) { bloquear(false); return mErr('Error: ' + res.error.message); }
+    if (res.error) { bloquear(false); return mErr('Error: ' + errTxt(res.error)); }
     if (typeof registrarHistorial === 'function') registrarHistorial('copas_registrales', c.id, [{ campo: 'contabilidad · gasto ' + COP_GNOM[k].toLowerCase(), ant: g.monto, nuevo: v }]);
     C2.cerrarModal(); toast('Gasto corregido ✓', 'ok');
     await cargarCopias(); C2.render();
@@ -3164,7 +3180,7 @@
     const ef = validarFechaCuenta(fecha, cta); if (ef) return mErr(ef);
     bloquear(true); mErr('');
     const res = await SB.from('c2_movimientos').insert({ fecha, tipo: 'egreso', cuenta_id: Number(cta), monto, detalle: String(val('c2cp-d') || '').trim() || null, creado_por: quien(), copia_id: String(c.id), copia_gasto: k });
-    if (res.error) { bloquear(false); return mErr('Error: ' + res.error.message); }
+    if (res.error) { bloquear(false); return mErr('Error: ' + errTxt(res.error)); }
     if (typeof registrarHistorial === 'function') registrarHistorial('copas_registrales', c.id, [{ campo: 'contabilidad · pago ' + COP_GNOM[k].toLowerCase(), ant: null, nuevo: monto + ' · ' + ((cuenta(cta) || {}).nombre || '') }]);
     C2.cerrarModal(); toast('Pago registrado en Caja ✓', 'ok');
     await cargarCaja(); C2.render();
@@ -3201,7 +3217,7 @@
     if (!xs.length) return mErr('No hay copias sin facturar tildadas');
     bloquear(true); mErr('');
     const rf = await SB.from('c2_copias_facturas').insert({ numero, fecha, obs, creado_por: quien() }).select().single();
-    if (rf.error) { bloquear(false); return mErr('Error: ' + rf.error.message); }
+    if (rf.error) { bloquear(false); return mErr('Error: ' + errTxt(rf.error)); }
     const ahora = new Date().toISOString();
     const rows = xs.map(x => ({ copia_id: String(x.c.id), factura_id: rf.data.id, cobro: x.P.honorario, iva: x.P.iva, envio_cobro: x.P.envio, form_cobro: x.P.form, legal_cobro: x.P.legal, actualizado_por: quien(), updated_at: ahora }));
     const rl = await SB.from('c2_copias_liq').upsert(rows, { onConflict: 'copia_id' });
@@ -3272,7 +3288,7 @@
     const ef = validarFechaCuenta(fecha, cta); if (ef) return mErr(ef);
     bloquear(true); mErr('');
     const res = await SB.from('c2_movimientos').insert({ fecha, tipo: 'ingreso', cuenta_id: Number(cta), monto, detalle: String(val('c2cc-d') || '').trim() || null, creado_por: quien(), copia_factura_id: f.id });
-    if (res.error) { bloquear(false); return mErr('Error: ' + res.error.message); }
+    if (res.error) { bloquear(false); return mErr('Error: ' + errTxt(res.error)); }
     C2.cerrarModal(); toast('Cobro registrado en Caja ✓', 'ok');
     await cargarCaja(); C2.render();
   };
@@ -3292,7 +3308,7 @@
     if (mot.length < 3) return mErr('Escribí el motivo');
     bloquear(true); mErr('');
     const r1 = await SB.from('c2_copias_facturas').update({ anulada: true, anulada_por: quien(), anulada_at: new Date().toISOString(), motivo_anulacion: mot }).eq('id', facId).eq('anulada', false);
-    if (r1.error) { bloquear(false); return mErr('Error: ' + r1.error.message); }
+    if (r1.error) { bloquear(false); return mErr('Error: ' + errTxt(r1.error)); }
     const r2 = await SB.from('c2_copias_liq').update({ factura_id: null, actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('factura_id', facId);
     if (r2.error) toast('La factura quedó anulada pero no se liberaron las copias: ' + r2.error.message, 'warn');
     C2.cerrarModal(); toast('Factura anulada', 'ok');
@@ -3323,7 +3339,7 @@
     const cambios = rows.filter(r => Math.abs((C2.cop.tar[r.zona] || 0) - r.monto) > 0.004);
     if (!cambios.length) { toast('No hay cambios', 'ok'); return; }
     const res = await SB.from('c2_copias_tarifas').upsert(rows, { onConflict: 'zona' });
-    if (res.error) { toast('Error: ' + res.error.message + (/check constraint/i.test(res.error.message) ? ' — hay que volver a correr c2_copias.sql' : ''), 'er'); return; }
+    if (res.error) { toast('Error: ' + errTxt(res.error), 'er'); return; }
     if (typeof registrarHistorial === 'function') registrarHistorial('c2_copias_tarifas', 'tarifas', cambios.map(r => ({ campo: (COP_TAR.find(x => x[0] === r.zona) || [, r.zona])[1], ant: C2.cop.tar[r.zona] || 0, nuevo: r.monto })));
     toast('Tarifas guardadas ✓', 'ok');
     await cargarCopias(); C2.render();
