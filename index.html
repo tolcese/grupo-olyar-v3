@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.132</title>
+<title>Grupo Olyar — Solicitudes v3.9.133</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.132';
+    var APP_VER='v3.9.133';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -156,6 +156,37 @@ body.in-copas #tn-central-deudores,body.in-copas #tn-reportes,body.in-copas #tn-
 body.in-copas #tn-copas-curso,body.in-copas #tn-copas-fin{display:inline-block !important;}
 /* v3.9.108: Sociedades en la barra de arriba (solo dentro de Sociedades) */
 #tn-soc-todas,#tn-soc-fin,#tn-soc-seg{display:none !important;}
+/* v3.9.133: Sociedades */
+.soc-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:0 0 12px}
+.soc-kpi{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px}.soc-kpi.click{cursor:pointer}.soc-kpi.click:hover{border-color:var(--blue)}
+.soc-kpi .l{font-size:11.5px;color:var(--muted);font-weight:600}.soc-kpi .v{font-size:20px;font-weight:900;margin-top:2px}.soc-kpi .v.neg{color:#b91c1c}.soc-kpi .s{font-size:11px;color:var(--muted)}
+.soc-aviso{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fffbeb;border:1.5px solid #fde68a;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:13px}
+.soc-tabs2{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 12px;border-bottom:1.5px solid var(--line)}
+.soc-tabs2 button{border:none;background:none;padding:9px 12px;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer;border-bottom:2.5px solid transparent;margin-bottom:-1.5px;font-family:inherit}
+.soc-tabs2 button.on{color:var(--blue);border-bottom-color:var(--blue)}
+.soc-tabs2 button span{display:inline-block;min-width:20px;padding:1px 6px;border-radius:10px;background:#f1f5f9;color:#475569;font-size:11px;margin-left:3px}.soc-tabs2 button.on span{background:#dbeafe;color:#1d4ed8}
+.soc-tr{border-bottom:1px solid var(--line);cursor:pointer}.soc-tr:hover{background:var(--surface)}.soc-tr td{padding:8px 10px;vertical-align:middle}
+.soc-bar{display:inline-flex;gap:3px;margin-top:4px}.soc-bar i{width:8px;height:8px;border-radius:50%;background:#e2e8f0;display:inline-block}.soc-bar i.on{background:#22c55e}.soc-bar i.skip{background:#cbd5e1}
+.soc-bar.g i{width:12px;height:12px;background:#334155}.soc-bar.g i.on{background:#22c55e}
+.soc-dias{font-size:12px;font-weight:700;color:#475569}.soc-dias.trab{color:#b45309}.soc-dias.viejo{color:#b91c1c}
+#soc-aldia,#soc-pv-modal,#soc-wa-modal{position:fixed;inset:0;background:rgba(15,15,15,.45);z-index:99999;display:flex;align-items:center;justify-content:center;padding:14px}
+.soc-adb{background:#fff;border-radius:14px;width:100%;max-width:760px;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.soc-adh{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);font-size:15px}.soc-adh button{border:none;background:none;font-size:16px;cursor:pointer}
+.soc-adc{padding:14px 18px;overflow:auto;font-size:13.5px}
+.soc-ads{font-size:13.5px;font-weight:800;margin:14px 0 4px}.soc-ads:first-child{margin-top:0}.soc-adn{font-size:12px;color:var(--muted);margin-bottom:8px}
+.soc-adr{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.soc-ok{color:var(--muted);font-size:12.5px;padding:6px 0}
+.soc-lay{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:16px;align-items:start}
+.soc-aside{position:sticky;top:12px;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:14px;font-size:13px}
+.soc-asb{background:#0f172a;color:#fff;border-radius:11px;padding:12px 14px;margin:-2px -2px 12px}.soc-asb .l{font-size:11.5px;color:#cbd5e1}.soc-asb .e{font-size:16px;font-weight:800;margin:4px 0 8px}
+.soc-asr{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #f1f5f9}.soc-asr span{color:var(--muted);font-weight:600;font-size:12px}.soc-asr.tot b{font-size:16px}
+.soc-acc{display:flex;flex-direction:column;gap:8px;margin-top:12px}.soc-acc .btn{width:100%;justify-content:center}
+.soc-asw{background:#fef3c7;color:#92400e;border-radius:8px;padding:7px 9px;font-size:12px;font-weight:600;margin-top:10px}
+.soc-sh{display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.soc-sh .n{width:24px;height:24px;border-radius:50%;background:#0f172a;color:#fff;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
+.soc-sh .t{font-size:15px;font-weight:800}.soc-sh .s{margin-left:auto;font-size:11.5px;color:var(--muted)}
+.soc-psug{border:1.5px solid #bfdbfe;background:#f8fbff;border-radius:12px;padding:10px 12px;font-size:13px}
+.soc-psr{display:flex !important;flex-direction:row;align-items:flex-start;gap:8px;font-weight:400 !important;text-transform:none !important;color:var(--ink) !important;font-size:13px !important;padding:4px 0;cursor:pointer}
+@media(max-width:980px){.soc-lay{grid-template-columns:minmax(0,1fr)}.soc-aside{position:static}}
 body.in-soc .tb-nav .tn{display:none !important;}
 body.in-soc #tn-soc-todas:not(.tn-off),body.in-soc #tn-soc-fin:not(.tn-off),body.in-soc #tn-soc-seg:not(.tn-off){display:inline-block !important;}
 .tn{padding:7px 13px;border-radius:7px;border:none;background:none;font-family:'Inter',sans-serif;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;transition:all .12s;}
@@ -2835,16 +2866,18 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
       <button class="btn btn-p" onclick="guardarSociedad()">💾 Guardar</button>
     </div>
   </div>
+  <div class="soc-lay"><div class="soc-main">   <!-- v3.9.133: ficha con resumen al costado -->
   <div class="card" style="padding:26px;margin-bottom:16px">
-    <div class="card-t" style="margin-bottom:12px">Datos de la operación</div>
+    <div class="soc-sh"><span class="n">1</span><span class="t">🏛️ Datos de la operación</span></div>
     <input type="hidden" id="soc-id">
     <div class="fg">
       <div class="fc"><label>Fecha</label><input type="date" id="soc-fecha"></div>
       <div class="fc"><label>Localidad</label><input type="text" id="soc-localidad" placeholder="Localidad"></div>
       <div class="fc"><label>Comercial</label><input type="text" id="soc-comercial" placeholder="Nombre comercial"></div>
       <div class="fc"><label>Gestor</label><select id="soc-gestor"><option value="">— Seleccioná —</option></select></div>
-      <div class="fc"><label>Nombre Sociedad</label><input type="text" id="soc-nombre" placeholder="Razón social"></div>
-      <div class="fc"><label>CUIT</label><input type="text" id="soc-cuit" inputmode="numeric" placeholder="20-12345678-9"></div>
+      <div class="fc"><label>Nombre Sociedad</label><input type="text" id="soc-nombre" placeholder="Razón social" onblur="socBuscarPresup()"></div>
+      <div class="fc"><label>CUIT</label><input type="text" id="soc-cuit" inputmode="numeric" placeholder="20-12345678-9" onblur="socBuscarPresup()"></div>
+      <div class="fc"><label>WhatsApp</label><input type="tel" id="soc-telefono" placeholder="Ej.: 351 1234567"></div>
       <div class="fc"><label>Pre Prenda / Inscripta</label>
         <select id="soc-pre-prenda">
           <option value="">— Seleccioná —</option>
@@ -2882,17 +2915,18 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
         </select>
       </div>
 
-      <div style="display:none"><input type="date" id="soc-prenda-envio"><input type="date" id="soc-prenda-entrega"></div>   <!-- v3.9.124: se completan desde los pasos -->
+      <div style="display:none"><input type="date" id="soc-prenda-envio"><input type="date" id="soc-prenda-entrega"><input type="hidden" id="soc-presupuesto-id"></div>   <!-- v3.9.124: se completan desde los pasos -->
+      <div class="fc span3" id="soc-psug"></div>
 
     </div>
   </div>
   <div class="card" style="padding:26px;margin-bottom:16px">
-    <div class="card-t" style="margin-bottom:12px">Estado del trámite</div>
+    <div class="soc-sh"><span class="n">2</span><span class="t">🧭 Estado del trámite</span><span class="s">tildá cada paso cuando se hace</span></div>
     <div class="pe-et-wrap"><div class="pe-et-steps" id="soc-pasos"></div></div>
     <div style="font-size:12px;color:var(--muted);margin-top:10px">Estado actual: <b id="soc-estado-txt">—</b> · los dos últimos pasos son la fecha de envío y la de entrega de la prenda (con las dos, la operación pasa a Finalizadas)</div>
   </div>
   <div class="card" style="padding:26px">
-    <div class="card-t" style="margin-bottom:12px">Honorarios, gastos y comentarios</div>
+    <div class="soc-sh"><span class="n">3</span><span class="t">💵 Honorarios, gastos y comentarios</span></div>
     <div class="fg">
       <div class="fc"><label>Pago honorarios</label>
         <select id="soc-pago-honorarios">
@@ -2920,10 +2954,11 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
     </div>
   </div>
   <div class="card" id="soc-plata-card" style="padding:26px;margin-top:16px;display:none">
-    <div class="card-t" style="margin-bottom:4px">💰 Plata del trámite</div>
+    <div class="soc-sh" style="margin-bottom:4px"><span class="n">4</span><span class="t">💰 Plata del trámite</span></div>
     <div style="font-size:12px;color:var(--muted);margin-bottom:12px">Lo que transfirió el cliente y lo que se fue pagando. Queda en Caja y bancos.</div>
     <div id="soc-plata"></div>
   </div>
+  </div><aside class="soc-aside" id="soc-aside"></aside></div>
 </div>
 
 <div id="v-soc-seguimiento" style="display:none">
@@ -3262,6 +3297,7 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
         </div>
       </div>
 
+      <div id="soc-cab"></div>   <!-- v3.9.133: indicadores, aviso y pestañas -->
       <div style="display:flex;gap:10px;margin-bottom:14px;align-items:center;flex-wrap:wrap">
         <input id="soc-srch" class="fsel" placeholder="Buscar sociedad, cuit, gestor, comercial..." oninput="renderSociedades()" style="font-size:12px;padding:8px 12px;min-width:260px">
         <select id="soc-filtro-estado" class="fsel" onchange="renderSociedades()" style="font-size:12px;padding:8px 12px">
@@ -3272,6 +3308,7 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
         <button class="btn btn-s" onclick="toggleFiltrosSociedades()" id="soc-filtros-toggle-btn" style="font-size:12px;padding:8px 14px">🔍 Más filtros</button>
         <button class="btn btn-s" onclick="limpiarFiltrosSociedades()" style="font-size:12px;padding:8px 14px">✕ Limpiar filtros</button>
         <span id="soc-count" style="font-size:12px;font-weight:700;color:var(--muted)"></span>
+        <button class="btn btn-s" onclick="socExcel()" style="font-size:12px;padding:8px 14px;margin-left:auto" title="Todas las columnas, con los filtros">📊 Excel</button>
       </div>
 
       <div id="soc-filtros-avanzados" style="display:none;background:var(--surface);border:1.5px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px">
@@ -3324,19 +3361,7 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
       <div class="card" style="padding:0;overflow-x:auto">
         <table style="width:100%;border-collapse:collapse;font-size:12.5px">
           <thead>
-            <tr style="background:var(--surface)">
-              <th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">#</th>
-              <th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Estado</th>
-              <th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Fecha</th>
-              <th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Sociedad</th>
-              <th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">CUIT</th>
-              <th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Localidad</th>
-              <th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Comercial</th>
-              <th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Gestor</th>
-              <th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Moneda</th>
-              <th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Origen</th>
-              <th style="padding:8px 10px;text-align:center;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Digital</th>
-            </tr>
+            <tr style="background:var(--surface)"><th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">#</th><th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Fecha</th><th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Sociedad</th><th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Estado</th><th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Último movimiento</th><th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Gestor</th><th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Comercial</th><th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Localidad</th></tr>
           </thead>
           <tbody id="soc-tbody"></tbody>
         </table>
@@ -11282,7 +11307,8 @@ async function loadSociedades() {
       gastosImporte: r.gastos_importe,
       comentarios: r.comentarios,
       pasos: r.pasos || null,
-      presupuestoId: r.presupuesto_id || null
+      presupuestoId: r.presupuesto_id || null,
+      terminado: r.terminado || null, terminadoPor: r.terminado_por || null, telefono: r.telefono || null   // v3.9.133
     }));
     window._socTienePasos = !(data || []).length || 'pasos' in data[0];   // v3.9.124: ¿ya se corrió soc_pasos.sql?
     renderSociedades();
@@ -11328,6 +11354,7 @@ function _socIrPag(k, d, fn) {
 
 function estadoSociedad(r) {
   if (r.prendaFechaEnvio && r.prendaFechaEntrega) return 'FINALIZADA';
+  if (r.terminado) return 'FINALIZADA';   // v3.9.133: marcada terminada a mano (Poner al día)
   if (r.fecha) {
     const fechaCarga = new Date(String(r.fecha).slice(0, 10) + 'T00:00:00');   // v3.9.109: en hora local (antes UTC → lo cargado hoy figuraba EN TRÁMITE)
     const hoy = new Date();
@@ -11439,6 +11466,8 @@ function renderSociedades() {
   } else {
     data = data.filter(r => estadoSociedad(r) !== 'FINALIZADA');   // v3.9.106: las finalizadas van solo a "Prendas Sociedades Finalizadas"
   }
+  if (window._socTab !== 'finalizadas') { const t2 = window._socTab2 || 'curso'; data = data.filter(r => _socEnTab2(r, t2)); }   // v3.9.133: pestañas
+  try { _socCabecera(); } catch (e) { console.warn('soc cab', e); }
   if (filtroEstado) {
     data = data.filter(r => estadoSociedad(r) === filtroEstado);
   }
@@ -11469,6 +11498,7 @@ function renderSociedades() {
   }
 
   if (count) count.textContent = data.length + (data.length === 1 ? ' registro' : ' registros');
+  window._socUltLista = data;   // v3.9.133: para el Excel
 
   if (!data.length) {
     tbody.innerHTML = '';
@@ -11484,20 +11514,7 @@ function renderSociedades() {
   _socPagHTML('soc-pag', window._socTab === 'finalizadas' ? 'fin' : 'gral', _P, data.length, 'renderSociedades');
   data = data.slice(_P.ini, _P.fin);
 
-  tbody.innerHTML = data.map((r, i) => `
-    <tr style="border-bottom:1px solid var(--line);cursor:pointer" onmouseover="this.style.background='var(--surface)'" onmouseout="this.style.background=''" onclick="abrirNuevaSociedad('${r.id}')">
-      <td style="padding:8px 10px;color:var(--muted);font-size:11px">${_P.ini+i+1}</td>
-      <td style="padding:8px 10px">${estadoSociedadBadge(r)}${(u => u ? `<div style="font-size:11px;color:var(--muted);margin-top:3px;white-space:nowrap">${_copaEsc(u.estado)} · ${fmtFechaSoc(u.fecha)}</div>` : '')(socUltimoPaso(r))}</td>
-      <td style="padding:8px 10px;white-space:nowrap">${fmtFechaSoc(r.fecha)}</td>
-      <td style="padding:8px 10px;font-weight:700">${r.nombreSociedad||'—'}</td>
-      <td style="padding:8px 10px">${r.cuit||'—'}</td>
-      <td style="padding:8px 10px">${r.localidad||'—'}</td>
-      <td style="padding:8px 10px">${r.comercial||'—'}</td>
-      <td style="padding:8px 10px;color:var(--blue);font-weight:600">${r.gestor||'—'}</td>
-      <td style="padding:8px 10px">${r.moneda||'—'}</td>
-      <td style="padding:8px 10px">${r.origen||'—'}</td>
-      <td style="padding:8px 10px;text-align:center">${r.digital ? '✅' : '—'}</td>
-    </tr>`).join('');
+  tbody.innerHTML = data.map((r, i) => _socFila(r, _P.ini + i + 1)).join('');   // v3.9.133
 }
 
 function generarDetalleSociedadHTML(r, incluirComentarios) {
@@ -11979,12 +11996,263 @@ function socEtRecompute() {
   const p = _socPasosForm(); let e = 'Iniciada';
   COPA_PASOS.forEach(([k, t]) => { if (p[k] && p[k].t && p[k].f) e = t; });
   const el = document.getElementById('soc-estado-txt'); if (el) el.textContent = e;
+  try { socAsideRender(); } catch (e2) {}   // v3.9.133
 }
 function _socPasosForm() {
   const o = {};
   COPA_PASOS.forEach(([k]) => { const d = document.getElementById('soc-et-f-' + k), c = document.getElementById('soc-et-t-' + k); if (d && (d.value || (c && c.checked))) o[k] = { f: d.value || '', t: !!(c && c.checked) }; });
   const op = String(document.getElementById('soc-et-obs-presentado')?.value || '').trim(); if (op) o._obs_presentado = op;
   return o;
+}
+
+// ══ v3.9.133: SOCIEDADES con las mejoras de Córdoba — pestañas (En curso / Por entregar / Trabadas), barra de pasos, días sin moverse,
+// indicadores, 🧹 Poner al día, control de fechas, ficha con resumen al costado, 📲 WhatsApp, presupuesto sugerido / vincular, Excel.
+// Terminada = Finalizada por fechas (envío + entrega) o marcada a mano (sociedades.terminado). SQL: soc_mejoras.sql (terminado, terminado_por, telefono).
+const SOC_DIAS_TRAB = 15, SOC_DIAS_VIEJO = 60;
+const _socDias = f => f ? Math.max(0, Math.round((new Date(hoyLocal() + 'T12:00:00') - new Date(String(f).slice(0, 10) + 'T12:00:00')) / 86400000)) : null;
+const _socFin = r => estadoSociedad(r) === 'FINALIZADA';
+function _socHechos(r) { const p = _socPasosDe(r); return COPA_PASOS.map(([k, t]) => ({ k, t, f: p[k] && p[k].t && p[k].f ? String(p[k].f).slice(0, 10) : null })); }
+function _socUltMov(r) { let u = r.fecha ? String(r.fecha).slice(0, 10) : null; _socHechos(r).forEach(x => { if (x.f && (!u || x.f > u)) u = x.f; }); return u; }
+function _socTabDe(r) { if (_socFin(r)) return 'fin'; const h = Object.fromEntries(_socHechos(r).map(x => [x.k, x.f])); return h.enviada_casa_central || h.enviada_mail || h.pendiente_fisica ? 'entregar' : 'curso'; }
+const _socTrab = r => !_socFin(r) && (_socDias(_socUltMov(r)) || 0) > SOC_DIAS_TRAB;
+const _socViejo = r => !_socFin(r) && (_socDias(_socUltMov(r)) || 0) > SOC_DIAS_VIEJO;
+function socFechasMal(fecha, hechos) {
+  const out = [], ini = fecha ? String(fecha).slice(0, 10) : null; let prev = null;
+  hechos.forEach(x => { if (!x.f) return; if (ini && x.f < ini) out.push(`"${x.t}" (${fmtFechaSoc(x.f)}) es anterior a la fecha de la operación (${fmtFechaSoc(ini)})`); else if (prev && x.f < prev.f) out.push(`"${x.t}" (${fmtFechaSoc(x.f)}) quedó antes que "${prev.t}" (${fmtFechaSoc(prev.f)})`); if (!prev || x.f >= prev.f) prev = x; });
+  return out;
+}
+const _socMal = r => socFechasMal(r.fecha, _socHechos(r));
+function _socBarra(r, grande) { const h = _socHechos(r), fin = _socFin(r); return `<span class="soc-bar${grande ? ' g' : ''}" title="${h.map(x => (x.f ? '✓ ' : '· ') + x.t + (x.f ? ' ' + fmtFechaSoc(x.f) : '')).join('&#10;')}">${h.map(x => `<i class="${x.f ? 'on' : fin ? 'skip' : ''}"></i>`).join('')}</span>`; }
+function _socDiasTxt(r) {
+  if (_socFin(r)) return `<span style="font-size:11.5px;color:var(--muted)">${r.terminado && !(r.prendaFechaEnvio && r.prendaFechaEntrega) ? 'terminada ' + fmtFechaSoc(r.terminado) : 'finalizada'}</span>`;
+  const d = _socDias(_socUltMov(r)); return `<span class="soc-dias${d > SOC_DIAS_VIEJO ? ' viejo' : d > SOC_DIAS_TRAB ? ' trab' : ''}">${d === 0 ? 'hoy' : 'hace ' + d + ' día' + (d === 1 ? '' : 's')}</span>`;
+}
+const SOC_TABS2 = [['curso', '🔄 En curso'], ['entregar', '📦 Por entregar'], ['trab', '⏰ Trabadas'], ['todas', 'Todas sin terminar']];
+const _socEnTab2 = (r, t) => t === 'todas' ? !_socFin(r) : t === 'trab' ? _socTrab(r) : _socTabDe(r) === t;
+function socIrTab2(t) { window._socTab2 = t; renderSociedades(); }
+
+// encabezado de la lista: indicadores, aviso "poner al día" y pestañas (solo en Sociedades, no en Finalizadas)
+function _socCabecera() {
+  const box = document.getElementById('soc-cab'); if (!box) return;
+  if (window._socTab === 'finalizadas') { box.innerHTML = ''; return; }
+  const R = SOCIEDADES, abiertas = R.filter(r => !_socFin(r)), trab = R.filter(_socTrab), mes = hoyLocal().slice(0, 7);
+  const finMes = R.filter(r => _socFin(r) && String(r.terminado || r.prendaFechaEntrega || '').slice(0, 7) === mes).length;
+  const sinGes = abiertas.filter(r => !r.gestor).length, viejos = R.filter(_socViejo).length, mal = R.filter(r => _socMal(r).length).length;
+  const t2 = window._socTab2 || 'curso', ed = permPuedeEditar('soc.sociedades');
+  const kpi = (l, v, sub, on, neg) => `<div class="soc-kpi${on ? ' click' : ''}"${on ? ` onclick="${on}"` : ''}><div class="l">${l}</div><div class="v${neg ? ' neg' : ''}">${v}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>`;
+  box.innerHTML = `<div class="soc-kpis">
+      ${kpi('Sin terminar', abiertas.length, 'en curso + por entregar', "socIrTab2('todas')")}
+      ${kpi('⏰ Trabadas', trab.length, `sin moverse hace +${SOC_DIAS_TRAB} días`, "socIrTab2('trab')", trab.length)}
+      ${kpi('👤 Sin gestor', sinGes, 'operaciones abiertas', sinGes && ed ? 'socAlDia()' : '', sinGes)}
+      ${kpi('✅ Finalizadas este mes', finMes, '')}
+    </div>
+    ${(viejos || mal || sinGes) && ed ? `<div class="soc-aviso">🧹 ${[viejos ? `<b>${viejos}</b> sin moverse hace más de ${SOC_DIAS_VIEJO} días` : '', sinGes ? `<b>${sinGes}</b> sin gestor` : '', mal ? `<b>${mal}</b> con fechas que no cierran (⚠️)` : ''].filter(Boolean).join(' · ')}<button class="btn btn-p" style="margin-left:auto;padding:6px 12px;font-size:12px" onclick="socAlDia()">Poner al día ›</button></div>` : ''}
+    <div class="soc-tabs2">${SOC_TABS2.map(([t, n]) => `<button class="${t2 === t ? 'on' : ''}" onclick="socIrTab2('${t}')">${n} <span>${R.filter(r => _socEnTab2(r, t)).length}</span></button>`).join('')}</div>`;
+}
+function _socFila(r, n) {
+  const mal = _socMal(r), u = socUltimoPaso(r);
+  return `<tr class="soc-tr" onclick="abrirNuevaSociedad('${r.id}')">
+      <td style="color:var(--muted);font-size:11px">${n}</td>
+      <td style="white-space:nowrap">${fmtFechaSoc(r.fecha)}</td>
+      <td><b>${_copaEsc(r.nombreSociedad || '—')}</b>${r.presupuestoId ? ' <span title="Vinculada a un presupuesto">📄</span>' : ''}${mal.length ? ` <span title="${_copaEsc(mal.join('\n'))}">⚠️</span>` : ''}${r.digital ? ' <span title="Digital">💻</span>' : ''}<div style="font-size:11px;color:var(--muted)">${_copaEsc(r.cuit || '')}</div></td>
+      <td>${estadoSociedadBadge(r)}${u && !_socFin(r) ? `<div style="font-size:11px;color:var(--muted);margin-top:2px">${_copaEsc(u.estado)}</div>` : ''}<div>${_socBarra(r)}</div></td>
+      <td>${_socDiasTxt(r)}</td>
+      <td style="color:var(--blue);font-weight:600">${_copaEsc(r.gestor || '—')}</td>
+      <td>${_copaEsc(r.comercial || '—')}</td>
+      <td>${_copaEsc(r.localidad || '—')}</td>
+    </tr>`;
+}
+
+// 📊 Excel con todo (lo que se ve con los filtros)
+async function socExcel() {
+  try {
+    if (!window.XLSX) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+    const l = window._socUltLista || SOCIEDADES;
+    const d = x => x ? String(x).slice(0, 10).split('-').reverse().join('/') : '';
+    const head = ['Fecha', 'Sociedad', 'CUIT', 'Estado', 'Último paso', 'Localidad', 'Comercial', 'Gestor', 'Pre prenda / Inscripta', 'Digital', 'Concesionario', 'Descripción del bien', 'Moneda', 'Origen', 'WhatsApp'].concat(COPA_PASOS.map(p => p[1]), ['Terminada', 'Comentarios']);
+    const rows = l.map(r => { const h = _socHechos(r), u = socUltimoPaso(r); return [d(r.fecha), r.nombreSociedad || '', r.cuit || '', estadoSociedad(r), u ? u.estado : '', r.localidad || '', r.comercial || '', r.gestor || '', r.prePrendaInscripta || '', r.digital ? 'SÍ' : 'NO', r.concesionario || '', r.descripcionBien || '', r.moneda || '', r.origen || '', r.telefono || ''].concat(h.map(x => d(x.f)), [d(r.terminado), r.comentarios || '']); });
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([head].concat(rows)), 'Sociedades');
+    XLSX.writeFile(wb, 'Sociedades_' + hoyLocal() + '.xlsx');
+  } catch (e) { toast('No se pudo armar el Excel: ' + (e.message || e), 'er'); }
+}
+
+// ══ 🧹 PONER AL DÍA (ventana) ══
+window._socSelV = {};
+function socAlDia() {
+  if (!permPuedeEditar('soc.sociedades')) return;
+  const R = SOCIEDADES, viejos = R.filter(_socViejo), mal = R.filter(r => _socMal(r).length), sinGes = R.filter(r => !_socFin(r) && !r.gestor);
+  const sel = window._socSelV, nSel = viejos.filter(r => sel[r.id]).length;
+  const fila = (r, extra) => `<div class="soc-adr">${extra || ''}<div style="flex:1;min-width:0"><b>${_copaEsc(r.nombreSociedad || '—')}</b> <span style="color:var(--muted);font-size:12px">${_copaEsc(r.cuit || '')} · ${fmtFechaSoc(r.fecha)}</span><div style="font-size:12px;color:var(--muted)">${(u => u ? _copaEsc(u.estado) : 'Iniciada')(socUltimoPaso(r))} · ${_socDiasTxt(r)}</div></div><a href="#" onclick="socCerrarAlDia();abrirNuevaSociedad('${r.id}');return false">abrir ›</a></div>`;
+  let m = document.getElementById('soc-aldia'); if (!m) { m = document.createElement('div'); m.id = 'soc-aldia'; m.addEventListener('mousedown', e => { if (e.target === m) socCerrarAlDia(); }); document.body.appendChild(m); }
+  m.innerHTML = `<div class="soc-adb"><div class="soc-adh"><b>🧹 Poner al día · Sociedades</b><button onclick="socCerrarAlDia()">✕</button></div><div class="soc-adc">
+    <div class="soc-ads">1 · Sin moverse hace más de ${SOC_DIAS_VIEJO} días (${viejos.length})</div>
+    <div class="soc-adn">Si ya se terminaron y no se cargaron las fechas de envío y entrega, tildalas y marcalas como terminadas (queda anotado quién y cuándo; no inventa fechas). Si siguen en curso, abrilas y cargá el paso.</div>
+    ${viejos.length ? viejos.map(r => fila(r, `<input type="checkbox"${sel[r.id] ? ' checked' : ''} onchange="window._socSelV['${r.id}']=this.checked;socAlDia()">`)).join('') + `<div style="text-align:right;margin-top:8px"><button class="btn btn-p"${nSel ? '' : ' disabled'} onclick="socTerminarSel()">✔ Marcar ${nSel || ''} como terminada${nSel === 1 ? '' : 's'}</button></div>` : '<div class="soc-ok">✅ Nada viejo colgado.</div>'}
+    <div class="soc-ads">2 · Fechas que no cierran (${mal.length})</div>
+    ${mal.length ? mal.map(r => fila(r, '') + `<div style="font-size:12px;color:#b45309;margin:-4px 0 8px 2px">⚠️ ${_socMal(r).map(_copaEsc).join('<br>⚠️ ')}</div>`).join('') : '<div class="soc-ok">✅ Todas las fechas en orden.</div>'}
+    <div class="soc-ads">3 · Abiertas sin gestor (${sinGes.length})</div>
+    ${sinGes.length ? sinGes.map(r => fila(r, '')).join('') : '<div class="soc-ok">✅ Todas tienen gestor.</div>'}
+  </div></div>`;
+}
+function socCerrarAlDia() { const m = document.getElementById('soc-aldia'); if (m) m.remove(); }
+async function socTerminarSel() {
+  const ids = Object.keys(window._socSelV).filter(k => window._socSelV[k]);
+  if (!ids.length || !confirm(`¿Marcar ${ids.length} operación${ids.length === 1 ? '' : 'es'} como terminada${ids.length === 1 ? '' : 's'} con fecha de hoy?\n\nNo cambia las fechas de los pasos. Se puede deshacer desde cada operación (↩ Reabrir).`)) return;
+  const quien = ME?.nom || ME?.usr || null;
+  const { error } = await SB.from('sociedades').update({ terminado: hoyLocal(), terminado_por: quien, updated_at: new Date().toISOString() }).in('id', ids);
+  if (error) { toast(/terminado/i.test(error.message) ? 'Falta correr soc_mejoras.sql en Supabase' : 'Error: ' + error.message, 'er'); return; }
+  if (typeof registrarHistorial === 'function') ids.forEach(id => registrarHistorial('sociedades', id, [{ campo: 'Terminada', ant: null, nuevo: hoyLocal() + ' (poner al día)' }]));
+  window._socSelV = {}; toast(ids.length + ' marcada' + (ids.length === 1 ? '' : 's') + ' como terminada ✓', 'ok');
+  await loadSociedades(); socAlDia();
+}
+async function socSetTerminado(si) {
+  const id = document.getElementById('soc-id').value; if (!id || !permPuedeEditar('soc.sociedades')) return;
+  const { error } = await SB.from('sociedades').update({ terminado: si ? hoyLocal() : null, terminado_por: si ? (ME?.nom || ME?.usr || null) : null, updated_at: new Date().toISOString() }).eq('id', id);
+  if (error) { toast(/terminado/i.test(error.message) ? 'Falta correr soc_mejoras.sql en Supabase' : 'Error: ' + error.message, 'er'); return; }
+  if (typeof registrarHistorial === 'function') registrarHistorial('sociedades', id, [{ campo: 'Terminada', ant: null, nuevo: si ? hoyLocal() : 'reabierta' }]);
+  toast(si ? 'Marcada como terminada ✓' : 'Operación reabierta', 'ok');
+  await loadSociedades(); socAsideRender();
+}
+
+// ══ ficha: resumen al costado ══
+function socAsideRender() {
+  const a = document.getElementById('soc-aside'); if (!a) return;
+  const id = document.getElementById('soc-id').value, r = id ? SOCIEDADES.find(x => x.id === id) : null;
+  // estado en vivo con lo que está en pantalla
+  const pf = typeof _socPasosForm === 'function' ? _socPasosForm() : {};
+  const h = COPA_PASOS.map(([k, t]) => ({ k, t, f: pf[k] && pf[k].t && pf[k].f ? pf[k].f : null }));
+  const hechos = h.filter(x => x.f), ult = hechos.length ? hechos[hechos.length - 1] : null;
+  const fecha = document.getElementById('soc-fecha')?.value || (r && r.fecha) || '';
+  const fin = (h.find(x => x.k === 'enviada_casa_central').f && h.find(x => x.k === 'entregada').f) || (r && r.terminado);
+  let u = fecha; hechos.forEach(x => { if (!u || x.f > u) u = x.f; }); const dd = _socDias(u);
+  const k = window._socPlata || {}, act = (k.ok ? k.movs : []).filter(m => !m.anulado);
+  const ing = act.filter(m => m.tipo === 'ingreso').reduce((s, m) => s + (Number(m.monto) || 0), 0), egr = act.filter(m => m.tipo === 'egreso').reduce((s, m) => s + (Number(m.monto) || 0), 0);
+  const mon = v => (v < 0 ? '−$' : '$') + Math.abs(Math.round(v)).toLocaleString('es-AR');
+  const ed = permPuedeEditar('soc.sociedades');
+  a.innerHTML = `<div class="soc-asb">
+      <div class="l">Estado</div>
+      <div class="e">${fin ? '✅ ' + (r && r.terminado && !(h.find(x => x.k === 'entregada').f) ? 'Terminada' : 'Finalizada') : ult ? _copaEsc(ult.t) : 'Iniciada'}</div>
+      <span class="soc-bar g">${h.map(x => `<i class="${x.f ? 'on' : fin ? 'skip' : ''}"></i>`).join('')}</span>
+      <div class="l" style="margin-top:8px">${fin ? (r && r.terminado ? 'Terminada el ' + fmtFechaSoc(r.terminado) + (r.terminadoPor ? ' por ' + _copaEsc(r.terminadoPor) : '') : 'Prenda entregada') : `${hechos.length} de ${COPA_PASOS.length} pasos${dd !== null ? ' · último movimiento ' + (dd === 0 ? 'hoy' : 'hace ' + dd + ' día' + (dd === 1 ? '' : 's')) + (dd > SOC_DIAS_TRAB ? ' ⏰' : '') : ''}`}</div>
+    </div>
+    ${r ? `<div class="soc-asr"><span>Ingresos</span><b style="color:var(--green)">${k.ok ? mon(ing) : '…'}</b></div>
+    <div class="soc-asr"><span>Egresos</span><b style="color:var(--red)">${k.ok ? mon(egr) : '…'}</b></div>
+    <div class="soc-asr tot"><span>Resultado</span><b style="color:${ing - egr < 0 ? 'var(--red)' : 'var(--green)'}">${k.ok ? mon(ing - egr) : '…'}</b></div>
+    <div class="soc-asr"><span>Presupuesto</span><b>${r.presupuestoId ? '🔗 vinculado' : '<span style="font-weight:400;color:var(--muted)">sin vincular</span>'}</b></div>` : '<div style="font-size:12px;color:var(--muted);margin:6px 0">Guardá la operación para cargar plata y avisar por WhatsApp.</div>'}
+    <div class="soc-acc">
+      <button class="btn btn-p" onclick="guardarSociedad()">💾 Guardar</button>
+      ${r ? `${r.presupuestoId ? `<button class="btn btn-s" onclick="socVerPresup()">📄 Ver presupuesto</button>` : ''}
+      ${ed ? `<button class="btn btn-s" onclick="socVincularPresup()">🔗 ${r.presupuestoId ? 'Cambiar presupuesto' : 'Vincular presupuesto'}</button>` : ''}
+      <button class="btn btn-s" style="border-color:#25d366;color:#128c7e" onclick="socWhatsapp()">📲 Avisar por WhatsApp</button>
+      ${ed ? (r.terminado ? '<button class="btn btn-s" onclick="socSetTerminado(false)">↩ Reabrir</button>' : !_socFin(r) ? '<button class="btn btn-s" onclick="socSetTerminado(true)">✔ Marcar como terminada</button>' : '') : ''}` : ''}
+    </div>
+    <div id="soc-fmal"></div>`;
+  const mal = socFechasMal(fecha, h);
+  const fm = document.getElementById('soc-fmal'); if (fm) fm.innerHTML = mal.length ? `<div class="soc-asw">⚠️ ${mal.map(_copaEsc).join('<br>⚠️ ')}</div>` : '';
+}
+
+// ══ presupuesto: sugerido al cargar una NUEVA operación, vincular / ver en una existente ══
+async function _socPresLista() {
+  if (window._socPres && Date.now() - window._socPres.t < 60000) return window._socPres;
+  const rs = await SB.from('presupuestos').select('id,numero,fecha,cliente,dni,dominio,total,estado,telefono,marca,modelo_anio').order('created_at', { ascending: false }).limit(400);
+  if (rs.error) throw rs.error;
+  const used = new Set(SOCIEDADES.filter(s => s.presupuestoId).map(s => String(s.presupuestoId)));
+  return (window._socPres = { t: Date.now(), l: rs.data || [], used });
+}
+const _socPal = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().split(/[^A-Z0-9]+/).filter(w => w.length > 1 && !['SA', 'SAS', 'SRL', 'SH', 'SOCIEDAD'].includes(w));
+function _socCoinc(P, nombre, cuit) {
+  const cu = String(cuit || '').replace(/\D/g, ''), nom = _socPal(nombre);
+  return P.l.filter(p => p.estado !== 'Rechazado').map(p => {
+    const why = [], pd = String(p.dni || '').replace(/\D/g, '');
+    if (cu.length >= 8 && pd && (pd === cu || (cu.length === 11 && pd === cu.slice(2, 10)))) why.push('mismo CUIT');
+    const c = _socPal(p.cliente); if (nom.length && c.length && (nom.every(w => c.includes(w)) || c.every(w => nom.includes(w)))) why.push('mismo nombre');
+    return { p, why };
+  }).filter(x => x.why.length);
+}
+const _socPresFila = (p, extra) => `<b>${_copaEsc(p.cliente || '—')}</b> · ${_pvMon(p.total)} <span style="font-size:11.5px;color:var(--muted)">${p.numero ? _copaEsc(p.numero) + ' · ' : ''}${fmtFechaSoc(String(p.fecha || '').slice(0, 10))} · ${_copaEsc(p.estado || 'Pendiente')}${extra ? ' · ' + extra : ''}</span>`;
+async function socBuscarPresup() {
+  const box = document.getElementById('soc-psug'); if (!box || document.getElementById('soc-id').value) return;
+  const nombre = document.getElementById('soc-nombre').value, cuit = document.getElementById('soc-cuit').value;
+  if (!nombre.trim() && !cuit.trim()) { box.innerHTML = ''; return; }
+  let P; try { P = await _socPresLista(); } catch (e) { box.innerHTML = ''; return; }
+  const l = _socCoinc(P, nombre, cuit).filter(x => !P.used.has(String(x.p.id))).slice(0, 3), sel = document.getElementById('soc-presupuesto-id').value;
+  box.innerHTML = l.length ? `<div class="soc-psug"><div style="font-weight:800;margin-bottom:6px">📄 Hay ${l.length === 1 ? 'un presupuesto que coincide' : l.length + ' presupuestos que coinciden'}</div>
+    ${l.map(({ p, why }) => `<label class="soc-psr"><input type="radio" name="soc-psel"${String(sel) === String(p.id) ? ' checked' : ''} onchange="socElegirPresup('${_copaEsc(p.id)}')"><span>${_socPresFila(p, why.join(' y '))}</span></label>`).join('')}
+    <label class="soc-psr"><input type="radio" name="soc-psel"${sel ? '' : ' checked'} onchange="socElegirPresup('')"><span>No vincular</span></label>
+    <div style="font-size:11.5px;color:var(--muted)">Al guardar queda vinculado (sirve para ver lo presupuestado contra lo gastado).</div></div>` : '';
+}
+function socElegirPresup(id) {
+  document.getElementById('soc-presupuesto-id').value = id || '';
+  const p = id && window._socPres ? window._socPres.l.find(x => String(x.id) === String(id)) : null; if (!p) return;
+  const set = (e, v) => { const x = document.getElementById(e); if (x && !String(x.value).trim() && v) x.value = v; };
+  set('soc-nombre', p.cliente); set('soc-telefono', p.telefono); set('soc-descripcion-bien', [p.marca, p.modelo_anio, p.dominio].filter(Boolean).join(' · '));
+}
+async function socVincularPresup() {
+  const id = document.getElementById('soc-id').value, r = SOCIEDADES.find(x => x.id === id); if (!r) return;
+  let P; try { P = await _socPresLista(); } catch (e) { toast('No se pudieron cargar los presupuestos', 'er'); return; }
+  const l = _socCoinc(P, r.nombreSociedad, r.cuit);
+  let m = document.getElementById('soc-pv-modal'); if (!m) { m = document.createElement('div'); m.id = 'soc-pv-modal'; m.addEventListener('mousedown', e => { if (e.target === m) m.remove(); }); document.body.appendChild(m); }
+  m.innerHTML = `<div class="soc-adb" style="max-width:600px"><div class="soc-adh"><b>🔗 Vincular presupuesto · ${_copaEsc(r.nombreSociedad || '')}</b><button onclick="document.getElementById('soc-pv-modal').remove()">✕</button></div><div class="soc-adc">
+    ${l.length ? `<div style="margin-bottom:6px">Coinciden por CUIT o nombre:</div>${l.map(({ p, why }) => `<div class="soc-adr"><div style="flex:1">${_socPresFila(p, why.join(' y '))}</div><button class="btn btn-s" onclick="socVincularOk('${_copaEsc(p.id)}')">Vincular</button></div>`).join('')}` : '<div style="color:var(--muted)">No encontré ninguno por CUIT ni por nombre.</div>'}
+    <div style="margin:14px 0 6px;font-weight:700">🔎 Buscar otro</div>
+    <input type="text" placeholder="Nombre, DNI/CUIT o número…" oninput="socVincBuscar(this.value)" style="width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:8px;padding:9px 11px">
+    <div id="soc-pv-res" style="margin-top:8px"></div>
+    ${r.presupuestoId ? '<div style="margin-top:12px"><a href="#" onclick="socVincularOk(null);return false" style="color:var(--red)">Quitar el vínculo actual</a></div>' : ''}
+  </div></div>`;
+}
+function socVincBuscar(q) {
+  const b = document.getElementById('soc-pv-res'); if (!b || !window._socPres) return;
+  const t = String(q || '').trim().toLowerCase(); if (t.length < 2) { b.innerHTML = ''; return; }
+  const l = window._socPres.l.filter(p => [p.cliente, p.dni, p.numero, p.dominio].join(' ').toLowerCase().includes(t)).slice(0, 8);
+  b.innerHTML = l.length ? l.map(p => `<div class="soc-adr"><div style="flex:1">${_socPresFila(p)}</div><button class="btn btn-s" onclick="socVincularOk('${_copaEsc(p.id)}')">Vincular</button></div>`).join('') : '<div style="color:var(--muted);font-size:12.5px">Sin resultados.</div>';
+}
+async function socVincularOk(pid) {
+  const id = document.getElementById('soc-id').value; if (!id) return;
+  const { error } = await SB.from('sociedades').update({ presupuesto_id: pid ? String(pid) : null, updated_at: new Date().toISOString() }).eq('id', id);
+  if (error) { toast('Error: ' + error.message, 'er'); return; }
+  if (typeof registrarHistorial === 'function') registrarHistorial('sociedades', id, [{ campo: 'Presupuesto vinculado', ant: null, nuevo: pid || 'sin vínculo' }]);
+  const m = document.getElementById('soc-pv-modal'); if (m) m.remove();
+  window._socPres = null; toast(pid ? 'Presupuesto vinculado ✓' : 'Vínculo quitado', 'ok');
+  await loadSociedades(); socPlataCargar(id); socAsideRender();
+}
+async function socVerPresup() {
+  const id = document.getElementById('soc-id').value, r = SOCIEDADES.find(x => x.id === id); if (!r || !r.presupuestoId) return;
+  try { const { data, error } = await SB.from('presupuestos').select('*').order('created_at', { ascending: false }); if (error) throw error; PRESUP_CACHE = data || []; } catch (e) { toast('No se pudieron cargar los presupuestos', 'er'); return; }
+  if (!PRESUP_CACHE.some(p => String(p.id) === String(r.presupuestoId))) { toast('El presupuesto vinculado ya no existe', 'warn'); return; }
+  await irAModoPrincipal('presupuestos'); editarPresupuesto(r.presupuestoId);
+}
+
+// ══ 📲 WhatsApp con el estado de la operación ══
+async function socWhatsapp() {
+  const id = document.getElementById('soc-id').value, r = SOCIEDADES.find(x => x.id === id); if (!r) return;
+  let tel = document.getElementById('soc-telefono')?.value || r.telefono || '';
+  if (!tel && r.presupuestoId) { try { const rp = await SB.from('presupuestos').select('telefono').eq('id', r.presupuestoId).maybeSingle(); tel = (rp.data && rp.data.telefono) || ''; } catch (e) {} }
+  const u = socUltimoPaso(r), h = Object.fromEntries(_socHechos(r).map(x => [x.k, x.f]));
+  const qu = `la prenda de ${r.nombreSociedad || 'la sociedad'}${r.descripcionBien ? ' (' + r.descripcionBien + ')' : ''}`;
+  const cuerpo = _socFin(r) ? `${qu} ya está terminada.` : h.enviada_casa_central ? `${qu} ya fue enviada a casa central.`
+    : h.presentado || h.retirado ? `${qu} ya fue presentada en el registro. Te avisamos cuando avance.`
+    : h.firmado ? `ya tenemos la documentación firmada de ${qu}. Seguimos con el trámite.`
+    : `estamos esperando la firma de la documentación de ${qu}.`;
+  const texto = `Hola! Te escribimos de LUKAYA!: ${cuerpo}`;
+  let m = document.getElementById('soc-wa-modal'); if (!m) { m = document.createElement('div'); m.id = 'soc-wa-modal'; m.addEventListener('mousedown', e => { if (e.target === m) m.remove(); }); document.body.appendChild(m); }
+  m.innerHTML = `<div class="soc-adb" style="max-width:520px"><div class="soc-adh"><b>📲 Avisar por WhatsApp</b><button onclick="document.getElementById('soc-wa-modal').remove()">✕</button></div><div class="soc-adc">
+    <label style="font-size:12px;font-weight:700;color:var(--muted)">Mensaje</label><textarea id="soc-wa-txt" rows="5" style="width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;font-family:inherit;font-size:13.5px">${_copaEsc(texto)}</textarea>
+    <label style="font-size:12px;font-weight:700;color:var(--muted);display:block;margin-top:10px">WhatsApp</label><input type="tel" id="soc-wa-tel" value="${_copaEsc(tel)}" placeholder="Ej.: 351 1234567 (vacío = elegís el contacto)" style="width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:8px;padding:8px 10px">
+    ${!r.telefono && tel ? '<div style="font-size:11.5px;color:var(--muted);margin-top:4px">El número viene del presupuesto vinculado.</div>' : ''}
+    <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;margin-top:8px"><input type="checkbox" id="soc-wa-save"${r.telefono || !tel ? '' : ' checked'}> Guardar este número en la operación</label>
+    <div style="text-align:right;margin-top:14px"><button class="btn btn-p" style="background:#25d366;border-color:#25d366" onclick="socWhatsappOk()">Abrir WhatsApp</button></div></div></div>`;
+}
+async function socWhatsappOk() {
+  const id = document.getElementById('soc-id').value, r = SOCIEDADES.find(x => x.id === id);
+  const txt = String(document.getElementById('soc-wa-txt')?.value || '').trim(), tel = String(document.getElementById('soc-wa-tel')?.value || '').trim();
+  if (!txt) return;
+  window.open('https://wa.me/' + (tel ? presupTelWa(tel) : '') + '?text=' + encodeURIComponent(txt), '_blank');
+  if (r && tel && document.getElementById('soc-wa-save')?.checked && r.telefono !== tel && permPuedeEditar('soc.sociedades')) {
+    const { error } = await SB.from('sociedades').update({ telefono: tel }).eq('id', id);
+    if (!error) { r.telefono = tel; const i = document.getElementById('soc-telefono'); if (i && !i.value) i.value = tel; }
+  }
+  if (typeof registrarHistorial === 'function') registrarHistorial('sociedades', id, [{ campo: 'WhatsApp', ant: null, nuevo: (tel || 'contacto elegido') + ' · ' + txt.slice(0, 120) }]);
+  const m = document.getElementById('soc-wa-modal'); if (m) m.remove();
 }
 
 // ══ v3.9.125: 💰 PLATA DEL TRÁMITE en Sociedades (c2_movimientos con soc_id) ══
@@ -12073,6 +12341,7 @@ function socPlataRender() {
     ${ms.length ? `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr><th style="${th}">Fecha</th><th style="${th}">Concepto</th><th style="${th}">Cuenta</th><th style="${th};text-align:right">Ingreso</th><th style="${th};text-align:right">Gasto</th><th style="${th}">Cargó</th><th style="${th}"></th></tr></thead><tbody>${filas || `<tr><td colspan="7" style="${td};color:var(--muted)">Solo hay movimientos anulados</td></tr>`}</tbody></table></div>` : '<div style="color:var(--muted);font-size:13px">Todavía no hay plata cargada en esta operación.</div>'}
     ${nAnul ? `<label style="display:flex;gap:6px;align-items:center;margin-top:6px;font-size:12px;color:var(--muted);font-weight:600"><input type="checkbox"${k.verAnul ? ' checked' : ''} onchange="window._socPlata.verAnul=this.checked;socPlataRender()"> ver anulados (${nAnul})</label>` : ''}
     ${form || (ed ? `<div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-p" onclick="socPlataNuevo('ingreso')">➕ Ingreso</button><button class="btn btn-s" onclick="socPlataNuevo('egreso')">➖ Gasto</button></div>` : '')}`;
+  try { socAsideRender(); } catch (e) {}   // v3.9.133
 }
 function socPlataNuevo(tipo) {
   const k = window._socPlata; if (!k.ok || !_socPlataEd()) return;
@@ -12246,10 +12515,11 @@ async function abrirNuevaSociedad(id, duplicar) {
     setVal('soc-gastos-detalle', r.gastosDetalle);
     setVal('soc-gastos-importe', r.gastosImporte || '');
     setVal('soc-comentarios', r.comentarios);
+    setVal('soc-telefono', isEdit ? r.telefono : '');   // v3.9.133
   } else {
     ['soc-fecha','soc-localidad','soc-comercial','soc-nombre','soc-cuit','soc-pre-prenda',
      'soc-fecha-liq','soc-concesionario','soc-descripcion-bien','soc-moneda','soc-origen','soc-prenda-envio','soc-prenda-entrega',
-     'soc-gastos-detalle','soc-gastos-importe','soc-comentarios'].forEach(elId => setVal(elId, ''));
+     'soc-gastos-detalle','soc-gastos-importe','soc-comentarios','soc-telefono'].forEach(elId => setVal(elId, ''));
     await poblarSelectGestorSociedad('');
     setSel('soc-digital', false);
     setSel('soc-envio-prenda', false);
@@ -12259,6 +12529,8 @@ async function abrirNuevaSociedad(id, duplicar) {
   if (isDuplicar) { setVal('soc-prenda-envio', ''); setVal('soc-prenda-entrega', ''); }
   _socRenderPasos(isEdit ? _socPasosDe(SOCIEDADES.find(x => x.id === id)) : {});
   socPlataCargar(isEdit ? id : null);   // v3.9.125
+  setVal('soc-presupuesto-id', ''); { const ps = document.getElementById('soc-psug'); if (ps) ps.innerHTML = ''; }   // v3.9.133
+  socAsideRender(); if (isDuplicar) socBuscarPresup();
 
   showV('soc-nueva');
   try { window.scrollTo(0, 0); } catch (e) {}
@@ -12274,6 +12546,13 @@ async function guardarSociedad() {
   if (_sinF) { toast('Poné la fecha de "' + _sinF[1] + '"', 'er'); return; }
   const _fut = COPA_PASOS.find(([k]) => _pasos[k] && _pasos[k].f > hoyLocal());
   if (_fut) { toast('La fecha de "' + _fut[1] + '" no puede ser futura', 'er'); return; }
+  {   // v3.9.133: control de fechas — ningún paso antes de la fecha de la operación; desordenados: avisa
+    const _fe = document.getElementById('soc-fecha').value, _h = COPA_PASOS.map(([k, t]) => ({ k, t, f: _pasos[k] && _pasos[k].t && _pasos[k].f ? _pasos[k].f : null }));
+    const _antes = _fe && _h.find(x => x.f && x.f < _fe);
+    if (_antes) { toast('"' + _antes.t + '" (' + fmtFechaSoc(_antes.f) + ') no puede ser anterior a la fecha de la operación (' + fmtFechaSoc(_fe) + ')', 'er'); return; }
+    const _mal = socFechasMal(_fe, _h);
+    if (_mal.length && !confirm('Ojo, los pasos quedan desordenados:\n\n' + _mal.join('\n') + '\n\n¿Guardar igual?')) return;
+  }
   const _ok = k => _pasos[k] && _pasos[k].t && _pasos[k].f ? _pasos[k].f : '';
   document.getElementById('soc-prenda-envio').value = _ok('enviada_casa_central');
   document.getElementById('soc-prenda-entrega').value = _ok('entregada');
@@ -12301,8 +12580,10 @@ async function guardarSociedad() {
     gastos_detalle: document.getElementById('soc-gastos-detalle').value || null,
     gastos_importe: parseFloat(document.getElementById('soc-gastos-importe').value) || null,
     comentarios: document.getElementById('soc-comentarios').value || null,
+    telefono: (document.getElementById('soc-telefono').value || '').trim() || null,   // v3.9.133
     updated_at: new Date().toISOString()
   };
+  if (!isEdit && document.getElementById('soc-presupuesto-id').value) payload.presupuesto_id = document.getElementById('soc-presupuesto-id').value;   // v3.9.133: presupuesto sugerido
   if (window._socTienePasos !== false) payload.pasos = _hayOtros ? _pasosGuardar : null;
   else if (_hayOtros) toast('Falta correr soc_pasos.sql en Supabase: se guardan solo las fechas de envío y entrega', 'warn');
 
