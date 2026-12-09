@@ -6,6 +6,7 @@
 // v3.9.42: montos calculados con % de Parámetros + ajustes manuales (tabla c2_ajustes) + SÍ/NO comisión gestor.
 // v3.9.43: SÍ/NO retribución banco (campo retrib_aplica).
 // v3.9.44: impuesto al crédito fijo 1,2 % (IMP_CREDITO_PCT).
+// v3.9.121: SUELDOS · sueldo fijo por empleado + 💸 Pagar sueldo (quincena = sueldo ÷ 2, mes completo, vacaciones = sueldo ÷ 25 × días) con el pago en Caja en el mismo paso; Gastos muestra los sueldos del mes (SQL c2_sueldos_rapido.sql).
 // v3.9.120: sección SOCIEDADES (SQL c2_sociedades.sql): honorario a mano + IVA, una factura por operación al cliente, gastos pagados en Caja; suma al Resultado del mes por fecha de factura.
 // v3.9.113: sección COPIAS REGISTRALES (SQL c2_copias.sql): tarifa fija por zona (Resto / Sur), facturas al banco, gastos por copia pagados en Caja; suma al Resultado del mes por fecha de factura.
 // v3.9.99: sección SUELDOS (SQL c2_sueldos.sql): liquidaciones del estudio, pagos en Caja, costo empresa al Resultado del mes trabajado.
@@ -1647,6 +1648,17 @@
       </div>`;
   }
 
+  // v3.9.121: los sueldos se ven en Gastos, pero se cargan y se restan desde Sueldos (si no, se contarían dos veces)
+  function gastosSueldos(mesHoy, mesAnt) {
+    if (!C2.sue.ok || !C2.sue.liq.some(l => !l.anulado)) return '';
+    const pagadoEn = ym => C2.caja.movs.filter(m => !m.anulado && m.sueldo_liq_id && mesDe(m.fecha) === ym).reduce((a, m) => a + (num(m.monto) || 0), 0);
+    const col = ym => { const M = sueldosMes(ym); return `<div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(nombreMes(ym))}</div><div style="font-weight:800;font-size:var(--c2-fs-lg)" class="neg">${$c(M.costo)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${M.n} liquidaci${M.n !== 1 ? 'ones' : 'ón'} · pagado ${$c(pagadoEn(ym))}${M.saldo > 0.5 ? ' · falta pagar ' + $c(M.saldo) : ''}</div></div>`; };
+    return `<div class="c2-card" style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">
+        <div><h3>Sueldos, quincenas y vacaciones</h3><div class="c2-sub">Vienen de Sueldos y ya se restan en el Resumen del mes. No los cargues también acá como gasto: se contarían dos veces.</div></div>
+        <a href="#" onclick="C2.sueTab='liquidaciones';C2.ir('sueldos');return false">ver Sueldos ›</a></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:10px">${col(mesHoy)}${col(mesAnt)}</div></div>`;
+  }
+
   function vistaGastosMovs(w) {
     const k = C2.caja, f = C2.gastF, selCats = _gCats();
     const todos = k.movs.filter(esGasto);
@@ -1703,6 +1715,7 @@
         <div class="c2-kpi"><div class="l">${filtrando ? 'Neto filtrado' : 'Neto desde el arranque'}</div><div class="v ${inF - egF < 0 ? 'neg' : 'pos'}">${$c(inF - egF)}</div></div>
       </div>
       ${w ? `<div style="margin:0 0 14px"><button class="c2-btn pri" onclick="C2.abrirGasto()">➕ Nuevo gasto</button></div>` : ''}
+      ${gastosSueldos(mesHoy, mesAnt)}
       ${cats.length ? `<div class="c2-sub" style="margin:0 0 6px">Por categoría · ${filtrando ? 'con los filtros aplicados' : 'todos los gastos'} · tocá para sumarla o sacarla del filtro</div>
       <div class="c2-ctas">${cats.map(o => `<div class="c2-cta${selCats.includes(String(o.id)) ? ' on' : ''}" onclick="C2.gastToggleCat('${o.id}')"><div class="l">${esc((gcat(o.id) || {}).nombre || '—')} <span class="c2-f" style="font-size:var(--c2-fs-xs)">×${o.c}</span></div><div class="v" style="font-size:var(--c2-fs-xl)"><span class="${o.i - o.e < 0 ? 'neg' : 'pos'}">${o.i - o.e > 0 ? '+' : ''}${$c(o.i - o.e)}</span></div>${o.e && o.i ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">egresos ${$c(o.e)} · ingresos ${$c(o.i)}</div>` : ''}</div>`).join('')}
         <div class="c2-cta" style="border-color:var(--c2-acc);cursor:default"><div class="l">Total por categoría</div><div class="v" style="font-size:var(--c2-fs-xl)"><span class="${inF - egF < 0 ? 'neg' : 'pos'}">${inF - egF > 0 ? '+' : ''}${$c(inF - egF)}</span></div></div></div>` : ''}
@@ -2050,7 +2063,7 @@
   C2.sueEmpl = null;
   C2.sueLiqSel = null;
   const SUE_BUCKET = 'sueldos';
-  const SUE_TIPOS = [['mensual', 'Mensual'], ['sac', 'Aguinaldo (SAC)'], ['vacaciones', 'Vacaciones'], ['final', 'Liquidación final'], ['otro', 'Otro']];
+  const SUE_TIPOS = [['mensual', 'Mensual'], ['quincena1', '1ra quincena'], ['quincena2', '2da quincena'], ['sac', 'Aguinaldo (SAC)'], ['vacaciones', 'Vacaciones'], ['final', 'Liquidación final'], ['otro', 'Otro']];
   const SUE_MEDIOS = ['Transferencia bancaria', 'Efectivo', 'Cheque', 'Otro'];
   const sueTipo = t => (SUE_TIPOS.find(x => x[0] === t) || [t, t || '—'])[1];
   const sEmp = id => C2.sue.emp.find(x => String(x.id) === String(id));
@@ -2162,7 +2175,7 @@
     const rev = lista.filter(x => x.revision).length;
     const dobles = sueGastosDobles();
     const filas = lista.map(x => `<tr class="click" onclick="C2.sueAbrir(${x.l.empleado_id},${x.l.id})">
-        <td style="font-weight:700">${sueEsc(sueNom(x))}${x.l.tipo && x.l.tipo !== 'mensual' ? ` <span class="c2-b gy">${sueTipo(x.l.tipo)}</span>` : ''}</td>
+        <td style="font-weight:700">${sueEsc(sueNom(x))}${x.l.tipo && x.l.tipo !== 'mensual' ? ` <span class="c2-b gy">${sueTipo(x.l.tipo)}${x.l.dias ? ' · ' + x.l.dias + ' días' : ''}</span>` : ''}</td>
         <td>${sueEsc((sCen(x.l.centro_id) || {}).nombre || '—')}</td>
         <td class="n">${x.n === null ? '<span class="c2-f">falta</span>' : $c(x.n)}</td><td class="n">${$c(x.pag)}</td>
         <td class="n" style="font-weight:700">${x.saldo === null ? '—' : $c(Math.max(x.saldo, 0))}</td><td>${sueBadge(x)}</td></tr>`).join('');
@@ -2172,7 +2185,7 @@
         ${sel('empresa', sueOpts(S.emp, f.empresa, ''), '<option value="">Todas las empresas / CUIT</option>')}
         ${sel('centro', sueOpts(S.cen, f.centro, ''), '<option value="">Todos los centros de costo</option>')}
         <select onchange="C2.sueFiltrar('estado',this.value)">${[['', 'Todos los estados'], ['pendiente', 'Pendiente'], ['parcial', 'Parcial'], ['pagado', 'Pagado'], ['revision', 'Para revisar']].map(([v, t]) => `<option value="${v}"${f.estado === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
-        ${w ? `<button class="c2-btn pri" style="margin-left:auto" onclick="C2.sueAbrirLiq(null,null)">+ Cargar liquidación</button>` : ''}
+        ${w ? `<span style="margin-left:auto;display:flex;gap:8px"><button class="c2-btn" onclick="C2.sueAbrirLiq(null,null)">+ Cargar liquidación del estudio</button><button class="c2-btn pri" onclick="C2.suePagoRapido()">💸 Pagar sueldo / quincena / vacaciones</button></span>` : ''}
       </div>
       <div class="c2-kpis" style="grid-template-columns:repeat(4,1fr)">
         <div class="c2-kpi"><div class="l">Costo empresa</div><div class="v">${$c(kCosto)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">haberes + cargas · gasto del mes</div></div>
@@ -2210,7 +2223,7 @@
       const sel = String(C2.sueLiqSel) === String(l.id);
       return `<div class="c2-card" id="sue-liq-${l.id}" style="${sel ? 'border-color:var(--c2-acc);' : ''}${l.anulado ? 'opacity:.6' : ''}">
         <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">
-          <div><h3>${nomMes(l.periodo)} · ${sueTipo(l.tipo)} ${cerrado ? '<span class="c2-b gy">🔒 mes cerrado</span>' : ''}</h3>
+          <div><h3>${nomMes(l.periodo)} · ${sueTipo(l.tipo)}${l.dias ? ' · ' + l.dias + ' días' : ''} ${cerrado ? '<span class="c2-b gy">🔒 mes cerrado</span>' : ''}</h3>
             <div class="c2-sub">${sueEsc((sEmp(l.empresa_id) || {}).nombre || 'Sin empresa')}${sEmp(l.empresa_id) && sEmp(l.empresa_id).cuit ? ' · CUIT ' + sueEsc(sEmp(l.empresa_id).cuit) : ''} · ${sueEsc((sCen(l.centro_id) || {}).nombre || 'sin centro de costo')}</div></div>
           <div>${sueBadge(x)}</div></div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:12px 0">
@@ -2231,8 +2244,8 @@
     if (C2.sueLiqSel) setTimeout(() => { const t = document.getElementById('sue-liq-' + C2.sueLiqSel); if (t) t.scrollIntoView({ block: 'center' }); }, 60);
     return volver + `<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-end">
         <div><div class="c2-h1">${sueEsc(e.nombre)} ${e.activo ? '' : '<span class="c2-b gy" style="font-size:var(--c2-fs-sm);vertical-align:middle">inactivo</span>'}</div>
-        <div class="c2-sub">${e.cuil ? 'CUIL ' + sueEsc(e.cuil) + ' · ' : ''}${sueEsc(emp ? emp.nombre : 'sin empresa')} · ${sueEsc(cen ? cen.nombre : 'sin centro de costo')}</div></div>
-        ${w ? `<div style="display:flex;gap:8px"><button class="c2-btn" onclick="C2.sueAbm('empl',${e.id})">Editar empleado</button><button class="c2-btn pri" onclick="C2.sueAbrirLiq(null,${e.id})">+ Cargar liquidación</button></div>` : ''}
+        <div class="c2-sub">${e.cuil ? 'CUIL ' + sueEsc(e.cuil) + ' · ' : ''}${sueEsc(emp ? emp.nombre : 'sin empresa')} · ${sueEsc(cen ? cen.nombre : 'sin centro de costo')}${num(e.sueldo) ? ` · sueldo <b>${$c(num(e.sueldo))}</b> (quincena ${$c(num(e.sueldo) / 2)})` : ''}${e.fecha_ingreso ? ` · ingresó ${fD(e.fecha_ingreso)}${vacDiasLey(e) && vacDiasLey(e).dias ? ' · vacaciones ' + vacDiasLey(e).dias + ' días' : ''}` : ''}</div></div>
+        ${w ? `<div style="display:flex;gap:8px"><button class="c2-btn" onclick="C2.sueAbm('empl',${e.id})">Editar empleado</button><button class="c2-btn" onclick="C2.sueAbrirLiq(null,${e.id})">+ Cargar liquidación</button><button class="c2-btn pri" onclick="C2.suePagoRapido(${e.id})">💸 Pagar sueldo</button></div>` : ''}
       </div>
       <div class="c2-kpis" style="grid-template-columns:repeat(3,1fr)">
         <div class="c2-kpi"><div class="l">Neto liquidado (todas)</div><div class="v">${$c(tot('n'))}</div></div>
@@ -2248,9 +2261,9 @@
     const est = a => `<span class="c2-b ${a ? 'gr' : 'gy'}">${a ? 'activo' : 'inactivo'}</span>`;
     const ed = (t, id) => w ? `<button class="c2-btn" style="padding:3px 9px;font-size:var(--c2-fs-sm)" onclick="event.stopPropagation();C2.sueAbm('${t}',${id})">Editar</button>` : '';
     const cab = (t, sub, tipo, btn) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h3>${t}</h3><div class="c2-sub">${sub}</div></div>${w ? `<button class="c2-btn pri" onclick="C2.sueAbm('${tipo}')">${btn}</button>` : ''}</div>`;
-    return `<div class="c2-card">${cab('Empleados', 'Cada empleado tiene una empresa (CUIT empleador) y un centro de costo por defecto. Tocá el nombre para ver sus liquidaciones.', 'empl', '+ Nuevo empleado')}
-        <div style="overflow-x:auto;margin-top:10px">${S.empl.length ? `<table class="c2-t"><thead><tr><th>Empleado</th><th>CUIL</th><th>Empresa</th><th>Centro de costo</th><th class="n">Liquidaciones</th><th>Estado</th><th></th></tr></thead><tbody>
-          ${S.empl.map(e => `<tr class="click" onclick="C2.sueAbrir(${e.id})"><td style="font-weight:700">${sueEsc(e.nombre)}</td><td class="c2-f">${sueEsc(e.cuil || '—')}</td><td>${sueEsc((sEmp(e.empresa_id) || {}).nombre || '—')}</td><td>${sueEsc((sCen(e.centro_id) || {}).nombre || '—')}</td><td class="n">${nLiq(e.id)}</td><td>${est(e.activo)}</td><td style="text-align:right">${ed('empl', e.id)}</td></tr>`).join('')}
+    return `<div class="c2-card">${cab('Empleados', 'Cada empleado tiene una empresa (CUIT empleador), un centro de costo y el sueldo que cobra por mes (se usa para calcular quincenas y vacaciones). Tocá el nombre para ver sus liquidaciones.', 'empl', '+ Nuevo empleado')}
+        <div style="overflow-x:auto;margin-top:10px">${S.empl.length ? `<table class="c2-t"><thead><tr><th>Empleado</th><th>CUIL</th><th>Empresa</th><th>Centro de costo</th><th class="n">Sueldo</th><th class="n">Liquidaciones</th><th>Estado</th><th></th></tr></thead><tbody>
+          ${S.empl.map(e => `<tr class="click" onclick="C2.sueAbrir(${e.id})"><td style="font-weight:700">${sueEsc(e.nombre)}</td><td class="c2-f">${sueEsc(e.cuil || '—')}</td><td>${sueEsc((sEmp(e.empresa_id) || {}).nombre || '—')}</td><td>${sueEsc((sCen(e.centro_id) || {}).nombre || '—')}</td><td class="n">${num(e.sueldo) ? $c(num(e.sueldo)) : '<span class="c2-f">sin cargar</span>'}</td><td class="n">${nLiq(e.id)}</td><td>${est(e.activo)}</td><td style="text-align:right">${ed('empl', e.id)}</td></tr>`).join('')}
         </tbody></table>` : '<div class="c2-empty">Todavía no hay empleados.</div>'}</div></div>
       <div class="c2-grid2" style="grid-template-columns:1fr 1fr">
         <div class="c2-card">${cab('Empresas (CUIT empleador)', 'Quién emplea y liquida.', 'emp', '+ Nueva empresa')}
@@ -2288,6 +2301,8 @@
     if (tipo === 'empl') campos += `<label>CUIL (opcional)<input type="text" id="sue-a-cuit" value="${sueEsc(x ? x.cuil || '' : '')}" placeholder="20-12345678-9" inputmode="numeric"></label>
         <label>Empresa (CUIT empleador)<select id="sue-a-emp">${sueOpts(C2.sue.emp, x ? x.empresa_id : (C2.sue.emp.filter(e => e.activa).length === 1 ? C2.sue.emp.find(e => e.activa).id : ''), '— elegí —', 'activa')}</select></label>
         <label>Centro de costo<select id="sue-a-cen">${sueOpts(C2.sue.cen, x ? x.centro_id : '', '— sin centro —', 'activo')}</select></label>
+        ${sueRapOk() ? `<label>Sueldo por mes (lo que cobra)<input type="text" inputmode="decimal" id="sue-a-sueldo" value="${x && num(x.sueldo) ? montoTxt(x.sueldo) : ''}" placeholder="$ 0"><span class="c2-f" style="font-size:var(--c2-fs-xs);font-weight:400">quincena = sueldo ÷ 2 · día de vacaciones = sueldo ÷ 25</span></label>
+        <label>Fecha de ingreso<input type="date" id="sue-a-ing" value="${sueEsc(x && x.fecha_ingreso ? String(x.fecha_ingreso).slice(0, 10) : '')}" max="${hoy()}"><span class="c2-f" style="font-size:var(--c2-fs-xs);font-weight:400">para saber cuántos días de vacaciones le tocan</span></label>` : ''}
         <label style="grid-column:1/-1">Observaciones (opcional)<input type="text" id="sue-a-obs" value="${sueEsc(x ? x.observaciones || '' : '')}"></label>`;
     if (x) campos += `<label class="c2m-chk" style="grid-column:1/-1"><input type="checkbox" id="sue-a-act"${x[A.act] ? ' checked' : ''}> Activo${tipo === 'emp' ? 'a' : ''}</label>`;
     C2.modal((x ? 'Editar ' : 'Nuevo ') + A.t, `<div class="c2m-g">${campos}</div>${tipo === 'empl' && !C2.sue.emp.length ? '<div class="c2-f" style="margin-top:8px">Todavía no cargaste empresas: podés guardar el empleado y elegirla después.</div>' : ''}`,
@@ -2306,6 +2321,12 @@
       if (c.v && A.lista().some(o => String(o.id) !== String(id) && (o.cuit || o.cuil) === c.v)) return mErr('Ese ' + (tipo === 'emp' ? 'CUIT' : 'CUIL') + ' ya está cargado');
     }
     if (tipo === 'empl') { row.empresa_id = val('sue-a-emp') ? Number(val('sue-a-emp')) : null; row.centro_id = val('sue-a-cen') ? Number(val('sue-a-cen')) : null; row.observaciones = String(val('sue-a-obs') || '').trim() || null; }
+    if (tipo === 'empl' && sueRapOk()) {   // v3.9.121
+      const t = String(val('sue-a-sueldo') || '').trim(), v = t ? numIn(t) : null;
+      if (t && (v === null || v < 0)) return mErr('El sueldo no es válido');
+      row.sueldo = v; row.fecha_ingreso = val('sue-a-ing') || null;
+      if (row.fecha_ingreso && row.fecha_ingreso > hoy()) return mErr('La fecha de ingreso no puede ser futura');
+    }
     if (id) row[A.act] = !!val('sue-a-act');
     bloquear(true); mErr('');
     const ant = id ? A.lista().find(o => String(o.id) === String(id)) : null;
@@ -2399,6 +2420,7 @@
     if (n !== null && n <= 0) return mErr('El neto a pagar tiene que ser mayor a cero');
     if (h === null && n === null) return mErr('Cargá al menos los haberes o el neto');
     if (tipo !== 'otro' && S.liq.some(l => !l.anulado && String(l.id) !== String(id) && String(l.empleado_id) === String(empl) && l.periodo === per && l.tipo === tipo)) return mErr(`Ese empleado ya tiene una liquidación ${sueTipo(tipo).toLowerCase()} de ${nomMes(per)}. Abrila desde la lista para editarla.`);
+    { const ch = sueChoque(empl, per, tipo, id); if (ch) return mErr(ch); }   // v3.9.121
     if (id) { const pag = pagosLiq(id).reduce((a, m) => a + (num(m.monto) || 0), 0); if (pag > 0.5 && (n === null || n + 0.5 < pag)) return mErr(`Ya tiene pagos por ${$c(pag)}: el neto no puede quedar por debajo de eso.`); if (pag > 0.5 && String(ant.empleado_id) !== String(empl)) return mErr('Ya tiene pagos: no se puede cambiar el empleado. Anulá los pagos primero.'); }
     if (!sueArchivoOk('sue-l-file')) return mErr('El archivo pesa más de 10 MB');
     const incompleto = [h, d, n, c].some(v => v === null);
@@ -2495,6 +2517,137 @@
     C2.cerrarModal(); toast('Pago registrado ✓' + avisoArch, avisoArch ? 'warn' : 'ok');
     C2.sueLiqSel = l.id;
     await cargarCaja(); C2.render();
+  };
+
+  // ── v3.9.121: pago rápido (quincena, mes completo, vacaciones) con el sueldo fijo del empleado ──
+  // Crea la liquidación (haberes = neto = monto, sin descuentos) y, si se tilda, el pago en Caja en el mismo paso.
+  // Vacaciones (Ley de Contrato de Trabajo, art. 155): cada día de vacaciones = sueldo ÷ 25.
+  // "Solo el plus": si esos días ya los cubre el sueldo del mes (÷ 30), se paga la diferencia.
+  const sueRapOk = () => !C2.sue.empl.length || 'sueldo' in C2.sue.empl[0];
+  C2.sueRapOk = sueRapOk;
+  const r2s = v => Math.round(v * 100) / 100;
+  // días de vacaciones según antigüedad al 31/12 del año (LCT art. 150)
+  function vacDiasLey(e, ym) {
+    if (!e || !e.fecha_ingreso) return null;
+    const [y, m, d] = String(e.fecha_ingreso).slice(0, 10).split('-').map(Number);
+    const anio = Number(String(ym || hoy()).slice(0, 4));
+    let anios = anio - y; if (anios < 0) return null;
+    if (anios === 0 && (m > 6 || (m === 6 && d > 30))) return { dias: null, anios: 0, txt: 'ingresó en el segundo semestre: le corresponde 1 día cada 20 trabajados' };
+    const dias = anios < 5 ? 14 : anios < 10 ? 21 : anios < 20 ? 28 : 35;
+    return { dias, anios, txt: `${anios < 1 ? 'menos de 1 año' : anios + ' año' + (anios !== 1 ? 's' : '')} de antigüedad al 31/12: le corresponden ${dias} días corridos` };
+  }
+  C2.vacDiasLey = vacDiasLey;
+  // cálculo del monto según qué se paga
+  function sueRapCalc(e, tipo, dias, modo) {
+    const s = e ? num(e.sueldo) : null;
+    if (!s) return { monto: null, txt: e ? 'Este empleado no tiene el sueldo cargado: escribí el monto o cargalo en <b>Editar empleado</b>.' : '' };
+    if (tipo === 'quincena1' || tipo === 'quincena2') return { monto: r2s(s / 2), txt: `Sueldo ${$c(s)} ÷ 2 = <b>${$c(r2s(s / 2))}</b>`, obs: `Quincena: sueldo ${montoTxt(s)} ÷ 2` };
+    if (tipo === 'mensual') return { monto: s, txt: `Sueldo del mes completo: <b>${$c(s)}</b>`, obs: `Mes completo: sueldo ${montoTxt(s)}` };
+    if (tipo === 'vacaciones') {
+      if (!dias) return { monto: null, txt: `Poné los días. Cada día de vacaciones vale sueldo ÷ 25 = <b>${$c(r2s(s / 25))}</b>.` };
+      const dia = s / 25, completo = r2s(dia * dias), plus = r2s((s / 25 - s / 30) * dias);
+      return modo === 'plus'
+        ? { monto: plus, txt: `${dias} días × (${$c(r2s(s / 25))} − ${$c(r2s(s / 30))}) = <b>${$c(plus)}</b><div class="c2-f" style="font-size:var(--c2-fs-xs)">Plus vacacional: la diferencia entre el día de vacaciones (÷ 25) y el día normal (÷ 30), porque esos días ya los pagás con el sueldo del mes.</div>`, obs: `Vacaciones ${dias} días · solo plus (÷25 − ÷30) sobre sueldo ${montoTxt(s)}` }
+        : { monto: completo, txt: `${dias} días × (sueldo ${$c(s)} ÷ 25 = ${$c(r2s(dia))}) = <b>${$c(completo)}</b><div class="c2-f" style="font-size:var(--c2-fs-xs)">Si además le pagás el sueldo completo del mes, lo que va de más es solo el plus: ${$c(plus)}.</div>`, obs: `Vacaciones ${dias} días × sueldo ${montoTxt(s)} ÷ 25` };
+    }
+    return { monto: null, txt: '' };
+  }
+  C2.sueRapCalc = sueRapCalc;
+  // no mezclar mes completo con quincenas del mismo empleado y período (se contaría dos veces)
+  function sueChoque(empl, per, tipo, id) {
+    const QUIN = ['quincena1', 'quincena2'];
+    const contra = tipo === 'mensual' ? QUIN : QUIN.includes(tipo) ? ['mensual'] : [];
+    const otra = C2.sue.liq.find(l => !l.anulado && String(l.id) !== String(id) && String(l.empleado_id) === String(empl) && l.periodo === per && contra.includes(l.tipo));
+    return otra ? `Ese empleado ya tiene ${sueTipo(otra.tipo).toLowerCase()} en ${nomMes(per)}: no se pueden cargar mes completo y quincenas juntos (el sueldo se contaría dos veces).` : '';
+  }
+
+  C2.suePagoRapido = function (emplId, tipoIni) {
+    if (!C2.puedeEscribir() || !C2.sue.ok) return;
+    if (!sueRapOk()) { toast('Falta correr c2_sueldos_rapido.sql en Supabase', 'warn'); return; }
+    const S = C2.sue;
+    if (!S.empl.some(e => e.activo)) { toast('Primero cargá los empleados', 'warn'); C2.sueEmpl = null; C2.sueTab = 'empleados'; C2.render(); return; }
+    if (!C2.caja.cuentas.some(c => c.activa)) { toast('Primero cargá una cuenta en Caja y bancos', 'warn'); return; }
+    const per = hoy().slice(0, 7);
+    const tIni = tipoIni || (Number(hoy().slice(8, 10)) <= 20 ? 'quincena1' : 'quincena2');
+    C2.modal('💸 Pagar sueldo', `<div class="c2m-g">
+        <label style="grid-column:1/-1">Empleado<select id="sue-r-empl" onchange="C2._sueRap()">${sueOpts(S.empl, emplId || '', '— elegí —', 'activo')}</select></label>
+        <label>Qué pagás<select id="sue-r-tipo" onchange="C2._sueRap()">${[['quincena1', '1ra quincena (sueldo ÷ 2)'], ['quincena2', '2da quincena (sueldo ÷ 2)'], ['mensual', 'Mes completo'], ['vacaciones', 'Vacaciones']].map(([v, t]) => `<option value="${v}"${v === tIni ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label>Período (mes trabajado)<input type="month" id="sue-r-per" value="${per}" max="${per}" onchange="C2._sueRap()"></label>
+        <div id="sue-r-vac" style="grid-column:1/-1;display:none">
+          <div class="c2m-g" style="margin:0">
+            <label>Días de vacaciones<input type="number" id="sue-r-dias" min="1" max="60" step="1" placeholder="Ej.: 14" oninput="C2._sueRap()"></label>
+            <label>Cómo se pagan<select id="sue-r-modo" onchange="C2._sueRap()"><option value="completo">Los días completos (sueldo ÷ 25 por día)</option><option value="plus">Solo el plus (ya cobra el sueldo del mes)</option></select></label>
+          </div>
+          <div id="sue-r-ley" class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:4px"></div>
+        </div>
+        <div id="sue-r-calc" style="grid-column:1/-1;font-size:var(--c2-fs);background:var(--c2-acc-bg);border-radius:10px;padding:10px 12px"></div>
+        <label>Monto a pagar<input type="text" inputmode="decimal" id="sue-r-monto" placeholder="0" oninput="this.dataset.manual=this.value?'1':''"></label>
+        <label>Cargas de la empresa (opcional)<input type="text" inputmode="decimal" id="sue-r-cargas" placeholder="0"></label>
+        <label class="c2m-chk" style="grid-column:1/-1"><input type="checkbox" id="sue-r-pagar" checked onchange="document.getElementById('sue-r-pago').style.display=this.checked?'':'none'"> Ya lo pagué: registrar el pago ahora</label>
+        <div id="sue-r-pago" style="grid-column:1/-1"><div class="c2m-g" style="margin:0">
+          <label>Fecha del pago<input type="date" id="sue-r-fecha" value="${hoy()}" min="${arranque()}" max="${hoy()}"></label>
+          <label>Desde qué cuenta / banco<select id="sue-r-cuenta">${optCuentas(C2._ultCuenta)}</select></label>
+          <label>Medio<select id="sue-r-medio">${SUE_MEDIOS.map(m => `<option>${m}</option>`).join('')}</select></label>
+          <label>Comprobante (opcional)<input type="text" id="sue-r-comp" placeholder="Ej.: nº de operación"></label>
+        </div></div>
+        <label style="grid-column:1/-1">Observaciones (opcional)<input type="text" id="sue-r-obs"></label>
+      </div>
+      <div class="c2-f" style="margin-top:8px">Queda como liquidación del período (se resta en el Resumen de ese mes) y el pago sale de la cuenta elegida en Caja y bancos. No envía dinero: registra un pago que ya hiciste.</div>`,
+      `<button class="c2-btn pri" onclick="C2.sueGuardarRapido()">Guardar</button>`);
+    C2._sueRap();
+  };
+  C2._sueRap = function () {
+    const e = sEmpl(val('sue-r-empl')), tipo = val('sue-r-tipo'), per = val('sue-r-per');
+    const vac = document.getElementById('sue-r-vac'); if (vac) vac.style.display = tipo === 'vacaciones' ? '' : 'none';
+    const ley = document.getElementById('sue-r-ley');
+    if (ley) { const L = vacDiasLey(e, per); ley.innerHTML = !e ? '' : L ? 'Según la ley: ' + L.txt + '.' : 'Cargá la fecha de ingreso del empleado para que te sugiera los días que le corresponden.'; }
+    const dias = Number(val('sue-r-dias')) || 0;
+    const c = sueRapCalc(e, tipo, dias, val('sue-r-modo'));
+    const o = document.getElementById('sue-r-calc'); if (o) { o.innerHTML = c.txt || ''; o.style.display = c.txt ? '' : 'none'; }
+    const m = document.getElementById('sue-r-monto');
+    if (m && !m.dataset.manual) m.value = c.monto ? montoTxt(c.monto) : '';
+  };
+  C2.sueGuardarRapido = async function () {
+    if (!C2.puedeEscribir()) return;
+    const S = C2.sue, empl = val('sue-r-empl'), e = sEmpl(empl), tipo = val('sue-r-tipo'), per = String(val('sue-r-per') || '');
+    const dias = tipo === 'vacaciones' ? Number(val('sue-r-dias')) || 0 : null;
+    const monto = numIn(val('sue-r-monto')), cargas = numIn(val('sue-r-cargas'));
+    const pagar = !!val('sue-r-pagar'), fecha = val('sue-r-fecha'), cta = val('sue-r-cuenta');
+    if (!e) return mErr('Elegí el empleado');
+    if (!e.empresa_id) return mErr('El empleado no tiene empresa (CUIT empleador): cargala en Editar empleado');
+    if (!/^\d{4}-\d{2}$/.test(per)) return mErr('Poné el período');
+    if (per > hoy().slice(0, 7)) return mErr('El período no puede ser un mes que todavía no empezó');
+    if (C2.mesCerrado(per + '-01')) return mErr(msgCerrado(per + '-01'));
+    if (tipo === 'vacaciones' && (!Number.isInteger(dias) || dias < 1 || dias > 60)) return mErr('Poné los días de vacaciones (entre 1 y 60)');
+    if (!monto || monto <= 0) return mErr('El monto tiene que ser mayor a cero');
+    if (cargas !== null && cargas < 0) return mErr('Las cargas no pueden ser negativas');
+    if (S.liq.some(l => !l.anulado && String(l.empleado_id) === String(empl) && l.periodo === per && l.tipo === tipo)) return mErr(`${e.nombre} ya tiene ${sueTipo(tipo).toLowerCase()} de ${nomMes(per)}. Abrila desde la lista.`);
+    const ch = sueChoque(empl, per, tipo, null); if (ch) return mErr(ch);
+    if (pagar) { const ef = validarFechaCuenta(fecha, cta); if (ef) return mErr(ef); }
+    const calc = sueRapCalc(e, tipo, dias, val('sue-r-modo'));
+    const manual = calc.monto && Math.abs(calc.monto - monto) > 0.5;
+    const obs = [calc.obs ? calc.obs + (manual ? ' (calculado ' + montoTxt(calc.monto) + ', se pagó ' + montoTxt(monto) + ')' : '') : '', String(val('sue-r-obs') || '').trim()].filter(Boolean).join(' · ') || null;
+    const row = { empleado_id: Number(empl), periodo: per, tipo, empresa_id: Number(e.empresa_id), centro_id: e.centro_id ? Number(e.centro_id) : null,
+      haberes: monto, descuentos: 0, neto: monto, cargas: cargas === null ? 0 : cargas, revision: 'ok', dias: tipo === 'vacaciones' ? dias : null, observaciones: obs, creado_por: quien() };
+    bloquear(true); mErr('');
+    const r = await SB.from('c2_sueldo_liq').insert(row).select().single();
+    if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
+    const liqId = r.data.id;
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_sueldo_liq', liqId, [{ campo: 'alta', ant: null, nuevo: e.nombre + ' · ' + per + ' · ' + sueTipo(tipo) + (dias ? ' ' + dias + ' días' : '') + ' · ' + monto }]);
+    let aviso = '';
+    if (pagar) {
+      const comp = String(val('sue-r-comp') || '').trim();
+      const p = await SB.from('c2_movimientos').insert({ fecha, tipo: 'egreso', cuenta_id: Number(cta), monto, sueldo_liq_id: liqId, medio: val('sue-r-medio'), comprobante: comp || null,
+        detalle: sueTipo(tipo) + (dias ? ' (' + dias + ' días)' : '') + ' ' + nomMes(per) + ' · ' + e.nombre, creado_por: quien() });
+      if (p.error) aviso = ' · el PAGO no se pudo registrar (' + errTxt(p.error) + '): cargalo desde la liquidación';
+      else C2._ultCuenta = cta;
+    }
+    C2.cerrarModal();
+    toast(sueTipo(tipo) + ' de ' + e.nombre + ' cargada' + (pagar && !aviso ? ' y pagada' : '') + ' ✓' + aviso, aviso ? 'warn' : 'ok');
+    C2.sueF.periodo = per;
+    await Promise.all([cargarSueldos(), cargarCaja()]);
+    C2.sueEmpl = Number(empl); C2.sueLiqSel = liqId;
+    C2.render();
   };
 
   // ── vincular un egreso que ya está en Caja (por ejemplo, cargado como gasto) ──
