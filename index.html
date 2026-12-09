@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.122</title>
+<title>Grupo Olyar — Solicitudes v3.9.123</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.122';
+    var APP_VER='v3.9.123';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -676,8 +676,8 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
         <button class="tn" id="tn-prendas" onclick="openPrendas()">📌 Prendas en curso</button>
         <button class="tn" id="tn-pf" onclick="openPrendasFinalizadas()" style="display:none">🏁 Prendas no entregadas</button>
         <button class="tn" id="tn-pe" onclick="openPrendasEntregadas()" style="display:none">✅ Prendas entregadas</button>
-        <button class="tn" id="tn-copas-curso" onclick="abrirCopas('curso')">📋 Copias en curso</button>
-        <button class="tn" id="tn-copas-fin" onclick="abrirCopas('fin')">✅ Copias finalizadas</button>
+        <button class="tn" id="tn-copas-curso" onclick="abrirCopas('curso',COPAS_MODO)">📋 Copias en curso</button>
+        <button class="tn" id="tn-copas-fin" onclick="abrirCopas('fin',COPAS_MODO)">✅ Copias finalizadas</button>
         <button class="tn" id="tn-soc-todas" onclick="showV('sociedades');loadSociedades().then(()=>setSocTab('todas'))">🏛️ Sociedades</button>
         <button class="tn" id="tn-soc-fin" onclick="showV('sociedades');loadSociedades().then(()=>setSocTab('finalizadas'))">🏁 Prendas Sociedades Finalizadas</button>
         <button class="tn" id="tn-soc-seg" onclick="showV('soc-seguimiento-lista');loadSeguimientoSociedades()">📝 Seguimiento Sociedades</button>
@@ -739,6 +739,11 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
             <div style="font-size:46px;margin-bottom:14px">📋</div>
             <div style="font-size:16px;font-weight:800;color:var(--ink)">Copias Registrales</div>
             <div style="font-size:12px;color:var(--muted);margin-top:4px">Registro y seguimiento de copias</div>
+          </div>
+          <div class="pp-card" id="pp-card-eb" onclick="abrirCopas('curso','empleado')" style="display:none;cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:34px 22px;text-align:center;transition:all .15s;background:#fff" onmouseenter="this.style.borderColor='var(--blue)';this.style.boxShadow='0 8px 24px rgba(29,111,206,.12)';this.style.transform='translateY(-3px)'" onmouseleave="this.style.borderColor='var(--line)';this.style.boxShadow='none';this.style.transform='none'">
+            <div style="font-size:46px;margin-bottom:14px">🏦</div>
+            <div style="font-size:16px;font-weight:800;color:var(--ink)">Empleado de Banco</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px">Registro y seguimiento de operaciones</div>
           </div>
           <div class="pp-card" id="pp-card-contabilidad" onclick="irAModoPrincipal('contabilidad')" style="display:none;cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:34px 22px;text-align:center;transition:all .15s;background:#fff" onmouseenter="this.style.borderColor='var(--blue)';this.style.boxShadow='0 8px 24px rgba(29,111,206,.12)';this.style.transform='translateY(-3px)'" onmouseleave="this.style.borderColor='var(--line)';this.style.boxShadow='none';this.style.transform='none'">
             <div style="font-size:46px;margin-bottom:14px">🧾</div>
@@ -6130,7 +6135,7 @@ function mailsVolver() {
   const v = window._mailsVolverA || 'panel-principal';
   if (v === 'cordoba' && typeof abrirCordoba === 'function') return abrirCordoba();
   if (v === 'contabilidad2' && typeof abrirContabilidad2 === 'function') return abrirContabilidad2();
-  if (v === 'copas' && typeof abrirCopas === 'function') return abrirCopas('curso');
+  if (v === 'copas' && typeof abrirCopas === 'function') return abrirCopas('curso', COPAS_MODO);
   showV(v);
 }
 async function mailsCargar(silencio) {
@@ -8157,7 +8162,7 @@ async function saveNuevoCredito() {
 // ══════════════════════════════════════════════════════════════
 const PERM_MODULOS = [
   ['comercial', 'Comercializadora'], ['presup', 'Presupuestos'], ['soc', 'Sociedades'], ['contab', 'Contabilidad'],
-  ['cordoba', 'Córdoba'], ['copias', 'Copias Registrales'], ['admin', 'Administración'], ['seguros', 'Seguros'], ['sistema', 'Sistema']
+  ['cordoba', 'Córdoba'], ['copias', 'Copias Registrales'], ['empbanco', 'Empleado de Banco'], ['admin', 'Administración'], ['seguros', 'Seguros'], ['sistema', 'Sistema']
 ];
 const PERM_SECCIONES = [
   ['comercial.solicitudes', 'Solicitudes (Inicio)'], ['comercial.nueva', 'Nueva solicitud'], ['comercial.datero', 'Datero y link de Datero'],
@@ -8170,9 +8175,10 @@ const PERM_SECCIONES = [
   ['presup.presupuestos', 'Presupuestos'], ['presup.historico', 'Histórico de presupuestos'], ['presup.precios', 'Lista de precios'],
   ['soc.sociedades', 'Sociedades'], ['soc.finalizadas', 'Prendas Sociedades finalizadas'], ['soc.seguimiento', 'Seguimiento Sociedades'],
   ['contab.resumen', 'Resumen del mes'], ['contab.liquidacion', 'Liquidación por operación'], ['contab.cobrarpagar', 'Cobrar y pagar'], ['contab.caja', 'Caja y bancos'],
-  ['contab.gastos', 'Gastos'], ['contab.sueldos', 'Sueldos'], ['contab.tramites', 'Trámites'], ['contab.copias', 'Copias Registrales (cobro al banco)'], ['contab.sociedades', 'Sociedades (cobro al cliente)'], ['contab.cierres', 'Cierres de mes (cerrar y reabrir)'], ['contab.parametros', 'Parámetros'], ['contab.controles', 'Controles'],
+  ['contab.gastos', 'Gastos'], ['contab.sueldos', 'Sueldos'], ['contab.tramites', 'Trámites'], ['contab.copias', 'Copias Registrales (cobro al banco)'], ['contab.empbanco', 'Empleado de Banco (cobro al banco)'], ['contab.sociedades', 'Sociedades (cobro al cliente)'], ['contab.cierres', 'Cierres de mes (cerrar y reabrir)'], ['contab.parametros', 'Parámetros'], ['contab.controles', 'Controles'],
   ['cordoba.tramites', 'Trámites de registro'], ['cordoba.plata', 'Plata del trámite (va a Caja)'],
   ['copias.curso', 'Copias en curso'], ['copias.finalizadas', 'Copias finalizadas'],
+  ['empbanco.curso', 'Empleado de Banco en curso'], ['empbanco.finalizadas', 'Empleado de Banco finalizadas'],
   ['admin.administracion', 'Administración'], ['seguros.seguros', 'Seguros (hoy oculto)'],
   ['sistema.micuenta', 'Mi cuenta'], ['sistema.config', 'Configuración'], ['sistema.usuarios', 'Usuarios y permisos'], ['sistema.backup', 'Backup']
 ];
@@ -8238,14 +8244,14 @@ function permLegacy(u, key) {
     if (key === 'presup.precios') n = ['admin', 'presupuestos', 'usuario_presupuestos'].includes(rol) ? 'editar' : (n === 'no' ? 'no' : 'ver');
   } else if (m === 'soc') {
     n = rol === 'administracion' && usr === 'malvarez' ? 'no' : 'editar';
-  } else if (key === 'contab.copias' || key === 'contab.sociedades') {   // v3.9.113: Mariano, Terce y el rol Administración · v3.9.120: + Sociedades
+  } else if (key === 'contab.copias' || key === 'contab.empbanco' || key === 'contab.sociedades') {   // v3.9.113: Mariano, Terce y el rol Administración · v3.9.120: + Sociedades
     n = esAdmin || ['malvarez', 'tolcese'].includes(usr) || (['administracion', 'usuario_administracion'].includes(rol) && !['abarco', 'yohanavarro', 'rrodriguez'].includes(usr)) ? 'editar' : 'no';
   } else if (m === 'contab') {
     const ve = usr !== 'abarco' && (esAdmin || ['claudionieva', 'golcese', 'tolcese', 'Invitado', 'malvarez'].includes(usr));
     n = !ve ? 'no' : (['admin', 'claudionieva', 'malvarez'].includes(usr.toLowerCase()) ? 'editar' : 'ver');
   } else if (m === 'cordoba') {
     n = esAdmin || ['claudionieva', 'yohanavarro', 'abarco'].includes(usr) ? 'editar' : 'no';
-  } else if (m === 'copias') {
+  } else if (m === 'copias' || m === 'empbanco') {
     n = esAdmin || ['rrodriguez', 'abarco'].includes(usr) ? 'editar' : 'no';
   } else if (m === 'admin') {
     n = ['admin', 'administracion', 'usuario_administracion'].includes(rol) && !['abarco', 'yohanavarro', 'rrodriguez'].includes(usr) ? 'editar' : 'no';
@@ -8274,10 +8280,11 @@ function permEfectivos(u) {
   // v3.9.99: secciones nuevas sin valor guardado heredan de otra (Sueldos = lo mismo que Gastos)
   Object.keys(PERM_HEREDA).forEach(k => { if (e[k] === undefined && e[PERM_HEREDA[k]] !== undefined) e[k] = e[PERM_HEREDA[k]]; });
   if (e['contab.copias'] === undefined && u) e['contab.copias'] = permLegacy(u, 'contab.copias');
-  if (e['contab.sociedades'] === undefined && u) e['contab.sociedades'] = permLegacy(u, 'contab.sociedades');   // v3.9.120   // v3.9.113: sección nueva sin valor guardado = regla de siempre
+  if (e['contab.sociedades'] === undefined && u) e['contab.sociedades'] = permLegacy(u, 'contab.sociedades');
+  if (e['contab.empbanco'] === undefined) e['contab.empbanco'] = e['contab.copias'];   // v3.9.123   // v3.9.120   // v3.9.113: sección nueva sin valor guardado = regla de siempre
   return e;
 }
-const PERM_HEREDA = { 'contab.sueldos': 'contab.gastos' };
+const PERM_HEREDA = { 'contab.sueldos': 'contab.gastos', 'empbanco.curso': 'copias.curso', 'empbanco.finalizadas': 'copias.finalizadas' };   // v3.9.123: Empleado de Banco arranca con los mismos permisos que Copias
 // 'editar' | 'ver' | 'no'  — o null si el usuario no está configurado (usar reglas viejas)
 function permNivel(key, u) {
   u = u || ME;
@@ -8312,10 +8319,11 @@ async function permCargar() {
 function permAplicarMenus() {
   if (!permConfigurado()) return;
   const enCopias = document.body.classList.contains('in-copas');
-  const modMenu = enCopias ? 'copias' : (PERM_MODO_MODULO[window._modoPrincipal] || null);
+  const modMenu = enCopias ? (COPAS_MODO === 'empleado' ? 'empbanco' : 'copias') : (PERM_MODO_MODULO[window._modoPrincipal] || null);
   // menú lateral
   const vistos = new Set();
-  PERM_SIDEBAR.forEach(([sel, key]) => {
+  PERM_SIDEBAR.forEach(([sel, key0]) => {
+    const key = enCopias && COPAS_MODO === 'empleado' && key0.startsWith('copias.') ? 'empbanco.' + key0.slice(7) : key0;   // v3.9.123
     document.querySelectorAll('.sb-item' + sel).forEach(el => {
       if (vistos.has(el)) return; vistos.add(el);
       const m = _permMod(key);
@@ -8338,6 +8346,7 @@ function permAplicarMenus() {
   card(".pp-card[onclick*=\"'presupuestos'\"]", 'presup');
   card(".pp-card[onclick*=\"'sociedades'\"]", 'soc');
   card('#pp-card-copas', 'copias');
+  card('#pp-card-eb', 'empbanco');
   card('#pp-card-cordoba', 'cordoba');
   card('#pp-card-contabilidad2', 'contab');
   card('#pp-card-administracion', 'admin');
@@ -8367,14 +8376,14 @@ function permRefrescarPantalla() {
   const v = vis ? vis.id.slice(2) : '';
   let fuera = false;
   if (PERM_VISTAS[v] && permVe(PERM_VISTAS[v]) === false && !(v === 'sociedades' && permVe('soc.finalizadas'))) fuera = true;
-  if ((v === 'copas' || v === 'copa-form') && typeof _puedeCopias === 'function' && !_puedeCopias()) fuera = true;
+  if ((v === 'copas' || v === 'copa-form') && !_copaPuede()) fuera = true;
   if (v === 'cordoba' && typeof _puedeCordoba === 'function' && !_puedeCordoba()) fuera = true;
   if (v === 'contabilidad2' && typeof _puedeContabilidad2 === 'function' && !_puedeContabilidad2()) fuera = true;
   if (fuera) { try { volverAlPanelPrincipal(); } catch (e) { showV('panel-principal'); } return; }
   // la pantalla sigue permitida: se redibuja con los permisos nuevos (botones de cargar, secciones de Contabilidad…)
   try { if (v === 'contabilidad2' && window.C2 && typeof C2.render === 'function') C2.render(); } catch (e) {}
   try { if (v === 'cordoba' && window.CBA && typeof CBA.render === 'function') CBA.render(); } catch (e) {}
-  try { if (v === 'copas' && typeof renderCopas === 'function') { if (permVe(COPAS_TAB === 'fin' ? 'copias.finalizadas' : 'copias.curso') === false) abrirCopas(COPAS_TAB === 'fin' ? 'curso' : 'fin'); else renderCopas(); } } catch (e) {}
+  try { if (v === 'copas' && typeof renderCopas === 'function') { if (permVe(_copaK(COPAS_TAB === 'fin' ? 'finalizadas' : 'curso')) === false) abrirCopas(COPAS_TAB === 'fin' ? 'curso' : 'fin', COPAS_MODO); else renderCopas(); } } catch (e) {}
 }
 const _permNo = () => { toast('No tenés permisos para acceder a esta sección', 'warn'); return false; };
 function permInstalar() {
@@ -8620,11 +8629,29 @@ const COPA_ESTADOS = COPA_PASOS.map(p => p[1]);
 const COPA_ESTADO_INICIAL = 'Pedida';   // sin ningún paso completo
 let COPAS_TAB = 'curso';
 const _copaEsc = v => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-function abrirCopas(tab) {
-  if (typeof _puedeCopias === 'function' && !_puedeCopias()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
+// v3.9.123: EMPLEADO DE BANCO = las mismas pantallas que Copias Registrales (misma tabla, tipo 'empleado'),
+// con su tarjeta, sus permisos (módulo 'empbanco') y su numeración (EB-0001-2026). COPAS_MODO dice cuál se está viendo.
+let COPAS_MODO = 'copia';
+const _copaK = sec => (COPAS_MODO === 'empleado' ? 'empbanco.' : 'copias.') + sec;
+const _copaPuede = () => COPAS_MODO === 'empleado' ? (typeof _puedeEmpBanco !== 'function' || _puedeEmpBanco()) : (typeof _puedeCopias !== 'function' || _puedeCopias());
+const _EB_REEMPL = [[/\bCopias Registrales\b/g, 'Empleado de Banco'], [/\bcopias registrales\b/g, 'operaciones de Empleado de Banco'], [/\bCOPIA REGISTRAL\b/g, 'OPERACIÓN DE EMPLEADO DE BANCO'], [/\bCopia registral\b/g, 'Operación de Empleado de Banco'], [/\bcopia registral\b/g, 'operación de Empleado de Banco'],
+  [/\bCopias\b/g, 'Operaciones'], [/\bcopias\b/g, 'operaciones'], [/\bCopia\b/g, 'Operación'], [/\bcopia\b/g, 'operación']];
+const _copaTxt = t => COPAS_MODO === 'empleado' ? _EB_REEMPL.reduce((a, [r, n]) => a.replace(r, n), String(t)) : String(t);
+// cambia las palabras de las pantallas fijas (títulos, botones, carteles) según la sección; guarda el texto original para volver
+function _copaAplicarModo() {
+  ['v-copas', 'v-copa-form', 'sb-copas-curso', 'sb-copas-fin', 'tn-copas-curso', 'tn-copas-fin'].forEach(id => {
+    const raiz = document.getElementById(id); if (!raiz) return;
+    const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement && n.parentElement.closest('#copa-tbody,#copa-pasos,textarea,select') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+    let n; while ((n = w.nextNode())) { if (n._copaOrig === undefined) n._copaOrig = n.nodeValue; const v = _copaTxt(n._copaOrig); if (n.nodeValue !== v) n.nodeValue = v; }
+    raiz.querySelectorAll('[placeholder]').forEach(e => { if (e._copaPh === undefined) e._copaPh = e.getAttribute('placeholder'); e.setAttribute('placeholder', _copaTxt(e._copaPh)); });
+  });
+}
+function abrirCopas(tab, modo) {
+  COPAS_MODO = modo === 'empleado' ? 'empleado' : 'copia';
+  if (!_copaPuede()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
   COPAS_TAB = tab === 'fin' ? 'fin' : 'curso';
-  if (permVe(COPAS_TAB === 'fin' ? 'copias.finalizadas' : 'copias.curso') === false) COPAS_TAB = COPAS_TAB === 'fin' ? 'curso' : 'fin';   // v3.9.96
-  _permSec = COPAS_TAB === 'fin' ? 'copias.finalizadas' : 'copias.curso';
+  if (permVe(_copaK(COPAS_TAB === 'fin' ? 'finalizadas' : 'curso')) === false) COPAS_TAB = COPAS_TAB === 'fin' ? 'curso' : 'fin';   // v3.9.96
+  _permSec = _copaK(COPAS_TAB === 'fin' ? 'finalizadas' : 'curso');
   const s = document.getElementById('copa-srch'); if (s) s.value = '';
   showV('copas');
 }
@@ -8644,7 +8671,7 @@ document.addEventListener('click', function (e) {
   if (!document.body.classList.contains('in-copas')) return;
   if (!e.target.closest || !e.target.closest('#tn-sol')) return;
   e.preventDefault(); e.stopPropagation();
-  abrirCopas(COPAS_TAB);
+  abrirCopas(COPAS_TAB, COPAS_MODO);
 }, true);
 // v3.9.93: Gestor interviniente — desplegable con todos los gestores (tabla gestores)
 async function _copaGestoresOpts(actual) {
@@ -8677,7 +8704,7 @@ async function loadCopas() {
       id: c.id, nroTramite: c.nro_tramite, nombre: c.nombre, dni: c.dni,
       dominio: c.dominio, sucursal: c.sucursal, fechaPedido: c.fecha_pedido,
       fechaEntregada: c.fecha_entregada, pedidoPor: c.pedido_por,
-      estado: c.estado || null, estadoAt: c.estado_at || null, estadoPor: c.estado_por || null, obs: c.observaciones || null, pasos: c.pasos || null, gestor: c.gestor_interviniente || null,
+      estado: c.estado || null, estadoAt: c.estado_at || null, estadoPor: c.estado_por || null, obs: c.observaciones || null, pasos: c.pasos || null, gestor: c.gestor_interviniente || null, tipo: c.tipo === 'empleado' ? 'empleado' : 'copia',
       _sinSQL: !('estado' in c)
     }));
     renderCopas();
@@ -8690,9 +8717,9 @@ function renderCopas() {
   const wrap  = document.getElementById('copa-list-wrap');
   if (!tbody) return;
   const fin = COPAS_TAB === 'fin';
-  const t = document.getElementById('copa-list-title'); if (t) t.textContent = fin ? '✅ Copias Registrales finalizadas' : '📋 Copias Registrales en curso';
+  const t = document.getElementById('copa-list-title'); if (t) t.textContent = _copaTxt(fin ? '✅ Copias Registrales finalizadas' : '📋 Copias Registrales en curso').replace('📋 Empleado', '🏦 Empleado');
   const st = document.getElementById('copa-list-sub'); if (st) st.textContent = fin ? 'Con fecha de entregada · tocá una fila para ver el detalle' : 'Pedidas y en trámite (sin fecha de entregada) · tocá una fila para ver el detalle';
-  const et = document.getElementById('copa-empty-t'); if (et) et.textContent = fin ? 'Sin copias registrales finalizadas' : 'Sin copias registrales en curso';
+  const et = document.getElementById('copa-empty-t'); if (et) et.textContent = _copaTxt(fin ? 'Sin copias registrales finalizadas' : 'Sin copias registrales en curso');
   document.getElementById('sb-copas-curso')?.classList.toggle('active', !fin);
   document.getElementById('sb-copas-fin')?.classList.toggle('active', fin);
   document.getElementById('tn-copas-curso')?.classList.toggle('active', !fin);
@@ -8701,7 +8728,7 @@ function renderCopas() {
   const fmtD = v => v ? String(v).split('-').reverse().join('/') : '—';
   const val  = v => (v!==null && v!==undefined && String(v).trim()!=='') ? _copaEsc(String(v)) : '—';
   const q = (document.getElementById('copa-srch')?.value || '').toLowerCase().trim();
-  let data = COPAS_CACHE.filter(c => fin ? !!c.fechaEntregada : !c.fechaEntregada);
+  let data = COPAS_CACHE.filter(c => (c.tipo || 'copia') === COPAS_MODO && (fin ? !!c.fechaEntregada : !c.fechaEntregada));   // v3.9.123
   if (fin) data.sort((a, b) => String(b.fechaEntregada).localeCompare(String(a.fechaEntregada)));
   if (q) data = data.filter(c =>
     (c.nombre||'').toLowerCase().includes(q) ||
@@ -8712,7 +8739,8 @@ function renderCopas() {
     (c.gestor||'').toLowerCase().includes(q)
   );
   const cnt = document.getElementById('copa-count');
-  if (cnt) cnt.textContent = data.length + (data.length===1?' copia':' copias');
+  if (cnt) cnt.textContent = data.length + _copaTxt(data.length===1?' copia':' copias');
+  _copaAplicarModo();
   if (!data.length) {
     tbody.innerHTML = '';
     if (wrap) wrap.style.display = 'none';
@@ -8792,7 +8820,7 @@ function _copaEstadoForm() {
 
 function nuevaCopa() {
   document.getElementById('copa-id').value = '';
-  document.getElementById('copa-form-title').textContent = '📋 Nueva copia registral';
+  document.getElementById('copa-form-title').textContent = COPAS_MODO === 'empleado' ? '🏦 Nueva operación de Empleado de Banco' : '📋 Nueva copia registral';
   document.getElementById('copa-form-sub').textContent = 'Cargá los datos del pedido';
   const badge = document.getElementById('copa-nro-badge');
   badge.style.display = 'none'; badge.textContent = '';
@@ -8810,8 +8838,8 @@ function editCopa(id) {
   const c = COPAS_CACHE.find(x => x.id === id);
   if (!c) return;
   document.getElementById('copa-id').value = c.id;
-  document.getElementById('copa-form-title').textContent = '📋 ' + (c.nombre || 'Copia registral') + (c.dominio ? ' · ' + String(c.dominio).toUpperCase() : '');
-  document.getElementById('copa-form-sub').textContent = c.fechaEntregada ? 'Copia registral finalizada' : 'Copia registral en curso · completá el estado';
+  document.getElementById('copa-form-title').textContent = (COPAS_MODO === 'empleado' ? '🏦 ' : '📋 ') + (c.nombre || _copaTxt('Copia registral')) + (c.dominio ? ' · ' + String(c.dominio).toUpperCase() : '');
+  document.getElementById('copa-form-sub').textContent = _copaTxt(c.fechaEntregada ? 'Copia registral finalizada' : 'Copia registral en curso · completá el estado');
   const badge = document.getElementById('copa-nro-badge');
   if (c.nroTramite) { badge.style.display = ''; badge.textContent = 'N° Trámite: ' + c.nroTramite; }
   else { badge.style.display = 'none'; }
@@ -8880,20 +8908,20 @@ async function saveCopa() {
       if (error) throw error;
       if (ant) Object.assign(ant, loc);
       if (cambiaEstado && typeof registrarHistorial === 'function') registrarHistorial('copas_registrales', id, [{ campo: 'estado', ant: ant ? copaEstadoDe(ant) : null, nuevo: estado }]);
-      toast('Copia registral actualizada ✓','ok');
+      toast(_copaTxt('Copia registral actualizada ✓'),'ok');
     } else {
       const newId = Date.now().toString();
       let nro = null;
       try {
-        const { data, error: eNro } = await SB.rpc('next_nro_copa', { p_anio: new Date().getFullYear() });
-        if (eNro) console.error('[Copia] error RPC next_nro_copa:', eNro);
+        const { data, error: eNro } = await SB.rpc(COPAS_MODO === 'empleado' ? 'next_nro_eb' : 'next_nro_copa', { p_anio: new Date().getFullYear() });   // v3.9.123: EB-0001-2026
+        if (eNro) console.error('[Copia] error RPC numeración:', eNro);
         else nro = data;
       } catch(e) { console.error('[Copia] excepción RPC:', e); }
-      const row = { id: newId, nro_tramite: nro, ...upd };
+      const row = { id: newId, nro_tramite: nro, ...upd, ...(COPAS_MODO === 'empleado' ? { tipo: 'empleado' } : {}) };
       const { error } = await SB.from('copas_registrales').insert(row);
       if (error) throw error;
-      COPAS_CACHE.unshift({ id: newId, nroTramite: nro, ...loc });
-      toast('Copia registral creada ✓','ok');
+      COPAS_CACHE.unshift({ id: newId, nroTramite: nro, ...loc, tipo: COPAS_MODO });
+      toast(_copaTxt('Copia registral creada ✓'),'ok');
     }
     COPAS_TAB = fEntrega ? 'fin' : 'curso';
     closeCopaForm();
@@ -8909,7 +8937,7 @@ async function saveCopa() {
 async function delCopa(id) {
   if (!requireEdit()) return;
   const c = COPAS_CACHE.find(x => x.id === id);
-  if (!confirm(`¿Eliminar la copia registral de "${c?.nombre||'esta copia'}"? Esta acción no se puede deshacer.`)) return;
+  if (!confirm(_copaTxt(`¿Eliminar la copia registral de "${c?.nombre||'esta copia'}"? Esta acción no se puede deshacer.`))) return;
   try {
     const { error } = await SB.from('copas_registrales').delete().eq('id', id);
     if (error) throw error;
@@ -13503,6 +13531,8 @@ function _puedeCordoba() { return !!ME && _permOLegacy('cordoba', () => ME.rol =
 function _puedeCordobaEditar(sec) { return _puedeCordoba() && permPuedeEditar('cordoba.' + sec); }
 // v3.9.94: Copias Registrales: admin, rrodriguez y abarco
 function _puedeCopias() { return !!ME && _permOLegacy('copias', () => ME.rol === 'admin' || ['rrodriguez','abarco'].includes(ME.usr)); }
+// v3.9.123: Empleado de Banco: los mismos que Copias (o Usuarios → 🔐 Permisos → Empleado de Banco)
+function _puedeEmpBanco() { return !!ME && _permOLegacy('empbanco', () => ME.rol === 'admin' || ['rrodriguez','abarco'].includes(ME.usr)); }
 function abrirCordoba() {
   if (!_puedeCordoba()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
   showV('cordoba');
@@ -13520,7 +13550,7 @@ function abrirCordoba() {
 function _puedeContabilidad2() {
   if (ME && permConfigurado()) return !!permVeModulo('contab');   // v3.9.96
   if (_bloqContab()) return false;
-  return (typeof canEdit !== 'function' || canEdit()) && (ME?.rol === 'admin' || ['claudionieva','golcese','tolcese','Invitado','malvarez'].includes(ME?.usr) || permLegacy(ME, 'contab.copias') !== 'no' || permLegacy(ME, 'contab.sociedades') !== 'no'); // v3.9.63: + malvarez · v3.9.113: + Copias (rol Administración)
+  return (typeof canEdit !== 'function' || canEdit()) && (ME?.rol === 'admin' || ['claudionieva','golcese','tolcese','Invitado','malvarez'].includes(ME?.usr) || permLegacy(ME, 'contab.copias') !== 'no' || permLegacy(ME, 'contab.empbanco') !== 'no' || permLegacy(ME, 'contab.sociedades') !== 'no'); // v3.9.63: + malvarez · v3.9.113: + Copias (rol Administración)
 }
 function abrirContabilidad2() {
   if (!_puedeContabilidad2()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
@@ -13667,6 +13697,7 @@ function showV(v) {
   _socTopbar(v);   // v3.9.108
   if (v==='panel-principal') {
     const _pk=document.getElementById('pp-card-copas'); if(_pk) _pk.style.display=_puedeCopias()?'':'none';
+    const _pe=document.getElementById('pp-card-eb'); if(_pe) _pe.style.display=_puedeEmpBanco()?'':'none';   // v3.9.123
     const _pc=document.getElementById('pp-card-cordoba'); if(_pc) _pc.style.display=_puedeCordoba()?'':'none';
     if (ME?.usr==='rrodriguez') aplicarMenuRrodriguez();
   }
@@ -18651,8 +18682,8 @@ function renderReportes() {
       <span class="sb-icon">🏢</span> Administración
     </button>
 
-    <button class="sb-item" id="sb-copas-curso" onclick="closeSidebar();abrirCopas('curso')" style="display:none">📋 Copias Registrales en curso</button>
-    <button class="sb-item" id="sb-copas-fin" onclick="closeSidebar();abrirCopas('fin')" style="display:none">✅ Copias Registrales finalizadas</button>
+    <button class="sb-item" id="sb-copas-curso" onclick="closeSidebar();abrirCopas('curso',COPAS_MODO)" style="display:none">📋 Copias Registrales en curso</button>
+    <button class="sb-item" id="sb-copas-fin" onclick="closeSidebar();abrirCopas('fin',COPAS_MODO)" style="display:none">✅ Copias Registrales finalizadas</button>
     <button class="sb-item" id="sb-presupuestos" onclick="closeSidebar();showV('presupuestos')" style="display:none">
       <span class="sb-icon">📄</span> Presupuestos
     </button>
