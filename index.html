@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.119</title>
+<title>Grupo Olyar — Solicitudes v3.9.120</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.119';
+    var APP_VER='v3.9.120';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -7979,7 +7979,7 @@ const PERM_SECCIONES = [
   ['presup.presupuestos', 'Presupuestos'], ['presup.historico', 'Histórico de presupuestos'], ['presup.precios', 'Lista de precios'],
   ['soc.sociedades', 'Sociedades'], ['soc.finalizadas', 'Prendas Sociedades finalizadas'], ['soc.seguimiento', 'Seguimiento Sociedades'],
   ['contab.resumen', 'Resumen del mes'], ['contab.liquidacion', 'Liquidación por operación'], ['contab.cobrarpagar', 'Cobrar y pagar'], ['contab.caja', 'Caja y bancos'],
-  ['contab.gastos', 'Gastos'], ['contab.sueldos', 'Sueldos'], ['contab.tramites', 'Trámites'], ['contab.copias', 'Copias Registrales (cobro al banco)'], ['contab.cierres', 'Cierres de mes (cerrar y reabrir)'], ['contab.parametros', 'Parámetros'], ['contab.controles', 'Controles'],
+  ['contab.gastos', 'Gastos'], ['contab.sueldos', 'Sueldos'], ['contab.tramites', 'Trámites'], ['contab.copias', 'Copias Registrales (cobro al banco)'], ['contab.sociedades', 'Sociedades (cobro al cliente)'], ['contab.cierres', 'Cierres de mes (cerrar y reabrir)'], ['contab.parametros', 'Parámetros'], ['contab.controles', 'Controles'],
   ['cordoba.tramites', 'Trámites de registro'], ['cordoba.plata', 'Plata del trámite (va a Caja)'],
   ['copias.curso', 'Copias en curso'], ['copias.finalizadas', 'Copias finalizadas'],
   ['admin.administracion', 'Administración'], ['seguros.seguros', 'Seguros (hoy oculto)'],
@@ -8046,7 +8046,7 @@ function permLegacy(u, key) {
     if (key === 'presup.precios') n = ['admin', 'presupuestos', 'usuario_presupuestos'].includes(rol) ? 'editar' : (n === 'no' ? 'no' : 'ver');
   } else if (m === 'soc') {
     n = rol === 'administracion' && usr === 'malvarez' ? 'no' : 'editar';
-  } else if (key === 'contab.copias') {   // v3.9.113: Mariano, Terce y el rol Administración
+  } else if (key === 'contab.copias' || key === 'contab.sociedades') {   // v3.9.113: Mariano, Terce y el rol Administración · v3.9.120: + Sociedades
     n = esAdmin || ['malvarez', 'tolcese'].includes(usr) || (['administracion', 'usuario_administracion'].includes(rol) && !['abarco', 'yohanavarro', 'rrodriguez'].includes(usr)) ? 'editar' : 'no';
   } else if (m === 'contab') {
     const ve = usr !== 'abarco' && (esAdmin || ['claudionieva', 'golcese', 'tolcese', 'Invitado', 'malvarez'].includes(usr));
@@ -8081,7 +8081,8 @@ function permEfectivos(u) {
   const e = Object.assign({}, (pf && pf.permisos) || {}, (u && u.permisos) || {});
   // v3.9.99: secciones nuevas sin valor guardado heredan de otra (Sueldos = lo mismo que Gastos)
   Object.keys(PERM_HEREDA).forEach(k => { if (e[k] === undefined && e[PERM_HEREDA[k]] !== undefined) e[k] = e[PERM_HEREDA[k]]; });
-  if (e['contab.copias'] === undefined && u) e['contab.copias'] = permLegacy(u, 'contab.copias');   // v3.9.113: sección nueva sin valor guardado = regla de siempre
+  if (e['contab.copias'] === undefined && u) e['contab.copias'] = permLegacy(u, 'contab.copias');
+  if (e['contab.sociedades'] === undefined && u) e['contab.sociedades'] = permLegacy(u, 'contab.sociedades');   // v3.9.120   // v3.9.113: sección nueva sin valor guardado = regla de siempre
   return e;
 }
 const PERM_HEREDA = { 'contab.sueldos': 'contab.gastos' };
@@ -13327,7 +13328,7 @@ function abrirCordoba() {
 function _puedeContabilidad2() {
   if (ME && permConfigurado()) return !!permVeModulo('contab');   // v3.9.96
   if (_bloqContab()) return false;
-  return (typeof canEdit !== 'function' || canEdit()) && (ME?.rol === 'admin' || ['claudionieva','golcese','tolcese','Invitado','malvarez'].includes(ME?.usr) || permLegacy(ME, 'contab.copias') !== 'no'); // v3.9.63: + malvarez · v3.9.113: + Copias (rol Administración)
+  return (typeof canEdit !== 'function' || canEdit()) && (ME?.rol === 'admin' || ['claudionieva','golcese','tolcese','Invitado','malvarez'].includes(ME?.usr) || permLegacy(ME, 'contab.copias') !== 'no' || permLegacy(ME, 'contab.sociedades') !== 'no'); // v3.9.63: + malvarez · v3.9.113: + Copias (rol Administración)
 }
 function abrirContabilidad2() {
   if (!_puedeContabilidad2()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
