@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.129</title>
+<title>Grupo Olyar — Solicitudes v3.9.130</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.129';
+    var APP_VER='v3.9.130';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -1559,12 +1559,6 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
         #v-presupuesto-form table.pf-deuda td:first-child{font-weight:700;white-space:nowrap}
         #v-presupuesto-form table.pf-deuda input{width:100%;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:13px;box-sizing:border-box;font-family:inherit}
         #v-presupuesto-form table.pf-deuda input::placeholder{color:#c0c0c0}
-        #v-presupuesto-form .pf-lin>input.pf-cost,#v-presupuesto-form input.pf-cost{flex:0 0 150px;max-width:150px;border:1.5px dashed #cbd5e1;background:#f8fafc;color:#475569}
-        #v-presupuesto-form .pf-lin.pf-head{padding:0 0 4px;border-bottom:1.5px solid var(--line)}
-        #v-presupuesto-form .pf-lin.pf-head b{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);text-align:right}
-        #v-presupuesto-form .pf-costblk{display:flex;align-items:center;gap:10px;justify-content:flex-end;margin-top:8px;font-size:12px;font-weight:700;color:var(--muted)}
-        #v-presupuesto-form .pf-gan{color:#86efac}
-        @media(max-width:640px){#v-presupuesto-form .pf-lin>input.pf-cost{flex:0 0 100px;max-width:100px}}
         #v-presupuesto-form .pf-aside{position:sticky;top:14px;display:flex;flex-direction:column;gap:12px}
         #v-presupuesto-form .pf-tot{background:var(--ink);color:#fff;border-radius:14px;padding:16px 18px}
         #v-presupuesto-form .pf-tot .l{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
@@ -1647,52 +1641,47 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
           @media(max-width:640px){#v-presupuesto-form .pf-lin>input{flex:0 0 130px}}
         </style>
         <div style="display:flex;flex-direction:column">
-          <div class="pf-lin pf-head"><span></span><b style="flex:0 0 150px;max-width:150px">Me sale</b><b style="flex:0 0 220px;max-width:220px">Le cobro</b></div>
-          <div class="pf-lin"><span>Arancel de Registro</span><input class="pf-cost" data-k="arancel_registro" data-for="pf-arancel" type="text" inputmode="decimal" placeholder="Me sale" title="Lo que te sale a vos (no lo ve el cliente)"><input id="pf-arancel" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
-          <div class="pf-lin"><span>Sellado de Base Imponible</span><input class="pf-cost" data-k="sellado_base" data-for="pf-sellado-base" type="text" inputmode="decimal" placeholder="Me sale" title="Lo que te sale a vos (no lo ve el cliente)"><input id="pf-sellado-base" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
-          <div class="pf-lin"><span>Sellado de Prenda <span style="font-weight:400;color:var(--muted)">(doble por localidad)</span></span><input class="pf-cost" data-k="sellado_prenda" data-for="pf-sellado-prenda" type="text" inputmode="decimal" placeholder="Me sale" title="Lo que te sale a vos (no lo ve el cliente)"><input id="pf-sellado-prenda" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
+          <div class="pf-lin"><span>Arancel de Registro</span><input id="pf-arancel" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
+          <div class="pf-lin"><span>Sellado de Base Imponible</span><input id="pf-sellado-base" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
+          <div class="pf-lin"><span>Sellado de Prenda <span style="font-weight:400;color:var(--muted)">(doble por localidad)</span></span><input id="pf-sellado-prenda" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
           <div class="fc pf-bloque">
             <label class="pf-sec">Formularios</label>
             <div id="pf-formularios-list" style="display:flex;flex-direction:column;gap:8px;margin-top:6px"></div>
             <button type="button" class="btn btn-s" style="margin-top:8px;align-self:flex-start;font-size:12px" onclick="agregarFormulario()">＋ Agregar formulario</button>
-            <div class="pf-costblk">Me sale (todos los formularios) <input class="pf-cost" data-k="formularios" type="text" inputmode="decimal" placeholder="Me sale" title="Lo que te sale a vos (no lo ve el cliente)"></div>
           </div>
           <div class="fc pf-bloque">
             <label class="pf-sec">Certificación</label>
             <div id="pf-cert-list" style="display:flex;flex-direction:column;gap:8px;margin-top:6px"></div>
             <button type="button" class="btn btn-s" style="margin-top:8px;align-self:flex-start;font-size:12px" onclick="agregarCertificacion()">＋ Agregar certificación</button>
-            <div class="pf-costblk">Me sale (toda la certificación) <input class="pf-cost" data-k="certificacion" type="text" inputmode="decimal" placeholder="Me sale" title="Lo que te sale a vos (no lo ve el cliente)"></div>
             <input id="pf-certificacion" type="hidden">
           </div>
           <div class="fc pf-bloque" style="display:flex;flex-direction:row;gap:10px;align-items:flex-start;flex-wrap:wrap">
             <div style="flex:2;display:flex;align-items:flex-start;padding-top:22px;min-width:120px"><span class="pf-sec">Legalizaciones</span></div>
             <div class="fc" style="flex:1"><label>Precio Unitario</label><input id="pf-legal-precio" type="text" inputmode="decimal" placeholder="0" oninput="calcLegalizacionImporte()"></div>
             <div class="fc" style="flex:0 0 80px"><label>Cant.</label><input id="pf-legal-cant" type="number" placeholder="1" min="1" oninput="calcLegalizacionImporte()"></div>
-            <div class="fc" style="flex:0 0 150px"><label>Me sale</label><input class="pf-cost" data-k="legalizaciones" data-for="pf-legalizaciones" type="text" inputmode="decimal" placeholder="Me sale" title="Lo que te sale a vos (no lo ve el cliente)"></div>
             <div class="fc" style="flex:1"><label>Importe</label><input id="pf-legalizaciones" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()" style="background:var(--surface);font-weight:700;color:var(--blue)" readonly></div>
           </div>
           <div class="fc pf-bloque">
             <label class="pf-sec">Gastos varios</label>
             <div id="pf-gastos-list" style="display:flex;flex-direction:column;gap:8px;margin-top:6px"></div>
             <button type="button" class="btn btn-s" style="margin-top:8px;align-self:flex-start;font-size:12px" onclick="agregarGastoVario()">＋ Agregar gasto</button>
-            <div class="pf-costblk">Me sale (todos los gastos varios) <input class="pf-cost" data-k="gastos_varios" type="text" inputmode="decimal" placeholder="Me sale" title="Lo que te sale a vos (no lo ve el cliente)"></div>
           </div>
-          <div class="pf-lin"><span>Honorarios <span style="font-weight:400;color:var(--muted)">(es ganancia)</span></span><span style="flex:0 0 150px;max-width:150px"></span><input id="pf-honorarios" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
-          <div class="pf-lin"><span>Anotaciones Personales</span><input class="pf-cost" data-k="anotaciones_personales" data-for="pf-anotaciones" type="text" inputmode="decimal" placeholder="Me sale" title="Lo que te sale a vos (no lo ve el cliente)"><input id="pf-anotaciones" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
-          <div class="pf-lin" style="border-bottom:none"><span>Informe de Dominio</span><input class="pf-cost" data-k="informe_dominio" data-for="pf-informe-dominio" type="text" inputmode="decimal" placeholder="Me sale" title="Lo que te sale a vos (no lo ve el cliente)"><input id="pf-informe-dominio" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
+          <div class="pf-lin"><span>Honorarios</span><input id="pf-honorarios" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
+          <div class="pf-lin"><span>Anotaciones Personales</span><input id="pf-anotaciones" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
+          <div class="pf-lin" style="border-bottom:none"><span>Informe de Dominio</span><input id="pf-informe-dominio" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
         </div>
       </div>
 
       <div class="card">
         <div class="pf-sh"><span class="pf-n">4</span><span class="pf-st">📌 Deuda</span><span class="pf-sub" id="pf-sub-deuda">$0</span></div>
         <div style="overflow-x:auto"><table class="pf-deuda">
-          <thead><tr><th>Concepto</th><th>Período</th><th style="text-align:right">Me sale</th><th style="text-align:right">Le cobro</th></tr></thead>
+          <thead><tr><th>Concepto</th><th>Período</th><th style="text-align:right">Importe</th></tr></thead>
           <tbody>
-            <tr><td>Municipalidad</td><td><input id="pf-mun1-periodo" type="text" placeholder="PENDIENTE"></td><td style="width:130px"><input class="pf-cost" data-k="mun1" data-for="pf-mun1-valor" type="text" inputmode="decimal" placeholder="Me sale" title="Lo que te sale a vos (no lo ve el cliente)"></td><td style="width:150px"><input id="pf-mun1-valor" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></td></tr>
-            <tr><td>Rentas De</td><td><input id="pf-mun2-periodo" type="text" placeholder="PENDIENTE"></td><td style="width:130px"><input class="pf-cost" data-k="mun2" data-for="pf-mun2-valor" type="text" inputmode="decimal" placeholder="Me sale" title="Lo que te sale a vos (no lo ve el cliente)"></td><td style="width:150px"><input id="pf-mun2-valor" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></td></tr>
-            <tr><td>Multas Caminera</td><td><div style="display:flex;gap:6px"><input id="pf-multas-anio" type="text" placeholder="Año" style="max-width:80px"><input id="pf-multas-periodo" type="text" placeholder="PENDIENTE"></div></td><td style="width:130px"><input class="pf-cost" data-k="multas" data-for="pf-multas-valor" type="text" inputmode="decimal" placeholder="Me sale" title="Lo que te sale a vos (no lo ve el cliente)"></td><td style="width:150px"><input id="pf-multas-valor" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></td></tr>
-            <tr><td>Municipalidad Juicios</td><td><input id="pf-munjuicios-periodo" type="text" placeholder="PENDIENTE"></td><td style="width:130px"><input class="pf-cost" data-k="munjuicios" data-for="pf-munjuicios-valor" type="text" inputmode="decimal" placeholder="Me sale" title="Lo que te sale a vos (no lo ve el cliente)"></td><td style="width:150px"><input id="pf-munjuicios-valor" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></td></tr>
-            <tr><td>Rentas Juicios</td><td><input id="pf-rentasjuicios-periodo" type="text" placeholder="PENDIENTE"></td><td style="width:130px"><input class="pf-cost" data-k="rentasjuicios" data-for="pf-rentasjuicios-valor" type="text" inputmode="decimal" placeholder="Me sale" title="Lo que te sale a vos (no lo ve el cliente)"></td><td style="width:150px"><input id="pf-rentasjuicios-valor" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></td></tr>
+            <tr><td>Municipalidad</td><td><input id="pf-mun1-periodo" type="text" placeholder="PENDIENTE"></td><td style="width:34%"><input id="pf-mun1-valor" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></td></tr>
+            <tr><td>Rentas De</td><td><input id="pf-mun2-periodo" type="text" placeholder="PENDIENTE"></td><td style="width:34%"><input id="pf-mun2-valor" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></td></tr>
+            <tr><td>Multas Caminera</td><td><div style="display:flex;gap:6px"><input id="pf-multas-anio" type="text" placeholder="Año" style="max-width:80px"><input id="pf-multas-periodo" type="text" placeholder="PENDIENTE"></div></td><td style="width:34%"><input id="pf-multas-valor" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></td></tr>
+            <tr><td>Municipalidad Juicios</td><td><input id="pf-munjuicios-periodo" type="text" placeholder="PENDIENTE"></td><td style="width:34%"><input id="pf-munjuicios-valor" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></td></tr>
+            <tr><td>Rentas Juicios</td><td><input id="pf-rentasjuicios-periodo" type="text" placeholder="PENDIENTE"></td><td style="width:34%"><input id="pf-rentasjuicios-valor" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></td></tr>
           </tbody></table></div>
         <div style="font-size:11.5px;color:var(--muted);margin-top:8px">Si dejás el período vacío, sale como <b>PENDIENTE</b> en el presupuesto.</div>
       </div>
@@ -1700,10 +1689,8 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
       <div class="card">
         <div class="pf-sh"><span class="pf-n">5</span><span class="pf-st">➕ Otros</span><span class="pf-sub" id="pf-sub-otros">$0</span></div>
         <div class="fg">
-          <div class="fc"><label>Movilidad — me sale</label><input class="pf-cost" data-k="movilidad" data-for="pf-movilidad" type="text" inputmode="decimal" placeholder="Me sale" title="Lo que te sale a vos (no lo ve el cliente)"></div>
-          <div class="fc"><label>Movilidad — le cobro</label><input id="pf-movilidad" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
-          <div class="fc"><label>Altas y Bajas — me sale</label><input class="pf-cost" data-k="altas_bajas" data-for="pf-altas-bajas" type="text" inputmode="decimal" placeholder="Me sale" title="Lo que te sale a vos (no lo ve el cliente)"></div>
-          <div class="fc"><label>Altas y Bajas — le cobro</label><input id="pf-altas-bajas" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
+          <div class="fc"><label>Movilidad</label><input id="pf-movilidad" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
+          <div class="fc"><label>Altas y Bajas</label><input id="pf-altas-bajas" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
           <div class="fc"><label>Observaciones</label><textarea id="pf-obs" rows="2" placeholder="Nota al pie del presupuesto..."></textarea></div>
         </div>
       </div>
@@ -1718,9 +1705,9 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
             <div><span>Deuda</span><b id="pf-r-deuda">$0</b></div>
             <div><span>Otros</span><b id="pf-r-otros">$0</b></div>
           </div>
-          <div class="pf-des">
+          <div class="pf-des" title="Solo para vos: no sale en la impresión ni en el PDF">
             <div><span>Me sale a mí</span><b id="pf-r-mesale">$0</b></div>
-            <div style="font-weight:800;opacity:1"><span>💰 Ganancia</span><b class="pf-gan" id="pf-r-gan">$0</b></div>
+            <div style="font-weight:800;opacity:1"><span>💰 Ganancia</span><b id="pf-r-gan" style="color:#86efac">$0</b></div>
           </div>
         </div>
         <div class="card" style="margin:0;padding:14px 16px">
@@ -5912,7 +5899,6 @@ function nuevoPresupuesto() {
   presupEstadoSet(null);   // v3.9.125: nuevo = Pendiente
   setTimeout(presupFormDecorar, 0);   // v3.9.128
   document.getElementById('pf-estado-civil').value = 'SOLTERO/A';
-  presupCostosSet(null);   // v3.9.129
   ['agencia','cliente','dni','telefono','dominio','modelo-anio','chasis','registro','marca'].forEach(id => {
     document.getElementById('pf-'+id).value = '';
   });
@@ -5948,7 +5934,7 @@ function editarPresupuesto(id) {
   document.getElementById('pf-agencia').value = p.agencia || '';
   document.getElementById('pf-cliente').value = p.cliente || '';
   document.getElementById('pf-dni').value = p.dni || '';
-  presupCostosSet(p.costos); document.getElementById('pf-telefono').value = p.telefono || '';   // v3.9.129
+  document.getElementById('pf-telefono').value = p.telefono || '';   // v3.9.129
   document.getElementById('pf-dominio').value = p.dominio || '';
   document.getElementById('pf-modelo-anio').value = p.modelo_anio || '';
   document.getElementById('pf-chasis').value = p.chasis || '';
@@ -6593,7 +6579,14 @@ async function abrirPreciosPresup() {
   renderPreciosPresup();
 }
 function cerrarPreciosPresup() { const m = document.getElementById('presup-precios-modal'); if (m) m.remove(); _preciosDraft = null; }
-function setPrecioDraft(i, k, v) { const d = _preciosDraft[i]; if (!d) return; d[k] = k === 'precio' ? parseMoneda(v) : v; }
+function setPrecioDraft(i, k, v) { const d = _preciosDraft[i]; if (!d) return; d[k] = k === 'precio' ? parseMoneda(v) : k === 'costo' ? (String(v).trim() === '' ? null : parseMoneda(v)) : v; }
+// v3.9.130: al escribir "Me sale", "Le cobro" se copia solo (si estaba vacío o igual a lo que te salía); después lo subís
+function setCostoDraft(i, el) {
+  const d = _preciosDraft[i]; if (!d) return;
+  const antes = d.costo, pr = document.getElementById('pp-pre-' + i);
+  setPrecioDraft(i, 'costo', el.value);
+  if (pr && (!(d.precio > 0) || (antes != null && Math.abs((d.precio || 0) - antes) < 0.005))) { d.precio = d.costo || 0; pr.value = el.value; }
+}
 function agregarPrecioDraft(tipo) {
   const orden = _preciosDraft.filter(x => x.tipo === tipo).reduce((m, x) => Math.max(m, x.orden || 0), 0) + 1;
   _preciosDraft.push({ tipo, nombre: '', precio: 0, activo: true, orden, _nuevo: true });
@@ -6611,19 +6604,21 @@ function renderPreciosPresup() {
     const filas = _preciosDraft.map((d, i) => [d, i]).filter(([d]) => d.tipo === tipo).map(([d, i]) => `
       <tr style="${d.activo ? '' : 'opacity:.5'}">
         <td style="padding:5px 6px">${w ? `<input id="pp-nom-${i}" style="${inp}" value="${e(d.nombre)}" placeholder="Nombre" oninput="setPrecioDraft(${i},'nombre',this.value)">` : e(d.nombre)}</td>
-        <td style="padding:5px 6px">${w ? `<input style="${inp};text-align:right" inputmode="decimal" value="${d.precio ? fmtMonedaAR(d.precio) : ''}" placeholder="0" oninput="setPrecioDraft(${i},'precio',this.value)" onblur="this.value=fmtMonedaAR(parseMoneda(this.value))||''">` : '<div style="text-align:right">$ ' + fmtMonedaAR(d.precio || 0) + '</div>'}</td>
+        <td style="padding:5px 6px">${w ? `<input style="${inp};text-align:right;border-style:dashed;background:#f8fafc" inputmode="decimal" value="${d.costo != null && d.costo !== '' ? fmtMonedaAR(d.costo) : ''}" placeholder="Me sale" title="Lo que te sale a vos (no lo ve el cliente)" oninput="setCostoDraft(${i},this)" onblur="this.value=this.value.trim()?fmtMonedaAR(parseMoneda(this.value)):''">` : '<div style="text-align:right;color:var(--muted)">' + (d.costo != null ? '$ ' + fmtMonedaAR(d.costo) : '—') + '</div>'}</td>
+        <td style="padding:5px 6px">${w ? `<input id="pp-pre-${i}" style="${inp};text-align:right" inputmode="decimal" value="${d.precio ? fmtMonedaAR(d.precio) : ''}" placeholder="0" oninput="setPrecioDraft(${i},'precio',this.value)" onblur="this.value=fmtMonedaAR(parseMoneda(this.value))||''">` : '<div style="text-align:right">$ ' + fmtMonedaAR(d.precio || 0) + '</div>'}</td>
         <td style="padding:5px 6px;width:80px;text-align:center">${w ? `<label style="font-size:12px;display:flex;gap:4px;align-items:center;justify-content:center"><input type="checkbox"${d.activo ? ' checked' : ''} onchange="setPrecioDraft(${i},'activo',this.checked);renderPreciosPresup()"> activo</label>` : (d.activo ? 'activo' : 'inactivo')}</td>
         <td style="padding:5px 6px;width:130px;font-size:11px;color:var(--muted)">${d._nuevo ? 'nuevo' : (d.updated_por ? e(d.updated_por) + ' · ' : '') + fd(d.updated_at)}</td>
       </tr>`).join('');
     return `<div style="margin-bottom:16px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
         <div style="font-size:11px;font-weight:800;color:var(--ink2);text-transform:uppercase;letter-spacing:.06em">${titulo}</div>
         ${w ? `<button type="button" class="btn btn-s" style="font-size:12px;padding:4px 10px" onclick="agregarPrecioDraft('${tipo}')">＋ Agregar</button>` : ''}</div>
-      <table style="width:100%;min-width:0;border-collapse:collapse;table-layout:fixed"><colgroup><col><col style="width:150px"><col style="width:90px"><col style="width:130px"></colgroup><tbody>${filas || '<tr><td colspan="4" style="padding:8px;color:var(--muted);font-size:12px">Sin ítems</td></tr>'}</tbody></table></div>`;
+      <table style="width:100%;min-width:0;border-collapse:collapse;table-layout:fixed"><colgroup><col><col style="width:130px"><col style="width:130px"><col style="width:90px"><col style="width:120px"></colgroup>
+      <thead><tr><th></th><th style="font-size:10px;color:var(--muted);text-align:right;padding:0 8px;font-weight:700">ME SALE</th><th style="font-size:10px;color:var(--muted);text-align:right;padding:0 8px;font-weight:700">LE COBRO</th><th></th><th></th></tr></thead><tbody>${filas || '<tr><td colspan="5" style="padding:8px;color:var(--muted);font-size:12px">Sin ítems</td></tr>'}</tbody></table></div>`;
   };
-  m.innerHTML = `<div style="background:#fff;border-radius:14px;width:100%;max-width:720px;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.25)">
+  m.innerHTML = `<div style="background:#fff;border-radius:14px;width:100%;max-width:820px;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.25)">
     <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)"><b style="font-size:15.5px">💲 Precios de presupuestos</b><button onclick="cerrarPreciosPresup()" style="border:none;background:none;font-size:16px;cursor:pointer">✕</button></div>
     <div style="padding:14px 18px;overflow:auto">
-      <div style="font-size:12px;color:var(--muted);margin-bottom:12px">Al elegir un ítem en el presupuesto se trae este precio (se puede cambiar a mano en ese presupuesto). Los presupuestos ya guardados no cambian. Para que algo no aparezca más, destildá <b>activo</b>.</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:12px"><b>Me sale</b> es lo que te cuesta a vos (no lo ve el cliente); al escribirlo se copia en <b>Le cobro</b> y lo podés subir. Con eso se calcula la ganancia del presupuesto. Al elegir un ítem en el presupuesto se trae el precio de Le cobro (se puede cambiar a mano en ese presupuesto). Los presupuestos ya guardados no cambian. Para que algo no aparezca más, destildá <b>activo</b>.</div>
       ${_TIPOS_PRECIO.map(sec).join('')}
       <div id="pp-err" style="display:none;margin-top:8px;padding:8px 10px;border-radius:8px;background:#fee2e2;color:#991b1b;font-size:12.5px;font-weight:600"></div>
     </div>
@@ -6640,7 +6635,7 @@ async function guardarPreciosPresup() {
   for (const d of _preciosDraft) {
     d.nombre = lim(d.nombre);
     if (!d.nombre) { if (d._nuevo) continue; return err('Hay un ítem sin nombre'); }
-    if (d.precio < 0) return err('El precio de ' + d.nombre + ' no puede ser negativo');
+    if (d.precio < 0 || d.costo < 0) return err('El precio de ' + d.nombre + ' no puede ser negativo');
     const k = d.tipo + '|' + d.nombre.toLowerCase();
     if (vistos[k]) return err('"' + d.nombre + '" está repetido'); vistos[k] = 1;
   }
@@ -6651,21 +6646,22 @@ async function guardarPreciosPresup() {
     for (const d of _preciosDraft) {
       if (!d.nombre) continue;
       if (d._nuevo) {
-        const r = await SB.from('presup_precios').insert({ tipo: d.tipo, nombre: d.nombre, precio: d.precio || 0, activo: d.activo, orden: d.orden || 0, updated_at: ahora, updated_por: quien });
+        const r = await SB.from('presup_precios').insert({ tipo: d.tipo, nombre: d.nombre, precio: d.precio || 0, costo: d.costo == null ? null : d.costo, activo: d.activo, orden: d.orden || 0, updated_at: ahora, updated_por: quien });
         if (r.error) throw r.error; n++;
       } else {
         const o = PRESUP_PRECIOS.find(x => x.id === d.id); if (!o) continue;
-        if (o.nombre === d.nombre && (parseFloat(o.precio) || 0) === (d.precio || 0) && !!o.activo === !!d.activo) continue;
-        const r = await SB.from('presup_precios').update({ nombre: d.nombre, precio: d.precio || 0, activo: !!d.activo, updated_at: ahora, updated_por: quien }).eq('id', d.id);
+        const oc = o.costo == null || o.costo === '' ? null : parseFloat(o.costo), dc = d.costo == null ? null : d.costo;
+        if (o.nombre === d.nombre && (parseFloat(o.precio) || 0) === (d.precio || 0) && !!o.activo === !!d.activo && oc === dc) continue;
+        const r = await SB.from('presup_precios').update({ nombre: d.nombre, precio: d.precio || 0, costo: dc, activo: !!d.activo, updated_at: ahora, updated_por: quien }).eq('id', d.id);
         if (r.error) throw r.error; n++;
-        if (typeof registrarHistorial === 'function') registrarHistorial('presup_precios', d.id, [{ campo: 'precio', ant: o.nombre + ' ' + o.precio + (o.activo ? '' : ' (inactivo)'), nuevo: d.nombre + ' ' + (d.precio || 0) + (d.activo ? '' : ' (inactivo)') }]);
+        if (typeof registrarHistorial === 'function') registrarHistorial('presup_precios', d.id, [{ campo: 'precio', ant: o.nombre + ' ' + o.precio + (oc != null ? ' (me sale ' + oc + ')' : '') + (o.activo ? '' : ' (inactivo)'), nuevo: d.nombre + ' ' + (d.precio || 0) + (dc != null ? ' (me sale ' + dc + ')' : '') + (d.activo ? '' : ' (inactivo)') }]);
       }
     }
     await cargarPreciosPresup();
     cerrarPreciosPresup();
     toast(n ? 'Precios guardados ✓' : 'Sin cambios', 'ok');
     renderFormulariosList(); renderCertList();
-  } catch(e) { if (btn) btn.disabled = false; err('Error: ' + (e.message || e)); }
+  } catch(e) { if (btn) btn.disabled = false; const m = e.message || String(e); err(/costo/i.test(m) && /column|schema/i.test(m) ? 'Falta correr presup_precios_costo.sql en Supabase (columna Me sale).' : 'Error: ' + m); }
 }
 
 function agregarFormulario(item) {
@@ -6920,43 +6916,27 @@ function calcPresup() {
   const st = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = fm(v); };
   st('pf-sub-costos', costos + hon); st('pf-sub-deuda', deuda); st('pf-sub-otros', otros);
   st('pf-r-costos', costos); st('pf-r-hon', hon); st('pf-r-deuda', deuda); st('pf-r-otros', otros); st('pf-total-mbar', total);
-  const meSale = presupCostoTotal(presupCostosForm());   // v3.9.129
-  st('pf-r-mesale', meSale); st('pf-r-gan', total - meSale);
+  const pc = presupCostosForm();   // v3.9.130: ganancia con el "Me sale" de Precios
+  st('pf-r-mesale', pc.me_sale); st('pf-r-gan', pc.ganancia);
   presupAvisos();
 }
-// ══ v3.9.129: "ME SALE" — lo que te cuesta cada concepto (no lo ve el cliente). Ganancia = total − me sale ══
-// Al escribir lo que te sale, "Le cobro" se copia solo con el mismo monto (si no lo tocaste a mano); después lo podés subir.
-// Se guarda en presupuestos.costos (jsonb). SQL: presup_costos_tel.sql.
+// ══ v3.9.130: GANANCIA del presupuesto, con el "Me sale" de la lista de Precios ══
+// En 💲 Precios cada formulario / certificación / legalización tiene "Me sale" (lo que te cuesta) y "Le cobro" (precio al cliente).
+// Ganancia = honorarios + (lo que cobrás − lo que te sale) en esos ítems. El resto (aranceles, sellados, deuda, etc.) se paga tal cual.
+// Si un ítem no tiene "Me sale" cargado, se toma que te sale lo mismo que cobrás. Se guarda la foto en presupuestos.costos.
+function costoLista(tipo, nombre) { const x = PRESUP_PRECIOS.find(p => p.tipo === tipo && (nombre == null || p.nombre === nombre)); return x && x.costo != null && x.costo !== '' ? (parseFloat(x.costo) || 0) : null; }
 function presupCostosForm() {
-  const o = {};
-  document.querySelectorAll('#v-presupuesto-form input.pf-cost').forEach(el => { const v = parseMoneda(el.value); if (v) o[el.dataset.k] = Math.round(v * 100) / 100; });
-  return Object.keys(o).length ? o : null;
+  const r2 = v => Math.round((Number(v) || 0) * 100) / 100;
+  const it = (tipo, nombre, cant, importe) => { const c = costoLista(tipo, nombre); return c == null ? r2(importe) : r2(c * (cant || 1)); };
+  let cf = 0, cfI = 0; (_formulariosItems || []).forEach(x => { const imp = parseFloat(x.importe) || 0; if (!imp) return; cfI += imp; cf += it('formulario', x.nombre, parseFloat(x.cant) || 1, imp); });
+  let cc = 0, ccI = 0; (_certItems || []).forEach(x => { const imp = parseFloat(x.importe) || 0; if (!imp) return; ccI += imp; cc += it('certificacion', x.nombre, parseFloat(x.cant) || 1, imp); });
+  const lI = parseMoneda(document.getElementById('pf-legalizaciones')?.value), lc = lI ? it('legalizacion', null, parseFloat(document.getElementById('pf-legal-cant')?.value) || 1, lI) : 0;
+  const hon = parseMoneda(document.getElementById('pf-honorarios')?.value);
+  const total = parseMoneda(String(document.getElementById('pf-total-display')?.textContent || '').replace('$', ''));
+  const ganancia = r2(hon + (cfI - cf) + (ccI - cc) + (lI - lc));
+  return { formularios: r2(cf), certificacion: r2(cc), legalizaciones: r2(lc), honorarios: r2(hon), ganancia, me_sale: r2(total - ganancia) };
 }
-function presupCostoTotal(c) { let t = 0; if (c && typeof c === 'object') Object.values(c).forEach(v => { t += Number(v) || 0; }); return Math.round(t * 100) / 100; }
 function presupCostosDe(p) { let c = p && p.costos; try { if (typeof c === 'string') c = JSON.parse(c); } catch (e) { c = null; } return c && typeof c === 'object' ? c : {}; }
-function presupCostosSet(c) {
-  if (typeof c === 'string') { try { c = JSON.parse(c); } catch (e) { c = null; } }
-  c = c || {};
-  document.querySelectorAll('#v-presupuesto-form input.pf-cost').forEach(el => { const v = Number(c[el.dataset.k]) || 0; el.value = v ? fmtMonedaAR(v) : ''; });
-}
-// "Le cobro" sigue a "Me sale" mientras esté vacío o igual (espejo); si lo escribís a mano, queda como lo pusiste
-function presupCostosEspejo() {
-  document.querySelectorAll('#v-presupuesto-form input.pf-cost[data-for]').forEach(el => {
-    const t = document.getElementById(el.dataset.for); if (!t) return;
-    const c = parseMoneda(el.value), v = parseMoneda(t.value);
-    t.dataset.espejo = !v || (c && Math.abs(c - v) < 0.005) ? '1' : '0';
-  });
-}
-document.addEventListener('input', e => {
-  const el = e.target; if (!el || !el.closest || !el.closest('#v-presupuesto-form')) return;
-  if (el.classList.contains('pf-cost')) {
-    const t = el.dataset.for ? document.getElementById(el.dataset.for) : null;
-    if (t && (t.dataset.espejo !== '0' || !String(t.value).trim())) { t.value = el.value; t.dataset.espejo = '1'; }
-    calcPresup();
-  } else if (document.querySelector('#v-presupuesto-form input.pf-cost[data-for="' + el.id + '"]')) {
-    el.dataset.espejo = String(el.value).trim() ? '0' : '1';
-  }
-});
 
 // ══ v3.9.129: 📲 ENVIAR POR WHATSAPP — arma el PDF del presupuesto y abre WhatsApp ══
 // En el celular se comparte el PDF directo (elegís WhatsApp y el contacto). En la compu se descarga el PDF y se abre el chat
@@ -7069,7 +7049,7 @@ function presupFormDecorar() {
   const f = document.getElementById('v-presupuesto-form'); if (!f) return;
   f.querySelectorAll('input[inputmode=decimal]').forEach(el => { if (el.id !== 'pf-base-imp' && el.value) fmtCampoMoneda(el); });
   ['pf-mun1-periodo', 'pf-mun2-periodo', 'pf-multas-periodo', 'pf-munjuicios-periodo', 'pf-rentasjuicios-periodo'].forEach(id => { const el = document.getElementById(id); if (el && /^\s*pendiente\s*$/i.test(el.value)) el.value = ''; });
-  presupCostosEspejo(); presupEstadoChip(); calcPresup();   // v3.9.129: espejo Me sale → Le cobro
+  presupEstadoChip(); calcPresup();
 }
 document.addEventListener('focusout', e => { const el = e.target; if (el && el.matches && el.matches('#v-presupuesto-form input[inputmode=decimal]') && el.id !== 'pf-base-imp' && !el.closest('#pf-formularios-list,#pf-cert-list,#pf-gastos-list')) fmtCampoMoneda(el); });
 document.addEventListener('input', e => { const el = e.target; if (el && (el.id === 'pf-cliente' || el.id === 'pf-dominio')) presupAvisos(); });
@@ -12061,15 +12041,15 @@ function socPlataRender() {
   let pres = '';
   if (k.presup) {
     const P = k.presup;
-    const C = presupCostosDe(P), meSale = presupCostoTotal(C);   // v3.9.129
-    const fila = (n, presu, gas, campo) => { const q = (Number(presu) || 0) - gas; return `<tr><td style="${td}">${n}</td><td style="${td};text-align:right">${_pvMon(presu)}</td><td style="${td};text-align:right;color:var(--muted)">${Number(C[campo]) ? _pvMon(C[campo]) : '—'}</td><td style="${td};text-align:right;color:var(--red)">${gas ? _pvMon(gas) : '—'}</td><td style="${td};text-align:right;font-weight:800;color:${q < -0.5 ? 'var(--red)' : 'var(--green)'}">${q < -0.5 ? 'te pasaste ' + _pvMon(-q) : _pvMon(q)}</td></tr>`; };
+    const C = presupCostosDe(P);   // v3.9.130: ganancia según el presupuesto
+    const fila = (n, presu, gas, campo) => { const q = (Number(presu) || 0) - gas; return `<tr><td style="${td}">${n}</td><td style="${td};text-align:right">${_pvMon(presu)}</td><td style="${td};text-align:right;color:var(--red)">${gas ? _pvMon(gas) : '—'}</td><td style="${td};text-align:right;font-weight:800;color:${q < -0.5 ? 'var(--red)' : 'var(--green)'}">${q < -0.5 ? 'te pasaste ' + _pvMon(-q) : _pvMon(q)}</td></tr>`; };
     pres = `<div style="border:1.5px solid #bfdbfe;background:#f8fbff;border-radius:12px;padding:12px 14px;margin-bottom:14px">
       <div style="font-weight:800;font-size:13.5px;margin-bottom:6px">📄 Contra el presupuesto del ${fmtFechaSoc(P.fecha)}</div>
-      <table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr><th style="${th}">Concepto</th><th style="${th};text-align:right">Le cobraste</th><th style="${th};text-align:right">Te sale</th><th style="${th};text-align:right">Gastado</th><th style="${th};text-align:right">Queda</th></tr></thead><tbody>
+      <table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr><th style="${th}">Concepto</th><th style="${th};text-align:right">Presupuestado</th><th style="${th};text-align:right">Gastado</th><th style="${th};text-align:right">Queda</th></tr></thead><tbody>
       ${SOC_PLATA_EGR.filter(x => x[2]).map(([g, n, campo]) => fila(n, P[campo], sum(m => m.tipo === 'egreso' && m.soc_gasto === g), campo)).join('')}
-      <tr><td style="${td}">Transferido por el cliente</td><td style="${td};text-align:right">${_pvMon(P.total)}</td><td style="${td}"></td><td style="${td};text-align:right;color:var(--green)">${_pvMon(sum(m => m.tipo === 'ingreso' && m.soc_gasto === 'presupuesto'))}</td><td style="${td}"></td></tr>
+      <tr><td style="${td}">Transferido por el cliente</td><td style="${td};text-align:right">${_pvMon(P.total)}</td><td style="${td};text-align:right;color:var(--green)">${_pvMon(sum(m => m.tipo === 'ingreso' && m.soc_gasto === 'presupuesto'))}</td><td style="${td}"></td></tr>
       </tbody></table>
-      ${meSale ? `<div style="margin-top:8px;padding:8px 12px;border-radius:8px;background:#ecfdf5;font-size:13px">💰 <b>Ganancia según el presupuesto: ${_pvMon((Number(P.total) || 0) - meSale)}</b> <span style="font-size:11.5px;color:var(--muted)">(le cobraste ${_pvMon(P.total)} · te sale ${_pvMon(meSale)}) · la real es el "Queda" de abajo</span></div>` : ''}</div>`;
+      ${C.ganancia != null ? `<div style="margin-top:8px;padding:8px 12px;border-radius:8px;background:#ecfdf5;font-size:13px">💰 <b>Ganancia según el presupuesto: ${_pvMon(C.ganancia)}</b> <span style="font-size:11.5px;color:var(--muted)">(honorarios ${_pvMon(C.honorarios)} + diferencia en formularios, certificaciones y legalizaciones) · la real es el "Queda" de abajo</span></div>` : ''}</div>`;
   }
   const f = k.form, inS = 'padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:13.5px;font-family:inherit;width:100%;box-sizing:border-box';
   const lab = 'display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--muted)';

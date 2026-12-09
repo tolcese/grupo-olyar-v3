@@ -561,19 +561,18 @@
     const P = presupDe(r); if (!P) return '';
     const campo = m => { const c = conc(m.cba_concepto_id); return c ? c.presup_campo || null : null; };
     const sumC = (tipo, k) => act.filter(m => m.tipo === tipo && campo(m) === k).reduce((s, m) => s + (num(m.monto) || 0), 0);
-    let C = P.costos; try { if (typeof C === 'string') C = JSON.parse(C); } catch (e) { C = null; } C = C && typeof C === 'object' ? C : {};   // v3.9.129: "me sale"
-    const meSale = Object.values(C).reduce((a, v) => a + (num(v) || 0), 0);
+    let C = P.costos; try { if (typeof C === 'string') C = JSON.parse(C); } catch (e) { C = null; } C = C && typeof C === 'object' ? C : {};   // v3.9.130: ganancia guardada en el presupuesto
     const filas = PRES_CAMPOS.map(([k, n]) => {
       const pr = num(P[k]) || 0, g = sumC('egreso', k), q = pr - g;
-      return `<tr><td>${n}</td><td class="n">${$c(pr)}</td><td class="n cba-mini">${num(C[k]) ? $c(num(C[k])) : '—'}</td><td class="n neg">${g ? $c(g) : '—'}</td><td class="n ${q < -0.5 ? 'neg' : 'pos'}" style="font-weight:800">${q < -0.5 ? 'te pasaste ' + $c(-q) : $c(q)}</td></tr>`;
+      return `<tr><td>${n}</td><td class="n">${$c(pr)}</td><td class="n neg">${g ? $c(g) : '—'}</td><td class="n ${q < -0.5 ? 'neg' : 'pos'}" style="font-weight:800">${q < -0.5 ? 'te pasaste ' + $c(-q) : $c(q)}</td></tr>`;
     }).join('');
     const sinMarca = !CBA.caja.conceptos.some(c => c.presup_campo);
     return `<div class="cba-movf" style="margin:0 0 12px">
       <div class="cba-movf-t">📄 Contra el presupuesto del ${fD(P.fecha)}</div>
       ${sinMarca ? '<div class="cba-nota" style="background:#fef3c7">Para descontar los gastos de lo presupuestado hay que correr <b>presup_avance.sql</b> en Supabase.</div>' : ''}
-      <table class="cba-mt"><thead><tr><th>Concepto</th><th class="n">Le cobraste</th><th class="n">Te sale</th><th class="n">Gastado</th><th class="n">Queda</th></tr></thead><tbody>${filas}
-        <tr><td>Transferido por el cliente</td><td class="n">${$c(num(P.total) || 0)}</td><td></td><td class="n pos">${$c(sumC('ingreso', 'transferencia'))}</td><td></td></tr></tbody></table>
-      ${meSale ? `<div class="cba-nota" style="background:#ecfdf5;margin-top:8px">💰 <b>Ganancia según el presupuesto: ${$c((num(P.total) || 0) - meSale)}</b> <span class="cba-mini">(le cobraste ${$c(num(P.total) || 0)} · te sale ${$c(meSale)})</span><br><span class="cba-mini">La ganancia real es el Resultado de abajo (lo que entró menos lo que pagaste) y es la que cuenta en Contabilidad.</span></div>` : ''}
+      <table class="cba-mt"><thead><tr><th>Concepto</th><th class="n">Presupuestado</th><th class="n">Gastado</th><th class="n">Queda</th></tr></thead><tbody>${filas}
+        <tr><td>Transferido por el cliente</td><td class="n">${$c(num(P.total) || 0)}</td><td class="n pos">${$c(sumC('ingreso', 'transferencia'))}</td><td></td></tr></tbody></table>
+      ${C.ganancia != null ? `<div class="cba-nota" style="background:#ecfdf5;margin-top:8px">💰 <b>Ganancia según el presupuesto: ${$c(num(C.ganancia) || 0)}</b> <span class="cba-mini">(honorarios ${$c(num(C.honorarios) || 0)} + diferencia en formularios, certificaciones y legalizaciones)</span><br><span class="cba-mini">La ganancia real es el Resultado de abajo (lo que entró menos lo que pagaste) y es la que cuenta en Contabilidad.</span></div>` : ''}
       <div class="cba-mini" style="margin-top:6px">Cargá los pagos con el concepto <b>Aranceles del registro</b>, <b>Sellado de base imponible</b> o <b>Sellado de prenda</b> y se descuentan solos.</div>
     </div>`;
   }
