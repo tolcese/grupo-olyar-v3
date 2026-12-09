@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.126</title>
+<title>Grupo Olyar — Solicitudes v3.9.127</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.126';
+    var APP_VER='v3.9.127';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -1510,12 +1510,10 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
         <div style="display:flex;gap:8px"><button class="btn btn-s" id="presup-volver-soc" onclick="volverSocDesdePresup()" style="display:none">← Volver a Sociedades</button><button class="btn btn-s" onclick="abrirPreciosPresup()">💲 Precios</button><button class="btn btn-p" onclick="nuevoPresupuesto()">+ Nuevo presupuesto</button></div>
       </div>
       <div id="presup-list-section">
+        <div id="presup-tabs" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"></div>
         <div id="presup-aviso"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
           <input id="presup-q" placeholder="🔍 Cliente, DNI, dominio, agencia o N°…" style="flex:1;min-width:240px;max-width:380px;padding:8px 12px;border:1.5px solid var(--line);border-radius:8px;font-size:13px" oninput="clearTimeout(window._presupQT);window._presupQT=setTimeout(()=>{window._presupPag=1;renderPresupuestos()},200)">
-          <select id="presup-fest" onchange="window._presupPag=1;renderPresupuestos()" style="padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:13px">
-            <option value="">Todos los estados</option><option value="Pendiente">Pendiente</option><option value="viejos">Pendientes de más de 15 días</option><option value="Avanzó">Avanzó</option><option value="Rechazado">Rechazado</option>
-          </select>
           <span id="presup-cnt" style="font-size:12px;color:var(--muted);margin-left:auto"></span>
         </div>
         <div style="overflow-x:auto">
@@ -1528,7 +1526,7 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
                 <th style="padding:7px 8px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);width:70px">DNI</th>
                 <th style="padding:7px 8px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);width:55px">Dominio</th>
                 <th style="padding:7px 8px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);width:70px">Total</th>
-                <th style="padding:7px 8px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);width:120px">Estado</th>
+                <th style="padding:7px 8px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);width:160px">Estado</th>
                 <th style="padding:7px 8px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);width:85px">Pagado</th>
               </tr>
             </thead>
@@ -5660,24 +5658,31 @@ function renderPresupuestos() {
   // v3.9.126: buscador, filtro por estado, aviso de pendientes viejos y páginas de a 20
   const viejos = PRESUP_CACHE.filter(p => presupEstadoNorm(p.estado) === 'Pendiente' && !p.avance_a && presupDias(p) > 15);
   const av = document.getElementById('presup-aviso');
-  if (av) av.innerHTML = viejos.length ? `<div onclick="document.getElementById('presup-fest').value='viejos';window._presupPag=1;renderPresupuestos()" style="cursor:pointer;margin-bottom:10px;padding:10px 14px;border-radius:10px;background:#fef2f2;border:1.5px solid #fecaca;color:#991b1b;font-size:13px;font-weight:600">⏰ Hay <b>${viejos.length}</b> presupuesto${viejos.length === 1 ? '' : 's'} pendiente${viejos.length === 1 ? '' : 's'} hace más de 15 días: llamá al cliente o pasalo a Rechazado. <u>Ver</u></div>` : '';
-  const q = String(document.getElementById('presup-q')?.value || '').trim().toLowerCase(), fe = document.getElementById('presup-fest')?.value || '';
+  if (av) av.innerHTML = window._presupViejos ? `<div style="margin-bottom:10px;font-size:13px;font-weight:600;color:#991b1b">Mostrando solo los pendientes de más de 15 días · <a href="#" onclick="window._presupViejos=false;window._presupPag=1;renderPresupuestos();return false">ver todos los pendientes</a></div>` : viejos.length ? `<div onclick="window._presupTab='Pendiente';window._presupViejos=true;window._presupPag=1;renderPresupuestos()" style="cursor:pointer;margin-bottom:10px;padding:10px 14px;border-radius:10px;background:#fef2f2;border:1.5px solid #fecaca;color:#991b1b;font-size:13px;font-weight:600">⏰ Hay <b>${viejos.length}</b> presupuesto${viejos.length === 1 ? '' : 's'} pendiente${viejos.length === 1 ? '' : 's'} hace más de 15 días: llamá al cliente o pasalo a Rechazado. <u>Ver</u></div>` : '';
+  // v3.9.127: pestañas Pendientes / Avanzados / Rechazados (+ "solo más de 15 días" dentro de Pendientes)
+  const estDe = p => p.avance_a ? 'Avanzó' : presupEstadoNorm(p.estado);
+  const tab = window._presupTab = window._presupTab || 'Pendiente';
+  const nE = e => PRESUP_CACHE.filter(p => estDe(p) === e).length;
+  const tb = document.getElementById('presup-tabs');
+  if (tb) tb.innerHTML = [['Pendiente', '⏳ Pendientes', '#b45309'], ['Avanzó', '✅ Avanzados', 'var(--green)'], ['Rechazado', '✖ Rechazados', 'var(--red)']].map(([e, n, c]) =>
+    `<button onclick="window._presupTab='${e}';window._presupViejos=false;window._presupPag=1;renderPresupuestos()" style="padding:8px 16px;border-radius:20px;font-size:13px;font-weight:700;cursor:pointer;border:2px solid ${tab === e ? c : 'var(--line)'};background:${tab === e ? c : '#fff'};color:${tab === e ? '#fff' : 'var(--ink)'}">${n} <span style="opacity:.8">(${nE(e)})</span></button>`).join('');
+  if (tab !== 'Pendiente') window._presupViejos = false;
+  const q = String(document.getElementById('presup-q')?.value || '').trim().toLowerCase(), fe = window._presupViejos ? 'viejos' : tab;
   const qn = q.replace(/[.\-\s]/g, '');
   const lista = PRESUP_CACHE.filter(p => {
-    const e = p.avance_a ? 'Avanzó' : presupEstadoNorm(p.estado);
-    if (fe === 'viejos' ? !viejos.includes(p) : fe && e !== fe) return false;
+    if (fe === 'viejos' ? !viejos.includes(p) : estDe(p) !== fe) return false;
     if (!q) return true;
     const txt = [p.numero, p.cliente, p.agencia, p.dominio, p.modelo_anio, p.marca].join(' ').toLowerCase();
     return txt.includes(q) || (qn && [p.dni, p.dominio].some(x => String(x || '').toLowerCase().replace(/[.\-\s]/g, '').includes(qn)));
   });
-  const cnt = document.getElementById('presup-cnt'); if (cnt) cnt.textContent = (q || fe) ? lista.length + ' de ' + PRESUP_CACHE.length : PRESUP_CACHE.length + ' presupuestos';
+  const cnt = document.getElementById('presup-cnt'); if (cnt) cnt.textContent = q ? lista.length + ' encontrado' + (lista.length === 1 ? '' : 's') : '';
   const POR = 20, maxP = Math.max(1, Math.ceil(lista.length / POR));
   window._presupPag = Math.min(Math.max(window._presupPag || 1, 1), maxP);
   const ini = (window._presupPag - 1) * POR, fin = Math.min(ini + POR, lista.length);
   const pg = document.getElementById('presup-pag');
   if (pg) { pg.style.display = lista.length > POR ? 'flex' : 'none'; pg.innerHTML = lista.length > POR ? `<div class="pag-info">Mostrando ${ini + 1}–${fin} de ${lista.length}</div><div class="pag-btns"><button class="pag-btn" ${window._presupPag <= 1 ? 'disabled' : ''} onclick="window._presupPag--;renderPresupuestos()">← Anterior</button><span class="pag-num">Página ${window._presupPag} de ${maxP}</span><button class="pag-btn" ${window._presupPag >= maxP ? 'disabled' : ''} onclick="window._presupPag++;renderPresupuestos()">Siguiente →</button></div>` : ''; }
   if (!lista.length) {
-    tbody.innerHTML = `<tr><td colspan="8" style="padding:40px;text-align:center;color:var(--muted)">${PRESUP_CACHE.length ? 'No hay presupuestos con esta búsqueda' : 'Sin presupuestos cargados'}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" style="padding:40px;text-align:center;color:var(--muted)">${q ? 'No hay presupuestos con esta búsqueda en esta pestaña' : tab === 'Pendiente' ? 'No hay presupuestos pendientes' : tab === 'Avanzó' ? 'Todavía no avanzó ningún presupuesto' : 'No hay presupuestos rechazados'}</td></tr>`;
     return;
   }
   const fmtD = v => v ? v.split('-').reverse().join('/') : '—';
@@ -5698,7 +5703,7 @@ function renderPresupuestos() {
       <td style="padding:7px 8px;font-family:monospace;font-size:12px;white-space:nowrap;width:75px">${p.dni||'—'}</td>
       <td style="padding:7px 8px;font-family:monospace;font-size:12px;white-space:nowrap;width:55px">${p.dominio||'—'}</td>
       <td style="padding:7px 8px;font-weight:700;font-family:monospace;white-space:nowrap;font-size:12px;width:90px">${mon(p.total)}</td>
-      <td style="padding:5px 8px;font-weight:700;font-size:12px;white-space:nowrap;width:120px;color:${estadoColor[presupEstadoNorm(p.estado)]||'var(--muted)'}" onclick="event.stopPropagation()">${presupEstadoCelda(p)}</td>
+      <td style="padding:5px 8px;font-weight:700;font-size:12px;white-space:nowrap;width:160px;color:${estadoColor[presupEstadoNorm(p.estado)]||'var(--muted)'}" onclick="event.stopPropagation()">${presupEstadoCelda(p)}</td>
       <td style="padding:4px 8px;width:85px" onclick="event.stopPropagation()">
         <div style="display:flex;flex-direction:column;gap:2px;align-items:flex-start">
           <button onclick="togglePagadoPresup('${p.id}', ${!p.pagado})" style="padding:3px 8px;font-size:11px;font-weight:700;border:none;border-radius:5px;cursor:pointer;white-space:nowrap;background:${p.pagado?'var(--green)':'var(--line)'};color:${p.pagado?'#fff':'var(--muted)'}">${p.pagado?'✓ Pagado':'Pendiente'}</button>
@@ -5957,6 +5962,19 @@ function duplicarPresupuesto(id) {
   presupEstadoSet(null);
   toast('Copia lista: cambiá lo que haga falta y guardá', 'ok');
 }
+// v3.9.127: Rechazar (o volver a Pendiente) desde la lista
+async function presupCambiarEstado(id, e) {
+  if (typeof permPuedeEditar === 'function' && !permPuedeEditar('presup.presupuestos')) { toast('Solo lectura: no tenés permiso para modificar presupuestos', 'warn'); return; }
+  const p = PRESUP_CACHE.find(x => String(x.id) === String(id)); if (!p || p.avance_a) return;
+  const ant = presupEstadoNorm(p.estado); if (ant === e) return;
+  const { error } = await SB.from('presupuestos').update({ estado: e }).eq('id', p.id);
+  if (error) { toast('Error: ' + error.message, 'er'); return; }
+  p.estado = e;
+  if (typeof registrarHistorial === 'function') registrarHistorial('presupuestos', p.id, [{ campo: 'estado', ant, nuevo: e }]);
+  try { _olyarNotify('presup'); } catch (x) {}
+  toast((p.numero ? p.numero + ' · ' : '') + (p.cliente || 'Presupuesto') + (e === 'Rechazado' ? ' pasó a Rechazados' : ' volvió a Pendientes'), 'ok');
+  renderPresupuestos();
+}
 function presupEstadoNorm(e) { return e === 'Avanzó' || e === 'Rechazado' ? e : 'Pendiente'; }
 function _presupPuedeCba() { return typeof _puedeCordobaEditar === 'function' && _puedeCordobaEditar('tramites') && _puedeCordobaEditar('plata'); }
 function _presupPuedeSoc() { return typeof permPuedeEditar === 'function' && permPuedeEditar('soc.sociedades'); }
@@ -5989,10 +6007,12 @@ async function presupEstadoCambio(sel) {
 function presupEstadoCelda(p) {
   if (p.avance_a) return `✅ Avanzó<div><a href="#" onclick="presupIrAvance('${p.id}');return false" style="font-size:11px;font-weight:600">→ ${_presupDestNom(p.avance_a)}</a></div>`;
   const e = presupEstadoNorm(p.estado);
-  if (e === 'Rechazado') return 'Rechazado';
+  const pe = typeof permPuedeEditar !== 'function' || permPuedeEditar('presup.presupuestos');
+  const bt = (fn, txt, c, tit) => `<button onclick="${fn}" title="${tit}" style="margin-top:2px;padding:2px 8px;font-size:11px;font-weight:700;border:1.5px solid ${c};color:${c};background:#fff;border-radius:5px;cursor:pointer">${txt}</button>`;
+  if (e === 'Rechazado') return `Rechazado${pe ? `<div>${bt(`presupCambiarEstado('${p.id}','Pendiente')`, '↩ Pendiente', 'var(--muted)', 'Volver a Pendiente')}</div>` : ''}`;
   const puede = (typeof permPuedeEditar !== 'function' || permPuedeEditar('presup.presupuestos')) && (_presupPuedeCba() || _presupPuedeSoc());
   const d = presupDias(p), dTxt = d > 0 ? `<div style="font-size:10.5px;font-weight:600;color:${d > 15 ? 'var(--red)' : d > 7 ? '#b45309' : 'var(--muted)'}">hace ${d} día${d === 1 ? '' : 's'}</div>` : '';
-  return `Pendiente${dTxt}${puede ? `<div><button onclick="presupAvanzar('${p.id}')" style="margin-top:2px;padding:2px 8px;font-size:11px;font-weight:700;border:1.5px solid var(--green);color:var(--green);background:#fff;border-radius:5px;cursor:pointer" title="Me transfirieron: pasa a Córdoba o a Sociedades">✅ Avanzó</button></div>` : ''}`;
+  return `Pendiente${dTxt}<div style="display:flex;gap:4px;flex-wrap:wrap">${pe ? bt(`presupCambiarEstado('${p.id}','Rechazado')`, '✖ Rechazar', 'var(--red)', 'No avanzó: pasa a Rechazados') : ''}${puede ? `<button onclick="presupAvanzar('${p.id}')" style="margin-top:2px;padding:2px 8px;font-size:11px;font-weight:700;border:1.5px solid var(--green);color:var(--green);background:#fff;border-radius:5px;cursor:pointer" title="Me transfirieron: pasa a Córdoba o a Sociedades">✅ Avanzó</button>` : ''}</div>`;
 }
 function presupAvanceBox(p) {
   if (!p || !p.avance_a) return '';
