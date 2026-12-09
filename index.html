@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.138</title>
+<title>Grupo Olyar — Solicitudes v3.9.139</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.138';
+    var APP_VER='v3.9.139';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -155,7 +155,7 @@ body.in-copas #tn-central-deudores,body.in-copas #tn-reportes,body.in-copas #tn-
 #tn-copas-curso,#tn-copas-fin{display:none !important;}
 body.in-copas #tn-copas-curso,body.in-copas #tn-copas-fin{display:inline-block !important;}
 /* v3.9.108: Sociedades en la barra de arriba (solo dentro de Sociedades) */
-#tn-soc-todas,#tn-soc-fin,#tn-soc-seg{display:none !important;}
+#tn-soc-todas,#tn-soc-fin,#tn-soc-seg,#tn-soc-jd{display:none !important;}
 /* v3.9.133: Sociedades */
 .soc-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:0 0 12px}
 .soc-kpi{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px}.soc-kpi.click{cursor:pointer}.soc-kpi.click:hover{border-color:var(--blue)}
@@ -188,7 +188,7 @@ body.in-copas #tn-copas-curso,body.in-copas #tn-copas-fin{display:inline-block !
 .soc-psr{display:flex !important;flex-direction:row;align-items:flex-start;gap:8px;font-weight:400 !important;text-transform:none !important;color:var(--ink) !important;font-size:13px !important;padding:4px 0;cursor:pointer}
 @media(max-width:980px){.soc-lay{grid-template-columns:minmax(0,1fr)}.soc-aside{position:static}}
 body.in-soc .tb-nav .tn{display:none !important;}
-body.in-soc #tn-soc-todas:not(.tn-off),body.in-soc #tn-soc-fin:not(.tn-off),body.in-soc #tn-soc-seg:not(.tn-off){display:inline-block !important;}
+body.in-soc #tn-soc-todas:not(.tn-off),body.in-soc #tn-soc-fin:not(.tn-off),body.in-soc #tn-soc-seg:not(.tn-off),body.in-soc #tn-soc-jd:not(.tn-off){display:inline-block !important;}
 .tn{padding:7px 13px;border-radius:7px;border:none;background:none;font-family:'Inter',sans-serif;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;transition:all .12s;}
 .tn:hover{color:var(--ink);background:var(--surface);}
 .tn.active{color:var(--blue);background:var(--blue-soft);}
@@ -713,9 +713,10 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
         <button class="tn" id="tn-pe" onclick="openPrendasEntregadas()" style="display:none">✅ Prendas entregadas</button>
         <button class="tn" id="tn-copas-curso" onclick="abrirCopas('curso',COPAS_MODO)">📋 Copias en curso</button>
         <button class="tn" id="tn-copas-fin" onclick="abrirCopas('fin',COPAS_MODO)">✅ Copias finalizadas</button>
-        <button class="tn" id="tn-soc-todas" onclick="showV('sociedades');loadSociedades().then(()=>setSocTab('todas'))">🏛️ Sociedades</button>
+        <button class="tn" id="tn-soc-todas" onclick="socModo('sociedad');showV('sociedades');loadSociedades().then(()=>setSocTab('todas'))">🏛️ Sociedades</button>
         <button class="tn" id="tn-soc-fin" onclick="showV('sociedades');loadSociedades().then(()=>setSocTab('finalizadas'))">🏁 Prendas Sociedades Finalizadas</button>
-        <button class="tn" id="tn-soc-seg" onclick="showV('soc-seguimiento-lista');loadSeguimientoSociedades()">📝 Seguimiento Sociedades</button>
+        <button class="tn" id="tn-soc-seg" onclick="socModo('sociedad');showV('soc-seguimiento-lista');loadSeguimientoSociedades()">📝 Seguimiento Sociedades</button>
+        <button class="tn" id="tn-soc-jd" onclick="socAbrirJD()">🚜 John Deere</button>
         <button class="tn" onclick="showV('datero')" id="tn-datero" style="position:relative">
           📨 Datero
           <span id="datero-badge" style="display:none;position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green)"></span>
@@ -8715,9 +8716,9 @@ const PERM_SECCIONES = [
   ['comercial.valuacion', 'Valuación DNRPA'], ['comercial.codigo_postal', 'Código Postal'], ['comercial.notas', 'Block de notas'], ['comercial.calendario', 'Calendario'],
   ['comercial.calculadores', 'Calculadores'], ['comercial.calc_galicia', 'Calculador p/mail Galicia'], ['comercial.genpdf', 'Generador PDF'], ['comercial.mails', 'Documentación recibida (CAT)'],
   ['presup.presupuestos', 'Presupuestos'], ['presup.historico', 'Histórico de presupuestos'], ['presup.precios', 'Lista de precios'],
-  ['soc.sociedades', 'Sociedades'], ['soc.finalizadas', 'Prendas Sociedades finalizadas'], ['soc.seguimiento', 'Seguimiento Sociedades'],
+  ['soc.sociedades', 'Sociedades'], ['soc.finalizadas', 'Prendas Sociedades finalizadas'], ['soc.seguimiento', 'Seguimiento Sociedades'], ['soc.johndeere', 'John Deere'],
   ['contab.resumen', 'Resumen del mes'], ['contab.liquidacion', 'Liquidación por operación'], ['contab.cobrarpagar', 'Cobrar y pagar'], ['contab.caja', 'Caja y bancos'],
-  ['contab.gastos', 'Gastos'], ['contab.sueldos', 'Sueldos'], ['contab.tramites', 'Trámites'], ['contab.copias', 'Copias Registrales (cobro al banco)'], ['contab.empbanco', 'Empleado de Banco (cobro al banco)'], ['contab.sociedades', 'Sociedades (cobro al cliente)'], ['contab.cierres', 'Cierres de mes (cerrar y reabrir)'], ['contab.parametros', 'Parámetros'], ['contab.controles', 'Controles'],
+  ['contab.gastos', 'Gastos'], ['contab.sueldos', 'Sueldos'], ['contab.tramites', 'Trámites'], ['contab.copias', 'Copias Registrales (cobro al banco)'], ['contab.empbanco', 'Empleado de Banco (cobro al banco)'], ['contab.sociedades', 'Sociedades (cobro al cliente)'], ['contab.johndeere', 'John Deere (cobro a John Deere)'], ['contab.acuerdos', 'Acuerdos de deudas'], ['contab.socios', 'Socios y oficina'], ['contab.cierres', 'Cierres de mes (cerrar y reabrir)'], ['contab.parametros', 'Parámetros'], ['contab.controles', 'Controles'],
   ['cordoba.tramites', 'Trámites de registro'], ['cordoba.plata', 'Plata del trámite (va a Caja)'],
   ['copias.curso', 'Copias en curso'], ['copias.finalizadas', 'Copias finalizadas'],
   ['empbanco.curso', 'Empleado de Banco en curso'], ['empbanco.finalizadas', 'Empleado de Banco finalizadas'],
@@ -8756,7 +8757,7 @@ const PERM_SIDEBAR = [
   ['[onclick*="openNotasBlock"]', 'comercial.notas'], ["[onclick*=\"showV('calendario')\"]", 'comercial.calendario'], ["[onclick*=\"showV('calculadores')\"]", 'comercial.calculadores'],
   ['#sb-genpdf', 'comercial.genpdf'], ['#sb-calc-galicia-mail', 'comercial.calc_galicia'],
   ["[onclick*=\"setSocTab('todas')\"]", 'soc.sociedades'], ["[onclick*=\"setSocTab('finalizadas')\"]", 'soc.finalizadas'],
-  ['#sb-soc-seguimiento', 'soc.seguimiento'],
+  ['#sb-soc-seguimiento', 'soc.seguimiento'], ['#sb-soc-jd', 'soc.johndeere'],
   ['#sb-presupuestos', 'presup.presupuestos'], ['#sb-historico-presup', 'presup.historico'],
   ['#sb-copas-curso', 'copias.curso'], ['#sb-copas-fin', 'copias.finalizadas'], ['#sb-administracion', 'admin.administracion'],
   ["[onclick*=\"showV('micuenta')\"]", 'sistema.micuenta'], ['#sb-config', 'sistema.config'], ['#sb-usuarios', 'sistema.usuarios'], ['#sb-backup', 'sistema.backup']
@@ -8786,7 +8787,9 @@ function permLegacy(u, key) {
     if (key === 'presup.precios') n = ['admin', 'presupuestos', 'usuario_presupuestos'].includes(rol) ? 'editar' : (n === 'no' ? 'no' : 'ver');
   } else if (m === 'soc') {
     n = rol === 'administracion' && usr === 'malvarez' ? 'no' : 'editar';
-  } else if (key === 'contab.copias' || key === 'contab.empbanco' || key === 'contab.sociedades') {   // v3.9.113: Mariano, Terce y el rol Administración · v3.9.120: + Sociedades
+  } else if (key === 'contab.socios') {   // v3.9.138: plata de los socios → solo administradores
+    n = esAdmin ? 'editar' : 'no';
+  } else if (key === 'contab.copias' || key === 'contab.empbanco' || key === 'contab.sociedades' || key === 'contab.johndeere') {   // v3.9.113: Mariano, Terce y el rol Administración · v3.9.120: + Sociedades
     n = esAdmin || ['malvarez', 'tolcese'].includes(usr) || (['administracion', 'usuario_administracion'].includes(rol) && !['abarco', 'yohanavarro', 'rrodriguez'].includes(usr)) ? 'editar' : 'no';
   } else if (m === 'contab') {
     const ve = usr !== 'abarco' && (esAdmin || ['claudionieva', 'golcese', 'tolcese', 'Invitado', 'malvarez'].includes(usr));
@@ -8826,7 +8829,8 @@ function permEfectivos(u) {
   if (e['contab.empbanco'] === undefined) e['contab.empbanco'] = e['contab.copias'];   // v3.9.123   // v3.9.120   // v3.9.113: sección nueva sin valor guardado = regla de siempre
   return e;
 }
-const PERM_HEREDA = { 'contab.sueldos': 'contab.gastos', 'empbanco.curso': 'copias.curso', 'empbanco.finalizadas': 'copias.finalizadas' };   // v3.9.123: Empleado de Banco arranca con los mismos permisos que Copias
+const PERM_HEREDA = { 'contab.johndeere': 'contab.sociedades', 'soc.johndeere': 'soc.sociedades', 'contab.acuerdos': 'contab.gastos', 'contab.socios': 'contab.resumen',   // v3.9.138
+  'contab.sueldos': 'contab.gastos', 'empbanco.curso': 'copias.curso', 'empbanco.finalizadas': 'copias.finalizadas' };   // v3.9.123: Empleado de Banco arranca con los mismos permisos que Copias
 // 'editar' | 'ver' | 'no'  — o null si el usuario no está configurado (usar reglas viejas)
 function permNivel(key, u) {
   u = u || ME;
@@ -11326,11 +11330,24 @@ function closeDateroPanel() {
 // ══════════════════════════════════════════════
 let SOCIEDADES = [];
 
+// ══ v3.9.138: JOHN DEERE = mismas pantallas que Sociedades, filtradas por sociedades.tipo ('sociedad' | 'johndeere') ══
+let SOC_MODO = 'sociedad', SOC_TODAS = [];
+const socNom = () => SOC_MODO === 'johndeere' ? 'John Deere' : 'Sociedades';
+function socModo(m) {
+  SOC_MODO = m === 'johndeere' ? 'johndeere' : 'sociedad';
+  SOCIEDADES = SOC_TODAS.filter(r => (r.tipo || 'sociedad') === SOC_MODO);
+  const b = document.getElementById('tn-soc-fin'); if (b) b.textContent = SOC_MODO === 'johndeere' ? '🏁 John Deere finalizadas' : '🏁 Prendas Sociedades Finalizadas';
+  try { _socTopbar(); } catch (e) {}
+}
+function socAbrirJD() { socModo('johndeere'); showV('sociedades'); loadSociedades().then(() => setSocTab('todas')); }
+
 async function loadSociedades() {
   try {
     const { data, error } = await SB.from('sociedades').select('*').order('fecha', { ascending: false });
     if (error) throw error;
-    SOCIEDADES = (data || []).map(r => ({
+    window._socTieneTipo = !(data || []).length || 'tipo' in data[0];   // v3.9.138: ¿ya se corrió contab_138.sql?
+    SOC_TODAS = (data || []).map(r => ({
+      tipo: r.tipo || 'sociedad',   // v3.9.138
       id: r.id,
       fecha: r.fecha,
       localidad: r.localidad,
@@ -11357,6 +11374,7 @@ async function loadSociedades() {
       terminado: r.terminado || null, terminadoPor: r.terminado_por || null, telefono: r.telefono || null,   // v3.9.133
       cancelado: r.cancelado || null, canceladoMotivo: r.cancelado_motivo || null, canceladoPor: r.cancelado_por || null   // v3.9.136
     }));
+    SOCIEDADES = SOC_TODAS.filter(r => r.tipo === SOC_MODO);   // v3.9.138
     window._socTienePasos = !(data || []).length || 'pasos' in data[0];   // v3.9.124: ¿ya se corrió soc_pasos.sql?
     renderSociedades();
     poblarFiltrosSociedades();
@@ -11427,7 +11445,8 @@ function _socTopbar(v) {
   document.body.classList.toggle('in-soc', en);
   if (!en) return;
   const pv = k => typeof permVe !== 'function' || permVe(k) !== false;
-  [['tn-soc-todas', 'soc.sociedades', v === 'sociedades' && window._socTab !== 'finalizadas'],
+  [['tn-soc-todas', 'soc.sociedades', v === 'sociedades' && window._socTab !== 'finalizadas' && SOC_MODO === 'sociedad'],
+   ['tn-soc-jd', 'soc.johndeere', (v === 'sociedades' || v === 'soc-nueva') && SOC_MODO === 'johndeere' && window._socTab !== 'finalizadas'],
    ['tn-soc-fin', 'soc.finalizadas', v === 'sociedades' && window._socTab === 'finalizadas'],
    ['tn-soc-seg', 'soc.seguimiento', v === 'soc-seguimiento-lista' || v === 'soc-seguimiento']]
     .forEach(([id, k, act]) => { const b = document.getElementById(id); if (!b) return; b.classList.toggle('tn-off', !pv(k)); b.classList.toggle('active', !!act); });
@@ -11443,13 +11462,13 @@ function setSocTab(tab) {
   if (tab === 'finalizadas') {
     if (btnTodas) { btnTodas.style.fontWeight = '400'; btnTodas.classList.remove('btn-p'); }
     if (btnFin) { btnFin.style.fontWeight = '700'; }
-    if (title) title.textContent = '🏁 Prendas Sociedades Finalizadas';
-    if (sub) sub.textContent = 'Operaciones de sociedades finalizadas';
+    if (title) title.textContent = SOC_MODO === 'johndeere' ? '🏁 John Deere finalizadas' : '🏁 Prendas Sociedades Finalizadas';
+    if (sub) sub.textContent = SOC_MODO === 'johndeere' ? 'Operaciones de John Deere finalizadas' : 'Operaciones de sociedades finalizadas';
   } else {
     if (btnTodas) { btnTodas.style.fontWeight = '700'; }
     if (btnFin) { btnFin.style.fontWeight = '400'; }
-    if (title) title.textContent = '🏛️ Sociedades';
-    if (sub) sub.textContent = 'Gestión de operaciones de sociedades';
+    if (title) title.textContent = SOC_MODO === 'johndeere' ? '🚜 John Deere' : '🏛️ Sociedades';
+    if (sub) sub.textContent = SOC_MODO === 'johndeere' ? 'Operaciones de John Deere · se le factura a John Deere' : 'Gestión de operaciones de sociedades';
   }
   // v3.9.106: en Finalizadas el filtro de estado no sirve (son todas finalizadas); en la vista general solo Iniciada / En trámite
   const selEst = document.getElementById('soc-filtro-estado');
@@ -12145,8 +12164,8 @@ async function socExcel() {
     const d = x => x ? String(x).slice(0, 10).split('-').reverse().join('/') : '';
     const head = ['Fecha', 'Sociedad', 'CUIT', 'Estado', 'Último paso', 'Localidad', 'Comercial', 'Gestor', 'Pre prenda / Inscripta', 'Digital', 'Concesionario', 'Descripción del bien', 'Moneda', 'Origen', 'WhatsApp'].concat(COPA_PASOS.map(p => p[1]), ['Terminada', 'Cancelada', 'Motivo cancelación', 'Comentarios']);
     const rows = l.map(r => { const h = _socHechos(r), u = socUltimoPaso(r); return [d(r.fecha), r.nombreSociedad || '', r.cuit || '', estadoSociedad(r), u ? u.estado : '', r.localidad || '', r.comercial || '', r.gestor || '', r.prePrendaInscripta || '', r.digital ? 'SÍ' : 'NO', r.concesionario || '', r.descripcionBien || '', r.moneda || '', r.origen || '', r.telefono || ''].concat(h.map(x => d(x.f)), [d(r.terminado), d(r.cancelado), r.canceladoMotivo || '', r.comentarios || '']); });
-    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([head].concat(rows)), 'Sociedades');
-    XLSX.writeFile(wb, 'Sociedades_' + hoyLocal() + '.xlsx');
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([head].concat(rows)), socNom());
+    XLSX.writeFile(wb, socNom().replace(' ', '_') + '_' + hoyLocal() + '.xlsx');
   } catch (e) { toast('No se pudo armar el Excel: ' + (e.message || e), 'er'); }
 }
 
@@ -12588,6 +12607,10 @@ async function abrirNuevaSociedad(id, duplicar) {
   const _r0 = id ? SOCIEDADES.find(x => x.id === id) : null;
   document.getElementById('soc-form-title').textContent = isEdit ? '✏️ ' + ((_r0 && _r0.nombreSociedad) || 'Operación de Sociedad') : (isDuplicar ? '📋 Duplicar operación de Sociedad' : '➕ Nueva operación de Sociedad');
   const _sub = document.getElementById('soc-form-sub'); if (_sub) _sub.textContent = '🏛️ Sociedades · ' + (isEdit ? 'CUIT ' + ((_r0 && _r0.cuit) || '—') + ' · completá o corregí los datos y el estado del trámite' : 'cargá los datos de la nueva operación');
+  if (SOC_MODO === 'johndeere') {   // v3.9.138
+    const _t = document.getElementById('soc-form-title'); if (_t) _t.textContent = _t.textContent.replace(/de Sociedad/g, 'de John Deere');
+    const _s = document.getElementById('soc-form-sub'); if (_s) _s.textContent = _s.textContent.replace('🏛️ Sociedades', '🚜 John Deere');
+  }
   const _acc = document.getElementById('soc-form-acc'); if (_acc) _acc.querySelectorAll('button:not(.btn-p)').forEach(b => b.style.display = isEdit ? '' : 'none');
   const _del = document.getElementById('soc-form-del'); if (_del) _del.style.display = isEdit && ME?.rol === 'admin' ? '' : 'none';
   document.getElementById('soc-id').value = isEdit ? id : '';
@@ -12695,7 +12718,9 @@ async function guardarSociedad() {
       const { error } = await SB.from('sociedades').update(payload).eq('id', id);
       if (error) throw error;
     } else {
-      payload.id = 'SOC' + Date.now();
+      payload.id = (SOC_MODO === 'johndeere' ? 'JD' : 'SOC') + Date.now();
+      if (window._socTieneTipo !== false) payload.tipo = SOC_MODO;   // v3.9.138
+      else if (SOC_MODO === 'johndeere') { toast('Falta correr contab_138.sql en Supabase para cargar operaciones de John Deere', 'er'); return; }
       const { error } = await SB.from('sociedades').insert(payload);
       if (error) throw error;
     }
@@ -19769,13 +19794,16 @@ function renderReportes() {
       <span class="sb-icon">🚚</span> Stock de prendas
     </button>
 
-    <button class="sb-item" onclick="closeSidebar();showV('sociedades');loadSociedades().then(()=>setSocTab('todas'))">
+    <button class="sb-item" onclick="closeSidebar();socModo('sociedad');showV('sociedades');loadSociedades().then(()=>setSocTab('todas'))">
       <span class="sb-icon">🏛️</span> Sociedades
     </button>
-    <button class="sb-item" onclick="closeSidebar();showV('sociedades');loadSociedades().then(()=>setSocTab('finalizadas'))">
+    <button class="sb-item" onclick="closeSidebar();socModo('sociedad');showV('sociedades');loadSociedades().then(()=>setSocTab('finalizadas'))">
       <span class="sb-icon">🏁</span> Prendas Sociedades Finalizadas
     </button>
-    <button class="sb-item" id="sb-soc-seguimiento" onclick="closeSidebar();showV('soc-seguimiento-lista');loadSeguimientoSociedades()">
+    <button class="sb-item" id="sb-soc-jd" onclick="closeSidebar();socAbrirJD()">
+      <span class="sb-icon">🚜</span> John Deere
+    </button>
+    <button class="sb-item" id="sb-soc-seguimiento" onclick="closeSidebar();socModo('sociedad');showV('soc-seguimiento-lista');loadSeguimientoSociedades()">
       <span class="sb-icon">📝</span> Seguimiento Sociedades
     </button>
     <button class="sb-item" id="sb-soc-presupuestos" onclick="closeSidebar();showV('soc-presupuestos');loadPresupuestosSociedades()" style="display:none">

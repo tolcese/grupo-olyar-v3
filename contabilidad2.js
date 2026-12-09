@@ -73,7 +73,7 @@
   C2.puedeSeccion = k => _pConf() ? (_pn(k) || 'no') !== 'no' : _pLeg(k) !== 'no';
   C2.puede = () => _pConf() ? !!(typeof permVeModulo === 'function' && permVeModulo('contab')) :
     (typeof _bloqContab !== 'function' || !_bloqContab()) && (typeof canEdit !== 'function' || canEdit()) &&
-    (ME?.rol === 'admin' || ['claudionieva', 'golcese', 'tolcese', 'Invitado', 'malvarez'].includes(ME?.usr) || _pLeg('copias') !== 'no' || _pLeg('empbanco') !== 'no' || _pLeg('sociedades') !== 'no');   // v3.9.63: + malvarez · v3.9.113: + copias · v3.9.120: + sociedades
+    (ME?.rol === 'admin' || ['claudionieva', 'golcese', 'tolcese', 'Invitado', 'malvarez'].includes(ME?.usr) || _pLeg('copias') !== 'no' || _pLeg('empbanco') !== 'no' || _pLeg('sociedades') !== 'no' || _pLeg('socios') !== 'no');   // v3.9.63: + malvarez · v3.9.113: + copias · v3.9.120: + sociedades
 
   // v3.9.44: impuesto al crédito FIJO en 1,2 % (no se toma de Parámetros / coeficientes)
   const IMP_CREDITO_PCT = 1.2;
@@ -90,6 +90,8 @@
     const pSue = cargarSueldos();   // v3.9.99
     const pCop = pCaja.then(cargarCopias);   // v3.9.113 (necesita los movimientos de Caja)
     const pSoc = pCaja.then(cargarSociedades);   // v3.9.120
+    const pAcu = pCaja.then(cargarAcuerdos);   // v3.9.138
+    const pSg = pCaja.then(cargarSocios);   // v3.9.138
     try {
       const [rc, rk, rb] = await Promise.all([
         _sbAll(() => SB.from('contabilidad').select('*').order('solicitud_id')),
@@ -113,6 +115,8 @@
     await pSue;
     await pCop;
     await pSoc;
+    await pAcu;
+    await pSg;
     C2.cargando = false;
     C2.render();
   };
@@ -315,6 +319,14 @@
 #v-contabilidad2 .c2-seg button+button{border-left:1.5px solid var(--line)}#v-contabilidad2 .c2-seg button.on{background:var(--c2-acc-bg);color:var(--c2-acc)}
 #v-contabilidad2 .c2-lgk{display:inline-flex;gap:5px;align-items:center;font-size:var(--c2-fs-sm);font-weight:600;cursor:pointer}#v-contabilidad2 .c2-lgk i{width:10px;height:10px;border-radius:3px;display:inline-block}
 #v-contabilidad2 .c2-lgb{cursor:pointer}#v-contabilidad2 .c2-lgb:hover rect:first-child{fill:#f8fafc}
+#v-contabilidad2 .c2-gbar{padding:6px 4px;border-radius:8px;cursor:pointer}
+#v-contabilidad2 .c2-gbar:hover{background:#f5f9ff}
+#v-contabilidad2 .c2-gbar-l{display:flex;justify-content:space-between;gap:8px;font-size:var(--c2-fs-sm);margin-bottom:3px}
+#v-contabilidad2 .c2-gbar-t{height:9px;background:#f1f5f9;border-radius:5px;overflow:hidden}
+#v-contabilidad2 .c2-gbar-t i{display:block;height:100%;background:var(--c2-neg);border-radius:5px}
+#v-contabilidad2 .c2-gbar-t.ant{height:5px;margin-top:2px}
+#v-contabilidad2 .c2-gbar-t.ant i{background:var(--c2-neg-line)}
+#v-contabilidad2 tr.click.on td{background:var(--c2-info-bg)}
 #v-contabilidad2 .c2-lgi{min-height:20px;margin-top:8px;padding:8px 10px;background:#f8fafc;border-radius:8px;font-size:var(--c2-fs-sm)}
 #v-contabilidad2 .c2-ctas{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin:0 0 14px}
 #v-contabilidad2 .c2-cta{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer}
@@ -379,6 +391,9 @@
     ['copias', 'Copias Registrales', 4],   // v3.9.113
     ['empbanco', 'Empleado de Banco', 4],   // v3.9.123
     ['sociedades', 'Sociedades', 4],   // v3.9.120
+    ['johndeere', 'John Deere', 4],   // v3.9.138
+    ['acuerdos', 'Acuerdos de deudas', 4],   // v3.9.138
+    ['socios', 'Socios y oficina', 5],   // v3.9.138
     ['cierres', 'Cierres de mes', 5],
     ['parametros', 'Parámetros', 1],
     ['controles', 'Controles', 1]
@@ -386,9 +401,9 @@
   // v3.9.114: menú agrupado. El nombre del grupo también va arriba del título de cada sección.
   const GRUPOS = [
     ['Día a día', ['caja', 'cobrarpagar']],
-    ['Operaciones', ['liquidacion', 'tramites', 'copias', 'empbanco', 'sociedades']],
-    ['Costos', ['gastos', 'sueldos']],
-    ['Fin de mes', ['resumen', 'cierres']],
+    ['Operaciones', ['liquidacion', 'tramites', 'copias', 'empbanco', 'sociedades', 'johndeere']],
+    ['Costos', ['gastos', 'sueldos', 'acuerdos']],
+    ['Fin de mes', ['resumen', 'socios', 'cierres']],
     ['Configuración', ['parametros', 'controles']]
   ];
   const NAV_TXT = { liquidacion: 'Liquidación Comer', tramites: 'Trámites Córdoba', resumen: 'Resumen del mes' };
@@ -413,10 +428,13 @@
   // cuántas cosas pendientes hay en cada sección (número al lado del botón del menú)
   function pendientesNav() {
     const out = {}, prueba = (k, fn) => { try { const v = fn(); if (v && v.n) out[k] = v; } catch (e) { /* si algo no cargó, no muestra número */ } };
-    prueba('cobrarpagar', () => C2.caja.ok ? { n: C2.pendientes().length, t: 'operaciones con algo pendiente de cobrar o pagar', c: 'gy' } : null);
+    prueba('cobrarpagar', () => C2.caja.ok ? { n: C2.pendTodo().length, t: 'cosas pendientes de cobrar o pagar en todo el negocio', c: 'gy' } : null);   // v3.9.138: todo el negocio
+    prueba('johndeere', () => C2.soc.ok ? { n: C2.soc.socs.filter(s => socTipo(s) === 'johndeere').filter(socEnContab).map(C2.socCalc).filter(x => x.estado === 'sin' && x.fin).length, t: 'operaciones de John Deere finalizadas sin facturar', c: 'am' } : null);
+    prueba('acuerdos', () => C2.acu.ok ? { n: C2.acu.acs.filter(a => !a.cancelado).map(C2.acuCalc).reduce((s, x) => s + x.venc.length, 0), t: 'cuotas de acuerdos vencidas sin pagar', c: 'rj' } : null);
+    prueba('socios', () => C2.sg.ok ? { n: C2.sg.items.filter(g => !g.anulado && g.periodo <= hoy().slice(0, 7)).map(C2.sgCalc).filter(x => !x.ok).length, t: 'gastos de socios u oficina sin pagar', c: 'am' } : null);
     prueba('empbanco', () => C2.cop.ok ? { n: C2.cop.copias.filter(c => copTipo(c) === 'empleado').filter(copEnContab).map(C2.copCalc).filter(x => x.estado === 'sin' && x.c.fecha_entregada).length, t: 'operaciones de Empleado de Banco finalizadas sin facturar', c: 'am' } : null);
     prueba('copias', () => C2.cop.ok ? { n: C2.cop.copias.filter(c => copTipo(c) === 'copia').filter(copEnContab).map(C2.copCalc).filter(x => x.estado === 'sin' && x.c.fecha_entregada).length, t: 'copias finalizadas sin facturar', c: 'am' } : null);
-    prueba('sociedades', () => C2.soc.ok ? { n: C2.soc.socs.filter(socEnContab).map(C2.socCalc).filter(x => x.estado === 'sin' && x.fin).length, t: 'sociedades finalizadas sin facturar', c: 'am' } : null);
+    prueba('sociedades', () => C2.soc.ok ? { n: C2.soc.socs.filter(s => socTipo(s) === 'sociedad').filter(socEnContab).map(C2.socCalc).filter(x => x.estado === 'sin' && x.fin).length, t: 'sociedades finalizadas sin facturar', c: 'am' } : null);
     prueba('cierres', () => C2.cierresOk ? { n: mesesDisponibles().filter(m => m < hoy().slice(0, 7) && !(cierreDe(m) && cierreDe(m).estado === 'cerrado')).length, t: 'meses anteriores sin cerrar', c: 'am' } : null);
     prueba('controles', () => ({ n: C2.controles().filter(o => o.liq).length, t: 'operaciones liquidadas con diferencias para revisar', c: 'rj' }));
     return out;
@@ -435,7 +453,12 @@
       C2._copFNext = null;
       C2.copId = opId || null;
     }
-    if (sec === 'sociedades') C2.socId = opId || null;   // v3.9.120
+    if (sec === 'sociedades' || sec === 'johndeere') {   // v3.9.120 · v3.9.138: John Deere usa las mismas pantallas
+      const md = sec === 'johndeere' ? 'johndeere' : 'sociedad';
+      if (C2.socModo !== md) { C2.socModo = md; C2.socF = { q: '', estado: '' }; C2.socTab = 'operaciones'; }
+      C2.socId = opId || null;
+    }
+    if (sec === 'acuerdos' && C2.seccion !== 'acuerdos' && !opId) C2.acuId = C2.acuId || null;
     C2.seccion = sec;
     C2.opId = opId || null;
     C2.render();
@@ -462,7 +485,9 @@
     else if (C2.seccion === 'sueldos') body = vistaSueldos();
     else if (C2.seccion === 'tramites') body = vistaTramites();
     else if (C2.seccion === 'copias' || C2.seccion === 'empbanco') { C2.copModo = C2.seccion === 'empbanco' ? 'empleado' : 'copia'; body = C2.copModo === 'empleado' ? ebTxt(vistaCopias()) : vistaCopias(); }   // v3.9.113 · v3.9.123
-    else if (C2.seccion === 'sociedades') body = vistaSociedades();   // v3.9.120
+    else if (C2.seccion === 'sociedades' || C2.seccion === 'johndeere') { C2.socModo = C2.seccion === 'johndeere' ? 'johndeere' : 'sociedad'; body = C2.socModo === 'johndeere' ? jdTxt(vistaSociedades()) : vistaSociedades(); }   // v3.9.120 · v3.9.138
+    else if (C2.seccion === 'acuerdos') body = vistaAcuerdos();   // v3.9.138
+    else if (C2.seccion === 'socios') body = vistaSocios();   // v3.9.138
     else if (C2.seccion === 'resumen') body = vistaResumen();
     else if (C2.seccion === 'cierres') body = vistaCierres();
     else if (C2.seccion === 'parametros') body = vistaParametros();
@@ -837,7 +862,7 @@
 
   C2.puedeEscribir = () => _pConf() ? (C2.puede() && (typeof canEdit !== 'function' || canEdit()) && _pn(C2.seccion || 'resumen') === 'editar') :
     C2.puede() && (typeof canEdit !== 'function' || canEdit()) &&
-    (['copias', 'empbanco', 'sociedades'].includes(C2.seccion) ? _pLeg(C2.seccion) === 'editar' : _C2_ESCRIBEN.includes(String(ME?.usr || '').toLowerCase()));   // v3.9.113
+    (['copias', 'empbanco', 'sociedades', 'johndeere', 'socios'].includes(C2.seccion) ? _pLeg(C2.seccion) === 'editar' : _C2_ESCRIBEN.includes(String(ME?.usr || '').toLowerCase()));   // v3.9.113
 
   const hoy = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const quien = () => ME?.nom || ME?.usr || '—';
@@ -919,6 +944,7 @@
   // ── modal propio (no usar confirm() en PWA) ──
   C2.modal = function (titulo, html, botones) {
     if (C2._ebModal) [titulo, html, botones] = C2._ebModal(titulo, html, botones);   // v3.9.123
+    if (C2._jdModal) [titulo, html, botones] = C2._jdModal(titulo, html, botones);   // v3.9.138
     C2.cerrarModal();
     const ov = document.createElement('div');
     ov.id = 'c2-modal';
@@ -1251,8 +1277,10 @@
     if (m.sueldo_liq_id) { const l = C2.sue.liq.find(x => String(x.id) === String(m.sueldo_liq_id)); const e = l && C2.sue.empl.find(x => String(x.id) === String(l.empleado_id)); return 'Sueldos · ' + (e ? e.nombre : '—'); }   // v3.9.99
     if (m.cba_tramite_id) { const c = cbaC(m.cba_concepto_id); return 'Trámite · ' + (c ? c.nombre : '—'); }
     if (m.copia_factura_id) { const f = C2.cop.fac.find(x => String(x.id) === String(m.copia_factura_id)); return (f && f.tipo === 'empleado' ? 'Empleado de Banco' : 'Copias') + ' · Cobro factura ' + (f ? f.numero : '—'); }   // v3.9.113
-    if (m.soc_id) { const so = C2.soc.socs.find(x => String(x.id) === String(m.soc_id)); return 'Sociedades · ' + (m.soc_gasto ? ({ gestor: 'Gestor', registro: 'Registro', escribania: 'Escribanía', envio: 'Envío', legalizacion: 'Legalización', presupuesto: 'Transferencia del cliente', arancel: 'Arancel de registro', sellado_base: 'Sellado de base imponible', sellado_prenda: 'Sellado de prenda', otro: 'Otro gasto' }[m.soc_gasto] || 'Gasto') : 'Cobro factura ' + ((so && C2.soc.liq[String(so.id)] || {}).fac_numero || '')) + (so ? ' · ' + (so.nombre_sociedad || '') : ''); }   // v3.9.120
+    if (m.soc_id) { const so = C2.soc.socs.find(x => String(x.id) === String(m.soc_id)); return (so && so.tipo === 'johndeere' ? 'John Deere' : 'Sociedades') + ' · ' + (m.soc_gasto ? ({ gestor: 'Gestor', registro: 'Registro', escribania: 'Escribanía', envio: 'Envío', legalizacion: 'Legalización', presupuesto: 'Transferencia del cliente', arancel: 'Arancel de registro', sellado_base: 'Sellado de base imponible', sellado_prenda: 'Sellado de prenda', otro: 'Otro gasto' }[m.soc_gasto] || 'Gasto') : 'Cobro factura ' + ((so && C2.soc.liq[String(so.id)] || {}).fac_numero || '')) + (so ? ' · ' + (so.nombre_sociedad || '') : ''); }   // v3.9.120
     if (m.copia_id) return (copTipo(C2.cop.copias.find(x => String(x.id) === String(m.copia_id))) === 'empleado' ? 'Empleado de Banco' : 'Copias') + ' · ' + ({ gestor: 'Gestor', registro: 'Registro', escribania: 'Escribanía', envio: 'Envío' }[m.copia_gasto] || 'Gasto');
+    if (m.acuerdo_cuota_id) { const q = C2.acu.cuotas.find(x => String(x.id) === String(m.acuerdo_cuota_id)); const a = q && C2.acu.acs.find(x => String(x.id) === String(q.acuerdo_id)); return 'Acuerdos · ' + (a ? a.acreedor + ' · cuota ' + q.nro : '—'); }   // v3.9.138
+    if (m.socio_gasto_id) { const g = C2.sg.items.find(x => String(x.id) === String(m.socio_gasto_id)); return 'Socios · ' + (g ? ({ gustavo: 'Gustavo', terce: 'Terce', oficina: 'Oficina' }[g.socio] || g.socio) + ' · ' + g.rubro : '—'); }   // v3.9.138
     if (m.gasto_cat_id) { const g = gcat(m.gasto_cat_id); return 'Gastos · ' + (g ? g.nombre : '—'); }
     if (m.tipo === 'transferencia') { const d = cuenta(m.cuenta_destino_id); const o = cuenta(m.cuenta_id); return 'Transferencia ' + (o ? o.nombre : '—') + ' → ' + (d ? d.nombre : '—'); }
     const k = concepto(m.concepto_id);
@@ -1519,7 +1547,14 @@
 
   C2.cpToggle = function (key, open) { C2.cpAbiertos[key] = open; };
 
+  // v3.9.138: Cobrar y pagar = todo el negocio (pestaña principal) + el detalle de la Comer
   function vistaCobrarPagar() {
+    const tabs = `<div class="c2-tabs">${[['todo', 'Todo el negocio'], ['comer', 'Comer (detalle)']].map(([t, n]) => `<button class="${C2.cpVista === t ? 'on' : ''}" onclick="C2.cpVista='${t}';C2.render()">${n}</button>`).join('')}</div>`;
+    if (C2.cpVista === 'comer') return vistaCPComer().replace('<!--c2cp-tabs-->', tabs);
+    return `${kicker()}<div class="c2-h1">Cobrar y pagar</div>
+      <div class="c2-sub">Todo lo que falta cobrar y pagar en el negocio: Comer, Córdoba, Copias, Empleado de Banco, Sociedades, John Deere, Sueldos, Acuerdos${C2.puedeSeccion('socios') ? ' y Socios y oficina' : ''}.</div>${tabs}${vistaCPTodo()}`;
+  }
+  function vistaCPComer() {
     const w = C2.puedeEscribir() && C2.caja.ok;
     const todos = C2.pendientes();
     const q = C2.cpQ.toLowerCase();
@@ -1569,7 +1604,7 @@
     return `
       ${kicker()}
       <div class="c2-h1">Cobrar y pagar</div>
-      <div class="c2-sub">Lo pendiente de las operaciones en Liquidado o Pagado. Días = desde la fecha de Liquidado.${w ? '' : C2.caja.ok ? SOLO_LECT : ''}</div>
+      <div class="c2-sub">Lo pendiente de las operaciones de la Comer en Liquidado o Pagado. Días = desde la fecha de Liquidado.${w ? '' : C2.caja.ok ? SOLO_LECT : ''}</div><!--c2cp-tabs-->
       <div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(165px,1fr))">${kpis}</div>
       <div class="c2-card">
         <div class="c2-fil" style="margin-top:0">
@@ -1608,7 +1643,7 @@
     if (!C2._gcatPop || (e.target.closest && e.target.closest('#c2-gcat-wrap'))) return;
     C2._gcatPop = false; const p = document.getElementById('c2-gcat-pop'); if (p) p.style.display = 'none';
   });
-  C2.gastTab = 'movimientos';
+  C2.gastTab = 'resumen';   // v3.9.138: arranca en el Resumen
   C2.gastFiltrar = function (k, v) { C2.gastF[k] = v; C2.render(); };
   const mesDe = f => String(f || '').slice(0, 7);
   const nombreMes = ym => { const [y, m] = ym.split('-').map(Number); const t = new Date(y, m - 1, 1).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' }); return t.charAt(0).toUpperCase() + t.slice(1); };
@@ -1744,8 +1779,8 @@
     if (k.err === 'faltaSQL') return head + avisoSQL('Caja y bancos', 'c2_etapa2.sql');
     if (k.err) return head + avisoCarga('Caja y bancos', k.err);
     if (!k.gcatOk) return head + avisoSQL('las categorías de Gastos', 'c2_gastos.sql');
-    const tabs = `<div class="c2-tabs"><button class="${C2.gastTab === 'movimientos' ? 'on' : ''}" onclick="C2.gastTab='movimientos';C2.render()">Gastos</button><button class="${C2.gastTab === 'categorias' ? 'on' : ''}" onclick="C2.gastTab='categorias';C2.render()">Categorías</button></div>`;
-    return head + tabs + (C2.gastTab === 'categorias' ? vistaGastosCat(w) : vistaGastosMovs(w));
+    const tabs = `<div class="c2-tabs"><button class="${C2.gastTab === 'resumen' ? 'on' : ''}" onclick="C2.gastTab='resumen';C2.render()">Resumen</button><button class="${C2.gastTab === 'movimientos' ? 'on' : ''}" onclick="C2.gastTab='movimientos';C2.render()">Movimientos</button><button class="${C2.gastTab === 'categorias' ? 'on' : ''}" onclick="C2.gastTab='categorias';C2.render()">Categorías</button></div>`;
+    return head + tabs + (C2.gastTab === 'categorias' ? vistaGastosCat(w) : C2.gastTab === 'resumen' ? vistaGastosResumen(w) : vistaGastosMovs(w));
   }
 
   function vistaGastosCat(w) {
@@ -1831,7 +1866,6 @@
         <div class="c2-kpi"><div class="l">${filtrando ? 'Neto filtrado' : 'Neto desde el arranque'}</div><div class="v ${inF - egF < 0 ? 'neg' : 'pos'}">${$c(inF - egF)}</div></div>
       </div>
       ${w ? `<div style="margin:0 0 14px"><button class="c2-btn pri" onclick="C2.abrirGasto()">➕ Nuevo gasto</button></div>` : ''}
-      ${gastosSueldos(mesHoy, mesAnt)}
       ${cats.length ? `<div class="c2-sub" style="margin:0 0 6px">Por categoría · ${filtrando ? 'con los filtros aplicados' : 'todos los gastos'} · tocá para sumarla o sacarla del filtro</div>
       <div class="c2-ctas">${cats.map(o => `<div class="c2-cta${selCats.includes(String(o.id)) ? ' on' : ''}" onclick="C2.gastToggleCat('${o.id}')"><div class="l">${esc((gcat(o.id) || {}).nombre || '—')} <span class="c2-f" style="font-size:var(--c2-fs-xs)">×${o.c}</span></div><div class="v" style="font-size:var(--c2-fs-xl)"><span class="${o.i - o.e < 0 ? 'neg' : 'pos'}">${o.i - o.e > 0 ? '+' : ''}${$c(o.i - o.e)}</span></div>${o.e && o.i ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">egresos ${$c(o.e)} · ingresos ${$c(o.i)}</div>` : ''}</div>`).join('')}
         <div class="c2-cta" style="border-color:var(--c2-acc);cursor:default"><div class="l">Total por categoría</div><div class="v" style="font-size:var(--c2-fs-xl)"><span class="${inF - egF < 0 ? 'neg' : 'pos'}">${inF - egF > 0 ? '+' : ''}${$c(inF - egF)}</span></div></div></div>` : ''}
@@ -2049,10 +2083,11 @@
   const cpTot = F => (F && F.copias ? F.copias.resultado || 0 : 0);   // v3.9.113 (fotos viejas: 0)
   const ebTot = F => (F && F.empbanco ? F.empbanco.resultado || 0 : 0);   // v3.9.123 (fotos viejas: 0)
   const soTot = F => (F && F.sociedades ? F.sociedades.resultado || 0 : 0);   // v3.9.120 (fotos viejas: 0)
+  const jdTot = F => (F && F.johndeere ? F.johndeere.resultado || 0 : 0);   // v3.9.138 (fotos viejas: 0)
   const sg = v => `<span class="${v < 0 ? 'neg' : 'pos'}">${v > 0 ? '+' : ''}${$c(v)}</span>`;
   // v3.9.79: planilla del resultado: ganancia cobrada + gastos + trámites (fotos viejas: con lo que se guardó)
   function planillaResultado(F, C) {
-    const filas = [['Operaciones del mes', 'Ganancia cobrada', x => x.ops.gananciaCobrada], ['Gastos por categoría', 'Gastos netos (ingresos − egresos)', x => gTot(x)], ['Trámites de Córdoba', 'Resultado de trámites', x => x.tramites.resultado], ['Sueldos', 'Costo empresa del mes trabajado (haberes + cargas)', x => -sTot(x)], ['Copias Registrales', 'Facturado al banco − gastos de esas copias', x => cpTot(x)], ['Empleado de Banco', 'Facturado al banco − gastos de esas operaciones', x => ebTot(x)], ['Sociedades', 'Facturado a clientes − gastos de esas operaciones', x => soTot(x)]];
+    const filas = [['Operaciones del mes', 'Ganancia cobrada', x => x.ops.gananciaCobrada], ['Gastos por categoría', 'Gastos netos (ingresos − egresos)', x => gTot(x)], ['Trámites de Córdoba', 'Resultado de trámites', x => x.tramites.resultado], ['Sueldos', 'Costo empresa del mes trabajado (haberes + cargas)', x => -sTot(x)], ['Copias Registrales', 'Facturado al banco − gastos de esas copias', x => cpTot(x)], ['Empleado de Banco', 'Facturado al banco − gastos de esas operaciones', x => ebTot(x)], ['Sociedades', 'Facturado a clientes − gastos de esas operaciones', x => soTot(x)], ['John Deere', 'Facturado a John Deere − gastos de esas operaciones', x => jdTot(x)]];
     const dif = (a, b) => { const v = a - b; return Math.abs(v) < 1 ? '<span class="c2-f" style="font-size:var(--c2-fs-xs)">=</span>' : `<span class="c2-f" style="font-size:var(--c2-fs-xs);color:${v > 0 ? 'var(--c2-pos)' : 'var(--c2-neg)'}">${v > 0 ? '▲' : '▼'} ${$c(Math.abs(v))}</span>`; };
     const vieja = f => f && f.base !== 'cobrada';
     const tot = x => x && x.cero ? 0 : vieja(x) ? x.resultado : filas.reduce((a, r) => a + (r[2](x) || 0), 0);   // v3.9.131: cerrado en $0
@@ -2125,8 +2160,9 @@
     const CP = copiasMes(ym);   // v3.9.113: copias registrales facturadas en el mes
     const EB = copiasMes(ym, 'empleado');   // v3.9.123: Empleado de Banco facturado en el mes
     const SO = sociedadesMes(ym);   // v3.9.120: sociedades facturadas en el mes
-    const resultado = O.gananciaCobrada + G.total + T.resultado - SU.costo + CP.resultado + EB.resultado + SO.resultado;   // v3.9.79: con la ganancia cobrada · v3.9.99: − sueldos · v3.9.113: + copias
-    return { mes: ym, generado: new Date().toISOString(), base: 'cobrada', ops: O, caja, gastos: G, tramites: T, sueldos: SU, copias: CP, empbanco: EB, sociedades: SO, cuentas, resultado };
+    const JD = sociedadesMes(ym, 'johndeere');   // v3.9.138: John Deere facturado en el mes
+    const resultado = O.gananciaCobrada + G.total + T.resultado - SU.costo + CP.resultado + EB.resultado + SO.resultado + JD.resultado;   // v3.9.79: con la ganancia cobrada · v3.9.99: − sueldos · v3.9.113: + copias
+    return { mes: ym, generado: new Date().toISOString(), base: 'cobrada', ops: O, caja, gastos: G, tramites: T, sueldos: SU, copias: CP, empbanco: EB, sociedades: SO, johndeere: JD, cuentas, resultado };
   };
 
   // ── checklist de pendientes del mes ──
@@ -2194,6 +2230,7 @@
         <div class="c2-kpi"><div class="l">Resultado copias</div><div class="v ${cpTot(F) < 0 ? 'neg' : 'pos'}">${$c(cpTot(F))}</div>${F.copias ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${F.copias.n} copia${F.copias.n !== 1 ? 's' : ''} facturada${F.copias.n !== 1 ? 's' : ''}</div>` : ''}</div>
         <div class="c2-kpi"><div class="l">Resultado Empleado de Banco</div><div class="v ${ebTot(F) < 0 ? 'neg' : 'pos'}">${$c(ebTot(F))}</div>${F.empbanco ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${F.empbanco.n} facturada${F.empbanco.n !== 1 ? 's' : ''}</div>` : ''}</div>
         <div class="c2-kpi"><div class="l">Resultado sociedades</div><div class="v ${soTot(F) < 0 ? 'neg' : 'pos'}">${$c(soTot(F))}</div>${F.sociedades ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${F.sociedades.n} facturada${F.sociedades.n !== 1 ? 's' : ''}</div>` : ''}</div>
+        <div class="c2-kpi"><div class="l">Resultado John Deere</div><div class="v ${jdTot(F) < 0 ? 'neg' : 'pos'}">${$c(jdTot(F))}</div>${F.johndeere ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${F.johndeere.n} facturada${F.johndeere.n !== 1 ? 's' : ''}</div>` : ''}</div>
         <div class="c2-kpi"><div class="l">Sueldos (costo empresa)</div><div class="v ${sTot(F) > 0 ? 'neg' : ''}">${$c(-sTot(F))}</div>${F.sueldos && F.sueldos.revision ? `<div class="c2-f" style="font-size:var(--c2-fs-xs);color:var(--c2-neg)">${F.sueldos.revision} para revisar</div>` : ''}</div>
         <div class="c2-kpi" style="border-color:var(--c2-acc)"><div class="l">Resultado del mes</div><div class="v ${F.resultado < 0 ? 'neg' : 'pos'}">${$c(F.resultado)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${F.cero ? 'cerrado en $0 por excepción' : 'sin IIBB'}</div></div>
       </div>
@@ -2229,6 +2266,9 @@
           ${F.sociedades ? `<div class="c2-card"><h3>Sociedades</h3><div class="c2-sub">Operaciones facturadas al cliente en el mes</div>
             <table class="c2-t" style="margin-top:8px"><tbody><tr><td>Facturado a clientes${F.sociedades.iva ? ` <span class="c2-f" style="font-size:var(--c2-fs-xs)">(incluye IVA ${$c(F.sociedades.iva)})</span>` : ''}</td><td class="n pos">${$c(F.sociedades.cobro)}</td></tr><tr><td>Gastos de esas operaciones</td><td class="n neg">${$c(-F.sociedades.gastos)}</td></tr>
               <tr class="tot"><td>Resultado (${F.sociedades.n} operaci${F.sociedades.n !== 1 ? 'ones' : 'ón'})</td><td class="n">${$c(F.sociedades.resultado)}</td></tr></tbody></table></div>` : ''}
+          ${F.johndeere && F.johndeere.n ? `<div class="c2-card"><h3>John Deere</h3><div class="c2-sub">Operaciones facturadas a John Deere en el mes</div>
+            <table class="c2-t" style="margin-top:8px"><tbody><tr><td>Facturado a John Deere${F.johndeere.iva ? ` <span class="c2-f" style="font-size:var(--c2-fs-xs)">(incluye IVA ${$c(F.johndeere.iva)})</span>` : ''}</td><td class="n pos">${$c(F.johndeere.cobro)}</td></tr><tr><td>Gastos de esas operaciones</td><td class="n neg">${$c(-F.johndeere.gastos)}</td></tr>
+              <tr class="tot"><td>Resultado (${F.johndeere.n} operaci${F.johndeere.n !== 1 ? 'ones' : 'ón'})</td><td class="n">${$c(F.johndeere.resultado)}</td></tr></tbody></table></div>` : ''}
           ${F.sueldos ? `<div class="c2-card"><h3>Sueldos del mes trabajado</h3><div class="c2-sub">${F.sueldos.n} liquidaci${F.sueldos.n !== 1 ? 'ones' : 'ón'}${F.sueldos.revision ? ` · <span class="neg">${F.sueldos.revision} para revisar</span>` : ''}</div>
             <table class="c2-t" style="margin-top:8px"><tbody><tr><td>Haberes</td><td class="n">${$c(F.sueldos.haberes)}</td></tr><tr><td>Cargas de la empresa</td><td class="n">${$c(F.sueldos.cargas)}</td></tr>
               <tr class="tot"><td>Costo empresa</td><td class="n neg">${$c(F.sueldos.costo)}</td></tr>
@@ -2861,7 +2901,7 @@
     if (x.n === null || x.saldo <= 0.5) { toast(x.n === null ? 'Falta el neto a pagar' : 'Esta liquidación ya está pagada', 'warn'); return; }
     const desde = mesAnterior(l.periodo) + '-01';
     const esSue = m => { const g = m.gasto_cat_id && gcat(m.gasto_cat_id); return g && /sueldo|salario|aguinaldo|sac\b/i.test(g.nombre) ? 1 : 0; };
-    const cand = C2.caja.movs.filter(m => !m.anulado && m.tipo === 'egreso' && !m.sueldo_liq_id && !m.vinculo && !m.solicitud_id && !m.cba_tramite_id && !m.copia_id && !m.copia_factura_id && !m.soc_id && String(m.fecha) >= desde && (num(m.monto) || 0) <= x.saldo + 0.5 && !C2.mesCerrado(m.fecha))
+    const cand = C2.caja.movs.filter(m => !m.anulado && m.tipo === 'egreso' && !m.sueldo_liq_id && !m.vinculo && !m.solicitud_id && !m.cba_tramite_id && !m.copia_id && !m.copia_factura_id && !m.soc_id && !m.acuerdo_cuota_id && !m.socio_gasto_id && String(m.fecha) >= desde && (num(m.monto) || 0) <= x.saldo + 0.5 && !C2.mesCerrado(m.fecha))
       .sort((a, b) => esSue(b) - esSue(a) || String(b.fecha).localeCompare(String(a.fecha))).slice(0, 60);
     const filas = cand.map(m => `<label style="display:flex;flex-direction:row;gap:10px;align-items:center;font-weight:400;color:#1c1917;padding:7px 4px;border-bottom:1px solid #eee;cursor:pointer;font-size:var(--c2-fs)">
         <input type="radio" name="sue-v" value="${m.id}"><span style="width:78px">${fD(m.fecha)}</span><span style="flex:1">${sueEsc(descMov(m))}${m.detalle ? ' · <span class="c2-f">' + sueEsc(m.detalle) + '</span>' : ''}<br><span class="c2-f" style="font-size:var(--c2-fs-xs)">${sueEsc((cuenta(m.cuenta_id) || {}).nombre || '')}</span></span><b>${$c(num(m.monto))}</b></label>`).join('');
@@ -3032,7 +3072,7 @@
     const O = F.ops, tr = (a, b) => `<tr><td>${a}</td><td class="n">${b}</td></tr>`;
     const html = `<html><head><title>${nomMes(ym)} — Contabilidad</title><style>${css}</style></head><body>
       <h1>LUKAYA! · ${nomMes(ym)}</h1><div class="sub">${cerrado ? `Cierre de mes · cerrado por ${esc(c.cerrado_por || '—')} el ${fD(String(c.cerrado_at).slice(0, 10))}` : 'Resumen del mes (abierto, valores al ' + fD(hoy()) + ')'}</div>
-      <div class="k"><div>Operaciones<b>${O.n}</b></div><div>Ganancia cobrada<b>${$c(O.gananciaCobrada)}</b></div><div>Gastos netos<b>${$c(gTot(F))}</b></div><div>Resultado trámites<b>${$c(F.tramites.resultado)}</b></div><div>Sueldos (costo empresa)<b>${$c(-sTot(F))}</b></div><div>Resultado copias<b>${$c(cpTot(F))}</b></div><div>Resultado Empleado de Banco<b>${$c(ebTot(F))}</b></div><div>Resultado sociedades<b>${$c(soTot(F))}</b></div><div>Resultado del mes<b>${$c(F.resultado)}</b></div></div>
+      <div class="k"><div>Operaciones<b>${O.n}</b></div><div>Ganancia cobrada<b>${$c(O.gananciaCobrada)}</b></div><div>Gastos netos<b>${$c(gTot(F))}</b></div><div>Resultado trámites<b>${$c(F.tramites.resultado)}</b></div><div>Sueldos (costo empresa)<b>${$c(-sTot(F))}</b></div><div>Resultado copias<b>${$c(cpTot(F))}</b></div><div>Resultado Empleado de Banco<b>${$c(ebTot(F))}</b></div><div>Resultado sociedades<b>${$c(soTot(F))}</b></div><div>Resultado John Deere<b>${$c(jdTot(F))}</b></div><div>Resultado del mes<b>${$c(F.resultado)}</b></div></div>
       <h3>Operaciones del mes</h3><table>${tr('Cantidad', O.n)}${tr('Volumen', $c(O.volumen))}${tr('Comisión bruta', $c(O.bruta))}${tr('Impuesto al crédito', $c(O.imp))}${tr('Comisión LUKAYA', $c(O.comLuk))}${tr('Retribución bancos', $c(O.retrib))}${tr('Comisión gestores', $c(O.gest))}${tr('Comisiones comerciales', $c(O.comCom))}${tr('Pagos extras', $c(O.extras))}<tr class="t"><td>Ganancia devengada</td><td class="n">${$c(O.ganancia)}</td></tr>${tr('Ganancia cobrada', $c(O.gananciaCobrada))}</table>
       <h3>Resultado del mes</h3><table>${tr('Operaciones del mes · Ganancia cobrada', $c(O.gananciaCobrada))}${tr('Gastos por categoría · Gastos netos', $c(gTot(F)))}${tr('Trámites de Córdoba · Resultado', $c(F.tramites.resultado))}${tr('Sueldos · Costo empresa del mes trabajado', $c(-sTot(F)))}${tr('Copias Registrales · Facturado − gastos', $c(cpTot(F)))}<tr class="t"><td>Resultado del mes (sin IIBB)${F.cero ? ' · cerrado en $0 por excepción (calculado ' + $c(F.cero.calculado) + ')' : ''}</td><td class="n">${$c(F.resultado)}</td></tr></table>
       <h3>Gastos por categoría</h3><table>${F.gastos.porCat.map(g => tr(esc(g.nombre), $c(gNet(g)))).join('')}<tr class="t"><td>Total gastos netos</td><td class="n">${$c(gTot(F))}</td></tr></table>
@@ -3040,6 +3080,7 @@
       ${F.copias ? `<h3>Copias Registrales</h3><table>${tr('Copias facturadas', F.copias.n)}${tr('Facturado al banco', $c(F.copias.cobro))}${tr('Gastos de esas copias', $c(-F.copias.gastos))}<tr class="t"><td>Resultado</td><td class="n">${$c(F.copias.resultado)}</td></tr></table>` : ''}
       ${F.empbanco && F.empbanco.n ? `<h3>Empleado de Banco</h3><table>${tr('Operaciones facturadas', F.empbanco.n)}${tr('Facturado al banco', $c(F.empbanco.cobro))}${tr('Gastos de esas operaciones', $c(-F.empbanco.gastos))}<tr class="t"><td>Resultado</td><td class="n">${$c(F.empbanco.resultado)}</td></tr></table>` : ''}
       ${F.sociedades ? `<h3>Sociedades</h3><table>${tr('Operaciones facturadas', F.sociedades.n)}${tr('Facturado a clientes', $c(F.sociedades.cobro))}${tr('Gastos de esas operaciones', $c(-F.sociedades.gastos))}<tr class="t"><td>Resultado</td><td class="n">${$c(F.sociedades.resultado)}</td></tr></table>` : ''}
+      ${F.johndeere && F.johndeere.n ? `<h3>John Deere</h3><table>${tr('Operaciones facturadas', F.johndeere.n)}${tr('Facturado a John Deere', $c(F.johndeere.cobro))}${tr('Gastos de esas operaciones', $c(-F.johndeere.gastos))}<tr class="t"><td>Resultado</td><td class="n">${$c(F.johndeere.resultado)}</td></tr></table>` : ''}
       ${F.sueldos ? `<h3>Sueldos del mes trabajado</h3><table>${tr('Liquidaciones', F.sueldos.n + (F.sueldos.revision ? ' (' + F.sueldos.revision + ' para revisar)' : ''))}${tr('Haberes', $c(F.sueldos.haberes))}${tr('Cargas de la empresa', $c(F.sueldos.cargas))}<tr class="t"><td>Costo empresa</td><td class="n">${$c(F.sueldos.costo)}</td></tr>${tr('Neto al personal', $c(F.sueldos.neto))}${tr('Pagado', $c(F.sueldos.pagado))}${tr('Saldo a empleados', $c(F.sueldos.saldo))}</table>` : ''}
       <h3>Cuentas</h3><table><tr><th>Cuenta</th><th class="n">Saldo inicio</th><th class="n">Ingresos</th><th class="n">Egresos</th><th class="n">Saldo cierre</th></tr>${F.cuentas.map(x => `<tr><td>${esc(x.nombre)}</td><td class="n">${$c(x.saldoIni)}</td><td class="n">${$c(x.ingresos)}</td><td class="n">${$c(x.egresos)}</td><td class="n">${$c(x.saldoFin)}</td></tr>`).join('')}</table>
       ${conc.length ? `<h3>Conciliación con el extracto</h3><table><tr><th>Cuenta</th><th class="n">Sistema</th><th class="n">Extracto</th><th class="n">Diferencia</th><th>Motivo</th></tr>${conc.map(x => `<tr><td>${esc(x.nombre)}</td><td class="n">${$c(x.sistema)}</td><td class="n">${$c(x.extracto)}</td><td class="n">${$c(x.dif)}</td><td>${esc(x.motivo || '')}</td></tr>`).join('')}</table>` : ''}
@@ -3055,7 +3096,7 @@
     const res = [['LUKAYA! — ' + nomMes(ym)], [c && c.estado === 'cerrado' ? 'Cerrado por ' + (c.cerrado_por || '—') + ' el ' + fD(String(c.cerrado_at).slice(0, 10)) : 'Abierto (valores al ' + fD(hoy()) + ')'], [],
       ['Concepto', 'Monto'], ['Operaciones liquidadas', O.n], ['Volumen', r(O.volumen)], ['Comisión bruta', r(O.bruta)], ['Impuesto al crédito', r(O.imp)], ['Comisión LUKAYA', r(O.comLuk)],
       ['Retribución bancos', r(O.retrib)], ['Comisión gestores', r(O.gest)], ['Comisiones comerciales', r(O.comCom)], ['Pagos extras', r(O.extras)], ['Ganancia devengada', r(O.ganancia)], ['Ganancia cobrada', r(O.gananciaCobrada)],
-      [], ['Resultado del mes'], ['Operaciones del mes · Ganancia cobrada', r(O.gananciaCobrada)], ['Gastos por categoría · Gastos netos (ingresos − egresos)', r(gTot(F))], ['Trámites de Córdoba · Resultado', r(F.tramites.resultado)], ['Sueldos · Costo empresa del mes trabajado', r(-sTot(F))], ['Copias Registrales · Facturado − gastos', r(cpTot(F))], ['Empleado de Banco · Facturado − gastos', r(ebTot(F))], ['Sociedades · Facturado − gastos', r(soTot(F))], ['Resultado del mes (sin IIBB)', r(F.resultado)]].concat(F.cero ? [['Cerrado en $0 por excepción · resultado calculado', r(F.cero.calculado)], ['Motivo', F.cero.motivo || '']] : []);
+      [], ['Resultado del mes'], ['Operaciones del mes · Ganancia cobrada', r(O.gananciaCobrada)], ['Gastos por categoría · Gastos netos (ingresos − egresos)', r(gTot(F))], ['Trámites de Córdoba · Resultado', r(F.tramites.resultado)], ['Sueldos · Costo empresa del mes trabajado', r(-sTot(F))], ['Copias Registrales · Facturado − gastos', r(cpTot(F))], ['Empleado de Banco · Facturado − gastos', r(ebTot(F))], ['Sociedades · Facturado − gastos', r(soTot(F))], ['John Deere · Facturado − gastos', r(jdTot(F))], ['Resultado del mes (sin IIBB)', r(F.resultado)]].concat(F.cero ? [['Cerrado en $0 por excepción · resultado calculado', r(F.cero.calculado)], ['Motivo', F.cero.motivo || '']] : []);
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(res), 'Resumen');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Categoría', 'Ingresos', 'Egresos', 'Neto (ingresos − egresos)']].concat(F.gastos.porCat.map(g => [g.nombre, r(g.ingreso), r(g.egreso), r(gNet(g))]), [['Total', r(F.gastos.ingresos), r(F.gastos.egresos), r(gTot(F))]])), 'Gastos');
     if (F.sueldos) {   // v3.9.99
@@ -3778,7 +3819,11 @@
   // ══════════════════════════════════════════════════════════════
   const SOC_GASTOS = [['gestor', 'Gestor'], ['registro', 'Registro'], ['escribania', 'Escribanía'], ['envio', 'Envío'], ['legalizacion', 'Legalización']];
   const SOC_GNOM = Object.fromEntries(SOC_GASTOS);
-  C2.soc = { ok: false, err: null, socs: [], liq: {}, cfg: { iva: 21, desde: '' } };
+  C2.soc = { ok: false, err: null, socs: [], liq: {}, cfg: { iva: 21, desde: '', jd_desde: '' } };
+  C2.socModo = 'sociedad';   // v3.9.138: 'sociedad' | 'johndeere'
+  const socTipo = s => s && s.tipo === 'johndeere' ? 'johndeere' : 'sociedad';
+  const socDesdeDe = t => (t === 'johndeere' ? C2.soc.cfg.jd_desde : C2.soc.cfg.desde) || '';
+  const socDesdeM = () => socDesdeDe(C2.socModo);
   C2.socTab = 'operaciones'; C2.socId = null;
   C2.socF = { q: '', estado: '' };
 
@@ -3794,7 +3839,7 @@
       if (C2.caja.movs.length && !('soc_id' in C2.caja.movs[0])) throw new Error('Could not find soc_id');
       k.socs = s.data || [];
       k.liq = {}; (l.data || []).forEach(x => { k.liq[String(x.sociedad_id)] = x; });
-      k.cfg = { iva: 21, desde: '' };
+      k.cfg = { iva: 21, desde: '', jd_desde: '' };
       (c.data || []).forEach(x => { if (x.clave === 'iva') { const v = num(x.valor); k.cfg.iva = v === null ? 21 : v; } else k.cfg[x.clave] = x.valor || ''; });
       k.ok = true; k.err = null;
     } catch (e) {
@@ -3809,7 +3854,7 @@
   const socMovs = id => C2.caja.movs.filter(m => !m.anulado && m.soc_id && String(m.soc_id) === String(id));
   // en Contabilidad: cargadas desde la fecha de arranque (o que ya tienen plata cargada)
   // v3.9.136: una cancelada (no avanzó) solo queda si ya tiene factura o plata cargada
-  const socEnContab = s => !!C2.soc.liq[String(s.id)] || socMovs(s.id).length > 0 || (!s.cancelado && !!C2.soc.cfg.desde && String(s.fecha || '').slice(0, 10) >= C2.soc.cfg.desde);
+  const socEnContab = s => !!C2.soc.liq[String(s.id)] || socMovs(s.id).length > 0 || (!s.cancelado && !!socDesdeDe(socTipo(s)) && String(s.fecha || '').slice(0, 10) >= socDesdeDe(socTipo(s)));   // v3.9.138: desde propio de John Deere
   const socFin = s => !!(s.prenda_fecha_envio && s.prenda_fecha_entrega);
   const socEstOp = s => socFin(s) ? 'Finalizada' : s.cancelado ? 'Cancelada' : s.fecha && String(s.fecha).slice(0, 10) < hoy() ? 'En trámite' : 'Iniciada';
   const socOpBadge = s => { const e = socEstOp(s); return `<span class="c2-b ${e === 'Finalizada' ? 'gr' : e === 'Cancelada' ? 're' : e === 'En trámite' ? 'bl' : 'gy'}">${e === 'Cancelada' ? '🚫 Cancelada' : e}</span>`; };
@@ -3843,12 +3888,12 @@
   const socBadge = x => x.estado === 'cobrada' ? '<span class="c2-b gr">Cobrada</span>' : x.estado === 'facturada' ? (x.cobrado ? `<span class="c2-b am">Cobro parcial · ${esc(x.fac.numero)}</span>` : `<span class="c2-b bl">Factura ${esc(x.fac.numero)}</span>`) : '<span class="c2-b am">Sin facturar</span>';
   C2.socFiltrar = function (k, v) { C2.socF[k] = v; C2.render(); };
   C2.socAbrir = function (id) { C2.socId = id; C2.render(); try { document.getElementById('v-contabilidad2').scrollIntoView({ block: 'start' }); } catch (e) {} };
-  C2.verSocContab = function (id) { C2.ir('sociedades', id); };
+  C2.verSocContab = function (id) { C2.ir(socTipo(socDe(id)) === 'johndeere' ? 'johndeere' : 'sociedades', id); };
 
   function vistaSociedades() {
     const k = C2.soc, w = C2.puedeEscribir();
     const head = `${kicker()}<div class="c2-h1">Sociedades</div>
-      <div class="c2-sub">Cada operación se le factura al cliente: honorario + IVA. Entran acá desde que se cargan en Sociedades${k.cfg.desde ? ' (desde el ' + fD(k.cfg.desde) + ')' : ''}; cuentan para el Resultado del mes desde la fecha de la factura.${w ? '' : SOLO_LECT}</div>`;
+      <div class="c2-sub">Cada operación se le factura al cliente: honorario + IVA. Entran acá desde que se cargan en Sociedades${socDesdeM() ? ' (desde el ' + fD(socDesdeM()) + ')' : ''}; cuentan para el Resultado del mes desde la fecha de la factura.${w ? '' : SOLO_LECT}</div>`;
     if (k.err === 'faltaSQL') return head + avisoSQL('Sociedades en Contabilidad', 'c2_sociedades.sql');
     if (k.err) return head + avisoCarga('Sociedades', k.err);
     if (!k.ok) return head + '<div class="c2-card c2-empty" style="margin-top:16px">⏳ Cargando sociedades…</div>';
@@ -3858,7 +3903,7 @@
   }
 
   function vistaSocLista(w) {
-    const f = C2.socF, xs = C2.soc.socs.filter(socEnContab).map(C2.socCalc);
+    const f = C2.socF, xs = C2.soc.socs.filter(s => socTipo(s) === C2.socModo).filter(socEnContab).map(C2.socCalc);
     const sinFac = xs.filter(x => x.estado === 'sin' && x.fin);
     const porCobrar = xs.filter(x => x.facturada).reduce((a, x) => a + Math.max(x.saldo, 0), 0);
     const gPend = xs.reduce((a, x) => a + x.gPend, 0);
@@ -3904,7 +3949,7 @@
         <div style="overflow-x:auto">
         ${lista.length ? `<table class="c2-t ancha"><thead><tr><th>Cargada</th><th>Sociedad</th><th>CUIT</th><th>Gestor</th><th>Operación</th><th class="n">Honorario</th><th class="n">IVA</th><th class="n">Total cliente</th><th class="n">Gastos</th><th class="n">Ganancia</th><th>Estado</th></tr></thead><tbody>${filas}
           <tr class="tot"><td colspan="5">Total (${lista.length} operaci${lista.length !== 1 ? 'ones' : 'ón'})</td><td class="n">${$c(tot.h)}</td><td class="n">${$c(tot.i)}</td><td class="n">${$c(tot.c)}</td><td class="n">${tot.g ? $c(-tot.g) : ''}</td><td class="n">${$c(tot.c - tot.g)}</td><td></td></tr></tbody></table>`
-        : (xs.length ? `<div class="c2-empty">No hay operaciones con estos filtros.<br><a href="#" onclick="${limpiar};return false">✕ Limpiar filtros</a></div>` : `<div class="c2-empty">Todavía no hay operaciones de Sociedades${C2.soc.cfg.desde ? ' cargadas desde el ' + fD(C2.soc.cfg.desde) : ''}.<br><small>Entran acá solas apenas se cargan en Sociedades → ＋ Nueva operación.</small></div>`)}
+        : (xs.length ? `<div class="c2-empty">No hay operaciones con estos filtros.<br><a href="#" onclick="${limpiar};return false">✕ Limpiar filtros</a></div>` : `<div class="c2-empty">Todavía no hay operaciones de Sociedades${socDesdeM() ? ' cargadas desde el ' + fD(socDesdeM()) : ''}.<br><small>Entran acá solas apenas se cargan en Sociedades → ＋ Nueva operación.</small></div>`)}
         </div>
       </div>`;
   }
@@ -4197,10 +4242,10 @@
     const T = C2.soc.cfg;
     return `<div class="c2-card" style="max-width:680px">
       <h3>Configuración de Sociedades</h3>
-      <div class="c2-sub">El honorario se carga a mano en cada operación; acá va el IVA que se le suma y desde qué fecha de carga entran las operaciones a Contabilidad.<br>Cambiar el IVA afecta solo a las operaciones que todavía no se facturaron.</div>
+      <div class="c2-sub">El honorario se carga a mano en cada operación; acá va el IVA que se le suma (es el mismo para Sociedades y John Deere) y desde qué fecha de carga entran las operaciones a Contabilidad.<br>Cambiar el IVA afecta solo a las operaciones que todavía no se facturaron.</div>
       <table class="c2-t" style="margin-top:10px"><tbody>
         <tr><td style="font-weight:700">IVA sobre el honorario</td><td class="n">${w ? `<input type="text" inputmode="decimal" id="c2sx-iva" value="${String(T.iva ?? '').replace('.', ',')}" placeholder="21" style="max-width:120px;text-align:right;border:1.5px solid var(--line);border-radius:8px;padding:6px 9px"> %` : String(T.iva).replace('.', ',') + ' %'}</td></tr>
-        <tr><td style="font-weight:700">Tomar operaciones cargadas desde</td><td class="n">${w ? `<input type="date" id="c2sx-desde" value="${esc(T.desde || '')}" style="border:1.5px solid var(--line);border-radius:8px;padding:6px 9px">` : fD(T.desde)}</td></tr>
+        <tr><td style="font-weight:700">Tomar operaciones cargadas desde</td><td class="n">${w ? `<input type="date" id="c2sx-desde" value="${esc(socDesdeM())}" style="border:1.5px solid var(--line);border-radius:8px;padding:6px 9px">` : fD(socDesdeM())}</td></tr>
       </tbody></table>
       ${w ? '<div style="margin-top:12px"><button class="c2-btn pri" onclick="C2.socGuardarConfig()">Guardar</button></div>' : ''}
     </div>`;
@@ -4211,10 +4256,11 @@
     if (iva === null || iva < 0 || iva > 100) { toast('El IVA no es válido', 'warn'); return; }
     if (!desde) { toast('Poné desde qué fecha se toman las operaciones', 'warn'); return; }
     const ahora = new Date().toISOString();
-    const rows = [{ clave: 'iva', valor: String(iva), actualizado_por: quien(), updated_at: ahora }, { clave: 'desde', valor: desde, actualizado_por: quien(), updated_at: ahora }];
+    const kd = C2.socModo === 'johndeere' ? 'jd_desde' : 'desde';   // v3.9.138
+    const rows = [{ clave: 'iva', valor: String(iva), actualizado_por: quien(), updated_at: ahora }, { clave: kd, valor: desde, actualizado_por: quien(), updated_at: ahora }];
     const cambios = [];
     if (Math.abs((C2.soc.cfg.iva || 0) - iva) > 0.004) cambios.push({ campo: 'IVA sociedades', ant: C2.soc.cfg.iva, nuevo: iva });
-    if ((C2.soc.cfg.desde || '') !== desde) cambios.push({ campo: 'Sociedades desde', ant: C2.soc.cfg.desde, nuevo: desde });
+    if (socDesdeM() !== desde) cambios.push({ campo: (kd === 'jd_desde' ? 'John Deere' : 'Sociedades') + ' desde', ant: socDesdeM(), nuevo: desde });
     if (!cambios.length) { toast('No hay cambios', 'ok'); return; }
     const res = await SB.from('c2_soc_config').upsert(rows, { onConflict: 'clave' });
     if (res.error) { toast('Error: ' + errTxt(res.error), 'er'); return; }
@@ -4224,12 +4270,715 @@
   };
 
   // ── para el Resumen del mes: operaciones facturadas en el mes ──
-  function sociedadesMes(ym) {
+  function sociedadesMes(ym, tipo) {
     const SO = { n: 0, cobro: 0, iva: 0, gastos: 0, resultado: 0 };
     if (!C2.soc.ok) return SO;
-    C2.soc.socs.map(C2.socCalc).filter(x => x.facturada && String(x.fac.fecha).slice(0, 7) === ym).forEach(x => { SO.n++; SO.cobro += x.total; SO.iva += x.iva; SO.gastos += x.gastos; });
+    C2.soc.socs.filter(s => socTipo(s) === (tipo || 'sociedad')).map(C2.socCalc).filter(x => x.facturada && String(x.fac.fecha).slice(0, 7) === ym).forEach(x => { SO.n++; SO.cobro += x.total; SO.iva += x.iva; SO.gastos += x.gastos; });
     SO.resultado = SO.cobro - SO.gastos;
     return SO;
+  }
+
+
+  // ══════════════════════════════════════════════════════════════
+  // v3.9.138 — JOHN DEERE en Contabilidad
+  // Usa las mismas pantallas que Sociedades (tabla sociedades con tipo = 'johndeere'), pero se le factura a JOHN DEERE.
+  // "Desde" propio (c2_soc_config 'jd_desde'); el IVA es el mismo de Sociedades.
+  // ══════════════════════════════════════════════════════════════
+  const JD_TXT = [
+    [/← Sociedades/g, '← John Deere'],
+    [/<div class="c2-h1">Sociedades<\/div>/g, '<div class="c2-h1">John Deere</div>'],
+    [/se le factura al cliente/g, 'se le factura a John Deere'],
+    [/se cargan en Sociedades/g, 'se cargan en John Deere'],
+    [/Facturar al cliente/g, 'Facturar a John Deere'],
+    [/Facturada al cliente/g, 'Facturada a John Deere'],
+    [/Cuánto paga el cliente/g, 'Cuánto paga John Deere'],
+    [/Total al cliente/g, 'Total a John Deere'],
+    [/Total cliente/g, 'Total John Deere'],
+    [/se le cobra al cliente/g, 'se le cobra a John Deere'],
+    [/facturarla al cliente/g, 'facturarla a John Deere'],
+    [/Configuración de Sociedades/g, 'Configuración de John Deere'],
+    [/operaciones de Sociedades/g, 'operaciones de John Deere'],
+    [/🔍 Sociedad, CUIT/g, '🔍 Cliente, CUIT'],
+    [/<th>Sociedad<\/th>/g, '<th>Cliente</th>'],
+    [/Cobro factura /g, 'Cobro factura John Deere ']
+  ];
+  const jdTxt = h => JD_TXT.reduce((s, [a, b]) => s.replace(a, b), String(h || ''));
+  C2._jdModal = (t, h, b) => C2.seccion === 'johndeere' ? [jdTxt(t), jdTxt(h), jdTxt(b)] : [t, h, b];
+
+  // ══════════════════════════════════════════════════════════════
+  // v3.9.138 — ACUERDOS DE DEUDAS VIEJAS
+  // Cada acuerdo: acreedor, total y cuotas con vencimiento (c2_acuerdos + c2_acuerdo_cuotas).
+  // Pagar una cuota = egreso en Caja y bancos (c2_movimientos.acuerdo_cuota_id).
+  // No cuenta como gasto del mes (es deuda vieja): no entra en el Resultado del mes.
+  // ══════════════════════════════════════════════════════════════
+  C2.acu = { ok: false, err: null, acs: [], cuotas: [] };
+  C2.acuId = null; C2.acuF = { q: '', estado: 'activos' };
+  async function cargarAcuerdos() {
+    const k = C2.acu;
+    try {
+      const [a, c] = await Promise.all([
+        _sbAll(() => SB.from('c2_acuerdos').select('*').order('id')),
+        _sbAll(() => SB.from('c2_acuerdo_cuotas').select('*').order('acuerdo_id').order('nro'))
+      ]);
+      const e = a.error || c.error; if (e) throw e;
+      if (C2.caja.movs.length && !('acuerdo_cuota_id' in C2.caja.movs[0])) throw new Error('Could not find acuerdo_cuota_id');
+      k.acs = a.data || []; k.cuotas = c.data || []; k.ok = true; k.err = null;
+    } catch (e) {
+      const m = String(e.message || e);
+      k.ok = false; k.err = /does not exist|relation|schema cache|Could not find/i.test(m) ? 'faltaSQL' : m;
+      console.warn('C2 acuerdos:', m);
+    }
+  }
+  const acuDe = id => C2.acu.acs.find(a => String(a.id) === String(id));
+  const acuCuota = id => C2.acu.cuotas.find(q => String(q.id) === String(id));
+  function acuCuotaCalc(q) {
+    const pagos = C2.caja.movs.filter(m => !m.anulado && m.tipo === 'egreso' && m.acuerdo_cuota_id && String(m.acuerdo_cuota_id) === String(q.id)).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+    const monto = num(q.monto) || 0, pagado = r2(pagos.reduce((s, m) => s + (num(m.monto) || 0), 0)), saldo = r2(monto - pagado);
+    const pagada = saldo < 0.5, vencida = !pagada && String(q.vence) < hoy();
+    return { q, monto, pagos, pagado, saldo: Math.max(saldo, 0), pagada, vencida, estado: pagada ? 'pagada' : vencida ? 'vencida' : pagado > 0 ? 'parcial' : 'pendiente' };
+  }
+  C2.acuCalc = function (a) {
+    const cs = C2.acu.cuotas.filter(q => String(q.acuerdo_id) === String(a.id)).sort((x, y) => x.nro - y.nro).map(acuCuotaCalc);
+    const total = num(a.total) || cs.reduce((s, c) => s + c.monto, 0);
+    const pagado = r2(cs.reduce((s, c) => s + c.pagado, 0)), saldo = r2(cs.reduce((s, c) => s + c.saldo, 0));
+    const venc = cs.filter(c => c.vencida), prox = cs.find(c => !c.pagada) || null;
+    const estado = a.cancelado ? 'baja' : saldo < 0.5 ? 'pagado' : venc.length ? 'atrasado' : 'aldia';
+    return { a, cs, total, pagado, saldo, venc, vencido: r2(venc.reduce((s, c) => s + c.saldo, 0)), prox, nPag: cs.filter(c => c.pagada).length, estado };
+  };
+  const ACU_EST = { aldia: ['bl', 'Al día'], atrasado: ['re', 'Con cuotas vencidas'], pagado: ['gr', 'Pagado'], baja: ['gy', 'Dado de baja'] };
+  const acuBadge = x => `<span class="c2-b ${ACU_EST[x.estado][0]}">${ACU_EST[x.estado][1]}</span>`;
+  const cuoBadge = c => c.pagada ? `<span class="c2-b gr">Pagada ${c.pagos.length ? fD(c.pagos[c.pagos.length - 1].fecha) : ''}</span>` : c.vencida ? `<span class="c2-b re">Vencida ${dias(c.q.vence)} d</span>` : c.pagado > 0 ? `<span class="c2-b am">Parcial · falta ${$c(c.saldo)}</span>` : '<span class="c2-b gy">Pendiente</span>';
+  C2.acuAbrir = function (id) { C2.acuId = id; C2.render(); try { document.getElementById('v-contabilidad2').scrollIntoView({ block: 'start' }); } catch (e) {} };
+
+  function vistaAcuerdos() {
+    const k = C2.acu, w = C2.puedeEscribir() && C2.caja.ok;
+    const head = `${kicker()}<div class="c2-h1">Acuerdos de deudas</div>
+      <div class="c2-sub">Acuerdos de pago de deudas viejas de la empresa: acreedor, total y cuotas con vencimiento. Cada pago de cuota sale de Caja y bancos. No cuenta como gasto del mes (es deuda vieja).${C2.puedeEscribir() ? '' : SOLO_LECT}</div>`;
+    if (C2.caja.err) return head + avisoCarga('Caja y bancos', C2.caja.err);
+    if (k.err === 'faltaSQL') return head + avisoSQL('los Acuerdos', 'contab_138.sql');
+    if (k.err) return head + avisoCarga('los Acuerdos', k.err);
+    if (!k.ok) return head + '<div class="c2-card c2-empty" style="margin-top:16px">⏳ Cargando acuerdos…</div>';
+    if (C2.acuId) return vistaAcuerdo(C2.acuId, w);
+    const xs = k.acs.map(C2.acuCalc), act = xs.filter(x => x.estado !== 'baja');
+    const mes = hoy().slice(0, 7), f = C2.acuF;
+    const cuotasAll = act.flatMap(x => x.cs.map(c => ({ x, c })));
+    const venceMes = cuotasAll.filter(o => !o.c.pagada && !o.c.vencida && String(o.c.q.vence).slice(0, 7) === mes);
+    const pagMes = C2.caja.movs.filter(m => !m.anulado && m.acuerdo_cuota_id && String(m.fecha).slice(0, 7) === mes).reduce((s, m) => s + (num(m.monto) || 0), 0);
+    const lista = xs.filter(x => (f.estado === 'activos' ? x.estado === 'aldia' || x.estado === 'atrasado' : !f.estado || x.estado === f.estado)
+      && (!f.q || [x.a.acreedor, x.a.concepto, x.a.obs].join(' ').toLowerCase().includes(f.q.toLowerCase())))
+      .sort((a, b) => (b.estado === 'atrasado') - (a.estado === 'atrasado') || String((a.prox || { q: {} }).q.vence || '9').localeCompare(String((b.prox || { q: {} }).q.vence || '9')));
+    const prox = cuotasAll.filter(o => !o.c.pagada).sort((a, b) => String(a.c.q.vence).localeCompare(String(b.c.q.vence))).slice(0, 12);
+    const btnPagar = (o, txt) => w ? `<button class="c2-btn pri" style="padding:3px 10px;font-size:var(--c2-fs-sm)" onclick="event.stopPropagation();C2.acuPagar(${o.c.q.id})">${txt || 'Pagar'}</button>` : '';
+    const filas = lista.map(x => `<tr class="click" onclick="C2.acuAbrir(${x.a.id})">
+        <td style="font-weight:700">${esc(x.a.acreedor)}${x.a.concepto ? `<div class="c2-f" style="font-size:var(--c2-fs-xs);font-weight:400">${esc(x.a.concepto)}</div>` : ''}</td>
+        <td style="white-space:nowrap">${fD(x.a.fecha)}</td>
+        <td class="n">${x.nPag}/${x.cs.length}</td>
+        <td class="n">${$c(x.total)}</td>
+        <td class="n pos">${$c(x.pagado)}</td>
+        <td class="n" style="font-weight:700">${$c(x.saldo)}</td>
+        <td style="white-space:nowrap">${x.prox ? `${fD(x.prox.q.vence)} · ${$c(x.prox.saldo)}` : '—'}</td>
+        <td>${acuBadge(x)}${x.vencido >= 0.5 ? ` <span class="c2-b re">vencido ${$c(x.vencido)}</span>` : ''}</td>
+      </tr>`).join('');
+    const kp = (l, v, cls, sub, fe) => `<div class="c2-kpi${fe !== undefined ? ' c2-kpi-click' + (f.estado === fe ? ' on' : '') : ''}"${fe !== undefined ? ` onclick="C2.acuF.estado='${f.estado === fe ? 'activos' : fe}';C2.render()"` : ''}><div class="l">${l}</div><div class="v ${cls || ''}">${v}</div>${sub ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${sub}</div>` : ''}</div>`;
+    return head + `
+      <div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+        ${kp('Deuda pendiente', $c(act.reduce((s, x) => s + x.saldo, 0)), 'neg', act.filter(x => x.saldo >= 0.5).length + ' acuerdos activos')}
+        ${kp('Cuotas vencidas sin pagar', $c(act.reduce((s, x) => s + x.vencido, 0)), act.some(x => x.vencido >= 0.5) ? 'neg' : '', act.reduce((s, x) => s + x.venc.length, 0) + ' cuotas', 'atrasado')}
+        ${kp('Vence este mes', $c(venceMes.reduce((s, o) => s + o.c.saldo, 0)), '', venceMes.length + ' cuota' + (venceMes.length !== 1 ? 's' : ''))}
+        ${kp('Pagado este mes', $c(pagMes), 'pos', 'sale de Caja y bancos')}
+      </div>
+      ${w ? '<div style="margin:0 0 14px"><button class="c2-btn pri" onclick="C2.acuNuevo()">➕ Nuevo acuerdo</button></div>' : ''}
+      <div class="c2-grid2">
+        <div class="c2-card">
+          <div class="c2-fil" style="margin-top:0">
+            <input id="c2-acq" placeholder="🔍 Acreedor, concepto…" value="${esc(f.q)}" oninput="C2.acuF.q=this.value;clearTimeout(C2._t);C2._t=setTimeout(()=>{C2.render();const i=document.getElementById('c2-acq');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)" style="min-width:200px">
+            <select onchange="C2.acuF.estado=this.value;C2.render()">${[['activos', 'Activos'], ['atrasado', 'Con cuotas vencidas'], ['pagado', 'Pagados'], ['baja', 'Dados de baja'], ['', 'Todos']].map(([v, t]) => `<option value="${v}"${f.estado === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
+          </div>
+          <div style="overflow-x:auto">${lista.length ? `<table class="c2-t ancha"><thead><tr><th>Acreedor</th><th>Acuerdo</th><th class="n">Cuotas</th><th class="n">Total</th><th class="n">Pagado</th><th class="n">Falta</th><th>Próxima cuota</th><th>Estado</th></tr></thead><tbody>${filas}</tbody></table>`
+            : `<div class="c2-empty">${xs.length ? 'No hay acuerdos con este filtro.' : 'Todavía no hay acuerdos cargados.' + (w ? '<br><br><button class="c2-btn pri" onclick="C2.acuNuevo()">➕ Cargar el primero</button>' : '')}</div>`}</div>
+        </div>
+        <div class="c2-card"><h3>Próximos vencimientos</h3><div class="c2-sub">Las cuotas sin pagar, primero las vencidas</div>
+          ${prox.length ? `<table class="c2-t" style="margin-top:8px"><tbody>${prox.map(o => `<tr class="click" onclick="C2.acuAbrir(${o.x.a.id})"><td style="white-space:nowrap">${fD(o.c.q.vence)}</td><td>${esc(o.x.a.acreedor)} <span class="c2-f" style="font-size:var(--c2-fs-xs)">cuota ${o.c.q.nro}/${o.x.cs.length}</span><div>${cuoBadge(o.c)}</div></td><td class="n" style="font-weight:700">${$c(o.c.saldo)}</td><td style="text-align:right">${btnPagar(o)}</td></tr>`).join('')}</tbody></table>` : '<div class="c2-empty">✅ No hay cuotas pendientes.</div>'}
+        </div>
+      </div>`;
+  }
+
+  function vistaAcuerdo(id, w) {
+    const a = acuDe(id);
+    if (!a) return `<div class="c2-card c2-empty">No se encontró el acuerdo. <button class="c2-btn" onclick="C2.acuId=null;C2.render()">← Volver</button></div>`;
+    const x = C2.acuCalc(a), cerrado = f => C2.mesCerrado(f);
+    const filas = x.cs.map(c => `<tr>
+        <td class="n">${c.q.nro}</td>
+        <td style="white-space:nowrap">${fD(c.q.vence)}</td>
+        <td class="n">${$c(c.monto)}</td>
+        <td class="n pos">${c.pagado ? $c(c.pagado) : ''}</td>
+        <td>${cuoBadge(c)}</td>
+        <td style="text-align:right;white-space:nowrap">${w && !c.pagada && x.estado !== 'baja' ? `<button class="c2-ed" title="Cambiar vencimiento o monto" onclick="C2.acuEditarCuota(${c.q.id})">✏️</button> <button class="c2-btn pri" style="padding:3px 10px;font-size:var(--c2-fs-sm)" onclick="C2.acuPagar(${c.q.id})">💸 Pagar</button>` : ''}</td>
+      </tr>`).join('');
+    const movs = x.cs.flatMap(c => c.pagos.map(m => ({ m, c }))).sort((p, q) => String(p.m.fecha).localeCompare(String(q.m.fecha)));
+    const filasM = movs.map(({ m, c }) => { const ct = cuenta(m.cuenta_id); return `<tr><td style="white-space:nowrap">${fD(m.fecha)}</td><td>Cuota ${c.q.nro}${m.detalle ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(m.detalle)}</div>` : ''}</td><td>${esc(ct ? ct.nombre : '—')}</td><td class="n neg">−${$c(num(m.monto))}</td>
+      <td style="text-align:right">${w && !cerrado(m.fecha) ? `<button class="c2-btn" style="padding:3px 9px;font-size:var(--c2-fs-sm)" onclick="C2.abrirAnular('${m.id}')">Anular</button>` : ''}</td></tr>`; }).join('');
+    return `
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+        <div>
+          <div class="c2-kick"><a href="#" onclick="C2.acuId=null;C2.render();return false" style="color:inherit">← Acuerdos de deudas</a></div>
+          <div class="c2-h1">${esc(a.acreedor)}</div>
+          <div class="c2-sub">${a.concepto ? esc(a.concepto) + ' · ' : ''}Acuerdo del ${fD(a.fecha)} · ${x.cs.length} cuota${x.cs.length !== 1 ? 's' : ''}${a.creado_por ? ' · cargó ' + esc(a.creado_por) : ''}</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${acuBadge(x)}${x.vencido >= 0.5 ? `<span class="c2-b re">Vencido ${$c(x.vencido)}</span>` : ''}</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">${w ? `<button class="c2-btn" onclick="C2.acuEditar(${a.id})">✏️ Editar</button>${x.estado === 'baja' ? `<button class="c2-btn" onclick="C2.acuBaja(${a.id},false)">↩️ Reactivar</button>` : x.saldo >= 0.5 ? `<button class="c2-btn" onclick="C2.acuBaja(${a.id},true)">Dar de baja</button>` : ''}${!x.pagado ? `<button class="c2-btn" style="color:var(--c2-neg);border-color:var(--c2-neg-line)" onclick="C2.acuBorrar(${a.id})">🗑 Borrar</button>` : ''}` : ''}</div>
+      </div>
+      <div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-top:14px">
+        <div class="c2-kpi"><div class="l">Total del acuerdo</div><div class="v">${$c(x.total)}</div></div>
+        <div class="c2-kpi"><div class="l">Pagado</div><div class="v pos">${$c(x.pagado)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${x.nPag} de ${x.cs.length} cuotas</div></div>
+        <div class="c2-kpi"><div class="l">Falta pagar</div><div class="v ${x.saldo >= 0.5 ? 'neg' : ''}">${$c(x.saldo)}</div></div>
+        <div class="c2-kpi"><div class="l">Próxima cuota</div><div class="v">${x.prox ? $c(x.prox.saldo) : '—'}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${x.prox ? 'vence ' + fD(x.prox.q.vence) : 'no quedan'}</div></div>
+      </div>
+      ${a.obs ? `<div class="c2-note" style="margin-bottom:12px">${esc(a.obs)}</div>` : ''}
+      <div class="c2-grid2">
+        <div class="c2-card"><h3>Cuotas</h3>
+          <table class="c2-t" style="margin-top:8px"><thead><tr><th class="n">N°</th><th>Vence</th><th class="n">Monto</th><th class="n">Pagado</th><th>Estado</th><th></th></tr></thead><tbody>${filas}
+            <tr class="tot"><td colspan="2">Total</td><td class="n">${$c(x.cs.reduce((s, c) => s + c.monto, 0))}</td><td class="n">${$c(x.pagado)}</td><td colspan="2"></td></tr></tbody></table>
+          ${Math.abs(x.cs.reduce((s, c) => s + c.monto, 0) - x.total) >= 0.5 ? `<div class="c2-note" style="margin-top:10px;background:var(--c2-pend-bg)">Ojo: la suma de las cuotas no da el total del acuerdo (${$c(x.total)}).</div>` : ''}
+        </div>
+        <div class="c2-card"><h3>Pagos en Caja</h3>
+          ${movs.length ? `<table class="c2-t" style="margin-top:8px"><tbody>${filasM}</tbody></table>` : '<div class="c2-sub" style="margin-top:6px">Todavía no hay pagos de este acuerdo.</div>'}
+        </div>
+      </div>`;
+  }
+
+  // ── alta de un acuerdo: arma las cuotas iguales, una por mes ──
+  C2.acuNuevo = function () {
+    if (!C2.puedeEscribir()) return;
+    if (C2.acu.err === 'faltaSQL') { toast('Falta correr contab_138.sql en Supabase', 'warn'); return; }
+    C2.modal('➕ Nuevo acuerdo de deuda', `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+        <label class="c2m-l" style="grid-column:1/-1">Acreedor (a quién se le debe)<input type="text" id="c2ac-acr" placeholder="Ej.: AFIP, Rentas, proveedor…" autocomplete="off"></label>
+        <label class="c2m-l" style="grid-column:1/-1">Concepto (opcional)<input type="text" id="c2ac-con" placeholder="Ej.: plan de pagos IIBB 2024"></label>
+        <label class="c2m-l">Total a pagar<input type="text" inputmode="decimal" id="c2ac-tot" placeholder="$ 0" oninput="C2.acuPrev()"></label>
+        <label class="c2m-l">Cantidad de cuotas<input type="number" id="c2ac-n" min="1" max="120" value="1" oninput="C2.acuPrev()"></label>
+        <label class="c2m-l">Fecha del acuerdo<input type="date" id="c2ac-f" value="${hoy()}"></label>
+        <label class="c2m-l">Vence la primera cuota<input type="date" id="c2ac-v1" value="${hoy()}" oninput="C2.acuPrev()"></label>
+        <label class="c2m-l" style="grid-column:1/-1">Observaciones<textarea id="c2ac-obs" rows="2"></textarea></label>
+      </div>
+      <div id="c2ac-prev" class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Las cuotas se arman iguales y vencen una por mes. Después se puede cambiar el vencimiento o el monto de cada una.</div>`,
+      `<button class="c2-btn pri" onclick="C2.acuGuardarNuevo()">Guardar</button>`);
+  };
+  const sumarMes = (f, n) => { const [y, m, d] = String(f).slice(0, 10).split('-').map(Number); const ult = new Date(y, m - 1 + n + 1, 0).getDate(); const x = new Date(y, m - 1 + n, Math.min(d, ult)); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+  const armarCuotas = (total, n, v1) => { const base = Math.floor(total / n * 100) / 100; return Array.from({ length: n }, (_, i) => ({ nro: i + 1, vence: sumarMes(v1, i), monto: i === n - 1 ? r2(total - base * (n - 1)) : base })); };
+  C2.acuPrev = function () {
+    const t = numIn(val('c2ac-tot')), n = Number(val('c2ac-n')) || 0, v1 = val('c2ac-v1'), e = document.getElementById('c2ac-prev');
+    if (!e || !t || n < 1 || !v1) return;
+    const cs = armarCuotas(t, n, v1);
+    e.innerHTML = `${n} cuota${n !== 1 ? 's' : ''} de <b>${$c(cs[0].monto)}</b>${cs[n - 1].monto !== cs[0].monto ? ` (la última ${$c(cs[n - 1].monto)})` : ''} · primera ${fD(cs[0].vence)} · última ${fD(cs[n - 1].vence)}`;
+  };
+  C2.acuGuardarNuevo = async function () {
+    if (!C2.puedeEscribir()) return;
+    const acr = String(val('c2ac-acr') || '').trim(), con = String(val('c2ac-con') || '').trim(), tot = numIn(val('c2ac-tot')), n = Number(val('c2ac-n')) || 0;
+    const fecha = val('c2ac-f'), v1 = val('c2ac-v1'), obs = String(val('c2ac-obs') || '').trim();
+    if (acr.length < 2) return mErr('Poné a quién se le debe');
+    if (!tot || tot <= 0) return mErr('El total tiene que ser mayor a cero');
+    if (!Number.isInteger(n) || n < 1 || n > 120) return mErr('La cantidad de cuotas tiene que ser entre 1 y 120');
+    if (!fecha || !v1) return mErr('Poné la fecha del acuerdo y el vencimiento de la primera cuota');
+    bloquear(true); mErr('');
+    const r = await SB.from('c2_acuerdos').insert({ acreedor: acr, concepto: con || null, total: tot, cuotas: n, fecha, obs: obs || null, creado_por: quien() }).select().single();
+    if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
+    const rc = await SB.from('c2_acuerdo_cuotas').insert(armarCuotas(tot, n, v1).map(c => ({ ...c, acuerdo_id: r.data.id })));
+    if (rc.error) { await SB.from('c2_acuerdos').delete().eq('id', r.data.id); bloquear(false); return mErr('Error al armar las cuotas: ' + errTxt(rc.error)); }
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_acuerdos', r.data.id, [{ campo: 'acuerdo nuevo', ant: null, nuevo: acr + ' · ' + tot + ' en ' + n + ' cuotas' }]);
+    C2.cerrarModal(); toast('Acuerdo guardado ✓', 'ok');
+    await cargarAcuerdos(); C2.acuId = r.data.id; C2.render();
+  };
+  C2.acuEditar = function (id) {
+    if (!C2.puedeEscribir()) return;
+    const a = acuDe(id); if (!a) return;
+    C2.modal('✏️ Editar acuerdo', `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+        <label class="c2m-l" style="grid-column:1/-1">Acreedor<input type="text" id="c2ae-acr" value="${esc(a.acreedor)}"></label>
+        <label class="c2m-l" style="grid-column:1/-1">Concepto<input type="text" id="c2ae-con" value="${esc(a.concepto || '')}"></label>
+        <label class="c2m-l">Total del acuerdo<input type="text" inputmode="decimal" id="c2ae-tot" value="${fmtIn(num(a.total))}"></label>
+        <label class="c2m-l">Fecha del acuerdo<input type="date" id="c2ae-f" value="${esc(String(a.fecha).slice(0, 10))}"></label>
+        <label class="c2m-l" style="grid-column:1/-1">Observaciones<textarea id="c2ae-obs" rows="2">${esc(a.obs || '')}</textarea></label>
+      </div>
+      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Las cuotas se corrigen una por una con ✏️ en la tabla de cuotas.</div>`,
+      `<button class="c2-btn pri" onclick="C2.acuGuardarEdit(${a.id})">Guardar</button>`);
+  };
+  C2.acuGuardarEdit = async function (id) {
+    const a = acuDe(id); if (!a || !C2.puedeEscribir()) return;
+    const row = { acreedor: String(val('c2ae-acr') || '').trim(), concepto: String(val('c2ae-con') || '').trim() || null, total: numIn(val('c2ae-tot')), fecha: val('c2ae-f'), obs: String(val('c2ae-obs') || '').trim() || null };
+    if (row.acreedor.length < 2) return mErr('Poné a quién se le debe');
+    if (!row.total || row.total <= 0) return mErr('El total tiene que ser mayor a cero');
+    if (!row.fecha) return mErr('Poné la fecha del acuerdo');
+    const cambios = Object.keys(row).filter(k => String(a[k] ?? '') !== String(row[k] ?? '') && !(num(a[k]) !== null && num(a[k]) === num(row[k]))).map(k => ({ campo: 'acuerdo · ' + k, ant: a[k] ?? null, nuevo: row[k] }));
+    if (!cambios.length) { C2.cerrarModal(); return; }
+    bloquear(true); mErr('');
+    const r = await SB.from('c2_acuerdos').update({ ...row, actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('id', id);
+    if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_acuerdos', id, cambios);
+    C2.cerrarModal(); toast('Acuerdo modificado ✓', 'ok'); await cargarAcuerdos(); C2.render();
+  };
+  C2.acuEditarCuota = function (qid) {
+    if (!C2.puedeEscribir()) return;
+    const q = acuCuota(qid); if (!q) return;
+    const c = acuCuotaCalc(q);
+    C2.modal('✏️ Cuota ' + q.nro, `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+        <label class="c2m-l">Vence<input type="date" id="c2aq-v" value="${esc(String(q.vence).slice(0, 10))}"></label>
+        <label class="c2m-l">Monto<input type="text" inputmode="decimal" id="c2aq-m" value="${fmtIn(c.monto)}"></label>
+      </div>
+      ${c.pagado ? `<div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Ya hay pagado ${$c(c.pagado)}: el monto no puede ser menor.</div>` : ''}`,
+      `<button class="c2-btn pri" onclick="C2.acuGuardarCuota(${q.id})">Guardar</button>`);
+  };
+  C2.acuGuardarCuota = async function (qid) {
+    const q = acuCuota(qid); if (!q || !C2.puedeEscribir()) return;
+    const c = acuCuotaCalc(q), v = val('c2aq-v'), m = numIn(val('c2aq-m'));
+    if (!v) return mErr('Poné el vencimiento');
+    if (!m || m <= 0) return mErr('El monto tiene que ser mayor a cero');
+    if (m < c.pagado - 0.5) return mErr('No puede ser menor a lo ya pagado (' + $c(c.pagado) + ')');
+    bloquear(true); mErr('');
+    const r = await SB.from('c2_acuerdo_cuotas').update({ vence: v, monto: m }).eq('id', qid);
+    if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_acuerdos', q.acuerdo_id, [{ campo: 'cuota ' + q.nro, ant: String(q.vence).slice(0, 10) + ' · ' + num(q.monto), nuevo: v + ' · ' + m }]);
+    C2.cerrarModal(); toast('Cuota modificada ✓', 'ok'); await cargarAcuerdos(); C2.render();
+  };
+  C2.acuPagar = function (qid) {
+    if (!C2.puedeEscribir()) return;
+    if (!C2.caja.ok) { toast('Caja y bancos no está disponible', 'er'); return; }
+    const q = acuCuota(qid), a = q && acuDe(q.acuerdo_id); if (!a) return;
+    const c = acuCuotaCalc(q);
+    C2.modal('💸 Pagar cuota ' + q.nro + ' · ' + esc(a.acreedor), `
+      <div style="font-size:var(--c2-fs);margin-bottom:10px">Vence ${fD(q.vence)} · falta <b>${$c(c.saldo)}</b></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+        <label class="c2m-l">Monto<input type="text" inputmode="decimal" id="c2ap-m" value="${fmtIn(c.saldo)}"></label>
+        <label class="c2m-l">Fecha<input type="date" id="c2ap-f" value="${hoy()}" max="${hoy()}"></label>
+        <label class="c2m-l">Cuenta<select id="c2ap-c">${optCuentas(C2._ultCuenta || '')}</select></label>
+        <label class="c2m-l">Detalle<input type="text" id="c2ap-d" value="${esc('Acuerdo ' + a.acreedor + ' · cuota ' + q.nro)}"></label>
+      </div>
+      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Queda como egreso en Caja y bancos. No suma como gasto del mes.</div>`,
+      `<button class="c2-btn pri" onclick="C2.acuConfirmarPago(${q.id})">Registrar pago</button>`);
+  };
+  C2.acuConfirmarPago = async function (qid) {
+    const q = acuCuota(qid), a = q && acuDe(q.acuerdo_id); if (!a || !C2.puedeEscribir()) return;
+    const c = acuCuotaCalc(q), monto = numIn(val('c2ap-m')), fecha = val('c2ap-f'), cta = val('c2ap-c');
+    if (!monto || monto <= 0) return mErr('El monto tiene que ser mayor a cero');
+    if (monto > c.saldo + 0.5) return mErr('El monto supera lo que falta de la cuota (' + $c(c.saldo) + '). Si cambió, corregí la cuota con ✏️.');
+    const ef = validarFechaCuenta(fecha, cta); if (ef) return mErr(ef);
+    bloquear(true); mErr('');
+    const r = await SB.from('c2_movimientos').insert({ fecha, tipo: 'egreso', cuenta_id: Number(cta), monto, detalle: String(val('c2ap-d') || '').trim() || null, creado_por: quien(), acuerdo_cuota_id: q.id });
+    if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_acuerdos', a.id, [{ campo: 'pago cuota ' + q.nro, ant: null, nuevo: monto + ' · ' + ((cuenta(cta) || {}).nombre || '') }]);
+    C2._ultCuenta = cta; C2.cerrarModal(); toast('Pago registrado en Caja ✓', 'ok');
+    await cargarCaja(); C2.render();
+  };
+  C2.acuBaja = async function (id, baja) {
+    const a = acuDe(id); if (!a || !C2.puedeEscribir()) return;
+    const r = await SB.from('c2_acuerdos').update({ cancelado: !!baja, actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('id', id);
+    if (r.error) { toast('Error: ' + errTxt(r.error), 'er'); return; }
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_acuerdos', id, [{ campo: 'acuerdo', ant: baja ? 'activo' : 'de baja', nuevo: baja ? 'de baja' : 'activo' }]);
+    toast(baja ? 'Acuerdo dado de baja' : 'Acuerdo reactivado', 'ok'); await cargarAcuerdos(); C2.render();
+  };
+  C2.acuBorrar = function (id) {
+    const a = acuDe(id); if (!a || !C2.puedeEscribir()) return;
+    C2.modal('🗑 Borrar acuerdo', `<div style="font-size:var(--c2-fs)">Se borra el acuerdo con <b>${esc(a.acreedor)}</b> y sus cuotas. Solo se puede porque todavía no tiene pagos.</div>`,
+      `<button class="c2-btn" style="background:var(--c2-neg);border-color:var(--c2-neg);color:#fff" onclick="C2.acuConfirmarBorrar(${a.id})">Borrar</button>`);
+  };
+  C2.acuConfirmarBorrar = async function (id) {
+    const a = acuDe(id); if (!a || !C2.puedeEscribir()) return;
+    if (C2.acuCalc(a).pagado > 0) return mErr('Tiene pagos: anulalos primero');
+    bloquear(true);
+    const r = await SB.from('c2_acuerdos').delete().eq('id', id);
+    if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_acuerdos', id, [{ campo: 'acuerdo borrado', ant: a.acreedor + ' · ' + a.total, nuevo: null }]);
+    C2.cerrarModal(); toast('Acuerdo borrado', 'ok'); C2.acuId = null; await cargarAcuerdos(); C2.render();
+  };
+
+  // ══════════════════════════════════════════════════════════════
+  // v3.9.138 — SOCIOS Y OFICINA
+  // Gastos de Gustavo, de Terce y de la Oficina por mes (alquiler, expensas, servicios, autos, rentas, municipalidad…).
+  // Se marcan pagados: pagando desde Caja (egreso con socio_gasto_id) o "pagado por fuera" (pagado_fecha).
+  // Reparto del mes: 50 % de la ganancia a cada socio − la mitad de los gastos de la Oficina − sus propios gastos.
+  // No cuentan como gasto de la empresa (no entran en el Resultado del mes): se descuentan de lo que le toca a cada socio.
+  // ══════════════════════════════════════════════════════════════
+  const SOCIOS = [['gustavo', 'Gustavo'], ['terce', 'Terce'], ['oficina', 'Oficina']];
+  const SOCIO_NOM = Object.fromEntries(SOCIOS);
+  const SOCIO_PCT = 50;
+  const SG_RUBROS = ['Alquiler', 'Expensas', 'Luz', 'Gas', 'Agua', 'Internet y teléfono', 'Autos', 'Rentas', 'Municipalidad', 'Deudas', 'Otros'];
+  C2.sg = { ok: false, err: null, items: [] };
+  C2.sgMes = hoy().slice(0, 7); C2.sgTab = 'gastos';
+  async function cargarSocios() {
+    const k = C2.sg;
+    if (!C2.puedeSeccion('socios')) { k.ok = false; k.err = null; k.items = []; return; }
+    try {
+      const r = await _sbAll(() => SB.from('c2_socios_gastos').select('*').order('periodo').order('id'));
+      if (r.error) throw r.error;
+      if (C2.caja.movs.length && !('socio_gasto_id' in C2.caja.movs[0])) throw new Error('Could not find socio_gasto_id');
+      k.items = r.data || []; k.ok = true; k.err = null;
+    } catch (e) {
+      const m = String(e.message || e);
+      k.ok = false; k.err = /does not exist|relation|schema cache|Could not find/i.test(m) ? 'faltaSQL' : m;
+      console.warn('C2 socios:', m);
+    }
+  }
+  const sgDe = id => C2.sg.items.find(g => String(g.id) === String(id));
+  C2.sgCalc = function (g) {
+    const pagos = C2.caja.movs.filter(m => !m.anulado && m.tipo === 'egreso' && m.socio_gasto_id && String(m.socio_gasto_id) === String(g.id));
+    const monto = num(g.monto) || 0, pagado = r2(pagos.reduce((s, m) => s + (num(m.monto) || 0), 0));
+    const fuera = !!g.pagado_fecha, ok = fuera || monto - pagado < 0.5;
+    const falta = ok ? 0 : r2(monto - pagado), vencido = !ok && !!g.vence && String(g.vence) < hoy();
+    return { g, monto, pagos, pagado, fuera, ok, falta, vencido, fPago: fuera ? g.pagado_fecha : pagos.length ? pagos[pagos.length - 1].fecha : null };
+  };
+  const sgDelMes = ym => C2.sg.items.filter(g => !g.anulado && g.periodo === ym).map(C2.sgCalc);
+  C2.sgIrMes = function (d) { const [y, m] = C2.sgMes.split('-').map(Number); const x = new Date(y, m - 1 + d, 1); C2.sgMes = x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0'); C2.render(); };
+  // ganancia del mes para el reparto: la del cierre si el mes está cerrado, si no la calculada al momento
+  const sgGanancia = ym => { const c = cierreDe(ym); return c && c.estado === 'cerrado' && c.foto ? { v: num(c.foto.resultado) || 0, cerrado: true } : { v: C2.fotoMes(ym).resultado, cerrado: false }; };
+  C2.sgReparto = function (ym) {
+    const xs = sgDelMes(ym), G = sgGanancia(ym);
+    const tot = s => r2(xs.filter(x => x.g.socio === s).reduce((a, x) => a + x.monto, 0));
+    const of = tot('oficina');
+    const socio = s => { const parte = r2(G.v * SOCIO_PCT / 100), mitadOf = r2(of / 2), propios = tot(s); return { parte, mitadOf, propios, queda: r2(parte - mitadOf - propios) }; };
+    return { ym, G, oficina: of, gustavo: socio('gustavo'), terce: socio('terce'), xs };
+  };
+
+  function vistaSocios() {
+    const k = C2.sg, w = C2.puedeEscribir() && C2.caja.ok;
+    const ym = C2.sgMes;
+    const head = `${kicker()}<div class="c2-h1">Socios y oficina</div>
+      <div class="c2-sub">Gastos de Gustavo, de Terce y de la Oficina: qué hay que pagar y qué ya se pagó. A fin de mes, a cada socio le toca el ${SOCIO_PCT} % de la ganancia menos la mitad de los gastos de la Oficina y menos sus propios gastos.${C2.puedeEscribir() ? '' : SOLO_LECT}</div>`;
+    if (C2.caja.err) return head + avisoCarga('Caja y bancos', C2.caja.err);
+    if (k.err === 'faltaSQL') return head + avisoSQL('Socios y oficina', 'contab_138.sql');
+    if (k.err) return head + avisoCarga('Socios y oficina', k.err);
+    if (!k.ok) return head + '<div class="c2-card c2-empty" style="margin-top:16px">⏳ Cargando…</div>';
+    const nav = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 12px">
+        <button class="c2-btn" onclick="C2.sgIrMes(-1)">‹</button><b style="font-size:var(--c2-fs-lg);min-width:150px;text-align:center">${esc(nomMes(ym))}</b><button class="c2-btn" onclick="C2.sgIrMes(1)">›</button>
+        ${ym !== hoy().slice(0, 7) ? `<button class="c2-btn" onclick="C2.sgMes='${hoy().slice(0, 7)}';C2.render()">Este mes</button>` : ''}
+        ${C2.mesCerrado(ym + '-01') ? '<span class="c2-b gy">mes cerrado</span>' : ''}</div>`;
+    const tabs = `<div class="c2-tabs">${[['gastos', 'Gastos del mes'], ['reparto', 'Reparto del mes']].map(([t, n]) => `<button class="${C2.sgTab === t ? 'on' : ''}" onclick="C2.sgTab='${t}';C2.render()">${n}</button>`).join('')}</div>`;
+    return head + tabs + nav + (C2.sgTab === 'reparto' ? vistaSgReparto(ym) : vistaSgGastos(ym, w));
+  }
+
+  function vistaSgGastos(ym, w) {
+    const xs = sgDelMes(ym);
+    const ant = mesAnterior(ym), hayAnt = C2.sg.items.some(g => !g.anulado && g.periodo === ant);
+    const tot = arr => arr.reduce((a, x) => a + x.monto, 0), falta = arr => arr.reduce((a, x) => a + x.falta, 0);
+    const card = ([s, n]) => {
+      const l = xs.filter(x => x.g.socio === s).sort((a, b) => (a.ok - b.ok) || String(a.g.vence || '9').localeCompare(String(b.g.vence || '9')) || a.g.rubro.localeCompare(b.g.rubro));
+      const filas = l.map(x => `<tr${x.ok ? ' style="opacity:.75"' : ''}>
+          <td><b>${esc(x.g.rubro)}</b>${x.g.detalle ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(x.g.detalle)}</div>` : ''}</td>
+          <td style="white-space:nowrap">${x.g.vence ? fD(x.g.vence) : '<span class="c2-f">—</span>'}</td>
+          <td class="n" style="font-weight:700">${$c(x.monto)}</td>
+          <td>${x.ok ? `<span class="c2-b gr" title="${x.fuera ? 'Marcado pagado por ' + esc(x.g.pagado_por || '—') + ' (sin Caja)' : 'Pagado desde Caja'}">✓ Pagado ${x.fPago ? fD(x.fPago) : ''}${x.fuera ? ' · fuera de Caja' : ''}</span>` : x.vencido ? `<span class="c2-b re">Vencido</span>` : x.pagado ? `<span class="c2-b am">Falta ${$c(x.falta)}</span>` : '<span class="c2-b am">A pagar</span>'}</td>
+          <td style="text-align:right;white-space:nowrap">${w ? (x.ok
+            ? (x.fuera ? `<button class="c2-btn" style="padding:3px 9px;font-size:var(--c2-fs-sm)" title="Volver a dejarlo como pendiente" onclick="C2.sgMarcar(${x.g.id},false)">↩️</button>` : '')
+            : `<button class="c2-btn pri" style="padding:3px 9px;font-size:var(--c2-fs-sm)" title="Pagar desde una cuenta de Caja y bancos" onclick="C2.sgPagar(${x.g.id})">💸 Pagar</button> <button class="c2-btn" style="padding:3px 9px;font-size:var(--c2-fs-sm)" title="Marcar pagado sin que salga de Caja (lo pagó el socio, por fuera)" onclick="C2.sgMarcar(${x.g.id},true)">✓</button>`)
+            + ` <button class="c2-ed" title="Editar" onclick="C2.sgEditar(${x.g.id})">✏️</button>` : ''}</td>
+        </tr>`).join('');
+      return `<div class="c2-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3>${n}</h3>${w ? `<button class="c2-btn" style="padding:3px 10px;font-size:var(--c2-fs-sm)" onclick="C2.sgNuevo('${s}')">＋ Gasto</button>` : ''}</div>
+          <div class="c2-sub">Total <b>${$c(tot(l))}</b> · falta pagar <b class="${falta(l) >= 0.5 ? 'neg' : ''}">${$c(falta(l))}</b>${s === 'oficina' ? ` · a cada socio ${$c(tot(l) / 2)}` : ''}</div>
+          ${l.length ? `<div style="overflow-x:auto"><table class="c2-t" style="margin-top:8px"><thead><tr><th>Gasto</th><th>Vence</th><th class="n">Monto</th><th>Estado</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>` : `<div class="c2-empty" style="padding:14px">Sin gastos cargados en ${esc(nomMes(ym))}.</div>`}
+        </div>`;
+    };
+    const venc = xs.filter(x => x.vencido);
+    return `
+      <div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+        <div class="c2-kpi"><div class="l">Total del mes</div><div class="v">${$c(tot(xs))}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${xs.length} gasto${xs.length !== 1 ? 's' : ''}</div></div>
+        <div class="c2-kpi"><div class="l">Ya pagado</div><div class="v pos">${$c(tot(xs) - falta(xs))}</div></div>
+        <div class="c2-kpi"><div class="l">Falta pagar</div><div class="v ${falta(xs) >= 0.5 ? 'neg' : ''}">${$c(falta(xs))}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${xs.filter(x => !x.ok).length} sin pagar</div></div>
+        <div class="c2-kpi"><div class="l">Vencidos</div><div class="v ${venc.length ? 'neg' : ''}">${$c(falta(venc))}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${venc.length} gasto${venc.length !== 1 ? 's' : ''}</div></div>
+      </div>
+      ${w ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px"><button class="c2-btn pri" onclick="C2.sgNuevo('')">➕ Nuevo gasto</button>${hayAnt ? `<button class="c2-btn" onclick="C2.sgCopiar()">📋 Copiar los de ${esc(nomMes(ant))}</button>` : ''}</div>` : ''}
+      <div class="c2-sub" style="margin:0 0 10px">💸 Pagar = sale de una cuenta de Caja y bancos. ✓ = lo pagó el socio por fuera (no toca Caja). En los dos casos cuenta para el reparto del mes.</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px">${SOCIOS.map(card).join('')}</div>`;
+  }
+
+  function vistaSgReparto(ym) {
+    const R = C2.sgReparto(ym);
+    const col = s => R[s];
+    const fila = (t, k, cls, sub) => `<tr><td>${t}${sub ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${sub}</div>` : ''}</td><td class="n ${cls || ''}">${$c(col('gustavo')[k] * (cls === 'neg' ? -1 : 1))}</td><td class="n ${cls || ''}">${$c(col('terce')[k] * (cls === 'neg' ? -1 : 1))}</td></tr>`;
+    const det = s => R.xs.filter(x => x.g.socio === s).sort((a, b) => b.monto - a.monto).map(x => `<tr><td>${esc(x.g.rubro)}${x.g.detalle ? ' · <span class="c2-f">' + esc(x.g.detalle) + '</span>' : ''}</td><td class="n">${$c(x.monto)}</td><td>${x.ok ? '<span class="c2-b gr">pagado</span>' : '<span class="c2-b am">a pagar</span>'}</td></tr>`).join('') || '<tr><td colspan="3" class="c2-f">Sin gastos</td></tr>';
+    return `
+      <div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+        <div class="c2-kpi"><div class="l">Ganancia del mes</div><div class="v ${R.G.v < 0 ? 'neg' : 'pos'}">${$c(R.G.v)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${R.G.cerrado ? 'del cierre del mes' : 'calculada hoy · el mes no está cerrado'}</div></div>
+        <div class="c2-kpi"><div class="l">Gastos de la Oficina</div><div class="v neg">${$c(R.oficina)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${$c(R.oficina / 2)} a cada socio</div></div>
+        <div class="c2-kpi" style="border-color:var(--c2-acc)"><div class="l">Le queda a Gustavo</div><div class="v ${R.gustavo.queda < 0 ? 'neg' : 'pos'}">${$c(R.gustavo.queda)}</div></div>
+        <div class="c2-kpi" style="border-color:var(--c2-acc)"><div class="l">Le queda a Terce</div><div class="v ${R.terce.queda < 0 ? 'neg' : 'pos'}">${$c(R.terce.queda)}</div></div>
+      </div>
+      <div class="c2-card" style="max-width:760px">
+        <h3>Reparto de ${esc(nomMes(ym))}</h3>
+        <table class="c2-t" style="margin-top:8px"><thead><tr><th></th><th class="n">Gustavo</th><th class="n">Terce</th></tr></thead><tbody>
+          ${fila(SOCIO_PCT + ' % de la ganancia del mes', 'parte', 'pos', 'Resultado del mes de Contabilidad (Resumen del mes)')}
+          ${fila('Mitad de los gastos de la Oficina', 'mitadOf', 'neg')}
+          ${fila('Sus gastos', 'propios', 'neg', 'Lo cargado a cada socio en Gastos del mes')}
+          <tr class="tot"><td>Le queda</td><td class="n">${$c(R.gustavo.queda)}</td><td class="n">${$c(R.terce.queda)}</td></tr>
+        </tbody></table>
+        <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Cuentan todos los gastos del mes, pagados o no. ${R.G.cerrado ? '' : 'La ganancia puede cambiar hasta que se cierre el mes en Cierres de mes.'}</div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px">
+        ${SOCIOS.map(([s, n]) => `<div class="c2-card"><h3>${n}</h3><table class="c2-t" style="margin-top:8px"><tbody>${det(s)}</tbody></table></div>`).join('')}
+      </div>`;
+  }
+
+  C2.sgNuevo = function (socio, id) {
+    if (!C2.puedeEscribir()) return;
+    if (C2.sg.err === 'faltaSQL') { toast('Falta correr contab_138.sql en Supabase', 'warn'); return; }
+    const g = id ? sgDe(id) : null, s = g ? g.socio : socio;
+    const x = g ? C2.sgCalc(g) : null;
+    C2.modal(g ? '✏️ Editar gasto' : '➕ Gasto de ' + (s ? SOCIO_NOM[s] : 'socio u oficina'), `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+        <label class="c2m-l">De quién<select id="c2sg-s">${SOCIOS.map(([k, n]) => `<option value="${k}"${s === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label class="c2m-l">Mes<input type="month" id="c2sg-p" value="${esc(g ? g.periodo : C2.sgMes)}"></label>
+        <label class="c2m-l">Rubro<select id="c2sg-r">${SG_RUBROS.concat(g && !SG_RUBROS.includes(g.rubro) ? [g.rubro] : []).map(r => `<option${g && g.rubro === r ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select></label>
+        <label class="c2m-l">Detalle (opcional)<input type="text" id="c2sg-d" value="${esc(g ? g.detalle || '' : '')}" placeholder="Ej.: auto Hilux, depto, cuota 3/12…"></label>
+        <label class="c2m-l">Monto<input type="text" inputmode="decimal" id="c2sg-m" value="${g ? fmtIn(num(g.monto)) : ''}" placeholder="$ 0"></label>
+        <label class="c2m-l">Vence (opcional)<input type="date" id="c2sg-v" value="${esc(g && g.vence ? String(g.vence).slice(0, 10) : '')}"></label>
+      </div>
+      ${x && x.pagado ? `<div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Ya hay pagado ${$c(x.pagado)} desde Caja: el monto no puede ser menor.</div>` : ''}`,
+      `${g && !(x && x.pagado) ? `<button class="c2-btn" style="color:var(--c2-neg);border-color:var(--c2-neg-line)" onclick="C2.sgBorrar(${g.id})">🗑 Borrar</button>` : ''}<button class="c2-btn pri" onclick="C2.sgGuardar(${g ? g.id : 'null'})">Guardar</button>`);
+  };
+  C2.sgEditar = id => C2.sgNuevo('', id);
+  C2.sgGuardar = async function (id) {
+    if (!C2.puedeEscribir()) return;
+    const row = { socio: val('c2sg-s'), periodo: val('c2sg-p'), rubro: val('c2sg-r'), detalle: String(val('c2sg-d') || '').trim() || null, monto: numIn(val('c2sg-m')), vence: val('c2sg-v') || null };
+    if (!SOCIO_NOM[row.socio]) return mErr('Elegí de quién es el gasto');
+    if (!/^\d{4}-\d{2}$/.test(row.periodo || '')) return mErr('Elegí el mes');
+    if (!row.monto || row.monto <= 0) return mErr('El monto tiene que ser mayor a cero');
+    const g = id ? sgDe(id) : null;
+    if (g) { const x = C2.sgCalc(g); if (row.monto < x.pagado - 0.5) return mErr('No puede ser menor a lo ya pagado (' + $c(x.pagado) + ')'); }
+    bloquear(true); mErr('');
+    const ahora = new Date().toISOString();
+    const r = g ? await SB.from('c2_socios_gastos').update({ ...row, actualizado_por: quien(), updated_at: ahora }).eq('id', id)
+      : await SB.from('c2_socios_gastos').insert({ ...row, creado_por: quien() });
+    if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
+    if (g && typeof registrarHistorial === 'function') registrarHistorial('c2_socios_gastos', id, Object.keys(row).filter(k => String(g[k] ?? '') !== String(row[k] ?? '') && !(num(g[k]) !== null && num(g[k]) === num(row[k]))).map(k => ({ campo: 'socios · ' + k, ant: g[k] ?? null, nuevo: row[k] })));
+    C2.cerrarModal(); toast(g ? 'Gasto modificado ✓' : 'Gasto cargado ✓', 'ok');
+    if (!g) C2.sgMes = row.periodo;
+    await cargarSocios(); C2.render();
+  };
+  C2.sgBorrar = async function (id) {
+    const g = sgDe(id); if (!g || !C2.puedeEscribir()) return;
+    if (C2.sgCalc(g).pagado) return mErr('Tiene pagos en Caja: anulalos primero');
+    bloquear(true);
+    const r = await SB.from('c2_socios_gastos').update({ anulado: true, actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('id', id);
+    if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_socios_gastos', id, [{ campo: 'socios · borrado', ant: SOCIO_NOM[g.socio] + ' · ' + g.rubro + ' · ' + g.monto, nuevo: null }]);
+    C2.cerrarModal(); toast('Gasto borrado', 'ok'); await cargarSocios(); C2.render();
+  };
+  C2.sgMarcar = async function (id, pagado) {
+    const g = sgDe(id); if (!g || !C2.puedeEscribir()) return;
+    const r = await SB.from('c2_socios_gastos').update({ pagado_fecha: pagado ? hoy() : null, pagado_por: pagado ? quien() : null, actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('id', id);
+    if (r.error) { toast('Error: ' + errTxt(r.error), 'er'); return; }
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_socios_gastos', id, [{ campo: 'socios · pagado por fuera', ant: pagado ? null : g.pagado_fecha, nuevo: pagado ? hoy() : null }]);
+    toast(pagado ? 'Marcado como pagado ✓' : 'Vuelve a quedar pendiente', 'ok'); await cargarSocios(); C2.render();
+  };
+  C2.sgPagar = function (id) {
+    const g = sgDe(id); if (!g || !C2.puedeEscribir()) return;
+    if (!C2.caja.ok) { toast('Caja y bancos no está disponible', 'er'); return; }
+    const x = C2.sgCalc(g);
+    C2.modal('💸 Pagar · ' + SOCIO_NOM[g.socio] + ' · ' + esc(g.rubro), `
+      <div style="font-size:var(--c2-fs);margin-bottom:10px">${esc(nomMes(g.periodo))}${g.detalle ? ' · ' + esc(g.detalle) : ''} · falta <b>${$c(x.falta)}</b></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+        <label class="c2m-l">Monto<input type="text" inputmode="decimal" id="c2sgp-m" value="${fmtIn(x.falta)}"></label>
+        <label class="c2m-l">Fecha<input type="date" id="c2sgp-f" value="${hoy()}" max="${hoy()}"></label>
+        <label class="c2m-l">Cuenta<select id="c2sgp-c">${optCuentas(C2._ultCuenta || '')}</select></label>
+        <label class="c2m-l">Detalle<input type="text" id="c2sgp-d" value="${esc(SOCIO_NOM[g.socio] + ' · ' + g.rubro + (g.detalle ? ' · ' + g.detalle : ''))}"></label>
+      </div>
+      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Sale de Caja y bancos. No suma como gasto de la empresa: se descuenta en el reparto del mes.</div>`,
+      `<button class="c2-btn pri" onclick="C2.sgConfirmarPago(${g.id})">Registrar pago</button>`);
+  };
+  C2.sgConfirmarPago = async function (id) {
+    const g = sgDe(id); if (!g || !C2.puedeEscribir()) return;
+    const x = C2.sgCalc(g), monto = numIn(val('c2sgp-m')), fecha = val('c2sgp-f'), cta = val('c2sgp-c');
+    if (!monto || monto <= 0) return mErr('El monto tiene que ser mayor a cero');
+    if (monto > x.falta + 0.5) return mErr('El monto supera lo que falta (' + $c(x.falta) + '). Si cambió, corregí el gasto con ✏️.');
+    const ef = validarFechaCuenta(fecha, cta); if (ef) return mErr(ef);
+    bloquear(true); mErr('');
+    const r = await SB.from('c2_movimientos').insert({ fecha, tipo: 'egreso', cuenta_id: Number(cta), monto, detalle: String(val('c2sgp-d') || '').trim() || null, creado_por: quien(), socio_gasto_id: g.id });
+    if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_socios_gastos', g.id, [{ campo: 'socios · pago', ant: null, nuevo: monto + ' · ' + ((cuenta(cta) || {}).nombre || '') }]);
+    C2._ultCuenta = cta; C2.cerrarModal(); toast('Pago registrado en Caja ✓', 'ok');
+    await cargarCaja(); C2.render();
+  };
+  C2.sgCopiar = function () {
+    if (!C2.puedeEscribir()) return;
+    const ym = C2.sgMes, ant = mesAnterior(ym);
+    const yaHay = new Set(sgDelMes(ym).map(x => [x.g.socio, x.g.rubro, (x.g.detalle || '').toLowerCase()].join('|')));
+    const nuevos = C2.sg.items.filter(g => !g.anulado && g.periodo === ant && !yaHay.has([g.socio, g.rubro, (g.detalle || '').toLowerCase()].join('|')));
+    if (!nuevos.length) { toast('Los gastos de ' + nomMes(ant) + ' ya están en ' + nomMes(ym), 'ok'); return; }
+    C2._sgCopia = nuevos.map(g => ({ periodo: ym, socio: g.socio, rubro: g.rubro, detalle: g.detalle, monto: num(g.monto), vence: g.vence ? sumarMes(g.vence, 1) : null, creado_por: quien() }));
+    C2.modal('📋 Copiar gastos de ' + esc(nomMes(ant)), `<div style="font-size:var(--c2-fs);margin-bottom:8px">Se cargan en <b>${esc(nomMes(ym))}</b> ${nuevos.length} gasto${nuevos.length !== 1 ? 's' : ''}, sin pagar, con el vencimiento un mes después. Después podés corregir los montos.</div>
+      <table class="c2-t"><tbody>${C2._sgCopia.map(g => `<tr><td>${SOCIO_NOM[g.socio]}</td><td>${esc(g.rubro)}${g.detalle ? ' · ' + esc(g.detalle) : ''}</td><td class="n">${$c(g.monto)}</td></tr>`).join('')}</tbody></table>`,
+      `<button class="c2-btn pri" onclick="C2.sgConfirmarCopia()">Copiar</button>`);
+  };
+  C2.sgConfirmarCopia = async function () {
+    if (!C2.puedeEscribir() || !C2._sgCopia) return;
+    bloquear(true); mErr('');
+    const r = await SB.from('c2_socios_gastos').insert(C2._sgCopia);
+    if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
+    C2._sgCopia = null; C2.cerrarModal(); toast('Gastos copiados ✓', 'ok'); await cargarSocios(); C2.render();
+  };
+
+  // ══════════════════════════════════════════════════════════════
+  // v3.9.138 — COBRAR Y PAGAR DE TODO EL NEGOCIO
+  // Junta lo pendiente de cobrar y de pagar de todas las áreas en una sola lista.
+  // El detalle de la Comer (por agencia, gestor, banco y "pasar a caja") sigue en la pestaña Comer.
+  // ══════════════════════════════════════════════════════════════
+  C2.cpVista = 'todo';
+  C2.cpF2 = { tipo: '', area: '', q: '', venc: false };
+  C2.pendTodo = function () {
+    const out = [];
+    const add = (area, tipo, quien, det, monto, fecha, ir, extra) => { if (!(monto >= 0.5)) return; const d = fecha ? String(fecha).slice(0, 10) : ''; out.push(Object.assign({ area, tipo, quien: quien || '—', det: det || '', monto: r2(monto), fecha: d, dias: dias(d), ir }, extra || {})); };
+    const q = s => String(s).replace(/'/g, "\\'");
+    // Comer
+    try {
+      C2.pendientes().filter(p => p.tab !== 'pasar').forEach(p => add('Comer', p.vinculo === 'retribucion' || p.vinculo === 'liquidacion' ? 'cobrar' : 'pagar', p.grupo,
+        (VINC[p.vinculo] ? VINC[p.vinculo].t : p.vinculo) + ' · ' + (p.x.r.nombrecliente || '—'), p.monto, p.desde, `C2.ir('liquidacion','${q(p.x.r.id)}')`));
+    } catch (e) { console.warn('pendTodo comer', e); }
+    // Copias Registrales y Empleado de Banco
+    if (C2.cop.ok) {
+      try {
+        C2.cop.fac.filter(f => !f.anulada).map(copFacCalc).filter(x => x.saldo >= 0.5).forEach(x => add(x.f.tipo === 'empleado' ? 'Empleado de Banco' : 'Copias Registrales', 'cobrar', 'Banco', 'Factura ' + (x.f.numero || '—') + ' sin cobrar', x.saldo, x.f.fecha,
+          `C2.copTab='facturas';C2.ir('${x.f.tipo === 'empleado' ? 'empbanco' : 'copias'}')`));
+        C2.cop.copias.filter(copEnContab).map(C2.copCalc).forEach(x => {
+          const area = copTipo(x.c) === 'empleado' ? 'Empleado de Banco' : 'Copias Registrales', ir = `C2.verCopiaContab('${q(x.c.id)}')`;
+          if (x.estado === 'sin' && x.c.fecha_entregada) add(area, 'cobrar', 'Banco', 'Falta facturar · ' + (x.c.nombre || x.c.dominio || '—'), x.cobro, x.c.fecha_entregada, ir, { facturar: true });
+          COP_GASTOS.forEach(([k, n]) => { if (x.g[k].pend >= 0.5) add(area, 'pagar', k === 'gestor' ? x.c.gestor_interviniente || 'Gestor' : n, 'Gasto ' + n.toLowerCase() + ' · ' + (x.c.nombre || x.c.dominio || '—'), x.g[k].pend, x.c.fecha_entregada, ir); });
+        });
+      } catch (e) { console.warn('pendTodo copias', e); }
+    }
+    // Sociedades y John Deere
+    if (C2.soc.ok) {
+      try {
+        C2.soc.socs.filter(socEnContab).map(C2.socCalc).forEach(x => {
+          const jd = socTipo(x.s) === 'johndeere', area = jd ? 'John Deere' : 'Sociedades', ir = `C2.verSocContab('${q(x.s.id)}')`, nom = x.s.nombre_sociedad || '—';
+          if (x.facturada && x.saldo >= 0.5) add(area, 'cobrar', jd ? 'John Deere' : nom, 'Factura ' + x.fac.numero + ' sin cobrar' + (jd ? ' · ' + nom : ''), x.saldo, x.fac.fecha, ir);
+          if (!x.facturada && x.fin && x.honorario) add(area, 'cobrar', jd ? 'John Deere' : nom, 'Falta facturar' + (jd ? ' · ' + nom : ''), x.total, x.s.prenda_fecha_entrega, ir, { facturar: true });
+          SOC_GASTOS.forEach(([k, n]) => { if (x.g[k].pend >= 0.5) add(area, 'pagar', k === 'gestor' ? x.s.gestor || 'Gestor' : n, 'Gasto ' + n.toLowerCase() + ' · ' + nom, x.g[k].pend, x.s.fecha, ir); });
+        });
+      } catch (e) { console.warn('pendTodo soc', e); }
+    }
+    // Córdoba: efectivo entregado que todavía no entró a caja
+    if (C2.caja.cba && C2.caja.cba.ok) {
+      try {
+        const conEF = new Set(C2.caja.movs.filter(m => !m.anulado && m.cba_tramite_id && cbaEsEF(m)).map(m => String(m.cba_tramite_id)));
+        C2.caja.cba.tram.filter(cbaEnContab).filter(t => !t.ef_no && !t.ef_cerrado && (num(t.ef_monto) || 0) > 0 && !conEF.has(String(t.id)))
+          .forEach(t => add('Córdoba', 'cobrar', t.agencia || t.registro || 'Córdoba', 'Efectivo sin ingresar a caja · ' + (t.dominio || t.comprador || t.tramite || '—'), num(t.ef_monto), t.ingreso_oficina, `C2.verTramite('${q(t.id)}')`));
+      } catch (e) { console.warn('pendTodo cba', e); }
+    }
+    // Sueldos
+    if (C2.sue.ok) {
+      try {
+        C2.sue.liq.filter(l => !l.anulado).map(liqCalc).filter(x => x.saldo !== null && x.saldo >= 0.5).forEach(x => add('Sueldos', 'pagar', sueNom(x), 'Sueldo ' + nomMes(x.l.periodo), x.saldo, finMes(x.l.periodo), `C2.sueTab='liquidaciones';C2.ir('sueldos')`));
+      } catch (e) { console.warn('pendTodo sueldos', e); }
+    }
+    // Acuerdos de deudas
+    if (C2.acu.ok) {
+      C2.acu.acs.filter(a => !a.cancelado).map(C2.acuCalc).forEach(x => x.cs.filter(c => !c.pagada).forEach(c => add('Acuerdos', 'pagar', x.a.acreedor, 'Cuota ' + c.q.nro + '/' + x.cs.length + (x.a.concepto ? ' · ' + x.a.concepto : ''), c.saldo, c.q.vence, `C2.acuId=${x.a.id};C2.ir('acuerdos')`, { vence: true })));
+    }
+    // Socios y oficina
+    if (C2.sg.ok && C2.puedeSeccion('socios')) {
+      C2.sg.items.filter(g => !g.anulado).map(C2.sgCalc).filter(x => !x.ok).forEach(x => add('Socios y oficina', 'pagar', SOCIO_NOM[x.g.socio], x.g.rubro + (x.g.detalle ? ' · ' + x.g.detalle : '') + ' · ' + nomMes(x.g.periodo), x.falta, x.g.vence || (x.g.periodo + '-01'), `C2.sgMes='${x.g.periodo}';C2.sgTab='gastos';C2.ir('socios')`, { vence: !!x.g.vence }));
+    }
+    out.forEach(p => { p.vencido = p.tipo === 'pagar' && p.vence && p.fecha && p.fecha < hoy(); });
+    return out;
+  };
+
+  function vistaCPTodo() {
+    const todos = C2.pendTodo(), f = C2.cpF2;
+    const fil = todos.filter(p => (!f.tipo || p.tipo === f.tipo) && (!f.area || p.area === f.area) && (!f.venc || p.vencido)
+      && (!f.q || [p.area, p.quien, p.det].join(' ').toLowerCase().includes(f.q.toLowerCase())));
+    const S = arr => arr.reduce((a, p) => a + p.monto, 0);
+    const cob = todos.filter(p => p.tipo === 'cobrar'), pag = todos.filter(p => p.tipo === 'pagar'), venc = todos.filter(p => p.vencido);
+    const porArea = tipo => { const o = {}; todos.filter(p => p.tipo === tipo).forEach(p => { const a = o[p.area] = o[p.area] || { area: p.area, n: 0, t: 0 }; a.n++; a.t += p.monto; }); return Object.values(o).sort((a, b) => b.t - a.t); };
+    const filaArea = (tipo, a) => `<tr class="click${f.area === a.area && f.tipo === tipo ? ' on' : ''}" onclick="C2.cpF2.area=${f.area === a.area && f.tipo === tipo ? "''" : `'${a.area}'`};C2.cpF2.tipo=${f.area === a.area && f.tipo === tipo ? "''" : `'${tipo}'`};C2.render()"><td style="font-weight:700">${esc(a.area)}</td><td class="n c2-f">${a.n}</td><td class="n ${tipo === 'cobrar' ? 'pos' : 'neg'}" style="font-weight:700">${$c(a.t)}</td></tr>`;
+    const caja = C2.caja.ok ? C2.caja.cuentas.filter(c => c.activa).reduce((s, c) => s + C2.saldoCuenta(c), 0) : null;
+    const colDias = p => p.dias === null ? '<span class="c2-f">—</span>' : p.vence ? (p.dias > 0 ? `<span class="c2-b re">vencido ${p.dias} d</span>` : `<span class="c2-b gy">en ${-p.dias} d</span>`) : `<span class="c2-b ${p.dias > 30 ? 're' : p.dias > 10 ? 'am' : 'gy'}">${p.dias} d</span>`;
+    const lista = fil.slice().sort((a, b) => (b.vencido - a.vencido) || String(a.fecha || '9').localeCompare(String(b.fecha || '9')));
+    const MAX = 300;
+    const filas = lista.slice(0, MAX).map(p => `<tr class="click" onclick="${esc(p.ir)}">
+        <td style="white-space:nowrap">${fD(p.fecha)}</td><td>${colDias(p)}</td>
+        <td><span class="c2-b ${p.tipo === 'cobrar' ? 'gr' : 're'}">${p.tipo === 'cobrar' ? (p.facturar ? 'a facturar' : 'a cobrar') : 'a pagar'}</span></td>
+        <td>${esc(p.area)}</td><td style="font-weight:700">${esc(p.quien)}</td><td>${esc(p.det)}</td>
+        <td class="n ${p.tipo === 'cobrar' ? 'pos' : 'neg'}" style="font-weight:700">${$c(p.monto)}</td><td style="text-align:right;color:var(--c2-info)">ver ›</td></tr>`).join('');
+    const areas = [...new Set(todos.map(p => p.area))].sort();
+    const limpiar = `C2.cpF2={tipo:'',area:'',q:'',venc:false};C2.render()`;
+    return `
+      <div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+        <div class="c2-kpi c2-kpi-click${f.tipo === 'cobrar' && !f.area ? ' on' : ''}" onclick="C2.cpF2.tipo='${f.tipo === 'cobrar' && !f.area ? '' : 'cobrar'}';C2.cpF2.area='';C2.render()"><div class="l">Falta cobrar</div><div class="v pos">${$c(S(cob))}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${cob.length} pendientes${cob.some(p => p.facturar) ? ' · ' + $c(S(cob.filter(p => p.facturar))) + ' sin facturar' : ''}</div></div>
+        <div class="c2-kpi c2-kpi-click${f.tipo === 'pagar' && !f.area ? ' on' : ''}" onclick="C2.cpF2.tipo='${f.tipo === 'pagar' && !f.area ? '' : 'pagar'}';C2.cpF2.area='';C2.render()"><div class="l">Falta pagar</div><div class="v neg">${$c(S(pag))}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${pag.length} pendientes</div></div>
+        <div class="c2-kpi c2-kpi-click${f.venc ? ' on' : ''}" onclick="C2.cpF2.venc=${!f.venc};C2.render()"><div class="l">Pagos vencidos</div><div class="v ${venc.length ? 'neg' : ''}">${$c(S(venc))}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${venc.length} con vencimiento pasado</div></div>
+        <div class="c2-kpi" style="border-color:var(--c2-acc)"><div class="l">Cobrar − pagar</div><div class="v ${S(cob) - S(pag) < 0 ? 'neg' : 'pos'}">${$c(S(cob) - S(pag))}</div>${caja !== null ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">hoy en cuentas ${$c(caja)}</div>` : ''}</div>
+      </div>
+      <div class="c2-grid2">
+        <div class="c2-card"><h3>💰 A cobrar, por área</h3>${porArea('cobrar').length ? `<table class="c2-t" style="margin-top:8px"><tbody>${porArea('cobrar').map(a => filaArea('cobrar', a)).join('')}<tr class="tot"><td>Total</td><td class="n">${cob.length}</td><td class="n">${$c(S(cob))}</td></tr></tbody></table>` : '<div class="c2-empty">✅ Nada por cobrar.</div>'}</div>
+        <div class="c2-card"><h3>💸 A pagar, por área</h3>${porArea('pagar').length ? `<table class="c2-t" style="margin-top:8px"><tbody>${porArea('pagar').map(a => filaArea('pagar', a)).join('')}<tr class="tot"><td>Total</td><td class="n">${pag.length}</td><td class="n">${$c(S(pag))}</td></tr></tbody></table>` : '<div class="c2-empty">✅ Nada por pagar.</div>'}</div>
+      </div>
+      <div class="c2-card">
+        <div class="c2-fil" style="margin-top:0">
+          <input id="c2-cp2q" placeholder="🔍 Quién, detalle, área…" value="${esc(f.q)}" oninput="C2.cpF2.q=this.value;clearTimeout(C2._t);C2._t=setTimeout(()=>{C2.render();const i=document.getElementById('c2-cp2q');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)" style="min-width:220px">
+          <select onchange="C2.cpF2.tipo=this.value;C2.render()">${[['', 'Cobrar y pagar'], ['cobrar', 'Solo a cobrar'], ['pagar', 'Solo a pagar']].map(([v, t]) => `<option value="${v}"${f.tipo === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
+          <select onchange="C2.cpF2.area=this.value;C2.render()"><option value="">Todas las áreas</option>${areas.map(a => `<option${f.area === a ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select>
+          <label class="c2-kick" style="display:flex;gap:5px;align-items:center"><input type="checkbox"${f.venc ? ' checked' : ''} onchange="C2.cpF2.venc=this.checked;C2.render()"> solo vencidos</label>
+          <button class="c2-btn" onclick="${limpiar}">✕ Limpiar</button>
+          <span class="c2-kick">${lista.length} pendiente${lista.length !== 1 ? 's' : ''} · cobrar ${$c(S(fil.filter(p => p.tipo === 'cobrar')))} · pagar ${$c(S(fil.filter(p => p.tipo === 'pagar')))}</span>
+        </div>
+        <div class="c2-sub" style="margin-bottom:8px">Tocá una fila para ir a cargarlo en su sección. Días = desde la fecha (liquidado, factura, entrega) o hasta el vencimiento.</div>
+        <div style="overflow-x:auto">${lista.length ? `<table class="c2-t ancha"><thead><tr><th>Fecha</th><th>Días</th><th></th><th>Área</th><th>Quién</th><th>Detalle</th><th class="n">Monto</th><th></th></tr></thead><tbody>${filas}</tbody></table>${lista.length > MAX ? `<div class="c2-sub" style="margin-top:8px">Se muestran los primeros ${MAX}. Usá los filtros para ver el resto.</div>` : ''}`
+          : `<div class="c2-empty">✅ No hay nada pendiente${f.tipo || f.area || f.q || f.venc ? ' con estos filtros. <a href="#" onclick="' + limpiar + ';return false">✕ Limpiar</a>' : '.'}</div>`}</div>
+      </div>`;
+  }
+
+  // ══════════════════════════════════════════════════════════════
+  // v3.9.138 — GASTOS: pestaña Resumen (mes elegido vs. el anterior, por categoría y últimos 6 meses)
+  // ══════════════════════════════════════════════════════════════
+  C2.gastMes = hoy().slice(0, 7);
+  const mesCorto = ym => { const t = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1).toLocaleDateString('es-AR', { month: 'short' }).replace('.', ''); return t.charAt(0).toUpperCase() + t.slice(1) + ' ' + ym.slice(2, 4); };
+  C2.gastIrMes = function (d) { const [y, m] = C2.gastMes.split('-').map(Number); const x = new Date(y, m - 1 + d, 1); C2.gastMes = x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0'); C2.render(); };
+  C2.gastVerCat = function (id, ym) { C2.gastF = { desde: ym ? ym + '-01' : '', hasta: ym ? finMes(ym) : '', cuenta: '', cat: id ? [String(id)] : [], tipo: '', q: '', anulados: false }; C2.gastTab = 'movimientos'; C2.render(); };
+  function vistaGastosResumen(w) {
+    const k = C2.caja, ym = C2.gastMes, ant = mesAnterior(ym);
+    const meses = [5, 4, 3, 2, 1, 0].map(i => { let x = ym; for (let j = 0; j < i; j++) x = mesAnterior(x); return x; });
+    const act = k.movs.filter(m => esGasto(m) && !m.anulado);
+    const neto = (ym2, cat) => act.filter(m => mesDe(m.fecha) === ym2 && (cat === undefined || String(m.gasto_cat_id) === String(cat))).reduce((s, m) => s + (m.tipo === 'egreso' ? 1 : -1) * (num(m.monto) || 0), 0);
+    const egr = ym2 => act.filter(m => mesDe(m.fecha) === ym2 && m.tipo === 'egreso').reduce((s, m) => s + (num(m.monto) || 0), 0);
+    const ing = ym2 => act.filter(m => mesDe(m.fecha) === ym2 && m.tipo === 'ingreso').reduce((s, m) => s + (num(m.monto) || 0), 0);
+    const eM = egr(ym), eA = egr(ant), prom = meses.slice(0, 5).reduce((s, x) => s + egr(x), 0) / 5;
+    const varP = eA ? Math.round((eM - eA) / eA * 100) : null;
+    const cats = k.gcat.map(g => ({ g, m: neto(ym, g.id), a: neto(ant, g.id), hist: meses.map(x => neto(x, g.id)) })).filter(o => o.hist.some(v => Math.abs(v) >= 0.5) || o.a)
+      .sort((x, y) => y.m - x.m || y.a - x.a);
+    const max = Math.max(1, ...cats.map(o => Math.max(o.m, o.a)));
+    const barras = cats.filter(o => o.m > 0 || o.a > 0).map(o => {
+      const dif = o.m - o.a;
+      return `<div class="c2-gbar" onclick="C2.gastVerCat('${o.g.id}','${ym}')" title="Ver los movimientos de ${esc(o.g.nombre)} en ${esc(nomMes(ym))}">
+        <div class="c2-gbar-l"><b>${esc(o.g.nombre)}</b><span class="c2-f">${$c(o.m)}${o.a ? ` <span class="${dif > 0.5 ? 'neg' : dif < -0.5 ? 'pos' : ''}" style="font-size:var(--c2-fs-xs)">${dif > 0.5 ? '▲' : dif < -0.5 ? '▼' : '='} ${$c(Math.abs(dif))}</span>` : ''}</span></div>
+        <div class="c2-gbar-t"><i style="width:${Math.max(0, o.m) / max * 100}%"></i></div>
+        <div class="c2-gbar-t ant"><i style="width:${Math.max(0, o.a) / max * 100}%"></i></div></div>`;
+    }).join('');
+    const tabla = `<table class="c2-t ancha"><thead><tr><th>Categoría</th>${meses.map(x => `<th class="n">${esc(mesCorto(x))}</th>`).join('')}<th class="n">Promedio</th></tr></thead><tbody>
+      ${cats.map(o => `<tr class="click" onclick="C2.gastVerCat('${o.g.id}','')"><td style="font-weight:700">${esc(o.g.nombre)}${o.g.activo ? '' : ' <span class="c2-f">(inactiva)</span>'}</td>${o.hist.map((v, i) => `<td class="n${i === 5 ? '" style="font-weight:700' : ''}">${Math.abs(v) >= 0.5 ? $c(v) : '<span class="c2-f">—</span>'}</td>`).join('')}<td class="n c2-f">${$c(o.hist.reduce((s, v) => s + v, 0) / 6)}</td></tr>`).join('')}
+      <tr class="tot"><td>Total gastado (neto)</td>${meses.map(x => `<td class="n">${$c(neto(x))}</td>`).join('')}<td class="n">${$c(meses.reduce((s, x) => s + neto(x), 0) / 6)}</td></tr></tbody></table>`;
+    const ult = act.filter(m => mesDe(m.fecha) === ym).sort((a, b) => (num(b.monto) || 0) - (num(a.monto) || 0)).slice(0, 8);
+    return `
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 12px">
+        <button class="c2-btn" onclick="C2.gastIrMes(-1)">‹</button><b style="font-size:var(--c2-fs-lg);min-width:150px;text-align:center">${esc(nombreMes(ym))}</b><button class="c2-btn" onclick="C2.gastIrMes(1)">›</button>
+        ${ym !== hoy().slice(0, 7) ? `<button class="c2-btn" onclick="C2.gastMes='${hoy().slice(0, 7)}';C2.render()">Este mes</button>` : ''}
+        <span style="flex:1"></span>${w ? '<button class="c2-btn pri" onclick="C2.abrirGasto()">➕ Nuevo gasto</button>' : ''}
+      </div>
+      <div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+        <div class="c2-kpi c2-kpi-click" onclick="C2.gastVerCat('','${ym}')" title="Ver los movimientos del mes"><div class="l">Gastado en ${esc(nombreMes(ym))}</div><div class="v neg">${$c(eM)}</div>${ing(ym) ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">ingresos ${$c(ing(ym))} · neto ${$c(eM - ing(ym))}</div>` : ''}</div>
+        <div class="c2-kpi"><div class="l">${esc(nombreMes(ant))}</div><div class="v">${$c(eA)}</div>${varP !== null ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)"><span class="${varP > 0 ? 'neg' : 'pos'}">${varP > 0 ? '▲ +' : '▼ '}${varP} %</span> este mes</div>` : ''}</div>
+        <div class="c2-kpi"><div class="l">Promedio 5 meses anteriores</div><div class="v">${$c(prom)}</div>${prom ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">este mes ${eM > prom ? 'arriba' : 'abajo'} ${$c(Math.abs(eM - prom))}</div>` : ''}</div>
+        <div class="c2-kpi"><div class="l">Categoría más alta</div><div class="v" style="font-size:var(--c2-fs-lg)">${cats[0] && cats[0].m > 0 ? esc(cats[0].g.nombre) : '—'}</div>${cats[0] && cats[0].m > 0 ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${$c(cats[0].m)} · ${eM ? Math.round(cats[0].m / eM * 100) : 0} % del mes</div>` : ''}</div>
+      </div>
+      <div class="c2-grid2">
+        <div class="c2-card"><h3>Por categoría</h3><div class="c2-sub">Barra oscura = ${esc(nombreMes(ym))} · barra clara = ${esc(nombreMes(ant))}. Tocá una para ver sus movimientos.</div>
+          <div style="margin-top:10px">${barras || '<div class="c2-empty">Sin gastos en estos dos meses.</div>'}</div></div>
+        <div class="c2-card"><h3>Los más grandes del mes</h3>
+          ${ult.length ? `<table class="c2-t" style="margin-top:8px"><tbody>${ult.map(m => { const g = gcat(m.gasto_cat_id); return `<tr><td style="white-space:nowrap">${fD(m.fecha)}</td><td><b>${esc(g ? g.nombre : '—')}</b>${m.detalle ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(m.detalle)}</div>` : ''}</td><td class="n ${m.tipo === 'ingreso' ? 'pos' : 'neg'}">${m.tipo === 'ingreso' ? '+' : ''}${$c(num(m.monto))}</td></tr>`; }).join('')}</tbody></table>` : '<div class="c2-empty">Sin gastos este mes.</div>'}
+        </div>
+      </div>
+      ${gastosSueldos(ym, ant)}
+      <div class="c2-card"><h3>Últimos 6 meses</h3><div class="c2-sub">Gasto neto por categoría (egresos − ingresos). Tocá una fila para ver todos sus movimientos.</div>
+        <div style="overflow-x:auto;margin-top:8px">${cats.length ? tabla : '<div class="c2-empty">Todavía no hay gastos cargados.</div>'}</div></div>`;
   }
 
   // ── entrada ──
