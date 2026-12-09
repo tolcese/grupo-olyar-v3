@@ -264,10 +264,15 @@
 #v-contabilidad2 table.c2-t tbody tr:hover td{background:transparent}
 #v-contabilidad2 table.c2-t th{text-align:left;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:9px 10px;border-bottom:1.5px solid var(--line);white-space:nowrap}
 #v-contabilidad2 table.c2-t td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
-#v-contabilidad2 table.c2-t td.n,#v-contabilidad2 table.c2-t th.n{text-align:right;white-space:nowrap}
+#v-contabilidad2 table.c2-t td.n,#v-contabilidad2 table.c2-t th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#v-contabilidad2 .c2-kpi .v,#v-contabilidad2 .c2-cta .v{font-variant-numeric:tabular-nums}
+#v-contabilidad2 table.c2-t tbody tr:last-child td{border-bottom:none}
+#v-contabilidad2 table.sin-desg>thead>tr>.dz,#v-contabilidad2 table.sin-desg>tbody>tr>.dz{display:none}
+#v-contabilidad2 .c2-desg{border:none;background:none;color:#c2410c;font-weight:700;font-size:12.5px;cursor:pointer;padding:0}
+#v-contabilidad2 .c2-desg:hover{text-decoration:underline}
 #v-contabilidad2 table.c2-t tr.click{cursor:pointer}
 #v-contabilidad2 table.c2-t tr.click:hover td{background:#fafaf9 !important}
-#v-contabilidad2 table.c2-t tr.tot td,#v-contabilidad2 table.c2-t tr.tot td:first-child{background:#fff7f1;font-weight:800}
+#v-contabilidad2 table.c2-t tr.tot td,#v-contabilidad2 table.c2-t tr.tot td:first-child{background:#fff7f1;font-weight:800;border-top:2px solid #fed7aa;border-bottom:none}
 #v-contabilidad2 .c2-f{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:#57534e}
 #v-contabilidad2 .neg{color:#b91c1c}
 #v-contabilidad2 .pos{color:#15803d}
@@ -338,7 +343,7 @@
 #c2-modal .c2-f{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:#57534e}
 #c2-modal .c2-note{background:#f5f5f4;border-radius:10px;padding:10px 12px;font-size:12.5px;color:#44403c}
 @media (max-width:600px){#c2-modal .c2m-g{grid-template-columns:1fr}}
-@media (max-width:1100px){#v-contabilidad2 .c2{grid-template-columns:1fr}#v-contabilidad2 .c2-nav{position:static;display:flex;gap:6px;overflow-x:auto;padding:10px}#v-contabilidad2 .c2-brand{display:none}#v-contabilidad2 .c2-ng{display:flex;gap:4px;margin:0;padding-right:6px;border-right:1px solid var(--line)}#v-contabilidad2 .c2-ngt{display:none}#v-contabilidad2 .c2-nav button{width:auto;white-space:nowrap}#v-contabilidad2 .c2-nav>div:last-child{border:none}#v-contabilidad2 .c2-grid2{grid-template-columns:1fr}#v-contabilidad2 .c2-kpis{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:1100px){#v-contabilidad2 .c2{grid-template-columns:1fr}#v-contabilidad2 .c2-nav{position:static;display:flex;gap:6px;overflow-x:auto;padding:10px}#v-contabilidad2 .c2-brand{display:none}#v-contabilidad2 .c2-ng{display:flex;gap:4px;margin:0;padding-right:6px;border-right:1px solid var(--line)}#v-contabilidad2 .c2-ngt{display:none}#v-contabilidad2 .c2-nav button{width:auto;white-space:nowrap}#v-contabilidad2 .c2-nav>div:last-child{border:none}#v-contabilidad2 .c2-grid2{grid-template-columns:1fr}#v-contabilidad2 .c2-kpis{grid-template-columns:repeat(2,1fr)}#v-contabilidad2 table.c2-t{font-size:12.5px}#v-contabilidad2 table.c2-t td,#v-contabilidad2 table.c2-t th{padding:8px 7px}}
 `;
     document.head.appendChild(s);
   }
@@ -470,7 +475,8 @@
           <button class="c2-btn" onclick="C2.filtro={alcance:C2.filtro.alcance,desde:'',hasta:'',q:''};C2.render()">✕ Limpiar</button>
         </div>
         <div style="overflow-x:auto">
-        ${ops.length ? `<table class="c2-t ancha"><thead><tr><th>Liquidado</th><th>Cliente</th><th>Banco</th><th>Agencia</th><th>Gestor</th><th class="n">Importe</th><th class="n">A liquidar agencia</th><th class="n">Ganancia</th><th>Estado</th></tr></thead><tbody>${filas}</tbody></table>`
+        ${ops.length ? `<table class="c2-t ancha"><thead><tr><th>Liquidado</th><th>Cliente</th><th>Banco</th><th>Agencia</th><th>Gestor</th><th class="n">Importe</th><th class="n">A liquidar agencia</th><th class="n">Ganancia</th><th>Estado</th></tr></thead><tbody>${filas}
+          <tr class="tot"><td colspan="5">Total (${ops.length} operaci${ops.length !== 1 ? 'ones' : 'ón'})</td><td class="n">${$(sum('I'))}</td><td class="n">${$(sum('aLiquidar'))}</td><td class="n">${$(sum('ganancia'))}</td><td></td></tr></tbody></table>`
         : `<div class="c2-empty">No hay operaciones con estos filtros.${f.alcance === 'liquidadas' ? '<br><small>Las operaciones entran cuando el crédito pasa a <b>Liquidado</b> en Prendas → Editar → Crédito.</small>' : ''}</div>`}
         </div>
       </div>`;
@@ -1251,7 +1257,8 @@
         })()}
         <div class="c2-sub" style="margin-bottom:8px">Tocá un encabezado para ordenar${C2.cajaOrden.k !== 'fecha' ? ` · <a href="#" onclick="C2.cajaOrden={k:'fecha',dir:'desc'};C2.render();return false">volver a ordenar por fecha</a>` : ''} · ${lista.length} movimiento${lista.length !== 1 ? 's' : ''} · Ingresos <b class="pos">${$c(ing)}</b> · Egresos <b class="neg">${$c(egr)}</b>${f.cuenta ? '' : ' · (las transferencias no suman: con todas las cuentas se compensan)'}</div>
         <div style="overflow-x:auto">
-        ${lista.length ? `<table class="c2-t ancha"><thead><tr>${th('fecha', 'Fecha')}${th('cuenta', 'Cuenta')}${th('concepto', 'Concepto')}${th('detalle', 'Detalle')}${th('operacion', 'Operación (cliente)')}${th('ingreso', 'Ingreso', 'n')}${th('egreso', 'Egreso', 'n')}${f.cuenta ? '<th class="n">Saldo</th>' : ''}${th('usuario', 'Cargó')}<th></th></tr></thead><tbody>${filas}</tbody></table>`
+        ${lista.length ? `<table class="c2-t ancha"><thead><tr>${th('fecha', 'Fecha')}${th('cuenta', 'Cuenta')}${th('concepto', 'Concepto')}${th('detalle', 'Detalle')}${th('operacion', 'Operación (cliente)')}${th('ingreso', 'Ingreso', 'n')}${th('egreso', 'Egreso', 'n')}${f.cuenta ? '<th class="n">Saldo</th>' : ''}${th('usuario', 'Cargó')}<th></th></tr></thead><tbody>${filas}
+          <tr class="tot"><td colspan="5">Total (${lista.length} movimiento${lista.length !== 1 ? 's' : ''})</td><td class="n pos">${$c(ing)}</td><td class="n neg">${$c(egr)}</td>${f.cuenta ? '<td></td>' : ''}<td colspan="2"></td></tr></tbody></table>`
         : '<div class="c2-empty">No hay movimientos con estos filtros.</div>'}
         </div>
       </div>`;
@@ -2910,6 +2917,9 @@
     return head + tabs + (C2.copTab === 'facturas' ? vistaCopFacturas(w) : C2.copTab === 'tarifas' ? vistaCopTarifas(w) : vistaCopLista(w));
   }
 
+  // v3.9.114: el desglose (honorario, IVA, envío, formularios, legalización) se abre con un clic; por defecto, solo el total
+  C2.copDesg = false;
+  const botonDesg = () => `<button class="c2-desg" onclick="C2.copDesg=!C2.copDesg;C2.render()">${C2.copDesg ? '▴ Ocultar desglose' : '▾ Ver desglose (honorario, IVA, envío, formularios, legalización)'}</button>`;
   function vistaCopLista(w) {
     const f = C2.copF, xs = C2.cop.copias.filter(copEnContab).map(C2.copCalc);
     const sinTar = !C2.cop.tar.resto && !C2.cop.tar.sur;
@@ -2935,11 +2945,11 @@
         <td>${esc(x.c.sucursal || '—')}</td>
         <td>${esc(x.c.gestor_interviniente || '—')}</td>
         <td>${COP_ZONA[x.zona]}</td>
-        <td class="n">${$c(x.P.honorario)}${x.cobroAj && !x.factura ? '<span class="c2-aj">ajuste</span>' : ''}</td>
-        <td class="n">${$c(x.P.iva)}</td>
-        <td class="n">${$c(x.P.envio)}</td>
-        <td class="n">${$c(x.P.form)}</td>
-        <td class="n">${$c(x.P.legal)}</td>
+        <td class="n dz">${$c(x.P.honorario)}${x.cobroAj && !x.factura ? '<span class="c2-aj">ajuste</span>' : ''}</td>
+        <td class="n dz">${$c(x.P.iva)}</td>
+        <td class="n dz">${$c(x.P.envio)}</td>
+        <td class="n dz">${$c(x.P.form)}</td>
+        <td class="n dz">${$c(x.P.legal)}</td>
         <td class="n" style="font-weight:700">${$c(x.cobro)}</td>
         <td class="n neg">${x.gastos ? $c(-x.gastos) : ''}</td>
         <td class="n" style="font-weight:700">${$c(x.ganancia)}</td>
@@ -2963,10 +2973,10 @@
         ${w && sel.length ? `<div class="c2-note" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#dbeafe;margin:0 0 10px">${sel.length} copia${sel.length !== 1 ? 's' : ''} tildada${sel.length !== 1 ? 's' : ''} · <b>${$c(selTot)}</b>
           <button class="c2-btn pri" onclick="C2.copFacturar()">🧾 Facturar al banco</button><button class="c2-btn" onclick="C2.copSel={};C2.render()">Destildar</button></div>`
         : w ? '<div class="c2-sub" style="margin-bottom:8px">Para facturar: tildá las copias que van en la misma factura y tocá 🧾 Facturar al banco. Tocá una fila para cargar los gastos.</div>' : ''}
-        <div class="c2-sub" style="margin-bottom:8px">${lista.length} copia${lista.length !== 1 ? 's' : ''} · Cobro <b>${$c(tot.c)}</b> · Gastos <b class="neg">${$c(-tot.g)}</b> · Ganancia <b class="${tot.c - tot.g < 0 ? 'neg' : 'pos'}">${$c(tot.c - tot.g)}</b></div>
+        <div class="c2-sub" style="margin-bottom:8px">${lista.length} copia${lista.length !== 1 ? 's' : ''} · Cobro <b>${$c(tot.c)}</b> · Gastos <b class="neg">${$c(-tot.g)}</b> · Ganancia <b class="${tot.c - tot.g < 0 ? 'neg' : 'pos'}">${$c(tot.c - tot.g)}</b>${lista.length ? ` · ${botonDesg()}` : ''}</div>
         <div style="overflow-x:auto">
-        ${lista.length ? `<table class="c2-t ancha"><thead><tr><th></th><th>Finalizada</th><th>Nombre</th><th>Dominio</th><th>Registro</th><th>Gestor</th><th>Zona</th><th class="n">Honorario</th><th class="n">IVA</th><th class="n">Envío</th><th class="n">Formularios</th><th class="n">Legalización</th><th class="n">Total banco</th><th class="n">Gastos</th><th class="n">Ganancia</th><th>Estado</th></tr></thead><tbody>${filas}
-          <tr class="tot"><td colspan="7">Total (${lista.length} copia${lista.length !== 1 ? 's' : ''})</td><td class="n">${$c(tot.h)}</td><td class="n">${$c(tot.i)}</td><td class="n">${$c(tot.e)}</td><td class="n">${$c(tot.f)}</td><td class="n">${$c(tot.l)}</td><td class="n">${$c(tot.c)}</td><td class="n">${tot.g ? $c(-tot.g) : ''}</td><td class="n">${$c(tot.c - tot.g)}</td><td></td></tr></tbody></table>`
+        ${lista.length ? `<table class="c2-t ancha${C2.copDesg ? '' : ' sin-desg'}"><thead><tr><th></th><th>Finalizada</th><th>Nombre</th><th>Dominio</th><th>Registro</th><th>Gestor</th><th>Zona</th><th class="n dz">Honorario</th><th class="n dz">IVA</th><th class="n dz">Envío</th><th class="n dz">Formularios</th><th class="n dz">Legalización</th><th class="n">Total banco</th><th class="n">Gastos</th><th class="n">Ganancia</th><th>Estado</th></tr></thead><tbody>${filas}
+          <tr class="tot"><td colspan="7">Total (${lista.length} copia${lista.length !== 1 ? 's' : ''})</td><td class="n dz">${$c(tot.h)}</td><td class="n dz">${$c(tot.i)}</td><td class="n dz">${$c(tot.e)}</td><td class="n dz">${$c(tot.f)}</td><td class="n dz">${$c(tot.l)}</td><td class="n">${$c(tot.c)}</td><td class="n">${tot.g ? $c(-tot.g) : ''}</td><td class="n">${$c(tot.c - tot.g)}</td><td></td></tr></tbody></table>`
         : (xs.length ? '<div class="c2-empty">No hay copias con estos filtros.</div>' : '<div class="c2-empty">Todavía no hay copias finalizadas.<br><small>Entran acá solas cuando en Copias Registrales se completa <b>Prenda entregada</b>.</small></div>')}
         </div>
       </div>`;
@@ -3220,7 +3230,7 @@
       </td></tr>`;
       return `<tr class="click" onclick="C2.copFacId=${ab ? 'null' : x.f.id};C2.render()">
         <td${st}>${fD(x.f.fecha)}</td><td style="font-weight:700"${st}>${esc(x.f.numero)}</td><td${st}>${x.copias.length}</td>
-        <td class="n"${st}>${$c(x.P.honorario)}</td><td class="n"${st}>${$c(x.P.iva)}</td><td class="n"${st}>${$c(x.P.envio)}</td><td class="n"${st}>${$c(x.P.form)}</td><td class="n"${st}>${$c(x.P.legal)}</td>
+        <td class="n dz"${st}>${$c(x.P.honorario)}</td><td class="n dz"${st}>${$c(x.P.iva)}</td><td class="n dz"${st}>${$c(x.P.envio)}</td><td class="n dz"${st}>${$c(x.P.form)}</td><td class="n dz"${st}>${$c(x.P.legal)}</td>
         <td class="n" style="font-weight:700"${st}>${$c(x.total)}</td><td class="n pos"${st}>${x.cobrado ? $c(x.cobrado) : ''}</td><td class="n"${st}>${!x.f.anulada && x.saldo >= 0.5 ? $c(x.saldo) : ''}</td><td>${est} ${ab ? '▴' : '▾'}</td></tr>${det}`;
     }).join('');
     return `
@@ -3229,9 +3239,9 @@
         <div class="c2-kpi"><div class="l">Por cobrar al banco</div><div class="v">${$c(act.reduce((a, x) => a + Math.max(x.saldo, 0), 0))}</div><div class="c2-f" style="font-size:11px">${act.filter(x => !x.cobrada).length} sin cobrar del todo</div></div>
       </div>
       <div class="c2-card">
-        <div class="c2-sub" style="margin-bottom:8px">Tocá una factura para ver sus copias y registrar el cobro. Las facturas se arman desde la pestaña Copias.${nAnul ? ` <label style="margin-left:10px;cursor:pointer"><input type="checkbox"${C2.copVerAnul ? ' checked' : ''} onchange="C2.copVerAnul=this.checked;C2.render()"> ver anuladas (${nAnul})</label>` : ''}</div>
+        <div class="c2-sub" style="margin-bottom:8px">Tocá una factura para ver sus copias y registrar el cobro. Las facturas se arman desde la pestaña Copias.${fs.length ? ' · ' + botonDesg() : ''}${nAnul ? ` <label style="margin-left:10px;cursor:pointer"><input type="checkbox"${C2.copVerAnul ? ' checked' : ''} onchange="C2.copVerAnul=this.checked;C2.render()"> ver anuladas (${nAnul})</label>` : ''}</div>
         <div style="overflow-x:auto">
-        ${fs.length ? `<table class="c2-t" style="min-width:1080px"><thead><tr><th>Fecha</th><th>N° factura</th><th>Copias</th><th class="n">Honorario</th><th class="n">IVA</th><th class="n">Envío</th><th class="n">Formularios</th><th class="n">Legalización</th><th class="n">Total</th><th class="n">Cobrado</th><th class="n">Saldo</th><th>Estado</th></tr></thead><tbody>${filas}</tbody></table>`
+        ${fs.length ? `<table class="c2-t${C2.copDesg ? '' : ' sin-desg'}" style="min-width:${C2.copDesg ? 1080 : 720}px"><thead><tr><th>Fecha</th><th>N° factura</th><th>Copias</th><th class="n dz">Honorario</th><th class="n dz">IVA</th><th class="n dz">Envío</th><th class="n dz">Formularios</th><th class="n dz">Legalización</th><th class="n">Total</th><th class="n">Cobrado</th><th class="n">Saldo</th><th>Estado</th></tr></thead><tbody>${filas}</tbody></table>`
         : '<div class="c2-empty">Todavía no hay facturas.<br><small>Se arman en la pestaña Copias: tildá las copias y tocá 🧾 Facturar al banco.</small></div>'}
         </div>
       </div>`;
