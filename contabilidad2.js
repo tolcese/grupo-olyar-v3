@@ -2832,10 +2832,13 @@
   function copFacCalc(f) {
     const ids = new Set(Object.values(C2.cop.liq).filter(l => String(l.factura_id) === String(f.id)).map(l => String(l.copia_id)));
     const copias = C2.cop.copias.filter(c => ids.has(String(c.id)));
-    const total = copias.reduce((a, c) => a + copCobro(c), 0);
+    const partes = copias.map(copPartes);
+    const sum = k => Math.round(partes.reduce((a, p) => a + p[k], 0) * 100) / 100;
+    const P = { honorario: sum('honorario'), iva: sum('iva'), envio: sum('envio'), form: sum('form') };
+    const total = sum('total');
     const movs = facMovs(f.id).filter(m => m.tipo === 'ingreso');
     const cobrado = movs.reduce((a, m) => a + (num(m.monto) || 0), 0);
-    return { f, copias, total, movs, cobrado, saldo: Math.round((total - cobrado) * 100) / 100, cobrada: !f.anulada && movs.length > 0 && total - cobrado < 0.5 };
+    return { f, copias, P, total, movs, cobrado, saldo: Math.round((total - cobrado) * 100) / 100, cobrada: !f.anulada && movs.length > 0 && total - cobrado < 0.5 };
   }
   // modelo de una copia
   C2.copCalc = function (c) {
@@ -2892,7 +2895,7 @@
     }).sort((a, b) => String(b.c.fecha_entregada || b.c.fecha_pedido || '').localeCompare(String(a.c.fecha_entregada || a.c.fecha_pedido || '')));
     const sel = Object.keys(C2.copSel).filter(id => C2.copSel[id] && xs.some(x => String(x.c.id) === id && x.estado === 'sin'));
     const selTot = sel.reduce((a, id) => a + copCobro(copDe(id)), 0);
-    const tot = lista.reduce((a, x) => { a.c += x.cobro; a.g += x.gastos; return a; }, { c: 0, g: 0 });
+    const tot = lista.reduce((a, x) => { a.c += x.cobro; a.g += x.gastos; a.h += x.P.honorario; a.i += x.P.iva; a.e += x.P.envio; a.f += x.P.form; return a; }, { c: 0, g: 0, h: 0, i: 0, e: 0, f: 0 });
     const filas = lista.map(x => `<tr class="click" onclick="C2.copAbrir('${esc(x.c.id)}')">
         <td onclick="event.stopPropagation()" style="width:28px">${w && x.estado === 'sin' && x.c.fecha_entregada ? `<input type="checkbox" title="Para facturar"${C2.copSel[x.c.id] ? ' checked' : ''} onchange="C2.copSel['${esc(x.c.id)}']=this.checked;C2.render()">` : ''}</td>
         <td style="white-space:nowrap">${x.c.fecha_entregada ? fD(x.c.fecha_entregada) : '<span class="c2-f">sin finalizar</span>'}</td>
@@ -2901,7 +2904,11 @@
         <td>${esc(x.c.sucursal || '—')}</td>
         <td>${esc(x.c.gestor_interviniente || '—')}</td>
         <td>${COP_ZONA[x.zona]}</td>
-        <td class="n" title="${esc('Honorario ' + $c(x.P.honorario) + ' + IVA ' + $c(x.P.iva) + ' + envío ' + $c(x.P.envio) + ' + formularios ' + $c(x.P.form))}">${$c(x.cobro)}${x.cobroAj && !x.factura ? '<span class="c2-aj">ajuste</span>' : ''}</td>
+        <td class="n">${$c(x.P.honorario)}${x.cobroAj && !x.factura ? '<span class="c2-aj">ajuste</span>' : ''}</td>
+        <td class="n">${$c(x.P.iva)}</td>
+        <td class="n">${$c(x.P.envio)}</td>
+        <td class="n">${$c(x.P.form)}</td>
+        <td class="n" style="font-weight:700">${$c(x.cobro)}</td>
         <td class="n neg">${x.gastos ? $c(-x.gastos) : ''}</td>
         <td class="n" style="font-weight:700">${$c(x.ganancia)}</td>
         <td style="white-space:nowrap">${copBadge(x)}${x.gPend >= 0.5 ? ` <span class="c2-b re" title="Gastos cargados sin pagar">gastos ${$c(x.gPend)}</span>` : ''}</td>
@@ -2926,7 +2933,8 @@
         : w ? '<div class="c2-sub" style="margin-bottom:8px">Para facturar: tildá las copias que van en la misma factura y tocá 🧾 Facturar al banco. Tocá una fila para cargar los gastos.</div>' : ''}
         <div class="c2-sub" style="margin-bottom:8px">${lista.length} copia${lista.length !== 1 ? 's' : ''} · Cobro <b>${$c(tot.c)}</b> · Gastos <b class="neg">${$c(-tot.g)}</b> · Ganancia <b class="${tot.c - tot.g < 0 ? 'neg' : 'pos'}">${$c(tot.c - tot.g)}</b></div>
         <div style="overflow-x:auto">
-        ${lista.length ? `<table class="c2-t ancha"><thead><tr><th></th><th>Finalizada</th><th>Nombre</th><th>Dominio</th><th>Registro</th><th>Gestor</th><th>Zona</th><th class="n">Cobro banco</th><th class="n">Gastos</th><th class="n">Ganancia</th><th>Estado</th></tr></thead><tbody>${filas}</tbody></table>`
+        ${lista.length ? `<table class="c2-t ancha"><thead><tr><th></th><th>Finalizada</th><th>Nombre</th><th>Dominio</th><th>Registro</th><th>Gestor</th><th>Zona</th><th class="n">Honorario</th><th class="n">IVA</th><th class="n">Envío</th><th class="n">Formularios</th><th class="n">Total banco</th><th class="n">Gastos</th><th class="n">Ganancia</th><th>Estado</th></tr></thead><tbody>${filas}
+          <tr class="tot"><td colspan="7">Total (${lista.length} copia${lista.length !== 1 ? 's' : ''})</td><td class="n">${$c(tot.h)}</td><td class="n">${$c(tot.i)}</td><td class="n">${$c(tot.e)}</td><td class="n">${$c(tot.f)}</td><td class="n">${$c(tot.c)}</td><td class="n">${tot.g ? $c(-tot.g) : ''}</td><td class="n">${$c(tot.c - tot.g)}</td><td></td></tr></tbody></table>`
         : (xs.length ? '<div class="c2-empty">No hay copias con estos filtros.</div>' : '<div class="c2-empty">Todavía no hay copias finalizadas.<br><small>Entran acá solas cuando en Copias Registrales se completa <b>Prenda entregada</b>.</small></div>')}
         </div>
       </div>`;
@@ -3141,16 +3149,18 @@
       const ab = String(C2.copFacId) === String(x.f.id);
       const st = x.f.anulada ? ' style="opacity:.5;text-decoration:line-through"' : '';
       const est = x.f.anulada ? '<span class="c2-b re" style="text-decoration:none">Anulada</span>' : x.cobrada ? '<span class="c2-b gr">Cobrada</span>' : x.cobrado ? '<span class="c2-b am">Cobro parcial</span>' : '<span class="c2-b am">Sin cobrar</span>';
-      const det = !ab ? '' : `<tr><td colspan="7" style="background:#fafaf9">
+      const det = !ab ? '' : `<tr><td colspan="11" style="background:#fafaf9">
         ${x.f.anulada ? `<div class="c2-sub">Anulada por ${esc(x.f.anulada_por || '—')}: ${esc(x.f.motivo_anulacion || '')}</div>` : ''}
         ${x.f.obs ? `<div class="c2-sub">${esc(x.f.obs)}</div>` : ''}
-        <table class="c2-t"><tbody>${x.copias.map(c => `<tr class="click" onclick="C2.copAbrir('${esc(c.id)}')"><td style="font-weight:800">${esc(c.dominio || '—')}</td><td>${esc(c.nombre || '')}</td><td>${esc(c.sucursal || '')}</td><td class="n">${$c(copCobro(c))}</td></tr>`).join('') || '<tr><td class="c2-f">Sin copias</td></tr>'}</tbody></table>
+        <div style="overflow-x:auto"><table class="c2-t" style="min-width:720px"><thead><tr><th>Dominio</th><th>Nombre</th><th class="n">Honorario</th><th class="n">IVA</th><th class="n">Envío</th><th class="n">Formularios</th><th class="n">Total</th></tr></thead><tbody>${x.copias.map(c => { const p = copPartes(c); return `<tr class="click" onclick="C2.copAbrir('${esc(c.id)}')"><td style="font-weight:800">${esc(c.dominio || '—')}</td><td>${esc(c.nombre || '')}</td><td class="n">${$c(p.honorario)}</td><td class="n">${$c(p.iva)}</td><td class="n">${$c(p.envio)}</td><td class="n">${$c(p.form)}</td><td class="n" style="font-weight:700">${$c(p.total)}</td></tr>`; }).join('') || '<tr><td colspan="7" class="c2-f">Sin copias</td></tr>'}
+          ${x.copias.length ? `<tr class="tot"><td colspan="2">Total factura (${x.copias.length} copia${x.copias.length !== 1 ? 's' : ''})</td><td class="n">${$c(x.P.honorario)}</td><td class="n">${$c(x.P.iva)}</td><td class="n">${$c(x.P.envio)}</td><td class="n">${$c(x.P.form)}</td><td class="n">${$c(x.total)}</td></tr>` : ''}</tbody></table></div>
         ${x.movs.length ? `<div class="c2-sub" style="margin-top:8px">Cobros: ${x.movs.map(m => `${fD(m.fecha)} ${$c(num(m.monto))} (${esc((cuenta(m.cuenta_id) || {}).nombre || '—')})${w ? ` <a href="#" onclick="C2.abrirAnular('${m.id}');return false">anular</a>` : ''}`).join(' · ')}</div>` : ''}
         ${w && !x.f.anulada ? `<div style="display:flex;gap:8px;margin-top:10px">${x.saldo >= 0.5 && C2.caja.ok ? `<button class="c2-btn pri" onclick="C2.copCobrar(${x.f.id})">💰 Registrar cobro</button>` : ''}${!x.movs.length ? `<button class="c2-btn" style="color:#b91c1c;border-color:#fca5a5" onclick="C2.copAnularFac(${x.f.id})">Anular factura</button>` : ''}</div>` : ''}
       </td></tr>`;
       return `<tr class="click" onclick="C2.copFacId=${ab ? 'null' : x.f.id};C2.render()">
         <td${st}>${fD(x.f.fecha)}</td><td style="font-weight:700"${st}>${esc(x.f.numero)}</td><td${st}>${x.copias.length}</td>
-        <td class="n"${st}>${$c(x.total)}</td><td class="n pos"${st}>${x.cobrado ? $c(x.cobrado) : ''}</td><td class="n"${st}>${!x.f.anulada && x.saldo >= 0.5 ? $c(x.saldo) : ''}</td><td>${est} ${ab ? '▴' : '▾'}</td></tr>${det}`;
+        <td class="n"${st}>${$c(x.P.honorario)}</td><td class="n"${st}>${$c(x.P.iva)}</td><td class="n"${st}>${$c(x.P.envio)}</td><td class="n"${st}>${$c(x.P.form)}</td>
+        <td class="n" style="font-weight:700"${st}>${$c(x.total)}</td><td class="n pos"${st}>${x.cobrado ? $c(x.cobrado) : ''}</td><td class="n"${st}>${!x.f.anulada && x.saldo >= 0.5 ? $c(x.saldo) : ''}</td><td>${est} ${ab ? '▴' : '▾'}</td></tr>${det}`;
     }).join('');
     return `
       <div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
@@ -3160,7 +3170,7 @@
       <div class="c2-card">
         <div class="c2-sub" style="margin-bottom:8px">Tocá una factura para ver sus copias y registrar el cobro. Las facturas se arman desde la pestaña Copias.${nAnul ? ` <label style="margin-left:10px;cursor:pointer"><input type="checkbox"${C2.copVerAnul ? ' checked' : ''} onchange="C2.copVerAnul=this.checked;C2.render()"> ver anuladas (${nAnul})</label>` : ''}</div>
         <div style="overflow-x:auto">
-        ${fs.length ? `<table class="c2-t" style="min-width:720px"><thead><tr><th>Fecha</th><th>N° factura</th><th>Copias</th><th class="n">Total</th><th class="n">Cobrado</th><th class="n">Saldo</th><th>Estado</th></tr></thead><tbody>${filas}</tbody></table>`
+        ${fs.length ? `<table class="c2-t" style="min-width:1000px"><thead><tr><th>Fecha</th><th>N° factura</th><th>Copias</th><th class="n">Honorario</th><th class="n">IVA</th><th class="n">Envío</th><th class="n">Formularios</th><th class="n">Total</th><th class="n">Cobrado</th><th class="n">Saldo</th><th>Estado</th></tr></thead><tbody>${filas}</tbody></table>`
         : '<div class="c2-empty">Todavía no hay facturas.<br><small>Se arman en la pestaña Copias: tildá las copias y tocá 🧾 Facturar al banco.</small></div>'}
         </div>
       </div>`;
