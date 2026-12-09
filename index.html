@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.112</title>
+<title>Grupo Olyar — Solicitudes v3.9.113</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.112';
+    var APP_VER='v3.9.113';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -72,8 +72,8 @@ body{font-family:'Inter',sans-serif;background:#fff;color:var(--ink);font-size:1
 input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus{-webkit-text-fill-color:var(--ink) !important;-webkit-box-shadow:0 0 0px 1000px #f8fafc inset !important;transition:background-color 5000s ease-in-out 0s;}
 input:not([type="checkbox"]):not([type="radio"]),select,textarea{-webkit-appearance:none;appearance:none;color:var(--ink);}
 /* CONCESIONARIAS */
-.conc-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(4px);z-index:500;display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;pointer-events:none;transition:opacity .2s;}
-.conc-overlay.open{opacity:1;pointer-events:all;}
+.conc-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:500;display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;pointer-events:none;transition:opacity .2s;}
+.conc-overlay.open{opacity:1;pointer-events:all;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);}
 #v-concesionarias .conc-body-full{max-height:none;overflow:visible;padding:0;background:transparent}
 .conc-modal{background:#fff;border-radius:18px;width:100%;max-width:680px;max-height:88vh;display:flex;flex-direction:column;box-shadow:var(--sh-lg);transform:scale(.96) translateY(10px);transition:transform .25s cubic-bezier(.34,1.56,.64,1);}
 .conc-overlay.open .conc-modal{transform:scale(1) translateY(0);}
@@ -97,8 +97,8 @@ input:not([type="checkbox"]):not([type="radio"]),select,textarea{-webkit-appeara
 .conc-hist-panel{width:360px;max-width:95vw;background:#fff;height:100%;transform:translateX(100%);transition:transform .28s cubic-bezier(.34,1.56,.64,1);display:flex;flex-direction:column;overflow-y:auto;}
 .conc-hist-panel.open{box-shadow:-4px 0 24px rgba(15,23,42,.12);}
 .conc-hist-panel.open{transform:translateX(0);}
-.cont-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(4px);z-index:500;display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;pointer-events:none;transition:opacity .2s;}
-.cont-overlay.open{opacity:1;pointer-events:all;}
+.cont-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:500;display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;pointer-events:none;transition:opacity .2s;}
+.cont-overlay.open{opacity:1;pointer-events:all;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);}
 .cont-modal{background:#fff;border-radius:18px;width:100%;max-width:1400px;max-height:92vh;display:flex;flex-direction:column;box-shadow:var(--sh-lg);transform:scale(.96) translateY(10px);transition:transform .25s cubic-bezier(.34,1.56,.64,1);}
 .cont-overlay.open .cont-modal{transform:scale(1) translateY(0);}
 .cont-head{padding:20px 28px;border-bottom:1.5px solid var(--line);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
@@ -220,7 +220,7 @@ body.pp-bg .main{background:linear-gradient(145deg,#0f172a 0%,#1e3a8a 60%,#1d4ed
 .tw{background:#fff;border-radius:var(--r);border:1.5px solid var(--line);overflow:hidden;box-shadow:var(--sh);}
 .tscroll{overflow-x:auto;}
 table{width:100%;border-collapse:collapse;min-width:1400px;}
-thead tr th:first-child, tbody tr td:first-child{position:sticky;left:0;background:#fff;z-index:2;-webkit-transform:translateZ(0);transform:translateZ(0);will-change:transform;}
+thead tr th:first-child, tbody tr td:first-child{position:sticky;left:0;background:#fff;z-index:2;}   /* v3.9.113: sin translateZ/will-change (una capa por fila = cortes de imagen en Mac) */
 thead tr th:first-child{background:var(--surface);}
 thead tr{background:var(--surface);border-bottom:1.5px solid var(--line);}
 th{padding:10px 13px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;white-space:nowrap;}
@@ -251,8 +251,8 @@ td.mcell{text-align:center}
 .empty-state h3{font-size:15px;font-weight:700;color:var(--ink2);margin-bottom:4px;}
 
 /* FORM */
-.overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;z-index:500;padding:16px;opacity:0;pointer-events:none;transition:opacity .2s;}
-.overlay.open{opacity:1;pointer-events:all;}
+.overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:500;padding:16px;opacity:0;pointer-events:none;transition:opacity .2s;}
+.overlay.open{opacity:1;pointer-events:all;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);}
 .modal{background:#fff;border-radius:18px;padding:30px;width:100%;max-width:860px;max-height:92vh;overflow-y:auto;box-shadow:var(--sh-lg);transform:scale(.95) translateY(10px);transition:transform .25s cubic-bezier(.34,1.56,.64,1);}
 .overlay.open .modal{transform:scale(1) translateY(0);}
 .mh{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px;}
@@ -512,8 +512,8 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
 .gestores-list{display:flex;flex-direction:column;gap:10px;margin-top:16px;}
 
 /* GESTORÍA */
-.gestoria-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(4px);z-index:500;display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;pointer-events:none;transition:opacity .2s;}
-.gestoria-overlay.open{opacity:1;pointer-events:all;}
+.gestoria-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:500;display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;pointer-events:none;transition:opacity .2s;}
+.gestoria-overlay.open{opacity:1;pointer-events:all;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);}
 .gestoria-modal{background:#fff;border-radius:18px;width:100%;max-width:1200px;max-height:92vh;display:flex;flex-direction:column;box-shadow:var(--sh-lg);transform:scale(.96) translateY(10px);transition:transform .25s cubic-bezier(.34,1.56,.64,1);}
 .gestoria-overlay.open .gestoria-modal{transform:scale(1) translateY(0);}
 .gestoria-head{padding:20px 28px;border-bottom:1.5px solid var(--line);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
@@ -547,8 +547,8 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
 .sel-gestor-info .sgi-sub{font-size:11.5px;color:var(--muted);margin-top:2px;}
 
 /* PRENDAS */
-.prendas-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(4px);z-index:500;display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;pointer-events:none;transition:opacity .2s;}
-.prendas-overlay.open{opacity:1;pointer-events:all;}
+.prendas-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:500;display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;pointer-events:none;transition:opacity .2s;}
+.prendas-overlay.open{opacity:1;pointer-events:all;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);}
 .prendas-modal{background:#fff;border-radius:18px;width:100%;max-width:1300px;max-height:92vh;display:flex;flex-direction:column;box-shadow:var(--sh-lg);transform:scale(.96) translateY(10px);transition:transform .25s cubic-bezier(.34,1.56,.64,1);}
 .prendas-overlay.open .prendas-modal{transform:scale(1) translateY(0);}
 .prendas-head{padding:20px 28px;border-bottom:1.5px solid var(--line);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
@@ -566,8 +566,8 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
 .prendas-table tbody tr:hover td{background:#f8faff;}
 
 /* CLIENTES */
-.clientes-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(4px);z-index:500;display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;pointer-events:none;transition:opacity .2s;}
-.clientes-overlay.open{opacity:1;pointer-events:all;}
+.clientes-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:500;display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;pointer-events:none;transition:opacity .2s;}
+.clientes-overlay.open{opacity:1;pointer-events:all;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);}
 .clientes-modal{background:#fff;border-radius:18px;width:100%;max-width:1100px;max-height:92vh;display:flex;flex-direction:column;box-shadow:var(--sh-lg);transform:scale(.96) translateY(10px);transition:transform .25s cubic-bezier(.34,1.56,.64,1);}
 .clientes-overlay.open .clientes-modal{transform:scale(1) translateY(0);}
 .clientes-head{padding:20px 28px;border-bottom:1.5px solid var(--line);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
@@ -585,8 +585,8 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
 .clientes-table tbody tr:hover td{background:#f8faff;}
 
 /* PRENDAS ENTREGADAS */
-.pe-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(4px);z-index:500;display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;pointer-events:none;transition:opacity .2s;}
-.pe-overlay.open{opacity:1;pointer-events:all;}
+.pe-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:500;display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;pointer-events:none;transition:opacity .2s;}
+.pe-overlay.open{opacity:1;pointer-events:all;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);}
 #v-prendas-finalizadas .pe-modal,#v-prendas-entregadas .pe-modal,#v-prendas-canceladas .pe-modal{max-width:100%;max-height:none;box-shadow:none;transform:none!important;border-radius:0;}
 #v-prendas-finalizadas .pe-head,#v-prendas-entregadas .pe-head,#v-prendas-canceladas .pe-head{padding:0 0 16px 0;border-bottom:none;}
 #v-prendas-finalizadas .pe-body,#v-prendas-entregadas .pe-body,#v-prendas-canceladas .pe-body{overflow:visible;flex:none;}
@@ -607,8 +607,8 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
 .pe-table tbody tr:hover td{background:#f8faff;}
 
 /* MODAL EDITAR PRENDA */
-.prendas-edit-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(4px);z-index:700;display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;pointer-events:none;transition:opacity .2s;}
-.prendas-edit-overlay.open{opacity:1;pointer-events:all;}
+.prendas-edit-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:700;display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;pointer-events:none;transition:opacity .2s;}
+.prendas-edit-overlay.open{opacity:1;pointer-events:all;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);}
 .prendas-edit-modal{background:#fff;border-radius:16px;width:100%;max-width:420px;box-shadow:var(--sh-lg);transform:scale(.95) translateY(8px);transition:transform .2s cubic-bezier(.34,1.56,.64,1);}
 .prendas-edit-overlay.open .prendas-edit-modal{transform:scale(1) translateY(0);}
 .gestoria-table th{padding:10px 13px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;white-space:nowrap;}
@@ -7979,7 +7979,7 @@ const PERM_SECCIONES = [
   ['presup.presupuestos', 'Presupuestos'], ['presup.historico', 'Histórico de presupuestos'], ['presup.precios', 'Lista de precios'],
   ['soc.sociedades', 'Sociedades'], ['soc.finalizadas', 'Prendas Sociedades finalizadas'], ['soc.seguimiento', 'Seguimiento Sociedades'],
   ['contab.resumen', 'Resumen del mes'], ['contab.liquidacion', 'Liquidación por operación'], ['contab.cobrarpagar', 'Cobrar y pagar'], ['contab.caja', 'Caja y bancos'],
-  ['contab.gastos', 'Gastos'], ['contab.sueldos', 'Sueldos'], ['contab.tramites', 'Trámites'], ['contab.cierres', 'Cierres de mes (cerrar y reabrir)'], ['contab.parametros', 'Parámetros'], ['contab.controles', 'Controles'],
+  ['contab.gastos', 'Gastos'], ['contab.sueldos', 'Sueldos'], ['contab.tramites', 'Trámites'], ['contab.copias', 'Copias Registrales (cobro al banco)'], ['contab.cierres', 'Cierres de mes (cerrar y reabrir)'], ['contab.parametros', 'Parámetros'], ['contab.controles', 'Controles'],
   ['cordoba.tramites', 'Trámites de registro'], ['cordoba.plata', 'Plata del trámite (va a Caja)'],
   ['copias.curso', 'Copias en curso'], ['copias.finalizadas', 'Copias finalizadas'],
   ['admin.administracion', 'Administración'], ['seguros.seguros', 'Seguros (hoy oculto)'],
@@ -8046,6 +8046,8 @@ function permLegacy(u, key) {
     if (key === 'presup.precios') n = ['admin', 'presupuestos', 'usuario_presupuestos'].includes(rol) ? 'editar' : (n === 'no' ? 'no' : 'ver');
   } else if (m === 'soc') {
     n = rol === 'administracion' && usr === 'malvarez' ? 'no' : 'editar';
+  } else if (key === 'contab.copias') {   // v3.9.113: Mariano, Terce y el rol Administración
+    n = esAdmin || ['malvarez', 'tolcese'].includes(usr) || (['administracion', 'usuario_administracion'].includes(rol) && !['abarco', 'yohanavarro', 'rrodriguez'].includes(usr)) ? 'editar' : 'no';
   } else if (m === 'contab') {
     const ve = usr !== 'abarco' && (esAdmin || ['claudionieva', 'golcese', 'tolcese', 'Invitado', 'malvarez'].includes(usr));
     n = !ve ? 'no' : (['admin', 'claudionieva', 'malvarez'].includes(usr.toLowerCase()) ? 'editar' : 'ver');
@@ -8079,6 +8081,7 @@ function permEfectivos(u) {
   const e = Object.assign({}, (pf && pf.permisos) || {}, (u && u.permisos) || {});
   // v3.9.99: secciones nuevas sin valor guardado heredan de otra (Sueldos = lo mismo que Gastos)
   Object.keys(PERM_HEREDA).forEach(k => { if (e[k] === undefined && e[PERM_HEREDA[k]] !== undefined) e[k] = e[PERM_HEREDA[k]]; });
+  if (e['contab.copias'] === undefined && u) e['contab.copias'] = permLegacy(u, 'contab.copias');   // v3.9.113: sección nueva sin valor guardado = regla de siempre
   return e;
 }
 const PERM_HEREDA = { 'contab.sueldos': 'contab.gastos' };
@@ -13324,7 +13327,7 @@ function abrirCordoba() {
 function _puedeContabilidad2() {
   if (ME && permConfigurado()) return !!permVeModulo('contab');   // v3.9.96
   if (_bloqContab()) return false;
-  return (typeof canEdit !== 'function' || canEdit()) && (ME?.rol === 'admin' || ['claudionieva','golcese','tolcese','Invitado','malvarez'].includes(ME?.usr)); // v3.9.63: + malvarez
+  return (typeof canEdit !== 'function' || canEdit()) && (ME?.rol === 'admin' || ['claudionieva','golcese','tolcese','Invitado','malvarez'].includes(ME?.usr) || permLegacy(ME, 'contab.copias') !== 'no'); // v3.9.63: + malvarez · v3.9.113: + Copias (rol Administración)
 }
 function abrirContabilidad2() {
   if (!_puedeContabilidad2()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
