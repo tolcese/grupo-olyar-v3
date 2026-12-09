@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.127</title>
+<title>Grupo Olyar — Solicitudes v3.9.128</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.127';
+    var APP_VER='v3.9.128';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -1539,22 +1539,63 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
       </div>
     <!-- PRESUPUESTO FORM -->
     <div id="v-presupuesto-form" style="display:none">
+      <!-- v3.9.128: formulario rediseñado (resumen fijo a la derecha, secciones numeradas con subtotal, Deuda en tabla) -->
+      <style>
+        #v-presupuesto-form .pf-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+        #v-presupuesto-form .pf-main{display:flex;flex-direction:column;gap:16px;min-width:0}
+        #v-presupuesto-form .pf-2col{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+        #v-presupuesto-form .pf-main .card{margin:0}
+        #v-presupuesto-form .pf-sh{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+        #v-presupuesto-form .pf-n{width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;font-size:12.5px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}
+        #v-presupuesto-form .pf-st{font-size:15px;font-weight:800;color:var(--ink)}
+        #v-presupuesto-form .pf-sub{margin-left:auto;font-size:13px;font-weight:800;color:var(--blue);font-family:monospace;background:var(--surface);padding:3px 10px;border-radius:20px}
+        #v-presupuesto-form input[inputmode=decimal]{text-align:right;font-variant-numeric:tabular-nums}
+        #v-presupuesto-form .pf-auto{background:var(--surface)!important;color:var(--muted)!important}
+        #v-presupuesto-form .pf-tag{font-size:10px;font-weight:700;color:var(--muted);background:var(--line);border-radius:10px;padding:1px 7px;margin-left:6px;text-transform:none;letter-spacing:0}
+        #v-presupuesto-form .pf-falta{border-color:var(--red)!important;background:#fef2f2!important}
+        #v-presupuesto-form table.pf-deuda{width:100%;border-collapse:collapse;font-size:13px}
+        #v-presupuesto-form table.pf-deuda th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:6px 8px;border-bottom:1.5px solid var(--line)}
+        #v-presupuesto-form table.pf-deuda td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+        #v-presupuesto-form table.pf-deuda td:first-child{font-weight:700;white-space:nowrap}
+        #v-presupuesto-form table.pf-deuda input{width:100%;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:13px;box-sizing:border-box;font-family:inherit}
+        #v-presupuesto-form table.pf-deuda input::placeholder{color:#c0c0c0}
+        #v-presupuesto-form .pf-aside{position:sticky;top:14px;display:flex;flex-direction:column;gap:12px}
+        #v-presupuesto-form .pf-tot{background:var(--ink);color:#fff;border-radius:14px;padding:16px 18px}
+        #v-presupuesto-form .pf-tot .l{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
+        #v-presupuesto-form .pf-tot .v{font-size:28px;font-weight:900;font-family:monospace;margin-top:2px;word-break:break-all}
+        #v-presupuesto-form .pf-des{display:flex;flex-direction:column;margin-top:10px;border-top:1px solid rgba(255,255,255,.18);padding-top:8px}
+        #v-presupuesto-form .pf-des div{display:flex;justify-content:space-between;font-size:12.5px;padding:3px 0;opacity:.9}
+        #v-presupuesto-form .pf-des b{font-family:monospace}
+        #v-presupuesto-form .pf-acc{display:flex;flex-direction:column;gap:8px}
+        #v-presupuesto-form .pf-acc .btn{justify-content:center;width:100%}
+        #v-presupuesto-form .pf-avisos{display:flex;flex-direction:column;gap:6px}
+        #v-presupuesto-form .pf-avisos div{font-size:12px;font-weight:600;padding:7px 10px;border-radius:8px;background:#fef3c7;color:#92400e}
+        #v-presupuesto-form .pf-avisos div.re{background:#fef2f2;color:#991b1b}
+        @media(max-width:980px){
+          #v-presupuesto-form .pf-layout{grid-template-columns:1fr}
+          #v-presupuesto-form .pf-2col{grid-template-columns:1fr}
+          #v-presupuesto-form .pf-aside{position:static}
+          #v-presupuesto-form .pf-mbar{display:flex!important}
+          #v-presupuesto-form{padding-bottom:70px}
+        }
+        #v-presupuesto-form .pf-mbar{display:none;position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--ink);color:#fff;padding:10px 14px;align-items:center;gap:10px;box-shadow:0 -4px 16px rgba(0,0,0,.15)}
+      </style>
       <div class="ph" style="margin-bottom:16px">
-        <div>
-          <button class="btn btn-s" onclick="volverListaPresupuestos()" style="margin-bottom:8px">← Volver</button>
-          <div class="ph-t" id="presup-form-title">Nuevo presupuesto</div>
-          <div id="pf-avance-info" style="display:none;margin-top:6px;font-size:12.5px;font-weight:600;color:var(--green)"></div>
-        </div>
-        <div style="display:flex;gap:8px">
-          <button class="btn btn-s" onclick="guardarPresupuesto()">💾 Guardar</button>
-          <button class="btn btn-p" onclick="imprimirPresupuesto()">🖨️ Imprimir</button>
+        <div style="display:flex;align-items:center;gap:12px">
+          <button class="btn btn-s" onclick="volverListaPresupuestos()" style="padding:6px 12px">← Volver</button>
+          <div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div class="ph-t" id="presup-form-title">Nuevo presupuesto</div><span id="pf-estado-chip"></span></div>
+            <div class="ph-s" id="pf-form-sub">📄 Presupuestos · completá los datos; el total se va calculando a la derecha</div>
+            <div id="pf-avance-info" style="display:none;margin-top:6px;font-size:12.5px;font-weight:600;color:var(--green)"></div>
+          </div>
         </div>
       </div>
       <input type="hidden" id="presup-id">
 
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+      <div class="pf-layout"><div class="pf-main">
+      <div class="pf-2col">
         <div class="card">
-          <div class="card-t" style="margin-bottom:12px">Datos del cliente</div>
+          <div class="pf-sh"><span class="pf-n">1</span><span class="pf-st">👤 Cliente</span></div>
           <div class="fg">
             <div class="fc"><label>Agencia</label><input id="pf-agencia" type="text" placeholder="Nombre de la agencia"></div>
             <div class="fc"><label>Cliente</label><input id="pf-cliente" type="text" placeholder="Apellido y nombre"></div>
@@ -1568,17 +1609,10 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
               </select>
             </div>
             <div class="fc"><label>Fecha presupuesto</label><input id="pf-fecha" type="date"></div>
-            <div class="fc"><label>Estado</label>
-              <select id="pf-estado" onchange="presupEstadoCambio(this)">
-                <option value="Pendiente">Pendiente</option>
-                <option value="Avanzó">✅ Avanzó (me transfirieron)</option>
-                <option value="Rechazado">Rechazado</option>
-              </select>
-            </div>
           </div>
         </div>
         <div class="card">
-          <div class="card-t" style="margin-bottom:12px">Datos del vehículo</div>
+          <div class="pf-sh"><span class="pf-n">2</span><span class="pf-st">🚗 Vehículo</span></div>
           <div class="fg">
             <div class="fc"><label>Dominio</label><input id="pf-dominio" type="text" placeholder="AA000AA"></div>
             <div class="fc"><label>Modelo / Año</label><input id="pf-modelo-anio" type="text" placeholder="RENAULT LOGAN 2019"></div>
@@ -1586,14 +1620,14 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
             <div class="fc"><label>Registro</label><input id="pf-registro" type="text" placeholder="CORDOBA N° 16"></div>
             <div class="fc"><label>Marca</label><input id="pf-marca" type="text"></div>
             <div class="fc"><label>Valuación DNRPA</label><input id="pf-valuacion" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
-            <div class="fc"><label>Base Imponible 70% <span style="font-weight:400;color:var(--muted)">(automática)</span></label><input id="pf-base-imp" type="text" placeholder="0" readonly tabindex="-1" title="Se calcula sola: 70 % de la Valuación DNRPA" style="background:#f5f5f4;color:#57534e;cursor:not-allowed"></div>
+            <div class="fc"><label>Base Imponible 70% <span class="pf-tag">automático</span></label><input id="pf-base-imp" class="pf-auto" type="text" placeholder="0" readonly tabindex="-1" title="Se calcula sola: 70 % de la Valuación DNRPA" style="background:#f5f5f4;color:#57534e;cursor:not-allowed"></div>
             <div class="fc"><label>Monto a colocar en 08</label><input id="pf-monto-colocar" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
           </div>
         </div>
       </div>
 
-      <div class="card" style="margin-bottom:16px">
-        <div class="card-t" style="margin-bottom:12px">Costos</div>
+      <div class="card">
+        <div class="pf-sh"><span class="pf-n">3</span><span class="pf-st">🧾 Costos</span><span class="pf-sub" id="pf-sub-costos">$0</span></div>
         <!-- v3.9.81: Costos reorganizado (arancel, sellados, formularios, certificación física/jurídica/agregadas, legalizaciones, gastos varios, honorarios) -->
         <style>
           #v-presupuesto-form .pf-lin{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
@@ -1637,46 +1671,57 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
         </div>
       </div>
 
-      <div class="card" style="margin-bottom:16px">
-        <div class="card-t" style="margin-bottom:12px">Deuda</div>
-        <div class="fg">
-          <div class="fc span3" style="display:flex;flex-direction:row;gap:10px;align-items:flex-end">
-            <div class="fc" style="flex:1"><label>Municipalidad — Período</label><input id="pf-mun1-periodo" type="text" value="PENDIENTE"></div>
-            <div class="fc" style="flex:1"><label>Municipalidad — Importe</label><input id="pf-mun1-valor" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
-          </div>
-          <div class="fc span3" style="display:flex;flex-direction:row;gap:10px;align-items:flex-end">
-            <div class="fc" style="flex:1"><label>Rentas De — Período</label><input id="pf-mun2-periodo" type="text" value="PENDIENTE"></div>
-            <div class="fc" style="flex:1"><label>Rentas De — Importe</label><input id="pf-mun2-valor" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
-          </div>
-          <div class="fc span3" style="display:flex;flex-direction:row;gap:10px;align-items:flex-end">
-            <div class="fc" style="flex:1"><label>Multas Caminera — Año</label><input id="pf-multas-anio" type="text" placeholder="2025"></div>
-            <div class="fc" style="flex:1"><label>Multas Caminera — Período</label><input id="pf-multas-periodo" type="text" value="PENDIENTE"></div>
-            <div class="fc" style="flex:1"><label>Multas Caminera — Importe</label><input id="pf-multas-valor" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
-          </div>
-          <div class="fc span3" style="display:flex;flex-direction:row;gap:10px;align-items:flex-end">
-            <div class="fc" style="flex:1"><label>Municipalidad Juicios — Período</label><input id="pf-munjuicios-periodo" type="text" value="PENDIENTE"></div>
-            <div class="fc" style="flex:1"><label>Municipalidad Juicios — Importe</label><input id="pf-munjuicios-valor" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
-          </div>
-          <div class="fc span3" style="display:flex;flex-direction:row;gap:10px;align-items:flex-end">
-            <div class="fc" style="flex:1"><label>Rentas Juicios — Período</label><input id="pf-rentasjuicios-periodo" type="text" value="PENDIENTE"></div>
-            <div class="fc" style="flex:1"><label>Rentas Juicios — Importe</label><input id="pf-rentasjuicios-valor" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
-          </div>
-        </div>
+      <div class="card">
+        <div class="pf-sh"><span class="pf-n">4</span><span class="pf-st">📌 Deuda</span><span class="pf-sub" id="pf-sub-deuda">$0</span></div>
+        <div style="overflow-x:auto"><table class="pf-deuda">
+          <thead><tr><th>Concepto</th><th>Período</th><th style="text-align:right">Importe</th></tr></thead>
+          <tbody>
+            <tr><td>Municipalidad</td><td><input id="pf-mun1-periodo" type="text" placeholder="PENDIENTE"></td><td style="width:34%"><input id="pf-mun1-valor" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></td></tr>
+            <tr><td>Rentas De</td><td><input id="pf-mun2-periodo" type="text" placeholder="PENDIENTE"></td><td style="width:34%"><input id="pf-mun2-valor" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></td></tr>
+            <tr><td>Multas Caminera</td><td><div style="display:flex;gap:6px"><input id="pf-multas-anio" type="text" placeholder="Año" style="max-width:80px"><input id="pf-multas-periodo" type="text" placeholder="PENDIENTE"></div></td><td style="width:34%"><input id="pf-multas-valor" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></td></tr>
+            <tr><td>Municipalidad Juicios</td><td><input id="pf-munjuicios-periodo" type="text" placeholder="PENDIENTE"></td><td style="width:34%"><input id="pf-munjuicios-valor" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></td></tr>
+            <tr><td>Rentas Juicios</td><td><input id="pf-rentasjuicios-periodo" type="text" placeholder="PENDIENTE"></td><td style="width:34%"><input id="pf-rentasjuicios-valor" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></td></tr>
+          </tbody></table></div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:8px">Si dejás el período vacío, sale como <b>PENDIENTE</b> en el presupuesto.</div>
       </div>
 
-      <div class="card" style="margin-bottom:16px">
-        <div class="card-t" style="margin-bottom:12px">Otros</div>
+      <div class="card">
+        <div class="pf-sh"><span class="pf-n">5</span><span class="pf-st">➕ Otros</span><span class="pf-sub" id="pf-sub-otros">$0</span></div>
         <div class="fg">
           <div class="fc"><label>Movilidad</label><input id="pf-movilidad" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
           <div class="fc"><label>Altas y Bajas</label><input id="pf-altas-bajas" type="text" inputmode="decimal" placeholder="0" oninput="calcPresup()"></div>
           <div class="fc"><label>Observaciones</label><textarea id="pf-obs" rows="2" placeholder="Nota al pie del presupuesto..."></textarea></div>
         </div>
       </div>
-
-      <div class="card" style="border-color:var(--green)">
-        <div class="card-t" style="color:var(--green)">TOTAL DEL PRESUPUESTO</div>
-        <div style="font-size:28px;font-weight:800;color:var(--green);font-family:monospace" id="pf-total-display">$0</div>
       </div>
+      <aside class="pf-aside">
+        <div class="pf-tot">
+          <div class="l">Total del presupuesto</div>
+          <div class="v" id="pf-total-display">$0</div>
+          <div class="pf-des">
+            <div><span>Costos</span><b id="pf-r-costos">$0</b></div>
+            <div><span>Honorarios</span><b id="pf-r-hon">$0</b></div>
+            <div><span>Deuda</span><b id="pf-r-deuda">$0</b></div>
+            <div><span>Otros</span><b id="pf-r-otros">$0</b></div>
+          </div>
+        </div>
+        <div class="card" style="margin:0;padding:14px 16px">
+          <div class="fc" style="margin:0"><label>Estado</label>
+            <select id="pf-estado" onchange="presupEstadoCambio(this)">
+                <option value="Pendiente">Pendiente</option>
+                <option value="Avanzó">✅ Avanzó (me transfirieron)</option>
+                <option value="Rechazado">Rechazado</option>
+              </select>
+          </div>
+        </div>
+        <div class="pf-acc">
+          <button class="btn btn-p" onclick="guardarPresupuesto()">💾 Guardar presupuesto</button>
+          <button class="btn btn-s" onclick="imprimirPresupuesto()">🖨️ Imprimir</button>
+        </div>
+        <div class="pf-avisos" id="pf-avisos"></div>
+      </aside>
+      </div>
+      <div class="pf-mbar"><div style="flex:1"><div style="font-size:10.5px;opacity:.7;font-weight:700;text-transform:uppercase">Total</div><div style="font-size:18px;font-weight:900;font-family:monospace" id="pf-total-mbar">$0</div></div><button class="btn btn-s" onclick="imprimirPresupuesto()">🖨️</button><button class="btn btn-p" onclick="guardarPresupuesto()">💾 Guardar</button></div>
 
 
   </div>
@@ -5845,6 +5890,7 @@ function nuevoPresupuesto() {
   document.getElementById('presup-id').value = '';
   document.getElementById('pf-fecha').value = hoyLocal();
   presupEstadoSet(null);   // v3.9.125: nuevo = Pendiente
+  setTimeout(presupFormDecorar, 0);   // v3.9.128
   document.getElementById('pf-estado-civil').value = 'SOLTERO/A';
   ['agencia','cliente','dni','dominio','modelo-anio','chasis','registro','marca'].forEach(id => {
     document.getElementById('pf-'+id).value = '';
@@ -5860,7 +5906,7 @@ function nuevoPresupuesto() {
   _certItems = certItemsDefault(); renderCertList();
   _gastosVarios = []; renderGastosVarios();
   ['mun1-periodo','mun2-periodo','multas-periodo','munjuicios-periodo','rentasjuicios-periodo'].forEach(id => {
-    document.getElementById('pf-'+id).value = 'PENDIENTE';
+    document.getElementById('pf-'+id).value = '';   // v3.9.128: vacío = PENDIENTE
   });
   document.getElementById('pf-obs').value = 'EL PRESUPUESTO ESTA SUJETO A MODIFICACION DEBIDO A INCREMENTO EN DNRPA EN CONCEPTO "ARANCEL DE REGISTRO"';
   document.getElementById('pf-total-display').textContent = '$0';
@@ -5876,6 +5922,7 @@ function editarPresupuesto(id) {
   document.getElementById('presup-id').value = id;
   document.getElementById('pf-fecha').value = p.fecha || '';
   presupEstadoSet(p);   // v3.9.125
+  setTimeout(presupFormDecorar, 0);   // v3.9.128
   document.getElementById('pf-estado-civil').value = p.estado_civil || 'SOLTERO/A';
   document.getElementById('pf-agencia').value = p.agencia || '';
   document.getElementById('pf-cliente').value = p.cliente || '';
@@ -6842,7 +6889,44 @@ function calcPresup() {
     n('pf-movilidad') + n('pf-altas-bajas') + n('pf-honorarios');
   const hc = document.getElementById('pf-certificacion'); if (hc) hc.value = getTotalCert();
   document.getElementById('pf-total-display').textContent = '$' + total.toLocaleString('es-AR', {minimumFractionDigits:2, maximumFractionDigits:2});
+  // v3.9.128: subtotales por sección y resumen de la derecha
+  const fm = v => '$' + (Math.round(v * 100) / 100).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+  const hon = n('pf-honorarios');
+  const deuda = n('pf-mun1-valor') + n('pf-mun2-valor') + n('pf-multas-valor') + n('pf-munjuicios-valor') + n('pf-rentasjuicios-valor');
+  const otros = n('pf-movilidad') + n('pf-altas-bajas');
+  const costos = total - deuda - otros - hon;
+  const st = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = fm(v); };
+  st('pf-sub-costos', costos + hon); st('pf-sub-deuda', deuda); st('pf-sub-otros', otros);
+  st('pf-r-costos', costos); st('pf-r-hon', hon); st('pf-r-deuda', deuda); st('pf-r-otros', otros); st('pf-total-mbar', total);
+  presupAvisos();
 }
+// v3.9.128: avisos del formulario (no frenan el guardado)
+function presupAvisos() {
+  const box = document.getElementById('pf-avisos'); if (!box) return;
+  const v = id => String(document.getElementById(id)?.value || '').trim();
+  const av = [];
+  [['pf-cliente', 'Falta el nombre del cliente'], ['pf-dominio', 'Falta el dominio']].forEach(([id, t]) => {
+    const el = document.getElementById(id), falta = !v(id); if (el) el.classList.toggle('pf-falta', falta); if (falta) av.push(['re', t]);
+  });
+  if (!parseMoneda(v('pf-arancel'))) av.push(['', 'El arancel de registro está en $0']);
+  if (!parseMoneda(v('pf-honorarios'))) av.push(['', 'Los honorarios están en $0']);
+  box.innerHTML = av.map(([c, t]) => `<div class="${c}">⚠️ ${t}</div>`).join('');
+}
+// v3.9.128: chip de estado en la cabecera + formato $ con puntos al salir de cada campo
+function presupEstadoChip() {
+  const el = document.getElementById('pf-estado-chip'), s = document.getElementById('pf-estado'); if (!el || !s) return;
+  const e = s.value, c = e === 'Avanzó' ? ['#dcfce7', '#15803d'] : e === 'Rechazado' ? ['#fee2e2', '#b91c1c'] : ['#fef3c7', '#92400e'];
+  el.innerHTML = `<span style="font-size:12px;font-weight:700;padding:3px 10px;border-radius:20px;background:${c[0]};color:${c[1]}">${e === 'Avanzó' ? '✅ Avanzó' : e === 'Rechazado' ? '✖ Rechazado' : '⏳ Pendiente'}</span>`;
+}
+function presupFormDecorar() {
+  const f = document.getElementById('v-presupuesto-form'); if (!f) return;
+  f.querySelectorAll('input[inputmode=decimal]').forEach(el => { if (el.id !== 'pf-base-imp' && el.value) fmtCampoMoneda(el); });
+  ['pf-mun1-periodo', 'pf-mun2-periodo', 'pf-multas-periodo', 'pf-munjuicios-periodo', 'pf-rentasjuicios-periodo'].forEach(id => { const el = document.getElementById(id); if (el && /^\s*pendiente\s*$/i.test(el.value)) el.value = ''; });
+  presupEstadoChip(); calcPresup();
+}
+document.addEventListener('focusout', e => { const el = e.target; if (el && el.matches && el.matches('#v-presupuesto-form input[inputmode=decimal]') && el.id !== 'pf-base-imp' && !el.closest('#pf-formularios-list,#pf-cert-list,#pf-gastos-list')) fmtCampoMoneda(el); });
+document.addEventListener('input', e => { const el = e.target; if (el && (el.id === 'pf-cliente' || el.id === 'pf-dominio')) presupAvisos(); });
+document.addEventListener('change', e => { if (e.target && e.target.id === 'pf-estado') presupEstadoChip(); });
 
 async function guardarPresupuesto(opts) {
   opts = opts || {};
@@ -6864,12 +6948,12 @@ async function guardarPresupuesto(opts) {
     arancel_registro: n('pf-arancel'), sellado_base: n('pf-sellado-base'),
     sellado_prenda: n('pf-sellado-prenda'), legalizaciones: n('pf-legalizaciones'), legal_precio: n('pf-legal-precio'), legal_cant: n('pf-legal-cant'),
     anotaciones_personales: n('pf-anotaciones'), informe_dominio: n('pf-informe-dominio'),
-    renta_municipalidad_periodo: t('pf-mun1-periodo'), renta_municipalidad_valor: n('pf-mun1-valor'),
-    renta_municipalidad2_periodo: t('pf-mun2-periodo'), renta_municipalidad2_valor: n('pf-mun2-valor'),
-    multas_caminera_anio: t('pf-multas-anio'), multas_caminera_periodo: t('pf-multas-periodo'),
+    renta_municipalidad_periodo: t('pf-mun1-periodo') || 'PENDIENTE', renta_municipalidad_valor: n('pf-mun1-valor'),
+    renta_municipalidad2_periodo: t('pf-mun2-periodo') || 'PENDIENTE', renta_municipalidad2_valor: n('pf-mun2-valor'),
+    multas_caminera_anio: t('pf-multas-anio'), multas_caminera_periodo: t('pf-multas-periodo') || 'PENDIENTE',
     multas_caminera_valor: n('pf-multas-valor'),
-    municipalidad_juicios_periodo: t('pf-munjuicios-periodo'), municipalidad_juicios_valor: n('pf-munjuicios-valor'),
-    rentas_juicios_periodo: t('pf-rentasjuicios-periodo'), rentas_juicios_valor: n('pf-rentasjuicios-valor'),
+    municipalidad_juicios_periodo: t('pf-munjuicios-periodo') || 'PENDIENTE', municipalidad_juicios_valor: n('pf-munjuicios-valor'),
+    rentas_juicios_periodo: t('pf-rentasjuicios-periodo') || 'PENDIENTE', rentas_juicios_valor: n('pf-rentasjuicios-valor'),
     movilidad: n('pf-movilidad'), altas_bajas: n('pf-altas-bajas'),
     honorarios: n('pf-honorarios'), total: Math.round(total*100)/100,
     observaciones: t('pf-obs'), estado: _presupEstadoGuardar(t('pf-estado')),
@@ -6937,16 +7021,16 @@ function imprimirPresupuesto() {
     legalizaciones: parseMoneda(document.getElementById('pf-legalizaciones').value)||0,
     anotaciones_personales: parseMoneda(document.getElementById('pf-anotaciones').value)||0,
     informe_dominio: parseMoneda(document.getElementById('pf-informe-dominio').value)||0,
-    renta_municipalidad_periodo: document.getElementById('pf-mun1-periodo').value,
+    renta_municipalidad_periodo: document.getElementById('pf-mun1-periodo').value || 'PENDIENTE',
     renta_municipalidad_valor: parseMoneda(document.getElementById('pf-mun1-valor').value)||0,
-    renta_municipalidad2_periodo: document.getElementById('pf-mun2-periodo').value,
+    renta_municipalidad2_periodo: document.getElementById('pf-mun2-periodo').value || 'PENDIENTE',
     renta_municipalidad2_valor: parseMoneda(document.getElementById('pf-mun2-valor').value)||0,
     multas_caminera_anio: document.getElementById('pf-multas-anio').value,
-    multas_caminera_periodo: document.getElementById('pf-multas-periodo').value,
+    multas_caminera_periodo: document.getElementById('pf-multas-periodo').value || 'PENDIENTE',
     multas_caminera_valor: parseMoneda(document.getElementById('pf-multas-valor').value)||0,
-    municipalidad_juicios_periodo: document.getElementById('pf-munjuicios-periodo').value,
+    municipalidad_juicios_periodo: document.getElementById('pf-munjuicios-periodo').value || 'PENDIENTE',
     municipalidad_juicios_valor: parseMoneda(document.getElementById('pf-munjuicios-valor').value)||0,
-    rentas_juicios_periodo: document.getElementById('pf-rentasjuicios-periodo').value,
+    rentas_juicios_periodo: document.getElementById('pf-rentasjuicios-periodo').value || 'PENDIENTE',
     rentas_juicios_valor: parseMoneda(document.getElementById('pf-rentasjuicios-valor').value)||0,
     movilidad: parseMoneda(document.getElementById('pf-movilidad').value)||0,
     altas_bajas: parseMoneda(document.getElementById('pf-altas-bajas').value)||0,
