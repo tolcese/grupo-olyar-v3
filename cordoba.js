@@ -543,6 +543,37 @@
     }
   }
   CBA.cargarCaja = cargarCaja;
+  // v3.9.125: presupuesto vinculado → "Contra el presupuesto" (arancel y sellados presupuestados vs. gastados)
+  CBA.presup = CBA.presup || {};
+  const PRES_CAMPOS = [['arancel_registro', 'Arancel de registro'], ['sellado_base', 'Sellado de base imponible'], ['sellado_prenda', 'Sellado de prenda']];
+  function presupDe(r) {
+    const id = r && r.presupuesto_id; if (!id) return null;
+    const c = CBA.presup[id];
+    if (c === undefined) {
+      CBA.presup[id] = 'cargando';
+      SB.from('presupuestos').select('id,fecha,total,arancel_registro,sellado_base,sellado_prenda').eq('id', id).maybeSingle()
+        .then(res => { CBA.presup[id] = res.error ? null : (res.data || null); pintarMovs(); }, () => { CBA.presup[id] = null; });
+      return null;
+    }
+    return c && c !== 'cargando' ? c : null;
+  }
+  function presupHTML(r, act) {
+    const P = presupDe(r); if (!P) return '';
+    const campo = m => { const c = conc(m.cba_concepto_id); return c ? c.presup_campo || null : null; };
+    const sumC = (tipo, k) => act.filter(m => m.tipo === tipo && campo(m) === k).reduce((s, m) => s + (num(m.monto) || 0), 0);
+    const filas = PRES_CAMPOS.map(([k, n]) => {
+      const pr = num(P[k]) || 0, g = sumC('egreso', k), q = pr - g;
+      return `<tr><td>${n}</td><td class="n">${$c(pr)}</td><td class="n neg">${g ? $c(g) : '—'}</td><td class="n ${q < -0.5 ? 'neg' : 'pos'}" style="font-weight:800">${q < -0.5 ? 'te pasaste ' + $c(-q) : $c(q)}</td></tr>`;
+    }).join('');
+    const sinMarca = !CBA.caja.conceptos.some(c => c.presup_campo);
+    return `<div class="cba-movf" style="margin:0 0 12px">
+      <div class="cba-movf-t">📄 Contra el presupuesto del ${fD(P.fecha)}</div>
+      ${sinMarca ? '<div class="cba-nota" style="background:#fef3c7">Para descontar los gastos de lo presupuestado hay que correr <b>presup_avance.sql</b> en Supabase.</div>' : ''}
+      <table class="cba-mt"><thead><tr><th>Concepto</th><th class="n">Presupuestado</th><th class="n">Gastado</th><th class="n">Queda</th></tr></thead><tbody>${filas}
+        <tr><td>Transferido por el cliente</td><td class="n">${$c(num(P.total) || 0)}</td><td class="n pos">${$c(sumC('ingreso', 'transferencia'))}</td><td></td></tr></tbody></table>
+      <div class="cba-mini" style="margin-top:6px">Cargá los pagos con el concepto <b>Aranceles del registro</b>, <b>Sellado de base imponible</b> o <b>Sellado de prenda</b> y se descuentan solos.</div>
+    </div>`;
+  }
   // redibuja solo el bloque de plata (no toca lo que se está escribiendo en el trámite)
   function pintarMovs() { const b = document.getElementById('cba-movs'); const r = CBA.rows.find(x => String(x.id) === String(CBA.formId)); if (b && r) b.innerHTML = movsHTML(r); }
   CBA.pintarMovs = pintarMovs;
@@ -574,7 +605,7 @@
       form = `<div class="cba-movf">
         <div class="cba-movf-t">${f.tipo === 'ingreso' ? '➕ Nuevo ingreso de plata' : '➖ Nuevo egreso de plata'}</div>
         <div class="g">
-          <label>Concepto<select id="cba-m-con" onchange="var w=document.getElementById('cba-m-nw');w.style.display=this.value==='__nuevo'?'':'none';if(this.value==='__nuevo')document.getElementById('cba-m-nv').focus()">
+          <label>Concepto<select id="cba-m-con" onchange="CBA.sugerirMonto(this.value);var w=document.getElementById('cba-m-nw');w.style.display=this.value==='__nuevo'?'':'none';if(this.value==='__nuevo')document.getElementById('cba-m-nv').focus()">
             <option value="">— elegí —</option>${cons.map(c => `<option value="${c.id}"${String(f.concepto) === String(c.id) ? ' selected' : ''}>${esc(c.nombre)}</option>`).join('')}<option value="__nuevo">➕ Agregar nuevo…</option></select>
             <span id="cba-m-nw" style="display:none"><input id="cba-m-nv" placeholder="Nuevo concepto" style="margin-top:4px;width:100%"></span></label>
           <label>Monto<input type="text" inputmode="decimal" id="cba-m-monto" value="${f.monto ? Math.round(f.monto).toLocaleString('es-AR') : ''}" placeholder="$ 0"></label>
@@ -586,7 +617,7 @@
         <div class="ft" style="margin-top:10px;padding-top:0;border:none"><span class="meta">Queda como movimiento en Caja y bancos</span><button class="btn2" onclick="CBA.movForm=null;CBA.pintarMovs()">Cancelar</button><button class="btn2 pri" id="cba-m-ok" onclick="CBA.guardarMov(${r.id})">Guardar</button></div>
       </div>`;
     }
-    return `
+    return `${presupHTML(r, act)}
       <div class="cba-tot">
         <div><span>Ingresos</span><b class="pos">${$c(ing)}</b></div>
         <div><span>Egresos</span><b class="neg">${$c(egr)}</b></div>
@@ -598,6 +629,12 @@
       ${form || (pm ? `<div style="display:flex;gap:8px;margin-top:12px"><button class="btn2 pri" onclick="CBA.nuevoMov('ingreso')">➕ Ingreso</button><button class="btn2" onclick="CBA.nuevoMov('egreso')">➖ Egreso</button></div>` : '')}`;
   }
 
+  CBA.sugerirMonto = function (conId) {   // v3.9.125
+    const r = CBA.rows.find(x => String(x.id) === String(CBA.formId)), P = presupDe(r), c = conc(conId), mi = document.getElementById('cba-m-monto');
+    if (!P || !c || !c.presup_campo || !mi || mi.value || !PRES_CAMPOS.some(x => x[0] === c.presup_campo)) return;
+    const g = movsDe(r.id).filter(m => !m.anulado && m.tipo === 'egreso' && (conc(m.cba_concepto_id) || {}).presup_campo === c.presup_campo).reduce((s, m) => s + (num(m.monto) || 0), 0);
+    const q = (num(P[c.presup_campo]) || 0) - g; if (q > 0.5) mi.value = Math.round(q).toLocaleString('es-AR');
+  };
   CBA.nuevoMov = function (tipo, ef) {
     if (!puedeEd('plata') || !CBA.caja.ok) return;
     if (!cuentasMov().length) { toast('No hay ninguna cuenta de efectivo activa en Caja y bancos', 'warn'); return; }

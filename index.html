@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.124</title>
+<title>Grupo Olyar — Solicitudes v3.9.125</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.124';
+    var APP_VER='v3.9.125';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -1520,7 +1520,7 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
                 <th style="padding:7px 8px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);width:70px">DNI</th>
                 <th style="padding:7px 8px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);width:55px">Dominio</th>
                 <th style="padding:7px 8px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);width:70px">Total</th>
-                <th style="padding:7px 8px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);width:70px">Estado</th>
+                <th style="padding:7px 8px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);width:120px">Estado</th>
                 <th style="padding:7px 8px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);width:85px">Pagado</th>
               </tr>
             </thead>
@@ -1536,6 +1536,7 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
         <div>
           <button class="btn btn-s" onclick="volverListaPresupuestos()" style="margin-bottom:8px">← Volver</button>
           <div class="ph-t" id="presup-form-title">Nuevo presupuesto</div>
+          <div id="pf-avance-info" style="display:none;margin-top:6px;font-size:12.5px;font-weight:600;color:var(--green)"></div>
         </div>
         <div style="display:flex;gap:8px">
           <button class="btn btn-s" onclick="guardarPresupuesto()">💾 Guardar</button>
@@ -1561,10 +1562,9 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
             </div>
             <div class="fc"><label>Fecha presupuesto</label><input id="pf-fecha" type="date"></div>
             <div class="fc"><label>Estado</label>
-              <select id="pf-estado">
-                <option value="Borrador">Borrador</option>
-                <option value="Enviado">Enviado</option>
-                <option value="Aprobado">Aprobado</option>
+              <select id="pf-estado" onchange="presupEstadoCambio(this)">
+                <option value="Pendiente">Pendiente</option>
+                <option value="Avanzó">✅ Avanzó (me transfirieron)</option>
                 <option value="Rechazado">Rechazado</option>
               </select>
             </div>
@@ -1631,7 +1631,7 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
       </div>
 
       <div class="card" style="margin-bottom:16px">
-        <div class="card-t" style="margin-bottom:12px">Rentas</div>
+        <div class="card-t" style="margin-bottom:12px">Deuda</div>
         <div class="fg">
           <div class="fc span3" style="display:flex;flex-direction:row;gap:10px;align-items:flex-end">
             <div class="fc" style="flex:1"><label>Municipalidad — Período</label><input id="pf-mun1-periodo" type="text" value="PENDIENTE"></div>
@@ -2860,6 +2860,11 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
       <button class="btn btn-s" onclick="showV('sociedades')">Cancelar</button>
       <button class="btn btn-p" onclick="guardarSociedad()">💾 Guardar operación</button>
     </div>
+  </div>
+  <div class="card" id="soc-plata-card" style="padding:26px;margin-top:16px;display:none">
+    <div class="card-t" style="margin-bottom:4px">💰 Plata del trámite</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:12px">Lo que transfirió el cliente y lo que se fue pagando. Queda en Caja y bancos.</div>
+    <div id="soc-plata"></div>
   </div>
 </div>
 
@@ -5649,7 +5654,7 @@ function renderPresupuestos() {
   }
   const fmtD = v => v ? v.split('-').reverse().join('/') : '—';
   const mon = v => v ? '$' + Math.round(v).toLocaleString('es-AR') : '—';
-  const estadoColor = { 'BORRADOR': 'var(--muted)', 'ENVIADO': 'var(--blue)', 'APROBADO': 'var(--green)', 'RECHAZADO': 'var(--red)' };
+  const estadoColor = { 'Pendiente': '#b45309', 'Avanzó': 'var(--green)', 'Rechazado': 'var(--red)' };   // v3.9.125
   tbody.innerHTML = PRESUP_CACHE.map(p => `
     <tr style="border-bottom:1px solid var(--line);cursor:pointer" onmouseenter="this.style.background='var(--surface)'" onmouseleave="this.style.background=''" onclick="verDetallePresupuesto('${p.id}')">
       <td style="padding:4px 6px;width:85px" onclick="event.stopPropagation()">
@@ -5664,7 +5669,7 @@ function renderPresupuestos() {
       <td style="padding:7px 8px;font-family:monospace;font-size:12px;white-space:nowrap;width:75px">${p.dni||'—'}</td>
       <td style="padding:7px 8px;font-family:monospace;font-size:12px;white-space:nowrap;width:55px">${p.dominio||'—'}</td>
       <td style="padding:7px 8px;font-weight:700;font-family:monospace;white-space:nowrap;font-size:12px;width:90px">${mon(p.total)}</td>
-      <td style="padding:7px 8px;font-weight:700;font-size:12px;white-space:nowrap;width:90px;color:${estadoColor[p.estado]||'var(--muted)'}">${p.estado||'—'}</td>
+      <td style="padding:5px 8px;font-weight:700;font-size:12px;white-space:nowrap;width:120px;color:${estadoColor[presupEstadoNorm(p.estado)]||'var(--muted)'}" onclick="event.stopPropagation()">${presupEstadoCelda(p)}</td>
       <td style="padding:4px 8px;width:85px" onclick="event.stopPropagation()">
         <div style="display:flex;flex-direction:column;gap:2px;align-items:flex-start">
           <button onclick="togglePagadoPresup('${p.id}', ${!p.pagado})" style="padding:3px 8px;font-size:11px;font-weight:700;border:none;border-radius:5px;cursor:pointer;white-space:nowrap;background:${p.pagado?'var(--green)':'var(--line)'};color:${p.pagado?'#fff':'var(--muted)'}">${p.pagado?'✓ Pagado':'Pendiente'}</button>
@@ -5694,6 +5699,7 @@ function verDetallePresupuesto(id) {
   document.getElementById('pd-subtitulo').textContent = `${fmtD(p.fecha)} · ${p.dominio||'Sin dominio'} · ${p.estado||''}`;
 
   document.getElementById('pd-body').innerHTML = `
+    ${presupAvanceBox(p)}
     ${sec('Datos del cliente')}
     ${row('Agencia', val(p.agencia))}
     ${row('Cliente', val(p.cliente))}
@@ -5720,12 +5726,12 @@ function verDetallePresupuesto(id) {
     ${row('Honorarios', mon(p.honorarios))}
     ${row('Anotaciones Personales', mon(p.anotaciones_personales))}
     ${row('Informe de Dominio', mon(p.informe_dominio))}
-    ${sec('Rentas')}
+    ${sec('Deuda')}
     ${row('Municipalidad', p.renta_municipalidad_valor ? mon(p.renta_municipalidad_valor) + (p.renta_municipalidad_periodo ? ' · '+p.renta_municipalidad_periodo : '') : '')}
     ${row('Rentas De', p.renta_municipalidad2_valor ? mon(p.renta_municipalidad2_valor) + (p.renta_municipalidad2_periodo ? ' · '+p.renta_municipalidad2_periodo : '') : '')}
     ${row('Multas Caminera', p.multas_caminera_valor ? mon(p.multas_caminera_valor) + (p.multas_caminera_anio ? ' · '+p.multas_caminera_anio : '') : '')}
-    ${row('Municipalidad Juicios', p.renta_munjuicios_valor ? mon(p.renta_munjuicios_valor) : '')}
-    ${row('Rentas Juicios', p.renta_rentasjuicios_valor ? mon(p.renta_rentasjuicios_valor) : '')}
+    ${row('Municipalidad Juicios', (p.municipalidad_juicios_valor || p.renta_munjuicios_valor) ? mon(p.municipalidad_juicios_valor || p.renta_munjuicios_valor) : '')}
+    ${row('Rentas Juicios', (p.rentas_juicios_valor || p.renta_rentasjuicios_valor) ? mon(p.rentas_juicios_valor || p.renta_rentasjuicios_valor) : '')}
     ${sec('Otros')}
     ${row('Movilidad', mon(p.movilidad))}
     ${row('Altas y Bajas', mon(p.altas_bajas))}
@@ -5804,7 +5810,7 @@ function nuevoPresupuesto() {
   document.getElementById('presup-form-title').textContent = 'Nuevo presupuesto';
   document.getElementById('presup-id').value = '';
   document.getElementById('pf-fecha').value = hoyLocal();
-  document.getElementById('pf-estado').value = 'Borrador';
+  presupEstadoSet(null);   // v3.9.125: nuevo = Pendiente
   document.getElementById('pf-estado-civil').value = 'SOLTERO/A';
   ['agencia','cliente','dni','dominio','modelo-anio','chasis','registro','marca'].forEach(id => {
     document.getElementById('pf-'+id).value = '';
@@ -5835,7 +5841,7 @@ function editarPresupuesto(id) {
   document.getElementById('presup-form-title').textContent = 'Editar presupuesto';
   document.getElementById('presup-id').value = id;
   document.getElementById('pf-fecha').value = p.fecha || '';
-  document.getElementById('pf-estado').value = p.estado || 'Borrador';
+  presupEstadoSet(p);   // v3.9.125
   document.getElementById('pf-estado-civil').value = p.estado_civil || 'SOLTERO/A';
   document.getElementById('pf-agencia').value = p.agencia || '';
   document.getElementById('pf-cliente').value = p.cliente || '';
@@ -5904,6 +5910,207 @@ const _dniNorm = s => { let d = String(s || '').replace(/\D/g, ''); if (d.length
 const _pcEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // v3.9.102: el trámite puede quedar VINCULADO a un presupuesto (cba_tramites.presupuesto_id; SQL cba_presupuesto.sql).
 // Si está vinculado, el botón lo abre directo. Si no: busca por DNI, dominio (sin "0KM") o nombre, y deja buscar cualquier otro a mano.
+// ══ v3.9.125: PRESUPUESTO → AVANZÓ ══════════════════════════════════════════════════════════════
+// Al guardar queda Pendiente. Cuando el cliente transfiere se pasa a "Avanzó": se elige si va a Córdoba o a Sociedades,
+// se crea (o se usa) la operación ahí, atada al presupuesto, y la transferencia entra como ingreso en Caja y bancos
+// atada a esa operación. Ahí los gastos de Arancel, Sellado de base imponible y Sellado de prenda se descuentan de lo presupuestado.
+// SQL: presup_avance.sql.
+function presupEstadoNorm(e) { return e === 'Avanzó' || e === 'Rechazado' ? e : 'Pendiente'; }
+function _presupPuedeCba() { return typeof _puedeCordobaEditar === 'function' && _puedeCordobaEditar('tramites') && _puedeCordobaEditar('plata'); }
+function _presupPuedeSoc() { return typeof permPuedeEditar === 'function' && permPuedeEditar('soc.sociedades'); }
+const _presupDestNom = a => a === 'cba' ? 'Córdoba' : a === 'soc' ? 'Sociedades' : '';
+const _pvEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const _pvMon = v => '$' + (Math.round((Number(v) || 0) * 100) / 100).toLocaleString('es-AR');
+const _pvFD = v => v ? String(v).slice(0, 10).split('-').reverse().join('/') : '—';
+function presupEstadoSet(p) {
+  const sel = document.getElementById('pf-estado'), info = document.getElementById('pf-avance-info'); if (!sel) return;
+  const e = p ? presupEstadoNorm(p.estado) : 'Pendiente';
+  const av = !!(p && p.avance_a);
+  sel.value = av ? 'Avanzó' : e === 'Avanzó' ? 'Pendiente' : e; sel.dataset.prev = sel.value;
+  sel.disabled = av;
+  if (info) { info.style.display = av ? '' : 'none'; info.innerHTML = av ? `✅ Avanzó a ${_presupDestNom(p.avance_a)} el ${_pvFD(p.avance_fecha)} · transferencia ${_pvMon(p.avance_monto)} · <a href="#" onclick="presupIrAvance('${p.id}');return false">abrir la operación →</a>` : ''; }
+}
+function _presupEstadoGuardar(v) {
+  const p = PRESUP_EDIT_ID ? PRESUP_CACHE.find(x => String(x.id) === String(PRESUP_EDIT_ID)) : null;
+  if (p && p.avance_a) return 'Avanzó';                 // ya avanzó: no se vuelve atrás desde acá
+  const e = presupEstadoNorm(v);
+  return e === 'Avanzó' ? 'Pendiente' : e;              // a Avanzó solo se llega con la ventanita (con la plata)
+}
+async function presupEstadoCambio(sel) {
+  const prev = sel.dataset.prev || 'Pendiente';
+  if (sel.value !== 'Avanzó') { sel.dataset.prev = sel.value; return; }
+  sel.value = prev;
+  if (!_presupPuedeCba() && !_presupPuedeSoc()) { toast('No tenés permiso para cargar operaciones en Córdoba ni en Sociedades', 'warn'); return; }
+  const id = await guardarPresupuesto({ sinVolver: true });   // primero se guarda lo que está en pantalla
+  if (id) presupAvanzar(id);
+}
+function presupEstadoCelda(p) {
+  if (p.avance_a) return `✅ Avanzó<div><a href="#" onclick="presupIrAvance('${p.id}');return false" style="font-size:11px;font-weight:600">→ ${_presupDestNom(p.avance_a)}</a></div>`;
+  const e = presupEstadoNorm(p.estado);
+  if (e === 'Rechazado') return 'Rechazado';
+  const puede = (typeof permPuedeEditar !== 'function' || permPuedeEditar('presup.presupuestos')) && (_presupPuedeCba() || _presupPuedeSoc());
+  return `Pendiente${puede ? `<div><button onclick="presupAvanzar('${p.id}')" style="margin-top:2px;padding:2px 8px;font-size:11px;font-weight:700;border:1.5px solid var(--green);color:var(--green);background:#fff;border-radius:5px;cursor:pointer" title="Me transfirieron: pasa a Córdoba o a Sociedades">✅ Avanzó</button></div>` : ''}`;
+}
+function presupAvanceBox(p) {
+  if (!p || !p.avance_a) return '';
+  return `<div style="padding:10px 14px;border:1.5px solid var(--green);border-radius:10px;background:#f0fdf4;font-size:13px;margin-bottom:6px">✅ <b>Avanzó a ${_presupDestNom(p.avance_a)}</b> el ${_pvFD(p.avance_fecha)} · transferencia <b>${_pvMon(p.avance_monto)}</b>${p.avance_por ? ' · ' + _pvEsc(p.avance_por) : ''} · <a href="#" onclick="cerrarDetallePresupuesto();presupIrAvance('${p.id}');return false">abrir la operación →</a></div>`;
+}
+function presupIrAvance(id) {
+  const p = PRESUP_CACHE.find(x => String(x.id) === String(id)); if (!p || !p.avance_a) return;
+  if (p.avance_a === 'cba') {
+    if (typeof _puedeCordoba === 'function' && !_puedeCordoba()) { toast('No tenés permiso para ver Córdoba', 'warn'); return; }
+    window._cbaAbrir = p.avance_id; abrirCordoba(); return;
+  }
+  (async () => { await irAModoPrincipal('sociedades'); if (SOCIEDADES.some(x => String(x.id) === String(p.avance_id))) abrirNuevaSociedad(p.avance_id); else toast('No se encontró la operación en Sociedades', 'warn'); })();
+}
+function presupAvCerrar() { const m = document.getElementById('presup-av-modal'); if (m) m.remove(); window._presupAv = null; }
+async function presupAvanzar(id) {
+  const p = PRESUP_CACHE.find(x => String(x.id) === String(id)); if (!p) return;
+  if (p.avance_a) { presupIrAvance(id); return; }
+  if (typeof permPuedeEditar === 'function' && !permPuedeEditar('presup.presupuestos')) { toast('Solo lectura: no tenés permiso para modificar presupuestos', 'warn'); return; }
+  const pc = _presupPuedeCba(), ps = _presupPuedeSoc();
+  if (!pc && !ps) { toast('No tenés permiso para cargar operaciones en Córdoba ni en Sociedades', 'warn'); return; }
+  let cuentas = [], tramsDom = [], tramVinc = null;
+  const dom = String(p.dominio || '').toUpperCase().replace(/\s/g, '');
+  try {
+    const [rc, rv, rd] = await Promise.all([
+      SB.from('c2_cuentas').select('id,nombre,tipo,fecha_inicio,activa').order('orden').order('id'),
+      pc ? SB.from('cba_tramites').select('id,dominio,comprador,ingreso_oficina,presupuesto_id').eq('presupuesto_id', String(p.id)).limit(1) : Promise.resolve({ data: [] }),
+      pc && dom ? SB.from('cba_tramites').select('id,dominio,comprador,ingreso_oficina,presupuesto_id').eq('dominio', dom).order('ingreso_oficina', { ascending: false }).limit(5) : Promise.resolve({ data: [] })
+    ]);
+    const e = rc.error || rv.error || rd.error; if (e) throw e;
+    cuentas = (rc.data || []).filter(c => c.activa);
+    tramVinc = (rv.data || [])[0] || null;
+    tramsDom = (rd.data || []).filter(t => !t.presupuesto_id);
+  } catch (e) { toast('No se pudo preparar: ' + (e.message || e), 'er'); return; }
+  if (!cuentas.length) { toast('No hay cuentas activas en Caja y bancos', 'warn'); return; }
+  const ctaDef = (cuentas.find(c => c.tipo === 'banco') || cuentas[0]).id;
+  presupAvCerrar();
+  window._presupAv = { id: p.id, dest: pc && !ps ? 'cba' : ps && !pc ? 'soc' : '', cuentas, tramVinc, tramsDom };
+  const lab = 'display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--muted)';
+  const inS = 'padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:13.5px;font-family:inherit;min-width:0';
+  const opc = (k, ico, tit, sub, ok) => `<label style="flex:1;min-width:200px;display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:2px solid var(--line);border-radius:12px;cursor:${ok ? 'pointer' : 'not-allowed'};opacity:${ok ? 1 : .45}" id="pav-op-${k}">
+      <input type="radio" name="pav-dest" value="${k}"${ok ? '' : ' disabled'}${window._presupAv.dest === k ? ' checked' : ''} onchange="presupAvDest('${k}')" style="margin-top:3px">
+      <span><span style="font-size:15px;font-weight:800">${ico} ${tit}</span><span style="display:block;font-size:12px;color:var(--muted);margin-top:3px;font-weight:500">${sub}</span></span></label>`;
+  const cbaSub = !pc ? 'No tenés permiso para cargar en Córdoba' : tramVinc ? `Usa el trámite ya vinculado: <b>${_pvEsc(tramVinc.dominio)}</b> (ingresó ${_pvFD(tramVinc.ingreso_oficina)})` : 'Crea el trámite en Córdoba con los datos del presupuesto';
+  const elegirTram = pc && !tramVinc && tramsDom.length ? `<label style="${lab}">Ya hay ${tramsDom.length === 1 ? 'un trámite' : 'trámites'} con el dominio ${_pvEsc(dom)} en Córdoba
+      <select id="pav-tram" style="${inS}"><option value="">➕ Crear un trámite nuevo</option>${tramsDom.map(t => `<option value="${t.id}">Usar el de ${_pvEsc(t.comprador || '—')} · ingresó ${_pvFD(t.ingreso_oficina)}</option>`).join('')}</select></label>` : '';
+  const pedirDom = pc && !tramVinc && !dom;
+  const ov = document.createElement('div'); ov.id = 'presup-av-modal';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,15,15,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px';
+  ov.onclick = ev => { if (ev.target === ov) presupAvCerrar(); };
+  ov.innerHTML = `<div style="background:#fff;border-radius:14px;width:100%;max-width:640px;max-height:94vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.25)">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)">
+      <div><div style="font-size:16px;font-weight:800">✅ Avanzó: me transfirieron</div><div style="font-size:12px;color:var(--muted);margin-top:2px">${_pvEsc(p.cliente || 'Sin nombre')} · ${_pvEsc(p.dominio || 'sin dominio')} · presupuesto del ${_pvFD(p.fecha)} por ${_pvMon(p.total)}</div></div>
+      <button onclick="presupAvCerrar()" style="border:none;background:none;font-size:18px;cursor:pointer;color:var(--muted)">✕</button></div>
+    <div style="padding:16px 20px;display:flex;flex-direction:column;gap:14px">
+      <div style="font-size:13px;font-weight:800">¿A dónde avanza la operación?</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">${opc('cba', '📍', 'Córdoba', cbaSub, pc)}${opc('soc', '🏛️', 'Sociedades', ps ? 'Crea la operación en Sociedades con los datos del presupuesto' : 'No tenés permiso para cargar en Sociedades', ps)}</div>
+      <div id="pav-cba-extra" style="display:none;flex-direction:column;gap:10px">${elegirTram}${pedirDom ? `<label style="${lab}">Dominio (el presupuesto no tiene)<input id="pav-dom" style="${inS}" placeholder="AA000AA"></label>` : ''}</div>
+      <div style="font-size:13px;font-weight:800;margin-top:4px">La transferencia del cliente</div>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
+        <label style="${lab}">Monto transferido<input id="pav-monto" inputmode="decimal" style="${inS};text-align:right" value="${Math.round(Number(p.total) || 0).toLocaleString('es-AR')}"></label>
+        <label style="${lab}">Fecha<input id="pav-fecha" type="date" style="${inS}" value="${hoyLocal()}" max="${hoyLocal()}"></label>
+        <label style="${lab}">Entró a la cuenta<select id="pav-cta" style="${inS}">${cuentas.map(c => `<option value="${c.id}"${c.id === ctaDef ? ' selected' : ''}>${_pvEsc(c.nombre)}</option>`).join('')}</select></label>
+      </div>
+      <div style="font-size:12px;color:var(--muted);background:var(--surface);border-radius:10px;padding:10px 12px;line-height:1.5">Queda como <b>ingreso en Caja y bancos</b>, atado a la operación, y el presupuesto pasa a <b>Avanzó</b> (y pagado). En la operación, los gastos de <b>Arancel de registro</b>, <b>Sellado de base imponible</b> y <b>Sellado de prenda</b> que cargues se descuentan de lo presupuestado (${_pvMon(p.arancel_registro)}, ${_pvMon(p.sellado_base)} y ${_pvMon(p.sellado_prenda)}).</div>
+      <div id="pav-err" style="display:none;padding:8px 10px;border-radius:8px;background:#fee2e2;color:#991b1b;font-size:12.5px;font-weight:600"></div>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;padding:12px 20px;border-top:1px solid var(--line)">
+      <button class="btn btn-s" onclick="presupAvCerrar()">Cancelar</button>
+      <button class="btn btn-p" id="pav-ok" onclick="presupAvanzarOk()">✅ Avanzar y abrir la operación</button></div>
+  </div>`;
+  document.body.appendChild(ov);
+  if (window._presupAv.dest) presupAvDest(window._presupAv.dest);
+}
+function presupAvDest(k) {
+  const a = window._presupAv; if (!a) return; a.dest = k;
+  ['cba', 'soc'].forEach(x => { const el = document.getElementById('pav-op-' + x); if (el) el.style.borderColor = x === k ? 'var(--green)' : 'var(--line)'; });
+  const ex = document.getElementById('pav-cba-extra'); if (ex) ex.style.display = k === 'cba' && ex.innerHTML.trim() ? 'flex' : 'none';
+}
+async function presupAvanzarOk() {
+  const a = window._presupAv; if (!a) return;
+  const p = PRESUP_CACHE.find(x => String(x.id) === String(a.id)); if (!p) return;
+  const er = t => { const x = document.getElementById('pav-err'); if (x) { x.textContent = t; x.style.display = t ? 'block' : 'none'; } };
+  const btn = document.getElementById('pav-ok');
+  if (p.avance_a) return er('Este presupuesto ya avanzó');
+  if (!a.dest) return er('Elegí si avanza a Córdoba o a Sociedades');
+  const monto = parseMoneda(document.getElementById('pav-monto').value);
+  const fecha = document.getElementById('pav-fecha').value, ctaId = Number(document.getElementById('pav-cta').value);
+  const cta = a.cuentas.find(c => Number(c.id) === ctaId);
+  if (!monto || monto <= 0) return er('Poné el monto que transfirió el cliente');
+  if (!fecha) return er('Poné la fecha de la transferencia');
+  if (fecha > hoyLocal()) return er('La fecha no puede ser futura');
+  if (!cta) return er('Elegí a qué cuenta entró');
+  if (cta.fecha_inicio && fecha < String(cta.fecha_inicio).slice(0, 10)) return er(`La cuenta ${cta.nombre} arranca el ${_pvFD(cta.fecha_inicio)}: la fecha no puede ser anterior`);
+  const quien = ME?.nom || ME?.usr || '—';
+  const tramSel = document.getElementById('pav-tram') ? document.getElementById('pav-tram').value : '';
+  const dom = String((document.getElementById('pav-dom') || {}).value || p.dominio || '').toUpperCase().replace(/\s/g, '');
+  if (a.dest === 'cba' && !a.tramVinc && !tramSel && !dom) return er('Poné el dominio para crear el trámite en Córdoba');
+  if (btn) btn.disabled = true; er('');
+  let creado = null, vinculado = null, mov = null, destId = null;
+  // si algo falla a mitad de camino, se deshace lo que se alcanzó a hacer (no quedan operaciones ni plata sueltas)
+  const deshacer = async () => {
+    if (mov) { const d = await SB.from('c2_movimientos').delete().eq('id', mov.id); if (d.error) await SB.from('c2_movimientos').update({ anulado: true, anulado_por: quien, anulado_at: new Date().toISOString(), motivo_anulacion: 'No se pudo completar el avance del presupuesto' }).eq('id', mov.id); }
+    if (creado) await SB.from(creado.t).delete().eq('id', creado.id);
+    if (vinculado) await SB.from('cba_tramites').update({ presupuesto_id: null }).eq('id', vinculado);
+  };
+  try {
+    const detalle = 'Transferencia del cliente · presupuesto del ' + _pvFD(p.fecha) + (p.cliente ? ' · ' + p.cliente : '');
+    if (a.dest === 'cba') {
+      const rc = await SB.from('cba_conceptos').select('id').eq('presup_campo', 'transferencia').limit(1);
+      if (rc.error || !(rc.data || []).length) throw new Error('Falta correr presup_avance.sql en Supabase');
+      if (a.tramVinc) destId = a.tramVinc.id;
+      else if (tramSel) {
+        destId = Number(tramSel);
+        const u = await SB.from('cba_tramites').update({ presupuesto_id: String(p.id), actualizado_por: quien, updated_at: new Date().toISOString() }).eq('id', destId);
+        if (u.error) throw u.error;
+        vinculado = destId;
+      } else {
+        const ins = await SB.from('cba_tramites').insert({
+          ingreso_oficina: fecha, dominio: dom, agencia: p.agencia || null, comprador: p.cliente || null,
+          dni: String(p.dni || '').replace(/[.\-\s]/g, '') || null, vehiculo: [p.marca, p.modelo_anio].filter(Boolean).join(' ') || null,
+          obs: 'Vino del presupuesto del ' + _pvFD(p.fecha) + (p.registro ? ' · Registro: ' + p.registro : ''), presupuesto_id: String(p.id), creado_por: quien
+        }).select().single();
+        if (ins.error) throw ins.error;
+        destId = ins.data.id; creado = { t: 'cba_tramites', id: destId };
+      }
+      const m = await SB.from('c2_movimientos').insert({ fecha, tipo: 'ingreso', cuenta_id: ctaId, monto, detalle, creado_por: quien, cba_tramite_id: Number(destId), cba_concepto_id: rc.data[0].id }).select().single();
+      if (m.error) throw m.error; mov = m.data;
+    } else {
+      const sid = 'SOC' + Date.now();
+      const ins = await SB.from('sociedades').insert({
+        id: sid, fecha, nombre_sociedad: p.cliente || null, cuit: p.dni || null, concesionario: p.agencia || null,
+        descripcion_bien: [p.marca, p.modelo_anio, dom].filter(Boolean).join(' · ') || null,
+        comentarios: 'Vino del presupuesto del ' + _pvFD(p.fecha) + (p.registro ? ' · Registro: ' + p.registro : ''),
+        digital: false, envio_prenda: false, pago_honorarios: false, presupuesto_id: String(p.id), updated_at: new Date().toISOString()
+      }).select().single();
+      if (ins.error) throw ins.error;
+      destId = sid; creado = { t: 'sociedades', id: sid };
+      const m = await SB.from('c2_movimientos').insert({ fecha, tipo: 'ingreso', cuenta_id: ctaId, monto, detalle, creado_por: quien, soc_id: sid, soc_gasto: 'presupuesto' }).select().single();
+      if (m.error) throw m.error; mov = m.data;
+    }
+    const upd = { estado: 'Avanzó', pagado: true, fecha_pago: fecha, avance_a: a.dest, avance_id: String(destId), avance_fecha: fecha, avance_monto: monto,
+      avance_cuenta_id: ctaId, avance_mov_id: mov.id, avance_por: quien, avance_at: new Date().toISOString() };
+    const u = await SB.from('presupuestos').update(upd).eq('id', p.id).select();
+    if (u.error) throw u.error;
+    if (!(u.data || []).length) throw new Error('No se pudo actualizar el presupuesto (¿permisos?)');
+    const estAnt = p.estado || 'Pendiente';
+    Object.assign(p, upd);
+    if (typeof registrarHistorial === 'function') registrarHistorial('presupuestos', p.id, [{ campo: 'estado', ant: estAnt, nuevo: 'Avanzó → ' + _presupDestNom(a.dest) + ' · ' + monto + ' · ' + cta.nombre }]);
+    try { _olyarNotify(a.dest === 'cba' ? 'cba' : 'soc'); _olyarNotify('presup'); } catch (e) {}
+    presupAvCerrar();
+    toast(`✅ Avanzó a ${_presupDestNom(a.dest)} · ingreso de ${_pvMon(monto)} en ${cta.nombre}`, 'ok');
+    renderPresupuestos(); if (PRESUP_EDIT_ID && String(PRESUP_EDIT_ID) === String(p.id)) presupEstadoSet(p);
+    presupIrAvance(p.id);
+  } catch (e) {
+    try { await deshacer(); } catch (e2) {}
+    if (btn) btn.disabled = false;
+    const t = String(e.message || e);
+    er(/avance_|presupuesto_id|presup_campo|schema cache/i.test(t) ? 'Falta correr presup_avance.sql en Supabase' : 'No se pudo: ' + t);
+  }
+}
+
 async function abrirPresupDesdeCba(r, elegir) {
   const nv = typeof permNivel === 'function' ? permNivel('presup.presupuestos') : null;
   const niv = nv === null ? (typeof permLegacy === 'function' && ME ? permLegacy(ME, 'presup.presupuestos') : 'editar') : nv;
@@ -6574,7 +6781,8 @@ function calcPresup() {
   document.getElementById('pf-total-display').textContent = '$' + total.toLocaleString('es-AR', {minimumFractionDigits:2, maximumFractionDigits:2});
 }
 
-async function guardarPresupuesto() {
+async function guardarPresupuesto(opts) {
+  opts = opts || {};
   if (!permPuedeEditar('presup.presupuestos')) { toast('Solo lectura: no tenés permiso para modificar presupuestos', 'warn'); return; }   // v3.9.96
   const n = id => { const el = document.getElementById(id); if(!el) return null; const raw = el.value; if(raw==null || String(raw).trim()==='') return null; return parseMoneda(raw); };
   const t = id => document.getElementById(id)?.value.trim() || null;
@@ -6601,17 +6809,26 @@ async function guardarPresupuesto() {
     rentas_juicios_periodo: t('pf-rentasjuicios-periodo'), rentas_juicios_valor: n('pf-rentasjuicios-valor'),
     movilidad: n('pf-movilidad'), altas_bajas: n('pf-altas-bajas'),
     honorarios: n('pf-honorarios'), total: Math.round(total*100)/100,
-    observaciones: t('pf-obs'), estado: t('pf-estado'),
+    observaciones: t('pf-obs'), estado: _presupEstadoGuardar(t('pf-estado')),
     creado_por: ME?.usr || null
   };
   try {
+    let _idG = PRESUP_EDIT_ID;
     if (PRESUP_EDIT_ID) {
       const { error } = await SB.from('presupuestos').update(row).eq('id', PRESUP_EDIT_ID);
       if (error) throw error;
     } else {
       const { data: _nuevoP, error } = await SB.from('presupuestos').insert(row).select().single();
       if (error) throw error;
+      _idG = _nuevoP && _nuevoP.id;
       if (window._volverCba && window._presupCbaTram && _nuevoP && _nuevoP.id !== undefined) await _presupCbaGuardarVinculo(window._presupCbaTram, _nuevoP.id);   // v3.9.102: creado desde un trámite de Córdoba → queda vinculado
+    }
+    if (opts.sinVolver) {   // v3.9.125: se guardó para pasarlo a Avanzó: queda en el formulario
+      PRESUP_EDIT_ID = _idG; document.getElementById('presup-id').value = _idG || '';
+      document.getElementById('presup-form-title').textContent = 'Editar presupuesto';
+      const r2 = await SB.from('presupuestos').select('*').order('created_at', { ascending: false });
+      if (!r2.error) { PRESUP_CACHE = r2.data || []; renderPresupuestos(); }
+      return _idG;
     }
     toast('Presupuesto guardado ✓', 'ok');
     await loadPresupuestos();
@@ -6752,7 +6969,7 @@ function generarImpresionPresupuesto(p) {
     ${p.anotaciones_personales?`<tr class="row-item"><td>ANOTACIONES PERSONALES</td><td style="text-align:right">${mon(p.anotaciones_personales)}</td></tr>`:''}
     ${p.informe_dominio?`<tr class="row-item"><td>INFORME DE DOMINIO</td><td style="text-align:right">${mon(p.informe_dominio)}</td></tr>`:''}
   </table>
-  <div class="section-title">RENTAS:</div>
+  <div class="section-title">DEUDA:</div>
   <table>
     <tr class="row-item"><td>MUNICIPALIDAD DE:</td><td>PERÍODO: ${val(p.renta_municipalidad_periodo)}</td><td style="text-align:right">${p.renta_municipalidad_valor?mon(p.renta_municipalidad_valor):''}</td></tr>
     <tr class="row-item"><td>RENTAS DE:</td><td>PERÍODO: ${val(p.renta_municipalidad2_periodo)}</td><td style="text-align:right">${p.renta_municipalidad2_valor?mon(p.renta_municipalidad2_valor):''}</td></tr>
@@ -10786,7 +11003,8 @@ async function loadSociedades() {
       gastosDetalle: r.gastos_detalle,
       gastosImporte: r.gastos_importe,
       comentarios: r.comentarios,
-      pasos: r.pasos || null
+      pasos: r.pasos || null,
+      presupuestoId: r.presupuesto_id || null
     }));
     window._socTienePasos = !(data || []).length || 'pasos' in data[0];   // v3.9.124: ¿ya se corrió soc_pasos.sql?
     renderSociedades();
@@ -11491,6 +11709,137 @@ function _socPasosForm() {
   return o;
 }
 
+// ══ v3.9.125: 💰 PLATA DEL TRÁMITE en Sociedades (c2_movimientos con soc_id) ══
+// Ingreso = transferencia del cliente (soc_gasto 'presupuesto'). Gastos: arancel, sellado de base imponible, sellado de prenda u otro.
+// Si la operación vino de un presupuesto, esos tres gastos se descuentan de lo presupuestado.
+// Los cobros de factura y los pagos de gestor/registro/escribanía/envío/legalización se siguen manejando en Contabilidad → Sociedades.
+const SOC_PLATA_EGR = [['arancel', 'Arancel de registro', 'arancel_registro'], ['sellado_base', 'Sellado de base imponible', 'sellado_base'], ['sellado_prenda', 'Sellado de prenda', 'sellado_prenda'], ['otro', 'Otro gasto', null]];
+const SOC_PLATA_NOM = { presupuesto: 'Transferencia del cliente', arancel: 'Arancel de registro', sellado_base: 'Sellado de base imponible', sellado_prenda: 'Sellado de prenda', otro: 'Otro gasto',
+  gestor: 'Gestor', registro: 'Registro', escribania: 'Escribanía', envio: 'Envío', legalizacion: 'Legalización' };
+const _SOC_PLATA_PROPIOS = ['presupuesto', 'arancel', 'sellado_base', 'sellado_prenda', 'otro'];
+window._socPlata = { id: null };
+function _socPlataEd() { return typeof permPuedeEditar !== 'function' || permPuedeEditar('soc.sociedades'); }
+async function socPlataCargar(id) {
+  const card = document.getElementById('soc-plata-card');
+  window._socPlata = { id, ok: false, err: null, movs: [], cuentas: [], presup: null, form: null, verAnul: false };
+  if (card) card.style.display = id ? '' : 'none';
+  if (!id) return;
+  socPlataRender();
+  const r = SOCIEDADES.find(x => x.id === id) || {};
+  try {
+    const [m, c, p] = await Promise.all([
+      SB.from('c2_movimientos').select('id,fecha,tipo,cuenta_id,monto,detalle,creado_por,anulado,anulado_por,motivo_anulacion,soc_id,soc_gasto').eq('soc_id', String(id)).order('id'),
+      SB.from('c2_cuentas').select('id,nombre,tipo,fecha_inicio,activa').order('orden').order('id'),
+      r.presupuestoId ? SB.from('presupuestos').select('id,fecha,cliente,total,arancel_registro,sellado_base,sellado_prenda').eq('id', r.presupuestoId).maybeSingle() : Promise.resolve({ data: null })
+    ]);
+    const e = m.error || c.error || p.error; if (e) throw e;
+    if (window._socPlata.id !== id) return;
+    Object.assign(window._socPlata, { ok: true, movs: m.data || [], cuentas: c.data || [], presup: p.data || null });
+  } catch (e) { if (window._socPlata.id === id) window._socPlata.err = String(e.message || e); }
+  socPlataRender();
+}
+function socPlataRender() {
+  const k = window._socPlata, b = document.getElementById('soc-plata'); if (!b) return;
+  if (k.err) { b.innerHTML = `<div style="color:var(--red);font-size:13px">No se pudo cargar la plata: ${_copaEsc(k.err)}</div>`; return; }
+  if (!k.ok) { b.innerHTML = '<div style="color:var(--muted);font-size:13px">⏳ Cargando…</div>'; return; }
+  const ms = k.movs.slice().sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)) || a.id - b.id);
+  const act = ms.filter(m => !m.anulado), nAnul = ms.length - act.length;
+  const sum = f => act.filter(f).reduce((s, m) => s + (Number(m.monto) || 0), 0);
+  const ing = sum(m => m.tipo === 'ingreso'), egr = sum(m => m.tipo === 'egreso');
+  const cta = id => k.cuentas.find(c => String(c.id) === String(id));
+  const nom = m => m.tipo === 'ingreso' ? (m.soc_gasto ? SOC_PLATA_NOM[m.soc_gasto] || 'Ingreso' : 'Cobro de factura') : (SOC_PLATA_NOM[m.soc_gasto] || 'Gasto');
+  const ed = _socPlataEd();
+  const propio = m => _SOC_PLATA_PROPIOS.includes(m.soc_gasto);
+  const td = 'padding:7px 8px;border-bottom:1px solid var(--line)';
+  const th = 'padding:7px 8px;text-align:left;font-size:10.5px;text-transform:uppercase;color:var(--muted);border-bottom:1.5px solid var(--line)';
+  const filas = ms.filter(m => !m.anulado || k.verAnul).map(m => {
+    const st = m.anulado ? 'opacity:.5;text-decoration:line-through;' : '';
+    return `<tr><td style="${td};${st}white-space:nowrap">${fmtFechaSoc(m.fecha)}</td><td style="${td};${st}"><b>${_copaEsc(nom(m))}</b>${m.detalle ? `<div style="font-size:11.5px;color:var(--muted)">${_copaEsc(m.detalle)}</div>` : ''}${m.anulado ? `<div style="font-size:11.5px;color:var(--muted)">Anulado: ${_copaEsc(m.motivo_anulacion || '—')}</div>` : ''}</td>
+      <td style="${td};${st}">${_copaEsc((cta(m.cuenta_id) || {}).nombre || '—')}</td>
+      <td style="${td};${st}text-align:right;color:var(--green);font-weight:700">${m.tipo === 'ingreso' ? _pvMon(m.monto) : ''}</td><td style="${td};${st}text-align:right;color:var(--red);font-weight:700">${m.tipo === 'egreso' ? _pvMon(m.monto) : ''}</td>
+      <td style="${td};font-size:11.5px;color:var(--muted)">${_copaEsc(m.creado_por || '')}</td>
+      <td style="${td};text-align:right">${ed && !m.anulado && propio(m) ? `<button class="btn btn-s" style="padding:3px 9px;font-size:12px" onclick="socPlataAnular(${m.id})">Anular</button>` : !m.anulado && !propio(m) ? '<span style="font-size:11px;color:var(--muted)">en Contabilidad</span>' : ''}</td></tr>`;
+  }).join('');
+  let pres = '';
+  if (k.presup) {
+    const P = k.presup;
+    const fila = (n, presu, gas) => { const q = (Number(presu) || 0) - gas; return `<tr><td style="${td}">${n}</td><td style="${td};text-align:right">${_pvMon(presu)}</td><td style="${td};text-align:right;color:var(--red)">${gas ? _pvMon(gas) : '—'}</td><td style="${td};text-align:right;font-weight:800;color:${q < -0.5 ? 'var(--red)' : 'var(--green)'}">${q < -0.5 ? 'te pasaste ' + _pvMon(-q) : _pvMon(q)}</td></tr>`; };
+    pres = `<div style="border:1.5px solid #bfdbfe;background:#f8fbff;border-radius:12px;padding:12px 14px;margin-bottom:14px">
+      <div style="font-weight:800;font-size:13.5px;margin-bottom:6px">📄 Contra el presupuesto del ${fmtFechaSoc(P.fecha)}</div>
+      <table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr><th style="${th}">Concepto</th><th style="${th};text-align:right">Presupuestado</th><th style="${th};text-align:right">Gastado</th><th style="${th};text-align:right">Queda</th></tr></thead><tbody>
+      ${SOC_PLATA_EGR.filter(x => x[2]).map(([g, n, campo]) => fila(n, P[campo], sum(m => m.tipo === 'egreso' && m.soc_gasto === g))).join('')}
+      <tr><td style="${td}">Transferido por el cliente</td><td style="${td};text-align:right">${_pvMon(P.total)}</td><td style="${td};text-align:right;color:var(--green)">${_pvMon(sum(m => m.tipo === 'ingreso' && m.soc_gasto === 'presupuesto'))}</td><td style="${td}"></td></tr>
+      </tbody></table></div>`;
+  }
+  const f = k.form, inS = 'padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:13.5px;font-family:inherit;width:100%;box-sizing:border-box';
+  const lab = 'display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--muted)';
+  const cts = k.cuentas.filter(c => c.activa);
+  const ctaDef = (cts.find(c => c.tipo === 'banco') || cts[0] || {}).id;
+  const form = f ? `<div style="border:1.5px solid #bfdbfe;background:#f8fbff;border-radius:12px;padding:12px 14px;margin-top:12px">
+      <div style="font-weight:800;font-size:13.5px;margin-bottom:8px">${f.tipo === 'ingreso' ? '➕ Ingreso: transferencia del cliente' : '➖ Gasto pagado'}</div>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
+        ${f.tipo === 'egreso' ? `<label style="${lab}">Concepto<select id="socp-con" style="${inS}" onchange="socPlataSugerir()"><option value="">— elegí —</option>${SOC_PLATA_EGR.map(([g, n]) => `<option value="${g}">${n}</option>`).join('')}</select></label>` : ''}
+        <label style="${lab}">Monto<input id="socp-monto" inputmode="decimal" style="${inS};text-align:right" placeholder="$ 0"></label>
+        <label style="${lab}">Fecha<input id="socp-fecha" type="date" style="${inS}" value="${hoyLocal()}" max="${hoyLocal()}"></label>
+        <label style="${lab}">Cuenta<select id="socp-cta" style="${inS}">${cts.map(c => `<option value="${c.id}"${c.id === ctaDef ? ' selected' : ''}>${_copaEsc(c.nombre)}</option>`).join('')}</select></label>
+        <label style="${lab};grid-column:span 2">Detalle (opcional)<input id="socp-det" style="${inS}" placeholder="N° de comprobante, observación…"></label>
+      </div>
+      <div id="socp-err" style="display:none;margin-top:8px;padding:8px 10px;border-radius:8px;background:#fee2e2;color:#991b1b;font-size:12.5px;font-weight:600"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn btn-s" onclick="window._socPlata.form=null;socPlataRender()">Cancelar</button><button class="btn btn-p" id="socp-ok" onclick="socPlataGuardar()">Guardar</button></div>
+    </div>` : '';
+  const caja = (t, v, c) => `<div style="border:1.5px solid var(--line);border-radius:10px;padding:8px 12px;display:flex;flex-direction:column"><span style="font-size:11.5px;color:var(--muted);font-weight:600">${t}</span><b style="font-size:18px;color:${c}">${v}</b></div>`;
+  b.innerHTML = `${pres}
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px">${caja('Ingresos', _pvMon(ing), 'var(--green)')}${caja('Gastos', _pvMon(egr), 'var(--red)')}${caja('Queda', (ing - egr < 0 ? '−' : '') + _pvMon(Math.abs(ing - egr)), ing - egr < 0 ? 'var(--red)' : 'var(--green)')}</div>
+    ${ms.length ? `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr><th style="${th}">Fecha</th><th style="${th}">Concepto</th><th style="${th}">Cuenta</th><th style="${th};text-align:right">Ingreso</th><th style="${th};text-align:right">Gasto</th><th style="${th}">Cargó</th><th style="${th}"></th></tr></thead><tbody>${filas || `<tr><td colspan="7" style="${td};color:var(--muted)">Solo hay movimientos anulados</td></tr>`}</tbody></table></div>` : '<div style="color:var(--muted);font-size:13px">Todavía no hay plata cargada en esta operación.</div>'}
+    ${nAnul ? `<label style="display:flex;gap:6px;align-items:center;margin-top:6px;font-size:12px;color:var(--muted);font-weight:600"><input type="checkbox"${k.verAnul ? ' checked' : ''} onchange="window._socPlata.verAnul=this.checked;socPlataRender()"> ver anulados (${nAnul})</label>` : ''}
+    ${form || (ed ? `<div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-p" onclick="socPlataNuevo('ingreso')">➕ Ingreso</button><button class="btn btn-s" onclick="socPlataNuevo('egreso')">➖ Gasto</button></div>` : '')}`;
+}
+function socPlataNuevo(tipo) {
+  const k = window._socPlata; if (!k.ok || !_socPlataEd()) return;
+  if (!k.cuentas.some(c => c.activa)) { toast('No hay cuentas activas en Caja y bancos', 'warn'); return; }
+  k.form = { tipo }; socPlataRender();
+  setTimeout(() => { const i = document.getElementById(tipo === 'egreso' ? 'socp-con' : 'socp-monto'); if (i) i.focus(); }, 30);
+}
+// al elegir arancel / sellado, propone lo que queda de lo presupuestado
+function socPlataSugerir() {
+  const k = window._socPlata, g = (document.getElementById('socp-con') || {}).value, x = SOC_PLATA_EGR.find(e => e[0] === g), mi = document.getElementById('socp-monto');
+  if (!k.presup || !x || !x[2] || !mi || mi.value) return;
+  const gas = k.movs.filter(m => !m.anulado && m.tipo === 'egreso' && m.soc_gasto === g).reduce((s, m) => s + (Number(m.monto) || 0), 0);
+  const q = (Number(k.presup[x[2]]) || 0) - gas; if (q > 0.5) mi.value = Math.round(q).toLocaleString('es-AR');
+}
+async function socPlataGuardar() {
+  const k = window._socPlata, f = k.form; if (!f || !_socPlataEd()) return;
+  const er = t => { const x = document.getElementById('socp-err'); if (x) { x.textContent = t; x.style.display = t ? 'block' : 'none'; } };
+  const g = f.tipo === 'ingreso' ? 'presupuesto' : (document.getElementById('socp-con') || {}).value;
+  const monto = parseMoneda(document.getElementById('socp-monto').value), fecha = document.getElementById('socp-fecha').value;
+  const ctaId = Number(document.getElementById('socp-cta').value), c = k.cuentas.find(x => Number(x.id) === ctaId);
+  const det = String(document.getElementById('socp-det').value || '').trim();
+  if (!g) return er('Elegí el concepto');
+  if (!monto || monto <= 0) return er('El monto tiene que ser mayor a cero');
+  if (!fecha) return er('Poné la fecha');
+  if (fecha > hoyLocal()) return er('La fecha no puede ser futura');
+  if (!c) return er('Elegí la cuenta');
+  if (c.fecha_inicio && fecha < String(c.fecha_inicio).slice(0, 10)) return er(`La cuenta ${c.nombre} arranca el ${_pvFD(c.fecha_inicio)}: la fecha no puede ser anterior`);
+  const btn = document.getElementById('socp-ok'); if (btn) btn.disabled = true; er('');
+  const res = await SB.from('c2_movimientos').insert({ fecha, tipo: f.tipo, cuenta_id: ctaId, monto, detalle: det || null, creado_por: ME?.nom || ME?.usr || '—', soc_id: String(k.id), soc_gasto: g }).select().single();
+  if (res.error) { if (btn) btn.disabled = false; return er('Error: ' + res.error.message); }
+  if (typeof registrarHistorial === 'function') registrarHistorial('sociedades', k.id, [{ campo: 'plata · ' + f.tipo, ant: null, nuevo: SOC_PLATA_NOM[g] + ' ' + monto + ' · ' + c.nombre }]);
+  try { _olyarNotify('soc'); } catch (e) {}
+  toast((f.tipo === 'ingreso' ? 'Ingreso' : 'Gasto') + ' registrado en ' + c.nombre + ' ✓', 'ok');
+  k.form = null; k.movs.push(res.data); socPlataRender();
+}
+async function socPlataAnular(id) {
+  const k = window._socPlata, m = k.movs.find(x => x.id === id); if (!m || !_socPlataEd()) return;
+  const mot = prompt('Anular ' + (SOC_PLATA_NOM[m.soc_gasto] || 'movimiento') + ' de ' + _pvMon(m.monto) + '.\nMotivo (obligatorio):');
+  if (mot === null) return;
+  if (String(mot).trim().length < 3) { toast('Escribí el motivo', 'warn'); return; }
+  const upd = { anulado: true, anulado_por: ME?.nom || ME?.usr || '—', anulado_at: new Date().toISOString(), motivo_anulacion: String(mot).trim() };
+  const res = await SB.from('c2_movimientos').update(upd).eq('id', id).eq('anulado', false);
+  if (res.error) { toast('Error: ' + res.error.message, 'er'); return; }
+  if (typeof registrarHistorial === 'function') registrarHistorial('c2_movimientos', id, [{ campo: 'anulado', ant: 'false', nuevo: 'true · ' + upd.motivo_anulacion }]);
+  Object.assign(m, upd); toast('Movimiento anulado', 'ok'); socPlataRender();
+}
+
 function duplicarSociedad(id) {
   abrirNuevaSociedad(id, true);
 }
@@ -11629,6 +11978,7 @@ async function abrirNuevaSociedad(id, duplicar) {
   // v3.9.124: estado del trámite (una operación duplicada empieza sin pasos)
   if (isDuplicar) { setVal('soc-prenda-envio', ''); setVal('soc-prenda-entrega', ''); }
   _socRenderPasos(isEdit ? _socPasosDe(SOCIEDADES.find(x => x.id === id)) : {});
+  socPlataCargar(isEdit ? id : null);   // v3.9.125
 
   showV('soc-nueva');
   try { window.scrollTo(0, 0); } catch (e) {}
