@@ -877,7 +877,7 @@
       // v3.9.62: trámites de Córdoba y sus conceptos (si falta cba_caja.sql, la sección Trámites lo avisa)
       try {
         const [ct, cc, cd] = await Promise.all([
-          _sbAll(() => SB.from('cba_tramites').select('id,ingreso_oficina,dominio,comprador,agencia,tramite,registro,ef_monto,ef_no,ef_cerrado').order('id')),
+          _sbAll(() => SB.from('cba_tramites').select('*').order('id')),
           SB.from('cba_conceptos').select('*').order('orden').order('nombre'),
           SB.from('c2_soc_config').select('clave,valor').eq('clave', 'cba_desde')   // v3.9.135: fecha de arranque de Trámites Córdoba (misma tabla de config que Sociedades)
         ]);
@@ -1926,7 +1926,7 @@
         <td class="n pos">${o.i ? $c(o.i) : ''}</td>
         <td class="n neg">${o.e ? $c(o.e) : ''}</td>
         <td class="n" style="font-weight:800">${o.n ? `<span class="${o.i - o.e < 0 ? 'neg' : 'pos'}">${$c(o.i - o.e)}</span>` : ''}</td>
-        <td>${efPend(t) ? `<span class="c2-b am">EF ${$c(num(t.ef_monto))} sin ingresar</span>` : o.n ? '<span class="c2-b gr">en caja</span>' : ''}</td>
+        <td>${t.cancelado ? '<span class="c2-b re" title="' + esc(t.cancelado_motivo || '') + '">🚫 cancelado</span> ' : ''}${efPend(t) ? `<span class="c2-b am">EF ${$c(num(t.ef_monto))} sin ingresar</span>` : o.n ? '<span class="c2-b gr">en caja</span>' : ''}</td>
       </tr>`;
     }).join('');
     const opsTram = [...new Set(x.tram.map(t => t.tramite).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'))
@@ -3808,10 +3808,11 @@
   const socDe = id => C2.soc.socs.find(s => String(s.id) === String(id));
   const socMovs = id => C2.caja.movs.filter(m => !m.anulado && m.soc_id && String(m.soc_id) === String(id));
   // en Contabilidad: cargadas desde la fecha de arranque (o que ya tienen plata cargada)
-  const socEnContab = s => (!!C2.soc.cfg.desde && String(s.fecha || '').slice(0, 10) >= C2.soc.cfg.desde) || !!C2.soc.liq[String(s.id)] || socMovs(s.id).length > 0;
+  // v3.9.136: una cancelada (no avanzó) solo queda si ya tiene factura o plata cargada
+  const socEnContab = s => !!C2.soc.liq[String(s.id)] || socMovs(s.id).length > 0 || (!s.cancelado && !!C2.soc.cfg.desde && String(s.fecha || '').slice(0, 10) >= C2.soc.cfg.desde);
   const socFin = s => !!(s.prenda_fecha_envio && s.prenda_fecha_entrega);
-  const socEstOp = s => socFin(s) ? 'Finalizada' : s.fecha && String(s.fecha).slice(0, 10) < hoy() ? 'En trámite' : 'Iniciada';
-  const socOpBadge = s => { const e = socEstOp(s); return `<span class="c2-b ${e === 'Finalizada' ? 'gr' : e === 'En trámite' ? 'bl' : 'gy'}">${e}</span>`; };
+  const socEstOp = s => socFin(s) ? 'Finalizada' : s.cancelado ? 'Cancelada' : s.fecha && String(s.fecha).slice(0, 10) < hoy() ? 'En trámite' : 'Iniciada';
+  const socOpBadge = s => { const e = socEstOp(s); return `<span class="c2-b ${e === 'Finalizada' ? 'gr' : e === 'Cancelada' ? 're' : e === 'En trámite' ? 'bl' : 'gy'}">${e === 'Cancelada' ? '🚫 Cancelada' : e}</span>`; };
   const r2 = v => Math.round(v * 100) / 100;
 
   // modelo de una operación

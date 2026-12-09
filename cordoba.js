@@ -215,7 +215,7 @@
 #v-cordoba .cba-tabs button.on span{background:#dbeafe;color:#1d4ed8}
 #v-cordoba table.cba-t td.cut{max-width:210px;overflow:hidden;text-overflow:ellipsis}
 #v-cordoba table.cba-t td{vertical-align:middle}
-#v-cordoba .cba-est.ent{background:#dbeafe;color:#1d4ed8}
+#v-cordoba .cba-est.ent{background:#dbeafe;color:#1d4ed8}#v-cordoba .cba-est.canc{background:#fee2e2;color:#b91c1c}#v-cordoba .btn2.canc{color:#b91c1c;border-color:#fecaca}
 #v-cordoba .cba-bar{display:inline-flex;gap:3px;margin-top:4px}
 #v-cordoba .cba-bar i{width:9px;height:9px;border-radius:50%;background:#e2e8f0;display:inline-block}
 #v-cordoba .cba-bar i.on{background:#22c55e}#v-cordoba .cba-bar i.skip{background:#cbd5e1}
@@ -276,8 +276,11 @@
   const diasDesde = f => f ? Math.max(0, Math.round((new Date(hoy() + 'T12:00:00') - new Date(String(f).slice(0, 10) + 'T12:00:00')) / 86400000)) : null;
   const finDe = r => r.entrega_doc_cliente || r.terminado || null;
   const ultMov = r => { let u = r.ingreso_oficina || null; PASOS.forEach(([k]) => { if (r[k] && (!u || String(r[k]) > String(u))) u = r[k]; }); return u; };
-  const tabDe = r => finDe(r) ? 'term' : (r.retiro_doc || r.entrega_prenda_agencia) ? 'entregar' : 'curso';
-  const trabado = r => !finDe(r) && (diasDesde(ultMov(r)) || 0) > DIAS_TRABADO;
+  // v3.9.136: Cancelado / No avanzado (cba_tramites.cancelado + motivo). Sale de En curso, Trabados y Poner al día; tiene su pestaña.
+  const canc = r => !!r.cancelado;
+  const abierto = r => !finDe(r) && !canc(r);
+  const tabDe = r => canc(r) ? 'canc' : finDe(r) ? 'term' : (r.retiro_doc || r.entrega_prenda_agencia) ? 'entregar' : 'curso';
+  const trabado = r => abierto(r) && (diasDesde(ultMov(r)) || 0) > DIAS_TRABADO;
   const nPasos = r => PASOS.filter(([k]) => r[k]).length;
   const efPend = r => !r.ef_no && !r.ef_cerrado && (num(r.ef_monto) || 0) > 0 && !(CBA.caja.ok && movsDe(r.id).some(m => !m.anulado && esEF(m)));
   // fechas que no cierran: un paso antes del ingreso (error) o pasos desordenados (aviso)
@@ -290,15 +293,16 @@
   }
   CBA.fechasMal = fechasMal;
   const estChip = r => {
+    if (canc(r)) return `<span class="cba-est canc" title="${esc(r.cancelado_motivo || '')}">🚫 Cancelado / No avanzado</span>`;
     const f = finDe(r), u = estadoDe(r);
     if (f) return `<span class="cba-est fin">${r.entrega_doc_cliente ? 'Entregado' : 'Terminado'}</span>`;
     if (!u) return '<span class="cba-est cero">Ingresado</span>';
     return `<span class="cba-est${tabDe(r) === 'entregar' ? ' ent' : ''}">${esc(u.estado)}</span>`;
   };
   const barra = r => `<span class="cba-bar" title="${PASOS.map(([k, t]) => (r[k] ? '✓ ' : '· ') + t + (r[k] ? ' ' + fD(r[k]) : '')).join('&#10;')}">${PASOS.map(([k]) => `<i class="${r[k] ? 'on' : finDe(r) ? 'skip' : ''}"></i>`).join('')}</span>`;
-  const diasTxt = r => { if (finDe(r)) return `<span class="cba-mini">terminó ${fD(finDe(r))}</span>`; const d = diasDesde(ultMov(r)); return `<span class="cba-dias${d > DIAS_VIEJO ? ' viejo' : d > DIAS_TRABADO ? ' trab' : ''}">${d === 0 ? 'hoy' : 'hace ' + d + ' día' + (d === 1 ? '' : 's')}</span>`; };
+  const diasTxt = r => { if (canc(r)) return `<span class="cba-mini">cancelado ${fD(r.cancelado)}</span>`; if (finDe(r)) return `<span class="cba-mini">terminó ${fD(finDe(r))}</span>`; const d = diasDesde(ultMov(r)); return `<span class="cba-dias${d > DIAS_VIEJO ? ' viejo' : d > DIAS_TRABADO ? ' trab' : ''}">${d === 0 ? 'hoy' : 'hace ' + d + ' día' + (d === 1 ? '' : 's')}</span>`; };
 
-  const TABS = [['curso', '🔄 En curso'], ['entregar', '📦 Para entregar'], ['trab', '⏰ Trabados'], ['term', '✅ Terminados'], ['todos', 'Todos']];
+  const TABS = [['curso', '🔄 En curso'], ['entregar', '📦 Para entregar'], ['trab', '⏰ Trabados'], ['term', '✅ Terminados'], ['canc', '🚫 Cancelados'], ['todos', 'Todos']];
   const enTab = (r, t) => t === 'todos' ? true : t === 'trab' ? trabado(r) : tabDe(r) === t;
 
   function filtrados() {
@@ -314,7 +318,7 @@
       return true;
     });
     const k = CBA.orden.k, sg = CBA.orden.dir === 'asc' ? 1 : -1;
-    const val = r => k === 'ef' ? (r.ef_no ? -1 : num(r.ef_monto)) : k === 'estado' ? (finDe(r) ? 99 : nPasos(r)) : k === 'dias' ? (finDe(r) ? -1 : diasDesde(ultMov(r))) : r[k];
+    const val = r => k === 'ef' ? (r.ef_no ? -1 : num(r.ef_monto)) : k === 'estado' ? (canc(r) ? 100 : finDe(r) ? 99 : nPasos(r)) : k === 'dias' ? (finDe(r) ? -1 : diasDesde(ultMov(r))) : r[k];
     const vacio = v => v === null || v === undefined || v === '';
     l.sort((a, b) => {
       const va = val(a), vb = val(b);
@@ -344,9 +348,9 @@
     const pagina = l.slice(ini, fin);
     const mes = hoy().slice(0, 7);
     const R = CBA.rows;
-    const nCurso = R.filter(r => !finDe(r)).length, nTrab = R.filter(trabado).length, efP = R.filter(efPend);
+    const nCurso = R.filter(abierto).length, nTrab = R.filter(trabado).length, efP = R.filter(efPend);
     const nTermMes = R.filter(r => String(finDe(r) || '').slice(0, 7) === mes).length;
-    const viejos = R.filter(r => !finDe(r) && (diasDesde(ultMov(r)) || 0) > DIAS_VIEJO).length;
+    const viejos = R.filter(r => abierto(r) && (diasDesde(ultMov(r)) || 0) > DIAS_VIEJO).length;
     const nMal = R.filter(r => fechasMal(r).length).length;
     const ops = tipo => CBA.listas.filter(x => x.tipo === tipo && (x.activo || CBA.rows.some(r => r[tipo] === x.valor)))
       .map(x => `<option${f[tipo] === x.valor ? ' selected' : ''}>${esc(x.valor)}</option>`).join('');
@@ -414,7 +418,7 @@
       const l = filtrados();
       const head = ['Ingreso oficina', 'Dominio', 'Estado', 'Agencia', 'Comprador', 'DNI', 'WhatsApp', 'Vehículo', 'EF entregado', 'Trámite', 'Registro', 'Escribanía', 'Control', 'Entrega', 'A quién', 'Fecha ingreso registro', 'Retiro prenda', 'Retiro doc', 'Entrega de prenda agencia', 'Entrega doc a cliente', 'Terminado', 'Obs'];
       const d = x => x ? String(x).slice(0, 10).split('-').reverse().join('/') : '';
-      const rows = l.map(r => [d(r.ingreso_oficina), r.dominio, finDe(r) ? (r.entrega_doc_cliente ? 'Entregado' : 'Terminado') : (estadoDe(r) || { estado: 'Ingresado' }).estado, r.agencia || '', r.comprador || '', r.dni || '', r.telefono || '', r.vehiculo || '',
+      const rows = l.map(r => [d(r.ingreso_oficina), r.dominio, canc(r) ? 'Cancelado / No avanzado' + (r.cancelado_motivo ? ' (' + r.cancelado_motivo + ')' : '') : finDe(r) ? (r.entrega_doc_cliente ? 'Entregado' : 'Terminado') : (estadoDe(r) || { estado: 'Ingresado' }).estado, r.agencia || '', r.comprador || '', r.dni || '', r.telefono || '', r.vehiculo || '',
         r.ef_no ? 'NO' : (num(r.ef_monto) || ''), r.tramite || '', r.registro || '', escTxt(r), d(r.control), d(r.entrega), r.a_quien || '', d(r.ingreso_registro), d(r.retiro_prenda), d(r.retiro_doc), d(r.entrega_prenda_agencia), d(r.entrega_doc_cliente), d(r.terminado), r.obs || '']);
       const ws = XLSX.utils.aoa_to_sheet([head].concat(rows)); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Córdoba');
       XLSX.writeFile(wb, 'Cordoba_tramites_' + hoy() + '.xlsx');
@@ -425,7 +429,7 @@
   CBA.irAlDia = function () { if (!puedeEd('tramites')) return; CBA.modo = 'aldia'; CBA.selViejos = {}; CBA.render(); try { document.getElementById('v-cordoba').scrollIntoView({ block: 'start' }); } catch (e) {} };
   function vistaAlDia() {
     const R = CBA.rows;
-    const viejos = R.filter(r => !finDe(r) && (diasDesde(ultMov(r)) || 0) > DIAS_VIEJO).sort((a, b) => String(a.ingreso_oficina).localeCompare(String(b.ingreso_oficina)));
+    const viejos = R.filter(r => abierto(r) && (diasDesde(ultMov(r)) || 0) > DIAS_VIEJO).sort((a, b) => String(a.ingreso_oficina).localeCompare(String(b.ingreso_oficina)));
     const efP = R.filter(efPend).sort((a, b) => String(a.ingreso_oficina).localeCompare(String(b.ingreso_oficina)));
     const mal = R.filter(r => fechasMal(r).length);
     const sel = CBA.selViejos || {}, nSel = viejos.filter(r => sel[r.id]).length;
@@ -435,10 +439,11 @@
         <div><div class="ph-t">🧹 Poner al día</div><div class="ph-s">📍 Córdoba · lo que quedó colgado de antes</div></div></div></div>
       <div class="cba-card" style="margin-top:14px">
         <h3 class="cba-h3">1 · Trámites sin moverse hace más de ${DIAS_VIEJO} días (${viejos.length})</h3>
-        <div class="cba-mini" style="margin-bottom:10px">Si ya se terminaron y no se cargó la entrega, tildalos y marcalos como terminados (queda anotado quién y cuándo; no inventa la fecha de entrega). Si alguno sigue en curso, abrilo y cargá el paso.</div>
+        <div class="cba-mini" style="margin-bottom:10px">Si ya se terminaron y no se cargó la entrega, tildalos y marcalos como terminados (queda anotado quién y cuándo; no inventa la fecha de entrega). Si no avanzaron (se cayó la operación), marcalos como cancelados con el motivo. Si alguno sigue en curso, abrilo y cargá el paso.</div>
         ${viejos.length ? `<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
             <label class="cba-mini" style="display:flex;gap:6px;align-items:center;font-weight:700"><input type="checkbox"${nSel === viejos.length ? ' checked' : ''} onchange="CBA.selTodos(this.checked)"> Tildar todos</label>
-            <button class="btn2 pri" style="margin-left:auto"${nSel ? '' : ' disabled'} onclick="CBA.terminarSel()">✔ Marcar ${nSel || ''} como terminado${nSel === 1 ? '' : 's'}</button></div>
+            <button class="btn2" style="margin-left:auto"${nSel ? '' : ' disabled'} onclick="CBA.cancelar(null)">🚫 Cancelado / No avanzado</button>
+            <button class="btn2 pri"${nSel ? '' : ' disabled'} onclick="CBA.terminarSel()">✔ Marcar ${nSel || ''} como terminado${nSel === 1 ? '' : 's'}</button></div>
           <div class="cba-wrap solo"><table class="cba-t"><thead><tr><th></th><th>Ingreso</th><th>Dominio</th><th>Estado</th><th>Último movimiento</th><th>Comprador</th><th>Trámite</th><th></th></tr></thead><tbody>
           ${viejos.map(r => `<tr><td onclick="event.stopPropagation()"><input type="checkbox"${sel[r.id] ? ' checked' : ''} onchange="CBA.selViejos[${r.id}]=this.checked;CBA.render()"></td><td>${fD(r.ingreso_oficina)}</td><td class="dom">${esc(r.dominio)}</td><td>${estChip(r)} ${barra(r)}</td><td>${diasTxt(r)}</td><td class="cut">${esc(r.comprador || '')}</td><td class="cut">${esc(r.tramite || '')}</td><td><a href="#" onclick="CBA.abrir(${r.id});return false">abrir ›</a></td></tr>`).join('')}
           </tbody></table></div>` : '<div class="cba-empty" style="padding:16px">✅ Nada viejo colgado.</div>'}
@@ -459,7 +464,7 @@
   }
   CBA.selTodos = function (b) {
     CBA.selViejos = {};
-    if (b) CBA.rows.filter(r => !finDe(r) && (diasDesde(ultMov(r)) || 0) > DIAS_VIEJO).forEach(r => { CBA.selViejos[r.id] = true; });
+    if (b) CBA.rows.filter(r => abierto(r) && (diasDesde(ultMov(r)) || 0) > DIAS_VIEJO).forEach(r => { CBA.selViejos[r.id] = true; });
     CBA.render();
   };
   CBA.terminarSel = function () {
@@ -491,6 +496,39 @@
     if (typeof registrarHistorial === 'function') registrarHistorial('cba_tramites', id, [{ campo: 'Terminado', ant: r.terminado || null, nuevo: si ? hoy() : null }]);
     try { if (typeof _olyarNotify === 'function') _olyarNotify('cba'); } catch (e) {}
     toast(si ? 'Marcado como terminado ✓' : 'Trámite reabierto', 'ok');
+    await CBA.cargar(true); CBA.render();
+  };
+  // v3.9.136: 🚫 Cancelado / No avanzado — de un trámite (id) o de los tildados en Poner al día (id null). Motivo obligatorio.
+  CBA.cancelar = function (id) {
+    if (!puedeEd('tramites')) return;
+    if (id && CBA._sucio) { toast('Tenés cambios sin guardar: tocá Guardar primero', 'warn'); return; }
+    const ids = id ? [id] : Object.keys(CBA.selViejos || {}).filter(k => CBA.selViejos[k]).map(Number); if (!ids.length) return;
+    const r = id ? CBA.rows.find(x => String(x.id) === String(id)) : null;
+    CBA._cancIds = ids;
+    modal('🚫 Cancelado / No avanzado', `<div style="margin-bottom:10px">${r ? `<b>${esc(r.dominio)}</b> · ${esc(r.comprador || '')}` : `<b>${ids.length}</b> trámite${ids.length === 1 ? '' : 's'} tildado${ids.length === 1 ? '' : 's'}`}</div>
+      <label>Motivo (obligatorio)<input type="text" id="cba-canc-mot" placeholder="Ej.: el cliente desistió / se cayó el crédito / se hizo en otro lado"></label>
+      <div class="cba-mini" style="margin-top:8px">Pasa a la pestaña 🚫 Cancelados y deja de figurar en curso, trabado y en Poner al día. No se borra nada (los pasos y la plata quedan) y se puede reactivar.</div>`,
+      `<span class="meta"></span><button class="btn2" onclick="CBA.cerrar()">Volver</button><button class="btn2 pri" onclick="CBA.confirmarCancelar()">Confirmar</button>`);
+    setTimeout(() => { const i = document.getElementById('cba-canc-mot'); if (i) i.focus(); }, 30);
+  };
+  CBA.confirmarCancelar = async function () {
+    const ids = CBA._cancIds || [], mot = String(v('cba-canc-mot') || '').trim();
+    if (!ids.length) return; if (mot.length < 3) return err('Escribí el motivo');
+    bloquear(true); err('');
+    const res = await SB.from('cba_tramites').update({ cancelado: hoy(), cancelado_motivo: mot, cancelado_por: quien(), actualizado_por: quien(), updated_at: new Date().toISOString() }).in('id', ids).select('id');
+    if (res.error) { bloquear(false); return err(/cancelado/i.test(res.error.message) ? 'Falta correr cancelado.sql en Supabase' : 'Error: ' + res.error.message); }
+    if (typeof registrarHistorial === 'function') ids.forEach(i => registrarHistorial('cba_tramites', i, [{ campo: 'Cancelado / No avanzado', ant: null, nuevo: hoy() + ' · ' + mot }]));
+    try { if (typeof _olyarNotify === 'function') _olyarNotify('cba'); } catch (e) {}
+    cerrar(); CBA.selViejos = {}; toast(ids.length === 1 ? 'Trámite marcado como cancelado' : ids.length + ' trámites marcados como cancelados', 'ok');
+    await CBA.cargar(true); CBA.render();
+  };
+  CBA.reactivar = async function (id) {
+    if (!puedeEd('tramites')) return;
+    const r = CBA.rows.find(x => String(x.id) === String(id)); if (!r || !confirm('¿Reactivar el trámite ' + (r.dominio || '') + '? Vuelve a En curso.')) return;
+    const res = await SB.from('cba_tramites').update({ cancelado: null, cancelado_motivo: null, cancelado_por: null, actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('id', id);
+    if (res.error) { toast('Error: ' + res.error.message, 'er'); return; }
+    if (typeof registrarHistorial === 'function') registrarHistorial('cba_tramites', id, [{ campo: 'Cancelado / No avanzado', ant: r.cancelado + ' · ' + (r.cancelado_motivo || ''), nuevo: 'reactivado' }]);
+    toast('Trámite reactivado ✓', 'ok');
     await CBA.cargar(true); CBA.render();
   };
   // EF: ingresar a caja (abre el trámite con el ingreso listo) o "no corresponde" (con motivo)
@@ -605,6 +643,7 @@
           <div class="cba-mini" style="color:#cbd5e1">Estado</div>
           <div style="margin:4px 0 8px">${estChip(r)}</div>
           ${barra(r)}
+          ${canc(r) ? `<div class="cba-mini" style="color:#fecaca;margin-top:8px">Cancelado el ${fD(r.cancelado)}${r.cancelado_por ? ' por ' + esc(r.cancelado_por) : ''}${r.cancelado_motivo ? '<br>Motivo: ' + esc(r.cancelado_motivo) : ''}</div>` : ''}
           <div class="cba-mini" style="color:#cbd5e1;margin-top:8px">${f ? (r.entrega_doc_cliente ? 'Entregado el ' + fD(r.entrega_doc_cliente) : `Terminado el ${fD(r.terminado)}${r.terminado_por ? ' por ' + esc(r.terminado_por) : ''}`) : `${nPasos(r)} de ${PASOS.length} pasos · último movimiento ${dd === 0 ? 'hoy' : 'hace ' + dd + ' día' + (dd === 1 ? '' : 's')}${dd > DIAS_TRABADO ? ' ⏰' : ''}`}</div>
         </div>
         <div class="cba-asr"><span>EF entregado</span><b>${r.ef_no ? 'NO' : num(r.ef_monto) ? $c(num(r.ef_monto)) : '—'}</b></div>
@@ -618,7 +657,7 @@
           <button class="btn2" onclick="CBA.verPresupuesto(${r.id})">📄 ${r.presupuesto_id ? 'Ver presupuesto' : 'Buscar presupuesto'}</button>
           ${r.presupuesto_id ? `<a href="#" class="cba-mini" style="text-align:center" onclick="CBA.verPresupuesto(${r.id},true);return false">cambiar el presupuesto vinculado</a>` : ''}
           <button class="btn2 wa" onclick="CBA.whatsapp(${r.id})">📲 Avisar por WhatsApp</button>
-          ${puedeEd('tramites') ? (r.terminado ? `<button class="btn2" onclick="CBA.setTerminado(${r.id},false)">↩ Reabrir trámite</button>` : !r.entrega_doc_cliente ? `<button class="btn2" onclick="CBA.setTerminado(${r.id},true)">✔ Marcar como terminado</button>` : '') : ''}
+          ${puedeEd('tramites') ? (canc(r) ? `<button class="btn2" onclick="CBA.reactivar(${r.id})">↩ Reactivar trámite</button>` : (r.terminado ? `<button class="btn2" onclick="CBA.setTerminado(${r.id},false)">↩ Reabrir trámite</button>` : !r.entrega_doc_cliente ? `<button class="btn2" onclick="CBA.setTerminado(${r.id},true)">✔ Marcar como terminado</button>` : '') + (!finDe(r) ? `<button class="btn2 canc" onclick="CBA.cancelar(${r.id})">🚫 Cancelado / No avanzado</button>` : '')) : ''}
         </div>
       </aside>`;
     }

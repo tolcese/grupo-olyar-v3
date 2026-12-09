@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.135</title>
+<title>Grupo Olyar — Solicitudes v3.9.136</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.135';
+    var APP_VER='v3.9.136';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -169,7 +169,7 @@ body.in-copas #tn-copas-curso,body.in-copas #tn-copas-fin{display:inline-block !
 .soc-bar{display:inline-flex;gap:3px;margin-top:4px}.soc-bar i{width:8px;height:8px;border-radius:50%;background:#e2e8f0;display:inline-block}.soc-bar i.on{background:#22c55e}.soc-bar i.skip{background:#cbd5e1}
 .soc-bar.g i{width:12px;height:12px;background:#334155}.soc-bar.g i.on{background:#22c55e}
 .soc-dias{font-size:12px;font-weight:700;color:#475569}.soc-dias.trab{color:#b45309}.soc-dias.viejo{color:#b91c1c}
-#soc-aldia,#soc-pv-modal,#soc-wa-modal{position:fixed;inset:0;background:rgba(15,15,15,.45);z-index:99999;display:flex;align-items:center;justify-content:center;padding:14px}
+#soc-aldia,#soc-pv-modal,#soc-wa-modal,#canc-modal{position:fixed;inset:0;background:rgba(15,15,15,.45);z-index:99999;display:flex;align-items:center;justify-content:center;padding:14px}
 .soc-adb{background:#fff;border-radius:14px;width:100%;max-width:760px;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.25)}
 .soc-adh{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);font-size:15px}.soc-adh button{border:none;background:none;font-size:16px;cursor:pointer}
 .soc-adc{padding:14px 18px;overflow:auto;font-size:13.5px}
@@ -3534,6 +3534,7 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
         </div>
         <div id="copa-count" style="font-size:12px;color:var(--muted)">—</div>
       </div>
+      <div id="copa-tabs" class="soc-tabs2"></div>   <!-- v3.9.136: En curso / Finalizadas / Canceladas -->
       <div id="copa-list-wrap" style="overflow-x:auto;border:1.5px solid var(--line);border-radius:12px">
         <table style="width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap">
           <thead>
@@ -3591,7 +3592,9 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
           <div style="font-size:12px;color:var(--muted);margin:10px 0 12px">Estado actual: <b id="copa-estado-txt">—</b> · último cambio: <span id="copa-estado-meta">—</span></div>
           <div class="fc"><label>Observaciones</label><textarea id="copa-obs" style="min-height:70px" placeholder="Novedades del trámite, faltantes, a quién se entregó..."></textarea></div>
         </div>
+        <div id="copa-canc-info" style="display:none;background:#fee2e2;color:#991b1b;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px"></div>
         <div style="display:flex;gap:10px;justify-content:flex-end;margin-bottom:30px">
+          <span id="copa-canc-acc" style="margin-right:auto"></span>   <!-- v3.9.136 -->
           <button class="btn btn-s" onclick="closeCopaForm()">Cancelar</button>
           <button class="btn btn-p" id="copa-guardar" onclick="saveCopa()">💾 Guardar</button>
         </div>
@@ -9238,6 +9241,7 @@ async function loadCopas() {
       dominio: c.dominio, sucursal: c.sucursal, fechaPedido: c.fecha_pedido,
       fechaEntregada: c.fecha_entregada, pedidoPor: c.pedido_por,
       estado: c.estado || null, estadoAt: c.estado_at || null, estadoPor: c.estado_por || null, obs: c.observaciones || null, pasos: c.pasos || null, gestor: c.gestor_interviniente || null, tipo: c.tipo === 'empleado' ? 'empleado' : 'copia',
+      cancelado: c.cancelado || null, canceladoMotivo: c.cancelado_motivo || null, canceladoPor: c.cancelado_por || null,   // v3.9.136
       _sinSQL: !('estado' in c)
     }));
     renderCopas();
@@ -9249,7 +9253,10 @@ function renderCopas() {
   const empty = document.getElementById('copa-empty');
   const wrap  = document.getElementById('copa-list-wrap');
   if (!tbody) return;
-  const fin = COPAS_TAB === 'fin';
+  const fin = COPAS_TAB === 'fin', cnc = COPAS_TAB === 'canc';   // v3.9.136
+  { const mine = COPAS_CACHE.filter(c => (c.tipo || 'copia') === COPAS_MODO), tb = document.getElementById('copa-tabs');
+    const n = k => mine.filter(c => k === 'canc' ? !!c.cancelado && !c.fechaEntregada : k === 'fin' ? !!c.fechaEntregada : !c.fechaEntregada && !c.cancelado).length;
+    if (tb) tb.innerHTML = [['curso', '📋 En curso'], ['fin', '✅ Finalizadas'], ['canc', '🚫 Canceladas']].map(([k, t]) => `<button class="${COPAS_TAB === k ? 'on' : ''}" onclick="COPAS_TAB='${k}';renderCopas()">${t} <span>${n(k)}</span></button>`).join(''); }
   const t = document.getElementById('copa-list-title'); if (t) t.textContent = _copaTxt(fin ? '✅ Copias Registrales finalizadas' : '📋 Copias Registrales en curso').replace('📋 Empleado', '🏦 Empleado');
   const st = document.getElementById('copa-list-sub'); if (st) st.textContent = fin ? 'Con fecha de entregada · tocá una fila para ver el detalle' : 'Pedidas y en trámite (sin fecha de entregada) · tocá una fila para ver el detalle';
   const et = document.getElementById('copa-empty-t'); if (et) et.textContent = _copaTxt(fin ? 'Sin copias registrales finalizadas' : 'Sin copias registrales en curso');
@@ -9261,7 +9268,7 @@ function renderCopas() {
   const fmtD = v => v ? String(v).split('-').reverse().join('/') : '—';
   const val  = v => (v!==null && v!==undefined && String(v).trim()!=='') ? _copaEsc(String(v)) : '—';
   const q = (document.getElementById('copa-srch')?.value || '').toLowerCase().trim();
-  let data = COPAS_CACHE.filter(c => (c.tipo || 'copia') === COPAS_MODO && (fin ? !!c.fechaEntregada : !c.fechaEntregada));   // v3.9.123
+  let data = COPAS_CACHE.filter(c => (c.tipo || 'copia') === COPAS_MODO && (cnc ? !!c.cancelado && !c.fechaEntregada : fin ? !!c.fechaEntregada : !c.fechaEntregada && !c.cancelado));   // v3.9.123 · v3.9.136
   if (fin) data.sort((a, b) => String(b.fechaEntregada).localeCompare(String(a.fechaEntregada)));
   if (q) data = data.filter(c =>
     (c.nombre||'').toLowerCase().includes(q) ||
@@ -9273,6 +9280,7 @@ function renderCopas() {
   );
   const cnt = document.getElementById('copa-count');
   if (cnt) cnt.textContent = data.length + _copaTxt(data.length===1?' copia':' copias');
+  if (cnc) { if (t) t.textContent = _copaTxt('🚫 Copias Registrales canceladas'); if (st) st.textContent = 'Canceladas / no avanzadas · tocá una fila para ver el detalle o reactivarla'; if (et) et.textContent = _copaTxt('Sin copias registrales canceladas'); }
   _copaAplicarModo();
   if (!data.length) {
     tbody.innerHTML = '';
@@ -9292,7 +9300,7 @@ function renderCopas() {
           ${isAdmin ? `<button class="ibtn" onclick="delCopa('${c.id}')" title="Eliminar">🗑️</button>` : ''}
         </div>
       </td>
-      <td style="padding:8px 12px;white-space:nowrap">${(u => `<span style="display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:700;${colEst(u.estado)}">${_copaEsc(u.estado)}</span>${u.fecha ? `<span style="margin-left:6px;font-size:12px;color:var(--muted);font-weight:600">${fmtD(u.fecha)}</span>` : ''}`)(copaUltimoEstado(c))}</td>
+      <td style="padding:8px 12px;white-space:nowrap">${c.cancelado && !c.fechaEntregada ? `<span style="display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:700;background:#fee2e2;color:#b91c1c" title="${_copaEsc(c.canceladoMotivo || '')}">🚫 Cancelada / No avanzó</span><span style="margin-left:6px;font-size:11.5px;color:var(--muted)">${fmtD(c.cancelado)}</span>` : (u => `<span style="display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:700;${colEst(u.estado)}">${_copaEsc(u.estado)}</span>${u.fecha ? `<span style="margin-left:6px;font-size:12px;color:var(--muted);font-weight:600">${fmtD(u.fecha)}</span>` : ''}`)(copaUltimoEstado(c))}</td>
       <td style="padding:8px 12px;font-weight:700">${val(c.nombre)}</td>
       <td style="padding:8px 12px">${val(c.dni)}</td>
       <td style="padding:8px 12px;font-family:monospace;text-transform:uppercase">${val(c.dominio)}</td>
@@ -9363,6 +9371,7 @@ function nuevaCopa() {
   _copaGestoresOpts('');
   document.getElementById('copa-estado-meta').textContent = '—';
   document.getElementById('copa-guardar').disabled = false;
+  _copaCancPintar(null);   // v3.9.136
   showV('copa-form');
   setTimeout(() => document.getElementById('copa-nombre')?.focus(), 30);
 }
@@ -9388,7 +9397,38 @@ function editCopa(id) {
   const fd = v => v ? String(v).slice(0, 10).split('-').reverse().join('/') : '';
   document.getElementById('copa-estado-meta').textContent = c.estadoAt ? `${c.estadoPor || '—'} · ${fd(c.estadoAt)}` : '—';
   document.getElementById('copa-guardar').disabled = false;
+  _copaCancPintar(c);   // v3.9.136
   showV('copa-form');
+}
+// v3.9.136: 🚫 Cancelada / No avanzó en Copias Registrales y Empleado de Banco
+function _copaCancPintar(c) {
+  const acc = document.getElementById('copa-canc-acc'), inf = document.getElementById('copa-canc-info'); if (!acc || !inf) return;
+  const ed = typeof canEdit !== 'function' || canEdit();
+  if (c && c.cancelado && !c.fechaEntregada) {
+    inf.style.display = ''; inf.innerHTML = `🚫 <b>Cancelada / No avanzó</b> el ${String(c.cancelado).split('-').reverse().join('/')}${c.canceladoPor ? ' por ' + _copaEsc(c.canceladoPor) : ''}${c.canceladoMotivo ? ' · Motivo: ' + _copaEsc(c.canceladoMotivo) : ''}`;
+    acc.innerHTML = ed ? `<button class="btn btn-s" onclick="copaReactivar('${c.id}')">↩ Reactivar</button>` : '';
+  } else {
+    inf.style.display = 'none'; inf.innerHTML = '';
+    acc.innerHTML = c && !c.fechaEntregada && ed ? `<button class="btn btn-s" style="color:#b91c1c;border-color:#fecaca" onclick="copaCancelar('${c.id}')">🚫 Cancelada / No avanzó</button>` : '';
+  }
+}
+function copaCancelar(id) {
+  const c = COPAS_CACHE.find(x => x.id === id); if (!c || !requireEdit()) return;
+  cancModal(_copaTxt('Copia cancelada / No avanzó'), `<b>${_copaEsc(c.nombre || '—')}</b>${c.dominio ? ' · ' + _copaEsc(String(c.dominio).toUpperCase()) : ''}${c.nroTramite ? ' · ' + _copaEsc(c.nroTramite) : ''}`, async mot => {
+    const u = cancUpd(mot), { error } = await SB.from('copas_registrales').update(Object.assign({}, u, { updated_at: new Date().toISOString() })).eq('id', id);
+    if (error) return error.message;
+    Object.assign(c, { cancelado: u.cancelado, canceladoMotivo: u.cancelado_motivo, canceladoPor: u.cancelado_por });
+    if (typeof registrarHistorial === 'function') registrarHistorial('copas_registrales', id, [{ campo: 'Cancelada / No avanzó', ant: null, nuevo: u.cancelado + ' · ' + mot }]);
+    toast(_copaTxt('Copia marcada como cancelada'), 'ok'); COPAS_TAB = 'canc'; closeCopaForm();
+  });
+}
+async function copaReactivar(id) {
+  const c = COPAS_CACHE.find(x => x.id === id); if (!c || !requireEdit() || !confirm(_copaTxt('¿Reactivar la copia? Vuelve a En curso.'))) return;
+  const { error } = await SB.from('copas_registrales').update(Object.assign(cancUpd(null), { updated_at: new Date().toISOString() })).eq('id', id);
+  if (error) { toast('Error: ' + error.message, 'er'); return; }
+  if (typeof registrarHistorial === 'function') registrarHistorial('copas_registrales', id, [{ campo: 'Cancelada / No avanzó', ant: c.cancelado + ' · ' + (c.canceladoMotivo || ''), nuevo: 'reactivada' }]);
+  Object.assign(c, { cancelado: null, canceladoMotivo: null, canceladoPor: null });
+  toast(_copaTxt('Copia reactivada ✓'), 'ok'); COPAS_TAB = 'curso'; closeCopaForm();
 }
 
 function closeCopaForm() {
@@ -9456,7 +9496,7 @@ async function saveCopa() {
       COPAS_CACHE.unshift({ id: newId, nroTramite: nro, ...loc, tipo: COPAS_MODO });
       toast(_copaTxt('Copia registral creada ✓'),'ok');
     }
-    COPAS_TAB = fEntrega ? 'fin' : 'curso';
+    COPAS_TAB = fEntrega ? 'fin' : (ant && ant.cancelado ? 'canc' : 'curso');   // v3.9.136
     closeCopaForm();
   } catch(e) {
     if (btn) btn.disabled = false;
@@ -11308,7 +11348,8 @@ async function loadSociedades() {
       comentarios: r.comentarios,
       pasos: r.pasos || null,
       presupuestoId: r.presupuesto_id || null,
-      terminado: r.terminado || null, terminadoPor: r.terminado_por || null, telefono: r.telefono || null   // v3.9.133
+      terminado: r.terminado || null, terminadoPor: r.terminado_por || null, telefono: r.telefono || null,   // v3.9.133
+      cancelado: r.cancelado || null, canceladoMotivo: r.cancelado_motivo || null, canceladoPor: r.cancelado_por || null   // v3.9.136
     }));
     window._socTienePasos = !(data || []).length || 'pasos' in data[0];   // v3.9.124: ¿ya se corrió soc_pasos.sql?
     renderSociedades();
@@ -11354,6 +11395,7 @@ function _socIrPag(k, d, fn) {
 
 function estadoSociedad(r) {
   if (r.prendaFechaEnvio && r.prendaFechaEntrega) return 'FINALIZADA';
+  if (r.cancelado) return 'CANCELADA';   // v3.9.136: Cancelado / No avanzado
   if (r.terminado) return 'FINALIZADA';   // v3.9.133: marcada terminada a mano (Poner al día)
   if (r.fecha) {
     const fechaCarga = new Date(String(r.fecha).slice(0, 10) + 'T00:00:00');   // v3.9.109: en hora local (antes UTC → lo cargado hoy figuraba EN TRÁMITE)
@@ -11366,6 +11408,7 @@ function estadoSociedad(r) {
 
 function estadoSociedadBadge(r) {
   const e = estadoSociedad(r);
+  if (e === 'CANCELADA') return `<span class="badge" style="background:#fee2e2;color:#b91c1c" title="${_copaEsc(r.canceladoMotivo || '')}"><span class="bd" style="background:#b91c1c"></span>🚫 CANCELADA</span>`;   // v3.9.136
   const cls = e === 'FINALIZADA' ? 'b-aprobado' : e === 'EN TRÁMITE' ? 'b-avanza' : 'b-rechazado';
   return `<span class="badge ${cls}"><span class="bd"></span>${e}</span>`;
 }
@@ -12005,6 +12048,30 @@ function _socPasosForm() {
   return o;
 }
 
+// ══ v3.9.136: 🚫 CANCELADO / NO AVANZADO — ventana común (Sociedades, Copias Registrales, Empleado de Banco; Córdoba tiene la suya)
+// Guarda cancelado (fecha), cancelado_motivo y cancelado_por en la tabla. No borra nada; se puede reactivar. SQL: cancelado.sql
+function cancModal(titulo, quien, onOk) {
+  let m = document.getElementById('canc-modal'); if (!m) { m = document.createElement('div'); m.id = 'canc-modal'; m.addEventListener('mousedown', e => { if (e.target === m) m.remove(); }); document.body.appendChild(m); }
+  window._cancOk = onOk;
+  m.innerHTML = `<div class="soc-adb" style="max-width:480px"><div class="soc-adh"><b>🚫 ${_copaEsc(titulo)}</b><button onclick="document.getElementById('canc-modal').remove()">✕</button></div><div class="soc-adc">
+    <div style="margin-bottom:10px">${quien}</div>
+    <label style="font-size:12px;font-weight:700;color:var(--muted)">Motivo (obligatorio)</label>
+    <input type="text" id="canc-mot" placeholder="Ej.: el cliente desistió / se cayó el crédito / se hizo en otro lado" style="width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:8px;padding:9px 11px;margin-top:4px">
+    <div style="font-size:12px;color:var(--muted);margin-top:8px">Sale de las listas en curso y pasa a 🚫 Canceladas. No se borra nada y se puede reactivar.</div>
+    <div id="canc-err" style="color:var(--red);font-size:12.5px;font-weight:700;margin-top:6px"></div>
+    <div style="text-align:right;margin-top:14px"><button class="btn btn-s" onclick="document.getElementById('canc-modal').remove()">Volver</button> <button class="btn btn-p" id="canc-ok" onclick="cancConfirmar()">Confirmar</button></div></div></div>`;
+  setTimeout(() => document.getElementById('canc-mot')?.focus(), 30);
+}
+async function cancConfirmar() {
+  const mot = String(document.getElementById('canc-mot')?.value || '').trim(), e = document.getElementById('canc-err'), b = document.getElementById('canc-ok');
+  if (mot.length < 3) { if (e) e.textContent = 'Escribí el motivo'; return; }
+  if (b) b.disabled = true;
+  const err = await window._cancOk(mot);
+  if (err) { if (e) e.textContent = /cancelado/i.test(err) ? 'Falta correr cancelado.sql en Supabase' : 'Error: ' + err; if (b) b.disabled = false; return; }
+  const m = document.getElementById('canc-modal'); if (m) m.remove();
+}
+const cancUpd = mot => mot === null ? { cancelado: null, cancelado_motivo: null, cancelado_por: null } : { cancelado: hoyLocal(), cancelado_motivo: mot, cancelado_por: ME?.nom || ME?.usr || null };
+
 // ══ v3.9.133: SOCIEDADES con las mejoras de Córdoba — pestañas (En curso / Por entregar / Trabadas), barra de pasos, días sin moverse,
 // indicadores, 🧹 Poner al día, control de fechas, ficha con resumen al costado, 📲 WhatsApp, presupuesto sugerido / vincular, Excel.
 // Terminada = Finalizada por fechas (envío + entrega) o marcada a mano (sociedades.terminado). SQL: soc_mejoras.sql (terminado, terminado_por, telefono).
@@ -12013,9 +12080,11 @@ const _socDias = f => f ? Math.max(0, Math.round((new Date(hoyLocal() + 'T12:00:
 const _socFin = r => estadoSociedad(r) === 'FINALIZADA';
 function _socHechos(r) { const p = _socPasosDe(r); return COPA_PASOS.map(([k, t]) => ({ k, t, f: p[k] && p[k].t && p[k].f ? String(p[k].f).slice(0, 10) : null })); }
 function _socUltMov(r) { let u = r.fecha ? String(r.fecha).slice(0, 10) : null; _socHechos(r).forEach(x => { if (x.f && (!u || x.f > u)) u = x.f; }); return u; }
-function _socTabDe(r) { if (_socFin(r)) return 'fin'; const h = Object.fromEntries(_socHechos(r).map(x => [x.k, x.f])); return h.enviada_casa_central || h.enviada_mail || h.pendiente_fisica ? 'entregar' : 'curso'; }
-const _socTrab = r => !_socFin(r) && (_socDias(_socUltMov(r)) || 0) > SOC_DIAS_TRAB;
-const _socViejo = r => !_socFin(r) && (_socDias(_socUltMov(r)) || 0) > SOC_DIAS_VIEJO;
+const _socCanc = r => !!r.cancelado && !_socFin(r);   // v3.9.136
+const _socAbierta = r => !_socFin(r) && !_socCanc(r);
+function _socTabDe(r) { if (_socFin(r)) return 'fin'; if (_socCanc(r)) return 'canc'; const h = Object.fromEntries(_socHechos(r).map(x => [x.k, x.f])); return h.enviada_casa_central || h.enviada_mail || h.pendiente_fisica ? 'entregar' : 'curso'; }
+const _socTrab = r => _socAbierta(r) && (_socDias(_socUltMov(r)) || 0) > SOC_DIAS_TRAB;
+const _socViejo = r => _socAbierta(r) && (_socDias(_socUltMov(r)) || 0) > SOC_DIAS_VIEJO;
 function socFechasMal(fecha, hechos) {
   const out = [], ini = fecha ? String(fecha).slice(0, 10) : null; let prev = null;
   hechos.forEach(x => { if (!x.f) return; if (ini && x.f < ini) out.push(`"${x.t}" (${fmtFechaSoc(x.f)}) es anterior a la fecha de la operación (${fmtFechaSoc(ini)})`); else if (prev && x.f < prev.f) out.push(`"${x.t}" (${fmtFechaSoc(x.f)}) quedó antes que "${prev.t}" (${fmtFechaSoc(prev.f)})`); if (!prev || x.f >= prev.f) prev = x; });
@@ -12024,18 +12093,19 @@ function socFechasMal(fecha, hechos) {
 const _socMal = r => socFechasMal(r.fecha, _socHechos(r));
 function _socBarra(r, grande) { const h = _socHechos(r), fin = _socFin(r); return `<span class="soc-bar${grande ? ' g' : ''}" title="${h.map(x => (x.f ? '✓ ' : '· ') + x.t + (x.f ? ' ' + fmtFechaSoc(x.f) : '')).join('&#10;')}">${h.map(x => `<i class="${x.f ? 'on' : fin ? 'skip' : ''}"></i>`).join('')}</span>`; }
 function _socDiasTxt(r) {
+  if (_socCanc(r)) return `<span style="font-size:11.5px;color:#b91c1c">cancelada ${fmtFechaSoc(r.cancelado)}</span>`;   // v3.9.136
   if (_socFin(r)) return `<span style="font-size:11.5px;color:var(--muted)">${r.terminado && !(r.prendaFechaEnvio && r.prendaFechaEntrega) ? 'terminada ' + fmtFechaSoc(r.terminado) : 'finalizada'}</span>`;
   const d = _socDias(_socUltMov(r)); return `<span class="soc-dias${d > SOC_DIAS_VIEJO ? ' viejo' : d > SOC_DIAS_TRAB ? ' trab' : ''}">${d === 0 ? 'hoy' : 'hace ' + d + ' día' + (d === 1 ? '' : 's')}</span>`;
 }
-const SOC_TABS2 = [['curso', '🔄 En curso'], ['entregar', '📦 Por entregar'], ['trab', '⏰ Trabadas'], ['todas', 'Todas sin terminar']];
-const _socEnTab2 = (r, t) => t === 'todas' ? !_socFin(r) : t === 'trab' ? _socTrab(r) : _socTabDe(r) === t;
+const SOC_TABS2 = [['curso', '🔄 En curso'], ['entregar', '📦 Por entregar'], ['trab', '⏰ Trabadas'], ['todas', 'Todas sin terminar'], ['canc', '🚫 Canceladas']];
+const _socEnTab2 = (r, t) => t === 'todas' ? _socAbierta(r) : t === 'trab' ? _socTrab(r) : _socTabDe(r) === t;
 function socIrTab2(t) { window._socTab2 = t; renderSociedades(); }
 
 // encabezado de la lista: indicadores, aviso "poner al día" y pestañas (solo en Sociedades, no en Finalizadas)
 function _socCabecera() {
   const box = document.getElementById('soc-cab'); if (!box) return;
   if (window._socTab === 'finalizadas') { box.innerHTML = ''; return; }
-  const R = SOCIEDADES, abiertas = R.filter(r => !_socFin(r)), trab = R.filter(_socTrab), mes = hoyLocal().slice(0, 7);
+  const R = SOCIEDADES, abiertas = R.filter(_socAbierta), trab = R.filter(_socTrab), mes = hoyLocal().slice(0, 7);
   const finMes = R.filter(r => _socFin(r) && String(r.terminado || r.prendaFechaEntrega || '').slice(0, 7) === mes).length;
   const sinGes = abiertas.filter(r => !r.gestor).length, viejos = R.filter(_socViejo).length, mal = R.filter(r => _socMal(r).length).length;
   const t2 = window._socTab2 || 'curso', ed = permPuedeEditar('soc.sociedades');
@@ -12069,8 +12139,8 @@ async function socExcel() {
     if (!window.XLSX) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
     const l = window._socUltLista || SOCIEDADES;
     const d = x => x ? String(x).slice(0, 10).split('-').reverse().join('/') : '';
-    const head = ['Fecha', 'Sociedad', 'CUIT', 'Estado', 'Último paso', 'Localidad', 'Comercial', 'Gestor', 'Pre prenda / Inscripta', 'Digital', 'Concesionario', 'Descripción del bien', 'Moneda', 'Origen', 'WhatsApp'].concat(COPA_PASOS.map(p => p[1]), ['Terminada', 'Comentarios']);
-    const rows = l.map(r => { const h = _socHechos(r), u = socUltimoPaso(r); return [d(r.fecha), r.nombreSociedad || '', r.cuit || '', estadoSociedad(r), u ? u.estado : '', r.localidad || '', r.comercial || '', r.gestor || '', r.prePrendaInscripta || '', r.digital ? 'SÍ' : 'NO', r.concesionario || '', r.descripcionBien || '', r.moneda || '', r.origen || '', r.telefono || ''].concat(h.map(x => d(x.f)), [d(r.terminado), r.comentarios || '']); });
+    const head = ['Fecha', 'Sociedad', 'CUIT', 'Estado', 'Último paso', 'Localidad', 'Comercial', 'Gestor', 'Pre prenda / Inscripta', 'Digital', 'Concesionario', 'Descripción del bien', 'Moneda', 'Origen', 'WhatsApp'].concat(COPA_PASOS.map(p => p[1]), ['Terminada', 'Cancelada', 'Motivo cancelación', 'Comentarios']);
+    const rows = l.map(r => { const h = _socHechos(r), u = socUltimoPaso(r); return [d(r.fecha), r.nombreSociedad || '', r.cuit || '', estadoSociedad(r), u ? u.estado : '', r.localidad || '', r.comercial || '', r.gestor || '', r.prePrendaInscripta || '', r.digital ? 'SÍ' : 'NO', r.concesionario || '', r.descripcionBien || '', r.moneda || '', r.origen || '', r.telefono || ''].concat(h.map(x => d(x.f)), [d(r.terminado), d(r.cancelado), r.canceladoMotivo || '', r.comentarios || '']); });
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([head].concat(rows)), 'Sociedades');
     XLSX.writeFile(wb, 'Sociedades_' + hoyLocal() + '.xlsx');
   } catch (e) { toast('No se pudo armar el Excel: ' + (e.message || e), 'er'); }
@@ -12080,14 +12150,14 @@ async function socExcel() {
 window._socSelV = {};
 function socAlDia() {
   if (!permPuedeEditar('soc.sociedades')) return;
-  const R = SOCIEDADES, viejos = R.filter(_socViejo), mal = R.filter(r => _socMal(r).length), sinGes = R.filter(r => !_socFin(r) && !r.gestor);
+  const R = SOCIEDADES, viejos = R.filter(_socViejo), mal = R.filter(r => _socMal(r).length), sinGes = R.filter(r => _socAbierta(r) && !r.gestor);
   const sel = window._socSelV, nSel = viejos.filter(r => sel[r.id]).length;
   const fila = (r, extra) => `<div class="soc-adr">${extra || ''}<div style="flex:1;min-width:0"><b>${_copaEsc(r.nombreSociedad || '—')}</b> <span style="color:var(--muted);font-size:12px">${_copaEsc(r.cuit || '')} · ${fmtFechaSoc(r.fecha)}</span><div style="font-size:12px;color:var(--muted)">${(u => u ? _copaEsc(u.estado) : 'Iniciada')(socUltimoPaso(r))} · ${_socDiasTxt(r)}</div></div><a href="#" onclick="socCerrarAlDia();abrirNuevaSociedad('${r.id}');return false">abrir ›</a></div>`;
   let m = document.getElementById('soc-aldia'); if (!m) { m = document.createElement('div'); m.id = 'soc-aldia'; m.addEventListener('mousedown', e => { if (e.target === m) socCerrarAlDia(); }); document.body.appendChild(m); }
   m.innerHTML = `<div class="soc-adb"><div class="soc-adh"><b>🧹 Poner al día · Sociedades</b><button onclick="socCerrarAlDia()">✕</button></div><div class="soc-adc">
     <div class="soc-ads">1 · Sin moverse hace más de ${SOC_DIAS_VIEJO} días (${viejos.length})</div>
-    <div class="soc-adn">Si ya se terminaron y no se cargaron las fechas de envío y entrega, tildalas y marcalas como terminadas (queda anotado quién y cuándo; no inventa fechas). Si siguen en curso, abrilas y cargá el paso.</div>
-    ${viejos.length ? viejos.map(r => fila(r, `<input type="checkbox"${sel[r.id] ? ' checked' : ''} onchange="window._socSelV['${r.id}']=this.checked;socAlDia()">`)).join('') + `<div style="text-align:right;margin-top:8px"><button class="btn btn-p"${nSel ? '' : ' disabled'} onclick="socTerminarSel()">✔ Marcar ${nSel || ''} como terminada${nSel === 1 ? '' : 's'}</button></div>` : '<div class="soc-ok">✅ Nada viejo colgado.</div>'}
+    <div class="soc-adn">Si ya se terminaron y no se cargaron las fechas de envío y entrega, tildalas y marcalas como terminadas (queda anotado quién y cuándo; no inventa fechas). Si no avanzaron, marcalas como canceladas con el motivo. Si siguen en curso, abrilas y cargá el paso.</div>
+    ${viejos.length ? viejos.map(r => fila(r, `<input type="checkbox"${sel[r.id] ? ' checked' : ''} onchange="window._socSelV['${r.id}']=this.checked;socAlDia()">`)).join('') + `<div style="text-align:right;margin-top:8px"><button class="btn btn-s"${nSel ? '' : ' disabled'} onclick="socCancelar(true)" style="color:#b91c1c">🚫 Cancelada / No avanzó</button> <button class="btn btn-p"${nSel ? '' : ' disabled'} onclick="socTerminarSel()">✔ Marcar ${nSel || ''} como terminada${nSel === 1 ? '' : 's'}</button></div>` : '<div class="soc-ok">✅ Nada viejo colgado.</div>'}
     <div class="soc-ads">2 · Fechas que no cierran (${mal.length})</div>
     ${mal.length ? mal.map(r => fila(r, '') + `<div style="font-size:12px;color:#b45309;margin:-4px 0 8px 2px">⚠️ ${_socMal(r).map(_copaEsc).join('<br>⚠️ ')}</div>`).join('') : '<div class="soc-ok">✅ Todas las fechas en orden.</div>'}
     <div class="soc-ads">3 · Abiertas sin gestor (${sinGes.length})</div>
@@ -12104,6 +12174,27 @@ async function socTerminarSel() {
   if (typeof registrarHistorial === 'function') ids.forEach(id => registrarHistorial('sociedades', id, [{ campo: 'Terminada', ant: null, nuevo: hoyLocal() + ' (poner al día)' }]));
   window._socSelV = {}; toast(ids.length + ' marcada' + (ids.length === 1 ? '' : 's') + ' como terminada ✓', 'ok');
   await loadSociedades(); socAlDia();
+}
+function socCancelar(varias) {
+  if (!permPuedeEditar('soc.sociedades')) return;
+  const ids = varias ? Object.keys(window._socSelV).filter(k => window._socSelV[k]) : [document.getElementById('soc-id').value].filter(Boolean);
+  if (!ids.length) return;
+  const r = ids.length === 1 ? SOCIEDADES.find(x => x.id === ids[0]) : null;
+  cancModal('Cancelada / No avanzó', r ? `<b>${_copaEsc(r.nombreSociedad || '—')}</b> · ${_copaEsc(r.cuit || '')}` : `<b>${ids.length}</b> operaciones tildadas`, async mot => {
+    const { error } = await SB.from('sociedades').update(Object.assign(cancUpd(mot), { updated_at: new Date().toISOString() })).in('id', ids);
+    if (error) return error.message;
+    if (typeof registrarHistorial === 'function') ids.forEach(id => registrarHistorial('sociedades', id, [{ campo: 'Cancelada / No avanzó', ant: null, nuevo: hoyLocal() + ' · ' + mot }]));
+    window._socSelV = {}; toast(ids.length === 1 ? 'Operación marcada como cancelada' : ids.length + ' operaciones marcadas como canceladas', 'ok');
+    await loadSociedades(); if (varias) socAlDia(); else socAsideRender();
+  });
+}
+async function socReactivar() {
+  const id = document.getElementById('soc-id').value, r = SOCIEDADES.find(x => x.id === id); if (!r || !permPuedeEditar('soc.sociedades')) return;
+  if (!confirm('¿Reactivar ' + (r.nombreSociedad || 'la operación') + '? Vuelve a En curso.')) return;
+  const { error } = await SB.from('sociedades').update(Object.assign(cancUpd(null), { updated_at: new Date().toISOString() })).eq('id', id);
+  if (error) { toast('Error: ' + error.message, 'er'); return; }
+  if (typeof registrarHistorial === 'function') registrarHistorial('sociedades', id, [{ campo: 'Cancelada / No avanzó', ant: r.cancelado + ' · ' + (r.canceladoMotivo || ''), nuevo: 'reactivada' }]);
+  toast('Operación reactivada ✓', 'ok'); await loadSociedades(); socAsideRender();
 }
 async function socSetTerminado(si) {
   const id = document.getElementById('soc-id').value; if (!id || !permPuedeEditar('soc.sociedades')) return;
@@ -12124,6 +12215,12 @@ function socAsideRender() {
   const hechos = h.filter(x => x.f), ult = hechos.length ? hechos[hechos.length - 1] : null;
   const fecha = document.getElementById('soc-fecha')?.value || (r && r.fecha) || '';
   const fin = (h.find(x => x.k === 'enviada_casa_central').f && h.find(x => x.k === 'entregada').f) || (r && r.terminado);
+  if (r && _socCanc(r)) {   // v3.9.136
+    const ed2 = permPuedeEditar('soc.sociedades');
+    a.innerHTML = `<div class="soc-asb" style="background:#7f1d1d"><div class="l">Estado</div><div class="e">🚫 Cancelada / No avanzó</div><div class="l">El ${fmtFechaSoc(r.cancelado)}${r.canceladoPor ? ' por ' + _copaEsc(r.canceladoPor) : ''}${r.canceladoMotivo ? '<br>Motivo: ' + _copaEsc(r.canceladoMotivo) : ''}</div></div>
+      <div class="soc-acc"><button class="btn btn-p" onclick="guardarSociedad()">💾 Guardar</button>${ed2 ? '<button class="btn btn-s" onclick="socReactivar()">↩ Reactivar</button>' : ''}</div>`;
+    return;
+  }
   let u = fecha; hechos.forEach(x => { if (!u || x.f > u) u = x.f; }); const dd = _socDias(u);
   const k = window._socPlata || {}, act = (k.ok ? k.movs : []).filter(m => !m.anulado);
   const ing = act.filter(m => m.tipo === 'ingreso').reduce((s, m) => s + (Number(m.monto) || 0), 0), egr = act.filter(m => m.tipo === 'egreso').reduce((s, m) => s + (Number(m.monto) || 0), 0);
@@ -12144,7 +12241,9 @@ function socAsideRender() {
       ${r ? `${r.presupuestoId ? `<button class="btn btn-s" onclick="socVerPresup()">📄 Ver presupuesto</button>` : ''}
       ${ed ? `<button class="btn btn-s" onclick="socVincularPresup()">🔗 ${r.presupuestoId ? 'Cambiar presupuesto' : 'Vincular presupuesto'}</button>` : ''}
       <button class="btn btn-s" style="border-color:#25d366;color:#128c7e" onclick="socWhatsapp()">📲 Avisar por WhatsApp</button>
-      ${ed ? (r.terminado ? '<button class="btn btn-s" onclick="socSetTerminado(false)">↩ Reabrir</button>' : !_socFin(r) ? '<button class="btn btn-s" onclick="socSetTerminado(true)">✔ Marcar como terminada</button>' : '') : ''}` : ''}
+      ${ed && _socCanc(r) ? '<button class="btn btn-s" onclick="socReactivar()">↩ Reactivar</button>' : ''}
+      ${ed && _socAbierta(r) ? '<button class="btn btn-s" style="color:#b91c1c;border-color:#fecaca" onclick="socCancelar(false)">🚫 Cancelada / No avanzó</button>' : ''}
+      ${ed && !_socCanc(r) ? (r.terminado ? '<button class="btn btn-s" onclick="socSetTerminado(false)">↩ Reabrir</button>' : !_socFin(r) ? '<button class="btn btn-s" onclick="socSetTerminado(true)">✔ Marcar como terminada</button>' : '') : ''}` : ''}
     </div>
     <div id="soc-fmal"></div>`;
   const mal = socFechasMal(fecha, h);
