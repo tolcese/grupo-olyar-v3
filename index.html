@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.125</title>
+<title>Grupo Olyar — Solicitudes v3.9.126</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.125';
+    var APP_VER='v3.9.126';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -1510,6 +1510,14 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
         <div style="display:flex;gap:8px"><button class="btn btn-s" id="presup-volver-soc" onclick="volverSocDesdePresup()" style="display:none">← Volver a Sociedades</button><button class="btn btn-s" onclick="abrirPreciosPresup()">💲 Precios</button><button class="btn btn-p" onclick="nuevoPresupuesto()">+ Nuevo presupuesto</button></div>
       </div>
       <div id="presup-list-section">
+        <div id="presup-aviso"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+          <input id="presup-q" placeholder="🔍 Cliente, DNI, dominio, agencia o N°…" style="flex:1;min-width:240px;max-width:380px;padding:8px 12px;border:1.5px solid var(--line);border-radius:8px;font-size:13px" oninput="clearTimeout(window._presupQT);window._presupQT=setTimeout(()=>{window._presupPag=1;renderPresupuestos()},200)">
+          <select id="presup-fest" onchange="window._presupPag=1;renderPresupuestos()" style="padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:13px">
+            <option value="">Todos los estados</option><option value="Pendiente">Pendiente</option><option value="viejos">Pendientes de más de 15 días</option><option value="Avanzó">Avanzó</option><option value="Rechazado">Rechazado</option>
+          </select>
+          <span id="presup-cnt" style="font-size:12px;color:var(--muted);margin-left:auto"></span>
+        </div>
         <div style="overflow-x:auto">
           <table style="width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed">
             <thead>
@@ -1529,6 +1537,7 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
             </tbody>
           </table>
         </div>
+        <div class="pagination" id="presup-pag" style="display:none"></div>
       </div>
     <!-- PRESUPUESTO FORM -->
     <div id="v-presupuesto-form" style="display:none">
@@ -5648,23 +5657,43 @@ function initPresupRealtime() { _olyarSyncInit(); }
 
 function renderPresupuestos() {
   const tbody = document.getElementById('presup-tbody');
-  if (!PRESUP_CACHE.length) {
-    tbody.innerHTML = '<tr><td colspan="7" style="padding:40px;text-align:center;color:var(--muted)">Sin presupuestos cargados</td></tr>';
+  // v3.9.126: buscador, filtro por estado, aviso de pendientes viejos y páginas de a 20
+  const viejos = PRESUP_CACHE.filter(p => presupEstadoNorm(p.estado) === 'Pendiente' && !p.avance_a && presupDias(p) > 15);
+  const av = document.getElementById('presup-aviso');
+  if (av) av.innerHTML = viejos.length ? `<div onclick="document.getElementById('presup-fest').value='viejos';window._presupPag=1;renderPresupuestos()" style="cursor:pointer;margin-bottom:10px;padding:10px 14px;border-radius:10px;background:#fef2f2;border:1.5px solid #fecaca;color:#991b1b;font-size:13px;font-weight:600">⏰ Hay <b>${viejos.length}</b> presupuesto${viejos.length === 1 ? '' : 's'} pendiente${viejos.length === 1 ? '' : 's'} hace más de 15 días: llamá al cliente o pasalo a Rechazado. <u>Ver</u></div>` : '';
+  const q = String(document.getElementById('presup-q')?.value || '').trim().toLowerCase(), fe = document.getElementById('presup-fest')?.value || '';
+  const qn = q.replace(/[.\-\s]/g, '');
+  const lista = PRESUP_CACHE.filter(p => {
+    const e = p.avance_a ? 'Avanzó' : presupEstadoNorm(p.estado);
+    if (fe === 'viejos' ? !viejos.includes(p) : fe && e !== fe) return false;
+    if (!q) return true;
+    const txt = [p.numero, p.cliente, p.agencia, p.dominio, p.modelo_anio, p.marca].join(' ').toLowerCase();
+    return txt.includes(q) || (qn && [p.dni, p.dominio].some(x => String(x || '').toLowerCase().replace(/[.\-\s]/g, '').includes(qn)));
+  });
+  const cnt = document.getElementById('presup-cnt'); if (cnt) cnt.textContent = (q || fe) ? lista.length + ' de ' + PRESUP_CACHE.length : PRESUP_CACHE.length + ' presupuestos';
+  const POR = 20, maxP = Math.max(1, Math.ceil(lista.length / POR));
+  window._presupPag = Math.min(Math.max(window._presupPag || 1, 1), maxP);
+  const ini = (window._presupPag - 1) * POR, fin = Math.min(ini + POR, lista.length);
+  const pg = document.getElementById('presup-pag');
+  if (pg) { pg.style.display = lista.length > POR ? 'flex' : 'none'; pg.innerHTML = lista.length > POR ? `<div class="pag-info">Mostrando ${ini + 1}–${fin} de ${lista.length}</div><div class="pag-btns"><button class="pag-btn" ${window._presupPag <= 1 ? 'disabled' : ''} onclick="window._presupPag--;renderPresupuestos()">← Anterior</button><span class="pag-num">Página ${window._presupPag} de ${maxP}</span><button class="pag-btn" ${window._presupPag >= maxP ? 'disabled' : ''} onclick="window._presupPag++;renderPresupuestos()">Siguiente →</button></div>` : ''; }
+  if (!lista.length) {
+    tbody.innerHTML = `<tr><td colspan="8" style="padding:40px;text-align:center;color:var(--muted)">${PRESUP_CACHE.length ? 'No hay presupuestos con esta búsqueda' : 'Sin presupuestos cargados'}</td></tr>`;
     return;
   }
   const fmtD = v => v ? v.split('-').reverse().join('/') : '—';
   const mon = v => v ? '$' + Math.round(v).toLocaleString('es-AR') : '—';
   const estadoColor = { 'Pendiente': '#b45309', 'Avanzó': 'var(--green)', 'Rechazado': 'var(--red)' };   // v3.9.125
-  tbody.innerHTML = PRESUP_CACHE.map(p => `
+  tbody.innerHTML = lista.slice(ini, fin).map(p => `
     <tr style="border-bottom:1px solid var(--line);cursor:pointer" onmouseenter="this.style.background='var(--surface)'" onmouseleave="this.style.background=''" onclick="verDetallePresupuesto('${p.id}')">
       <td style="padding:4px 6px;width:85px" onclick="event.stopPropagation()">
         <div class="abtns">
           <button class="ibtn" onclick="editarPresupuesto('${p.id}')" title="Editar">✏️</button>
+          <button class="ibtn" onclick="duplicarPresupuesto('${p.id}')" title="Duplicar (nuevo presupuesto con los mismos datos)">📋</button>
           <button class="ibtn" onclick="imprimirPresupuestoById('${p.id}')" title="Imprimir">🖨️</button>
           <button class="ibtn" onclick="eliminarPresupuesto('${p.id}')" title="Eliminar">🗑️</button>
         </div>
       </td>
-      <td style="padding:7px 8px;white-space:nowrap;width:80px;font-size:12px">${fmtD(p.fecha)}</td>
+      <td style="padding:7px 8px;white-space:nowrap;width:80px;font-size:12px">${fmtD(p.fecha)}${p.numero ? `<div style="font-size:10.5px;color:var(--muted);font-family:monospace">${p.numero}</div>` : ''}</td>
       <td style="padding:7px 8px;font-weight:700;width:150px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px" title="${p.cliente||''}">${p.cliente||'—'}</td>
       <td style="padding:7px 8px;font-family:monospace;font-size:12px;white-space:nowrap;width:75px">${p.dni||'—'}</td>
       <td style="padding:7px 8px;font-family:monospace;font-size:12px;white-space:nowrap;width:55px">${p.dominio||'—'}</td>
@@ -5695,7 +5724,7 @@ function verDetallePresupuesto(id) {
   const row  = (label, value) => value && value !== '—' ? `<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px"><span style="color:var(--muted);font-size:12px">${label}</span><span style="font-weight:600;text-align:right;max-width:60%">${value}</span></div>` : '';
   const sec  = (title) => `<div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin:18px 0 8px">${title}</div>`;
 
-  document.getElementById('pd-titulo').textContent = p.cliente || 'Sin nombre';
+  document.getElementById('pd-titulo').textContent = (p.numero ? p.numero + ' · ' : '') + (p.cliente || 'Sin nombre');
   document.getElementById('pd-subtitulo').textContent = `${fmtD(p.fecha)} · ${p.dominio||'Sin dominio'} · ${p.estado||''}`;
 
   document.getElementById('pd-body').innerHTML = `
@@ -5735,7 +5764,7 @@ function verDetallePresupuesto(id) {
     ${sec('Otros')}
     ${row('Movilidad', mon(p.movilidad))}
     ${row('Altas y Bajas', mon(p.altas_bajas))}
-    ${p.obs ? `${sec('Observaciones')}<div style="font-size:12px;color:var(--muted);line-height:1.5">${p.obs}</div>` : ''}
+    ${(p.observaciones || p.obs) ? `${sec('Observaciones')}<div style="font-size:12px;color:var(--muted);line-height:1.5">${_pvEsc(p.observaciones || p.obs)}</div>` : ''}
     <div style="margin-top:20px;padding:14px 18px;background:var(--surface);border-radius:10px;display:flex;justify-content:space-between;align-items:center">
       <span style="font-size:13px;font-weight:700;color:var(--muted)">TOTAL</span>
       <span style="font-size:22px;font-weight:800;color:var(--ink)">${mon(p.total)}</span>
@@ -5838,7 +5867,7 @@ function editarPresupuesto(id) {
   const p = PRESUP_CACHE.find(x => x.id === id);
   if (!p) return;
   PRESUP_EDIT_ID = id;
-  document.getElementById('presup-form-title').textContent = 'Editar presupuesto';
+  document.getElementById('presup-form-title').textContent = 'Editar presupuesto' + (p.numero ? ' ' + p.numero : '');
   document.getElementById('presup-id').value = id;
   document.getElementById('pf-fecha').value = p.fecha || '';
   presupEstadoSet(p);   // v3.9.125
@@ -5915,6 +5944,19 @@ const _pcEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<
 // se crea (o se usa) la operación ahí, atada al presupuesto, y la transferencia entra como ingreso en Caja y bancos
 // atada a esa operación. Ahí los gastos de Arancel, Sellado de base imponible y Sellado de prenda se descuentan de lo presupuestado.
 // SQL: presup_avance.sql.
+// v3.9.126: días desde la fecha del presupuesto
+function presupDias(p) { const f = String(p && p.fecha || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) return 0; return Math.max(0, Math.round((new Date(hoyLocal() + 'T00:00:00') - new Date(f + 'T00:00:00')) / 864e5)); }
+// v3.9.126: duplicar = presupuesto nuevo con los mismos datos (fecha de hoy, Pendiente, sin número ni avance)
+function duplicarPresupuesto(id) {
+  if (typeof permPuedeEditar === 'function' && !permPuedeEditar('presup.presupuestos')) { toast('Solo lectura: no tenés permiso para crear presupuestos', 'warn'); return; }
+  const p = PRESUP_CACHE.find(x => String(x.id) === String(id)); if (!p) return;
+  editarPresupuesto(id);
+  PRESUP_EDIT_ID = null; document.getElementById('presup-id').value = '';
+  document.getElementById('presup-form-title').textContent = 'Duplicar presupuesto' + (p.numero ? ' (copia de ' + p.numero + ')' : '');
+  document.getElementById('pf-fecha').value = hoyLocal();
+  presupEstadoSet(null);
+  toast('Copia lista: cambiá lo que haga falta y guardá', 'ok');
+}
 function presupEstadoNorm(e) { return e === 'Avanzó' || e === 'Rechazado' ? e : 'Pendiente'; }
 function _presupPuedeCba() { return typeof _puedeCordobaEditar === 'function' && _puedeCordobaEditar('tramites') && _puedeCordobaEditar('plata'); }
 function _presupPuedeSoc() { return typeof permPuedeEditar === 'function' && permPuedeEditar('soc.sociedades'); }
@@ -5949,7 +5991,8 @@ function presupEstadoCelda(p) {
   const e = presupEstadoNorm(p.estado);
   if (e === 'Rechazado') return 'Rechazado';
   const puede = (typeof permPuedeEditar !== 'function' || permPuedeEditar('presup.presupuestos')) && (_presupPuedeCba() || _presupPuedeSoc());
-  return `Pendiente${puede ? `<div><button onclick="presupAvanzar('${p.id}')" style="margin-top:2px;padding:2px 8px;font-size:11px;font-weight:700;border:1.5px solid var(--green);color:var(--green);background:#fff;border-radius:5px;cursor:pointer" title="Me transfirieron: pasa a Córdoba o a Sociedades">✅ Avanzó</button></div>` : ''}`;
+  const d = presupDias(p), dTxt = d > 0 ? `<div style="font-size:10.5px;font-weight:600;color:${d > 15 ? 'var(--red)' : d > 7 ? '#b45309' : 'var(--muted)'}">hace ${d} día${d === 1 ? '' : 's'}</div>` : '';
+  return `Pendiente${dTxt}${puede ? `<div><button onclick="presupAvanzar('${p.id}')" style="margin-top:2px;padding:2px 8px;font-size:11px;font-weight:700;border:1.5px solid var(--green);color:var(--green);background:#fff;border-radius:5px;cursor:pointer" title="Me transfirieron: pasa a Córdoba o a Sociedades">✅ Avanzó</button></div>` : ''}`;
 }
 function presupAvanceBox(p) {
   if (!p || !p.avance_a) return '';
@@ -6812,6 +6855,7 @@ async function guardarPresupuesto(opts) {
     observaciones: t('pf-obs'), estado: _presupEstadoGuardar(t('pf-estado')),
     creado_por: ME?.usr || null
   };
+  if (PRESUP_EDIT_ID) delete row.creado_por;   // v3.9.126: al editar no cambia quién lo creó
   try {
     let _idG = PRESUP_EDIT_ID;
     if (PRESUP_EDIT_ID) {
@@ -6850,6 +6894,7 @@ async function eliminarPresupuesto(id) {
 
 function imprimirPresupuesto() {
   const p = {
+    numero: (PRESUP_EDIT_ID && (PRESUP_CACHE.find(x => String(x.id) === String(PRESUP_EDIT_ID)) || {}).numero) || '',   // v3.9.126
     fecha: document.getElementById('pf-fecha').value,
     agencia: document.getElementById('pf-agencia').value,
     cliente: document.getElementById('pf-cliente').value,
@@ -6941,7 +6986,7 @@ function generarImpresionPresupuesto(p) {
     <h1>PRESUPUESTO</h1>
     <img src="${LOGO_OLCESE}" alt="Gustavo Olcese">
   </div>
-  <div class="fecha-row">FECHA PRESUPUESTO: ${fmtD(p.fecha)}</div>
+  <div class="fecha-row">${p.numero ? 'PRESUPUESTO N° ' + p.numero + ' · ' : ''}FECHA PRESUPUESTO: ${fmtD(p.fecha)}</div>
   <table>
     <tr><td class="lbl">AGENCIA:</td><td>${val(p.agencia)}</td></tr>
     <tr><td class="lbl">CLIENTE:</td><td>${val(p.cliente)}</td></tr>
