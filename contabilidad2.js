@@ -2760,8 +2760,8 @@
   // v3.9.113 — COPIAS REGISTRALES (SQL c2_copias.sql)
   // El banco paga una tarifa FIJA por copia según la zona: Resto del país o Sur (Patagonia: Neuquén, Río Negro,
   // Chubut, Santa Cruz y Tierra del Fuego). La zona sale sola del registro / provincia del gestor; se puede cambiar a mano.
-  // Cobro al banco por copia = HONORARIO (según zona) + IVA (21 % del honorario) + ENVÍO fijo + 2 FORMULARIOS a precio fijo (todo en Tarifas).
-  // Al facturar quedan fijos honorario, IVA, envío y formularios de cada copia. Por ahora el IVA suma a la ganancia (más adelante: sistema de IVA).
+  // Cobro al banco por copia = HONORARIO (según zona) + IVA (21 % del honorario) + ENVÍO fijo + 2 FORMULARIOS a precio fijo + LEGALIZACIÓN fija (todo en Tarifas).
+  // Al facturar quedan fijos honorario, IVA, envío, formularios y legalización de cada copia. Por ahora el IVA suma a la ganancia (más adelante: sistema de IVA).
   // Entran a Contabilidad cuando la copia está FINALIZADA (Prenda entregada = fecha_entregada en Copias Registrales).
   // Se le pasa UNA factura por varias copias; cuenta para el Resultado del mes desde la FECHA DE LA FACTURA
   // (cobro de esas copias − sus gastos). Al facturar se fija el cobro de cada copia (si después cambia la tarifa no se mueve).
@@ -2774,8 +2774,8 @@
   const COP_ZONA = { resto: 'Resto del país', sur: 'Sur' };
   const COP_SUR = ['NEUQUEN', 'RIO NEGRO', 'CHUBUT', 'SANTA CRUZ', 'TIERRA DEL FUEGO'];
   const copNorm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
-  C2.cop = { ok: false, err: null, copias: [], gest: [], liq: {}, fac: [], tar: { resto: 0, sur: 0, envio: 0, formulario: 0, iva: 21 } };
-  const COP_TAR = [['resto', 'Honorario · Resto del país', '$'], ['sur', 'Honorario · Sur', '$'], ['envio', 'Envío por copia (lo paga el banco)', '$'], ['formulario', 'Formulario (precio de cada uno · van 2 por copia)', '$'], ['iva', 'IVA sobre el honorario', '%']];
+  C2.cop = { ok: false, err: null, copias: [], gest: [], liq: {}, fac: [], tar: { resto: 0, sur: 0, envio: 0, formulario: 0, legalizacion: 0, iva: 21 } };
+  const COP_TAR = [['resto', 'Honorario · Resto del país', '$'], ['sur', 'Honorario · Sur', '$'], ['envio', 'Envío por copia (lo paga el banco)', '$'], ['formulario', 'Formulario (precio de cada uno · van 2 por copia)', '$'], ['legalizacion', 'Legalización por copia', '$'], ['iva', 'IVA sobre el honorario', '%']];
   const COP_N_FORM = 2;
   C2.copTab = 'copias'; C2.copId = null; C2.copSel = {}; C2.copFacId = null; C2.copVerAnul = false;
   C2.copF = { q: '', estado: '', zona: '' };
@@ -2794,7 +2794,7 @@
       const e = c.error || t.error || f.error || l.error; if (e) throw e;
       if (C2.caja.movs.length && !('copia_id' in C2.caja.movs[0])) throw new Error('Could not find copia_id');
       k.copias = c.data || []; k.gest = g.error ? [] : (g.data || []);
-      k.tar = { resto: 0, sur: 0, envio: 0, formulario: 0, iva: 21 }; (t.data || []).forEach(x => { k.tar[x.zona] = num(x.monto) || 0; });
+      k.tar = { resto: 0, sur: 0, envio: 0, formulario: 0, legalizacion: 0, iva: 21 }; (t.data || []).forEach(x => { k.tar[x.zona] = num(x.monto) || 0; });
       k.fac = f.data || [];
       k.liq = {}; (l.data || []).forEach(x => { k.liq[String(x.copia_id)] = x; });
       k.ok = true; k.err = null;
@@ -2826,7 +2826,8 @@
     const iva = fijo ? (num(l.iva) || 0) : Math.round(honorario * (T.iva || 0)) / 100;
     const envio = fijo ? (num(l.envio_cobro) || 0) : (T.envio || 0);
     const form = fijo ? (num(l.form_cobro) || 0) : COP_N_FORM * (T.formulario || 0);
-    return { tarifa, honorario, iva, envio, form, fijo, total: Math.round((honorario + iva + envio + form) * 100) / 100 };
+    const legal = fijo ? (num(l.legal_cobro) || 0) : (T.legalizacion || 0);
+    return { tarifa, honorario, iva, envio, form, legal, fijo, total: Math.round((honorario + iva + envio + form + legal) * 100) / 100 };
   }
   const copCobro = c => copPartes(c).total;
   function copFacCalc(f) {
@@ -2834,7 +2835,7 @@
     const copias = C2.cop.copias.filter(c => ids.has(String(c.id)));
     const partes = copias.map(copPartes);
     const sum = k => Math.round(partes.reduce((a, p) => a + p[k], 0) * 100) / 100;
-    const P = { honorario: sum('honorario'), iva: sum('iva'), envio: sum('envio'), form: sum('form') };
+    const P = { honorario: sum('honorario'), iva: sum('iva'), envio: sum('envio'), form: sum('form'), legal: sum('legal') };
     const total = sum('total');
     const movs = facMovs(f.id).filter(m => m.tipo === 'ingreso');
     const cobrado = movs.reduce((a, m) => a + (num(m.monto) || 0), 0);
@@ -2895,7 +2896,7 @@
     }).sort((a, b) => String(b.c.fecha_entregada || b.c.fecha_pedido || '').localeCompare(String(a.c.fecha_entregada || a.c.fecha_pedido || '')));
     const sel = Object.keys(C2.copSel).filter(id => C2.copSel[id] && xs.some(x => String(x.c.id) === id && x.estado === 'sin'));
     const selTot = sel.reduce((a, id) => a + copCobro(copDe(id)), 0);
-    const tot = lista.reduce((a, x) => { a.c += x.cobro; a.g += x.gastos; a.h += x.P.honorario; a.i += x.P.iva; a.e += x.P.envio; a.f += x.P.form; return a; }, { c: 0, g: 0, h: 0, i: 0, e: 0, f: 0 });
+    const tot = lista.reduce((a, x) => { a.c += x.cobro; a.g += x.gastos; a.h += x.P.honorario; a.i += x.P.iva; a.e += x.P.envio; a.f += x.P.form; a.l += x.P.legal; return a; }, { c: 0, g: 0, h: 0, i: 0, e: 0, f: 0, l: 0 });
     const filas = lista.map(x => `<tr class="click" onclick="C2.copAbrir('${esc(x.c.id)}')">
         <td onclick="event.stopPropagation()" style="width:28px">${w && x.estado === 'sin' && x.c.fecha_entregada ? `<input type="checkbox" title="Para facturar"${C2.copSel[x.c.id] ? ' checked' : ''} onchange="C2.copSel['${esc(x.c.id)}']=this.checked;C2.render()">` : ''}</td>
         <td style="white-space:nowrap">${x.c.fecha_entregada ? fD(x.c.fecha_entregada) : '<span class="c2-f">sin finalizar</span>'}</td>
@@ -2908,6 +2909,7 @@
         <td class="n">${$c(x.P.iva)}</td>
         <td class="n">${$c(x.P.envio)}</td>
         <td class="n">${$c(x.P.form)}</td>
+        <td class="n">${$c(x.P.legal)}</td>
         <td class="n" style="font-weight:700">${$c(x.cobro)}</td>
         <td class="n neg">${x.gastos ? $c(-x.gastos) : ''}</td>
         <td class="n" style="font-weight:700">${$c(x.ganancia)}</td>
@@ -2933,8 +2935,8 @@
         : w ? '<div class="c2-sub" style="margin-bottom:8px">Para facturar: tildá las copias que van en la misma factura y tocá 🧾 Facturar al banco. Tocá una fila para cargar los gastos.</div>' : ''}
         <div class="c2-sub" style="margin-bottom:8px">${lista.length} copia${lista.length !== 1 ? 's' : ''} · Cobro <b>${$c(tot.c)}</b> · Gastos <b class="neg">${$c(-tot.g)}</b> · Ganancia <b class="${tot.c - tot.g < 0 ? 'neg' : 'pos'}">${$c(tot.c - tot.g)}</b></div>
         <div style="overflow-x:auto">
-        ${lista.length ? `<table class="c2-t ancha"><thead><tr><th></th><th>Finalizada</th><th>Nombre</th><th>Dominio</th><th>Registro</th><th>Gestor</th><th>Zona</th><th class="n">Honorario</th><th class="n">IVA</th><th class="n">Envío</th><th class="n">Formularios</th><th class="n">Total banco</th><th class="n">Gastos</th><th class="n">Ganancia</th><th>Estado</th></tr></thead><tbody>${filas}
-          <tr class="tot"><td colspan="7">Total (${lista.length} copia${lista.length !== 1 ? 's' : ''})</td><td class="n">${$c(tot.h)}</td><td class="n">${$c(tot.i)}</td><td class="n">${$c(tot.e)}</td><td class="n">${$c(tot.f)}</td><td class="n">${$c(tot.c)}</td><td class="n">${tot.g ? $c(-tot.g) : ''}</td><td class="n">${$c(tot.c - tot.g)}</td><td></td></tr></tbody></table>`
+        ${lista.length ? `<table class="c2-t ancha"><thead><tr><th></th><th>Finalizada</th><th>Nombre</th><th>Dominio</th><th>Registro</th><th>Gestor</th><th>Zona</th><th class="n">Honorario</th><th class="n">IVA</th><th class="n">Envío</th><th class="n">Formularios</th><th class="n">Legalización</th><th class="n">Total banco</th><th class="n">Gastos</th><th class="n">Ganancia</th><th>Estado</th></tr></thead><tbody>${filas}
+          <tr class="tot"><td colspan="7">Total (${lista.length} copia${lista.length !== 1 ? 's' : ''})</td><td class="n">${$c(tot.h)}</td><td class="n">${$c(tot.i)}</td><td class="n">${$c(tot.e)}</td><td class="n">${$c(tot.f)}</td><td class="n">${$c(tot.l)}</td><td class="n">${$c(tot.c)}</td><td class="n">${tot.g ? $c(-tot.g) : ''}</td><td class="n">${$c(tot.c - tot.g)}</td><td></td></tr></tbody></table>`
         : (xs.length ? '<div class="c2-empty">No hay copias con estos filtros.</div>' : '<div class="c2-empty">Todavía no hay copias finalizadas.<br><small>Entran acá solas cuando en Copias Registrales se completa <b>Prenda entregada</b>.</small></div>')}
         </div>
       </div>`;
@@ -2952,7 +2954,7 @@
       const ult = g.pagos.length ? g.pagos[g.pagos.length - 1] : null;
       return `<tr><td>${n}</td><td class="n ${g.monto ? 'neg' : ''}">${g.monto ? $c(-g.monto) : '<span class="c2-f">sin cargar</span>'}</td>
         <td>${!g.monto ? '' : g.pend < 0.5 ? `<span class="c2-b gr">Pagado ${ult ? fD(ult.fecha) : ''}</span>` : `<span class="c2-b am">Pendiente ${$c(g.pend)}</span>`}</td>
-        <td style="text-align:right">${w && g.monto && g.pend >= 0.5 && C2.caja.ok ? `<button class="c2-btn" style="padding:3px 9px;font-size:12px" onclick="C2.copPagar('${esc(c.id)}','${k}')">Pagar</button>` : ''}</td></tr>`;
+        <td style="text-align:right;white-space:nowrap">${w && !bloq ? `<button class="c2-ed" title="Corregir el monto" onclick="C2.copEditarGasto('${esc(c.id)}','${k}')">✏️</button> ` : ''}${w && g.monto && g.pend >= 0.5 && C2.caja.ok ? `<button class="c2-btn" style="padding:3px 9px;font-size:12px" onclick="C2.copPagar('${esc(c.id)}','${k}')">Pagar</button>` : ''}</td></tr>`;
     };
     const gastosOk = COP_GASTOS.every(([k]) => x.g[k].pend < 0.5);
     const algunGasto = COP_GASTOS.some(([k]) => x.g[k].monto);
@@ -2987,7 +2989,8 @@
               <tr><td>IVA</td><td class="c2-f">${x.P.fijo ? 'fijado al facturar' : String(C2.cop.tar.iva).replace('.', ',') + ' % del honorario'}</td><td class="n">${$c(x.P.iva)}</td></tr>
               <tr><td>Envío</td><td class="c2-f">${x.P.fijo ? 'fijado al facturar' : 'fijo por copia'}</td><td class="n">${$c(x.P.envio)}</td></tr>
               <tr><td>Formularios</td><td class="c2-f">${x.P.fijo ? 'fijado al facturar' : COP_N_FORM + ' × ' + $c(C2.cop.tar.formulario)}</td><td class="n">${$c(x.P.form)}</td></tr>
-              <tr class="tot"><td>Cobro al banco</td><td class="c2-f">honorario + IVA + envío + formularios</td><td class="n">${$c(x.cobro)}</td></tr>
+              <tr><td>Legalización</td><td class="c2-f">${x.P.fijo ? 'fijado al facturar' : 'fija por copia'}</td><td class="n">${$c(x.P.legal)}</td></tr>
+              <tr class="tot"><td>Cobro al banco</td><td class="c2-f">honorario + IVA + envío + formularios + legalización</td><td class="n">${$c(x.cobro)}</td></tr>
             </tbody></table>
           </div>
           <div class="c2-card">
@@ -3066,6 +3069,34 @@
     await cargarCopias(); C2.render();
   };
 
+  // ── corregir el monto de UN gasto (✏️ de la fila) ──
+  C2.copEditarGasto = function (id, k) {
+    if (!C2.puedeEscribir()) return;
+    const c = copDe(id); if (!c) return;
+    const x = C2.copCalc(c), g = x.g[k];
+    if (x.factura && C2.mesCerrado(x.factura.fecha)) { toast(msgCerrado(x.factura.fecha), 'warn'); return; }
+    C2.modal('✏️ Gasto ' + COP_GNOM[k].toLowerCase() + ' · ' + esc(c.dominio || ''), `
+      <label class="c2m-l">Monto del gasto ${COP_GNOM[k].toLowerCase()}<input type="text" inputmode="decimal" id="c2cg-m" value="${fmtIn(g.monto)}" placeholder="$ 0 (vacío = sin gasto)"></label>
+      ${g.pagado ? `<div class="c2-f" style="font-size:12px;margin-top:8px">Ya hay pagado <b>${$c(g.pagado)}</b> en Caja. El monto no puede ser menor a eso: si el pago estuvo mal, anulalo primero en Movimientos en Caja (abajo a la derecha).</div>` : ''}`,
+      `<button class="c2-btn pri" onclick="C2.copGuardarGasto('${esc(c.id)}','${k}')">Guardar</button>`);
+    setTimeout(() => { const i = document.getElementById('c2cg-m'); if (i) i.select(); }, 40);
+  };
+  C2.copGuardarGasto = async function (id, k) {
+    if (!C2.puedeEscribir()) return;
+    const c = copDe(id); if (!c) return;
+    const g = C2.copCalc(c).g[k];
+    const t = String(val('c2cg-m') || '').trim(), v = t ? numIn(t) : null;
+    if (t && (v === null || v < 0)) return mErr('El monto no es válido');
+    if ((v || 0) < g.pagado - 0.5) return mErr(`No puede ser menor a lo ya pagado (${$c(g.pagado)}). Anulá el pago primero.`);
+    if ((g.monto || null) === (v || null)) { C2.cerrarModal(); return; }
+    bloquear(true); mErr('');
+    const res = await SB.from('c2_copias_liq').upsert({ copia_id: String(c.id), ['gasto_' + k]: v, actualizado_por: quien(), updated_at: new Date().toISOString() }, { onConflict: 'copia_id' });
+    if (res.error) { bloquear(false); return mErr('Error: ' + res.error.message); }
+    if (typeof registrarHistorial === 'function') registrarHistorial('copas_registrales', c.id, [{ campo: 'contabilidad · gasto ' + COP_GNOM[k].toLowerCase(), ant: g.monto, nuevo: v }]);
+    C2.cerrarModal(); toast('Gasto corregido ✓', 'ok');
+    await cargarCopias(); C2.render();
+  };
+
   // ── pagar un gasto (egreso en Caja) ──
   C2.copPagar = function (id, k) {
     if (!C2.puedeEscribir()) return;
@@ -3110,10 +3141,10 @@
         <label class="c2m-l">Fecha de la factura<input type="date" id="c2cf-f" value="${hoy()}" max="${hoy()}"></label>
         <label class="c2m-l" style="grid-column:1/-1">Observaciones<input type="text" id="c2cf-o"></label>
       </div>
-      <div style="overflow-x:auto"><table class="c2-t" style="margin-top:12px"><thead><tr><th>Dominio</th><th>Nombre</th><th class="n">Honorario</th><th class="n">IVA</th><th class="n">Envío</th><th class="n">Formularios</th><th class="n">Total</th></tr></thead><tbody>${xs.map(x => `<tr><td style="font-weight:800">${esc(x.c.dominio || '—')}</td><td>${esc(x.c.nombre || '')}</td><td class="n">${$c(x.P.honorario)}</td><td class="n">${$c(x.P.iva)}</td><td class="n">${$c(x.P.envio)}</td><td class="n">${$c(x.P.form)}</td><td class="n" style="font-weight:700">${$c(x.cobro)}</td></tr>`).join('')}
-        <tr class="tot"><td colspan="2">Total (${xs.length} copia${xs.length !== 1 ? 's' : ''})</td><td class="n">${$c(sumP('honorario'))}</td><td class="n">${$c(sumP('iva'))}</td><td class="n">${$c(sumP('envio'))}</td><td class="n">${$c(sumP('form'))}</td><td class="n">${$c(tot)}</td></tr></tbody></table></div>
+      <div style="overflow-x:auto"><table class="c2-t" style="margin-top:12px"><thead><tr><th>Dominio</th><th>Nombre</th><th class="n">Honorario</th><th class="n">IVA</th><th class="n">Envío</th><th class="n">Formularios</th><th class="n">Legalización</th><th class="n">Total</th></tr></thead><tbody>${xs.map(x => `<tr><td style="font-weight:800">${esc(x.c.dominio || '—')}</td><td>${esc(x.c.nombre || '')}</td><td class="n">${$c(x.P.honorario)}</td><td class="n">${$c(x.P.iva)}</td><td class="n">${$c(x.P.envio)}</td><td class="n">${$c(x.P.form)}</td><td class="n">${$c(x.P.legal)}</td><td class="n" style="font-weight:700">${$c(x.cobro)}</td></tr>`).join('')}
+        <tr class="tot"><td colspan="2">Total (${xs.length} copia${xs.length !== 1 ? 's' : ''})</td><td class="n">${$c(sumP('honorario'))}</td><td class="n">${$c(sumP('iva'))}</td><td class="n">${$c(sumP('envio'))}</td><td class="n">${$c(sumP('form'))}</td><td class="n">${$c(sumP('legal'))}</td><td class="n">${$c(tot)}</td></tr></tbody></table></div>
       ${sinCobro ? `<div class="c2-note" style="margin-top:10px;background:#fef3c7">${sinCobro} copia${sinCobro !== 1 ? 's tienen' : ' tiene'} honorario $0: revisá las Tarifas antes de facturar.</div>` : ''}
-      <div class="c2-f" style="font-size:11.5px;margin-top:8px">Al facturar quedan fijos honorario, IVA, envío y formularios de cada copia. La ganancia cuenta en el mes de la fecha de la factura.</div>`,
+      <div class="c2-f" style="font-size:11.5px;margin-top:8px">Al facturar quedan fijos honorario, IVA, envío, formularios y legalización de cada copia. La ganancia cuenta en el mes de la fecha de la factura.</div>`,
       `<button class="c2-btn pri" onclick="C2.copConfirmarFactura()">Facturar</button>`);
   };
   C2.copConfirmarFactura = async function () {
@@ -3130,7 +3161,7 @@
     const rf = await SB.from('c2_copias_facturas').insert({ numero, fecha, obs, creado_por: quien() }).select().single();
     if (rf.error) { bloquear(false); return mErr('Error: ' + rf.error.message); }
     const ahora = new Date().toISOString();
-    const rows = xs.map(x => ({ copia_id: String(x.c.id), factura_id: rf.data.id, cobro: x.P.honorario, iva: x.P.iva, envio_cobro: x.P.envio, form_cobro: x.P.form, actualizado_por: quien(), updated_at: ahora }));
+    const rows = xs.map(x => ({ copia_id: String(x.c.id), factura_id: rf.data.id, cobro: x.P.honorario, iva: x.P.iva, envio_cobro: x.P.envio, form_cobro: x.P.form, legal_cobro: x.P.legal, actualizado_por: quien(), updated_at: ahora }));
     const rl = await SB.from('c2_copias_liq').upsert(rows, { onConflict: 'copia_id' });
     if (rl.error) { bloquear(false); await cargarCopias(); return mErr('La factura se creó pero no se pudieron asignar las copias: ' + rl.error.message); }
     if (typeof registrarHistorial === 'function') xs.forEach(x => registrarHistorial('copas_registrales', x.c.id, [{ campo: 'contabilidad · factura', ant: null, nuevo: numero + ' · ' + x.cobro }]));
@@ -3149,17 +3180,17 @@
       const ab = String(C2.copFacId) === String(x.f.id);
       const st = x.f.anulada ? ' style="opacity:.5;text-decoration:line-through"' : '';
       const est = x.f.anulada ? '<span class="c2-b re" style="text-decoration:none">Anulada</span>' : x.cobrada ? '<span class="c2-b gr">Cobrada</span>' : x.cobrado ? '<span class="c2-b am">Cobro parcial</span>' : '<span class="c2-b am">Sin cobrar</span>';
-      const det = !ab ? '' : `<tr><td colspan="11" style="background:#fafaf9">
+      const det = !ab ? '' : `<tr><td colspan="12" style="background:#fafaf9">
         ${x.f.anulada ? `<div class="c2-sub">Anulada por ${esc(x.f.anulada_por || '—')}: ${esc(x.f.motivo_anulacion || '')}</div>` : ''}
         ${x.f.obs ? `<div class="c2-sub">${esc(x.f.obs)}</div>` : ''}
-        <div style="overflow-x:auto"><table class="c2-t" style="min-width:720px"><thead><tr><th>Dominio</th><th>Nombre</th><th class="n">Honorario</th><th class="n">IVA</th><th class="n">Envío</th><th class="n">Formularios</th><th class="n">Total</th></tr></thead><tbody>${x.copias.map(c => { const p = copPartes(c); return `<tr class="click" onclick="C2.copAbrir('${esc(c.id)}')"><td style="font-weight:800">${esc(c.dominio || '—')}</td><td>${esc(c.nombre || '')}</td><td class="n">${$c(p.honorario)}</td><td class="n">${$c(p.iva)}</td><td class="n">${$c(p.envio)}</td><td class="n">${$c(p.form)}</td><td class="n" style="font-weight:700">${$c(p.total)}</td></tr>`; }).join('') || '<tr><td colspan="7" class="c2-f">Sin copias</td></tr>'}
-          ${x.copias.length ? `<tr class="tot"><td colspan="2">Total factura (${x.copias.length} copia${x.copias.length !== 1 ? 's' : ''})</td><td class="n">${$c(x.P.honorario)}</td><td class="n">${$c(x.P.iva)}</td><td class="n">${$c(x.P.envio)}</td><td class="n">${$c(x.P.form)}</td><td class="n">${$c(x.total)}</td></tr>` : ''}</tbody></table></div>
+        <div style="overflow-x:auto"><table class="c2-t" style="min-width:720px"><thead><tr><th>Dominio</th><th>Nombre</th><th class="n">Honorario</th><th class="n">IVA</th><th class="n">Envío</th><th class="n">Formularios</th><th class="n">Legalización</th><th class="n">Total</th></tr></thead><tbody>${x.copias.map(c => { const p = copPartes(c); return `<tr class="click" onclick="C2.copAbrir('${esc(c.id)}')"><td style="font-weight:800">${esc(c.dominio || '—')}</td><td>${esc(c.nombre || '')}</td><td class="n">${$c(p.honorario)}</td><td class="n">${$c(p.iva)}</td><td class="n">${$c(p.envio)}</td><td class="n">${$c(p.form)}</td><td class="n">${$c(p.legal)}</td><td class="n" style="font-weight:700">${$c(p.total)}</td></tr>`; }).join('') || '<tr><td colspan="8" class="c2-f">Sin copias</td></tr>'}
+          ${x.copias.length ? `<tr class="tot"><td colspan="2">Total factura (${x.copias.length} copia${x.copias.length !== 1 ? 's' : ''})</td><td class="n">${$c(x.P.honorario)}</td><td class="n">${$c(x.P.iva)}</td><td class="n">${$c(x.P.envio)}</td><td class="n">${$c(x.P.form)}</td><td class="n">${$c(x.P.legal)}</td><td class="n">${$c(x.total)}</td></tr>` : ''}</tbody></table></div>
         ${x.movs.length ? `<div class="c2-sub" style="margin-top:8px">Cobros: ${x.movs.map(m => `${fD(m.fecha)} ${$c(num(m.monto))} (${esc((cuenta(m.cuenta_id) || {}).nombre || '—')})${w ? ` <a href="#" onclick="C2.abrirAnular('${m.id}');return false">anular</a>` : ''}`).join(' · ')}</div>` : ''}
         ${w && !x.f.anulada ? `<div style="display:flex;gap:8px;margin-top:10px">${x.saldo >= 0.5 && C2.caja.ok ? `<button class="c2-btn pri" onclick="C2.copCobrar(${x.f.id})">💰 Registrar cobro</button>` : ''}${!x.movs.length ? `<button class="c2-btn" style="color:#b91c1c;border-color:#fca5a5" onclick="C2.copAnularFac(${x.f.id})">Anular factura</button>` : ''}</div>` : ''}
       </td></tr>`;
       return `<tr class="click" onclick="C2.copFacId=${ab ? 'null' : x.f.id};C2.render()">
         <td${st}>${fD(x.f.fecha)}</td><td style="font-weight:700"${st}>${esc(x.f.numero)}</td><td${st}>${x.copias.length}</td>
-        <td class="n"${st}>${$c(x.P.honorario)}</td><td class="n"${st}>${$c(x.P.iva)}</td><td class="n"${st}>${$c(x.P.envio)}</td><td class="n"${st}>${$c(x.P.form)}</td>
+        <td class="n"${st}>${$c(x.P.honorario)}</td><td class="n"${st}>${$c(x.P.iva)}</td><td class="n"${st}>${$c(x.P.envio)}</td><td class="n"${st}>${$c(x.P.form)}</td><td class="n"${st}>${$c(x.P.legal)}</td>
         <td class="n" style="font-weight:700"${st}>${$c(x.total)}</td><td class="n pos"${st}>${x.cobrado ? $c(x.cobrado) : ''}</td><td class="n"${st}>${!x.f.anulada && x.saldo >= 0.5 ? $c(x.saldo) : ''}</td><td>${est} ${ab ? '▴' : '▾'}</td></tr>${det}`;
     }).join('');
     return `
@@ -3170,7 +3201,7 @@
       <div class="c2-card">
         <div class="c2-sub" style="margin-bottom:8px">Tocá una factura para ver sus copias y registrar el cobro. Las facturas se arman desde la pestaña Copias.${nAnul ? ` <label style="margin-left:10px;cursor:pointer"><input type="checkbox"${C2.copVerAnul ? ' checked' : ''} onchange="C2.copVerAnul=this.checked;C2.render()"> ver anuladas (${nAnul})</label>` : ''}</div>
         <div style="overflow-x:auto">
-        ${fs.length ? `<table class="c2-t" style="min-width:1000px"><thead><tr><th>Fecha</th><th>N° factura</th><th>Copias</th><th class="n">Honorario</th><th class="n">IVA</th><th class="n">Envío</th><th class="n">Formularios</th><th class="n">Total</th><th class="n">Cobrado</th><th class="n">Saldo</th><th>Estado</th></tr></thead><tbody>${filas}</tbody></table>`
+        ${fs.length ? `<table class="c2-t" style="min-width:1080px"><thead><tr><th>Fecha</th><th>N° factura</th><th>Copias</th><th class="n">Honorario</th><th class="n">IVA</th><th class="n">Envío</th><th class="n">Formularios</th><th class="n">Legalización</th><th class="n">Total</th><th class="n">Cobrado</th><th class="n">Saldo</th><th>Estado</th></tr></thead><tbody>${filas}</tbody></table>`
         : '<div class="c2-empty">Todavía no hay facturas.<br><small>Se arman en la pestaña Copias: tildá las copias y tocá 🧾 Facturar al banco.</small></div>'}
         </div>
       </div>`;
@@ -3228,10 +3259,10 @@
 
   // ── tarifas ──
   function vistaCopTarifas(w) {
-    const T = C2.cop.tar, ej = z => { const h = T[z] || 0, iva = Math.round(h * (T.iva || 0)) / 100; return h + iva + (T.envio || 0) + COP_N_FORM * (T.formulario || 0); };
+    const T = C2.cop.tar, ej = z => { const h = T[z] || 0, iva = Math.round(h * (T.iva || 0)) / 100; return h + iva + (T.envio || 0) + COP_N_FORM * (T.formulario || 0) + (T.legalizacion || 0); };
     return `<div class="c2-card" style="max-width:680px">
       <h3>Lo que paga el banco por cada copia</h3>
-      <div class="c2-sub">Cobro de una copia = honorario de su zona + IVA (sobre el honorario) + envío + ${COP_N_FORM} formularios.<br>Sur = Neuquén, Río Negro, Chubut, Santa Cruz y Tierra del Fuego. La zona sale del registro o de la provincia del gestor (se puede cambiar a mano en la copia).<br>Los cambios afectan solo a las copias que todavía no se facturaron.</div>
+      <div class="c2-sub">Cobro de una copia = honorario de su zona + IVA (sobre el honorario) + envío + ${COP_N_FORM} formularios + legalización.<br>Sur = Neuquén, Río Negro, Chubut, Santa Cruz y Tierra del Fuego. La zona sale del registro o de la provincia del gestor (se puede cambiar a mano en la copia).<br>Los cambios afectan solo a las copias que todavía no se facturaron.</div>
       <table class="c2-t" style="margin-top:10px"><tbody>
         ${COP_TAR.map(([z, n, u]) => `<tr><td style="font-weight:700">${n}</td><td class="n">${w ? `<input type="text" inputmode="decimal" id="c2ct-${z}" value="${u === '%' ? String(T[z] ?? '').replace('.', ',') : fmtIn(T[z])}" placeholder="${u === '%' ? '21' : '$ 0'}" style="max-width:160px;text-align:right;border:1.5px solid var(--line);border-radius:8px;padding:6px 9px">${u === '%' ? ' %' : ''}` : (u === '%' ? String(T[z]).replace('.', ',') + ' %' : $c(T[z]))}</td></tr>`).join('')}
       </tbody></table>
