@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.120</title>
+<title>Grupo Olyar — Solicitudes v3.9.121</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.120';
+    var APP_VER='v3.9.121';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -688,6 +688,7 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
       </nav>
     </div>
     <div class="tb-right">
+      <button id="tb-mails" onclick="abrirMails()" title="Documentación recibida (CAT)" style="display:none;position:relative;flex-shrink:0;border:1.5px solid var(--line);background:#fff;border-radius:20px;padding:4px 9px;font-size:15px;cursor:pointer;line-height:1">📩<span id="tb-mails-n" style="display:none;position:absolute;top:-6px;right:-6px;background:#dc2626;color:#fff;border-radius:10px;font-size:10.5px;font-weight:800;padding:1px 6px;min-width:18px;text-align:center"></span></button>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">
         <div class="sync-badge"><div class="sdot" id="sdot"></div><span id="stxt">—</span></div>
         <div id="tb-datetime" style="font-size:10.5px;color:var(--muted);font-weight:500"></div>
@@ -3393,6 +3394,25 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
     <div id="v-cordoba" style="display:none"></div>
 
     <!-- CONTABILIDAD -->
+    <!-- v3.9.121: DOCUMENTACIÓN RECIBIDA (CAT) -->
+    <div id="v-mails" style="display:none">
+      <div class="ph">
+        <div><div class="ph-t">📩 Documentación recibida (CAT)</div><div class="ph-s">Mails de sura@dnrpa.gov.ar que llegan a titulosolcesecba@gmail.com</div></div>
+        <div style="display:flex;gap:8px"><button class="btn btn-s" onclick="mailsVolver()">← Volver</button><button class="btn btn-s" onclick="mailsCargar()">🔄 Actualizar</button></div>
+      </div>
+      <div id="mails-notif" style="display:none;background:#fff7ed;border:1.5px solid #fdba74;border-radius:12px;padding:12px 16px;margin-bottom:14px;font-size:13px">
+        🔔 Para que te avise Windows aunque estés en otra ventana, activá los avisos en esta computadora: <button class="btn btn-p" style="font-size:12px;padding:5px 12px;margin-left:6px" onclick="mailsActivarAvisos()">🔔 Activar avisos de Windows</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px">
+        <button class="btn btn-p" id="mails-f-pend" onclick="mailsFiltrar('pend')">Pendientes</button>
+        <button class="btn btn-s" id="mails-f-rev" onclick="mailsFiltrar('rev')">Revisados</button>
+        <button class="btn btn-s" id="mails-f-todos" onclick="mailsFiltrar('todos')">Todos</button>
+        <input id="mails-q" class="fsel" placeholder="Buscar asunto, texto o adjunto…" oninput="mailsRender()" style="font-size:12px;padding:8px 12px;min-width:260px">
+        <span id="mails-count" style="font-size:12px;font-weight:700;color:var(--muted)"></span>
+      </div>
+      <div id="mails-lista" style="display:flex;flex-direction:column;gap:12px"></div>
+    </div>
+
     <div id="v-copas" style="display:none">
       <div class="ph">
         <div style="display:flex;align-items:center;gap:12px">
@@ -4588,6 +4608,7 @@ async function enterApp() {
   // Badge prendas rechazadas
   setTimeout(() => { const badge = document.getElementById('prend-rech-badge'); if (badge) badge.style.display = RECORDS.filter(r => r.prendaRechazada && !r.fechaReingresoPrend).length ? '' : 'none'; }, 1500);
   if (ME.rol === 'admin') setTimeout(() => checkAutoBackup(), 2000);
+  setTimeout(() => { try { mailsIniciar(); } catch (e) {} }, 2500);   // v3.9.121: aviso de documentación recibida (CAT)
   loading(false);
   if (['rrodriguez','abarco','yohanavarro'].includes(ME.usr)) {
     // Acceso restringido: solo Comercializadora, Presupuestos y Sociedades
@@ -6013,6 +6034,176 @@ function volverSocDesdePresup() {
   if (typeof loadSociedades === 'function') { irAModoPrincipal('sociedades'); return; }
   if (m && typeof aplicarModoSidebar === 'function') { window._modoPrincipal = m; aplicarModoSidebar(m); }
   showV('sociedades');
+}
+
+
+// ══════════════════════════════════════════════════════════════
+// v3.9.121: 📩 DOCUMENTACIÓN RECIBIDA (CAT) — mails de sura@dnrpa.gov.ar
+// Un Apps Script en titulosolcesecba@gmail.com (2_Script_Gmail_LUKAYA.gs) carga cada mail en la tabla
+// mails_recibidos y sube los adjuntos al bucket privado "mails-adjuntos" (SQL 1_SQL_documentacion_recibida.sql).
+// Acá: botón 📩 arriba a la derecha con contador de pendientes, sección con la lista, adjuntos, ✓ Revisado,
+// y aviso (cartel + sonido + notificación de Windows) cuando entra uno nuevo (Realtime; cada 3 min de respaldo).
+// Ven: admin, yohanavarro, rrodriguez, claudionieva (o quien tenga "Documentación recibida (CAT)" en Permisos).
+// ══════════════════════════════════════════════════════════════
+const MAILS_BUCKET = 'mails-adjuntos';
+let MAILS = [], MAILS_OK = null, _mailsFiltro = 'pend', _mailsPend = 0, _mailsUlt = null, _mailsCh = null, _mailsTimer = null;
+const _mEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function _mailsPuedeVer() {
+  if (!ME) return false;
+  const nv = typeof permNivel === 'function' ? permNivel('comercial.mails') : null;
+  if (nv !== null) return nv !== 'no';
+  return ME.rol === 'admin' || ['yohanavarro', 'rrodriguez', 'claudionieva'].includes(ME.usr);
+}
+function _mailsBadge() {
+  const b = document.getElementById('tb-mails'), n = document.getElementById('tb-mails-n');
+  if (!b) return;
+  b.style.display = _mailsPuedeVer() && MAILS_OK !== false ? '' : 'none';
+  if (n) { n.textContent = _mailsPend > 99 ? '99+' : String(_mailsPend); n.style.display = _mailsPend ? '' : 'none'; }
+  b.title = _mailsPend ? _mailsPend + ' mail' + (_mailsPend !== 1 ? 's' : '') + ' del DNRPA sin revisar' : 'Documentación recibida (CAT)';
+}
+async function _mailsContar() {
+  try {
+    const { count, error } = await SB.from('mails_recibidos').select('id', { count: 'exact', head: true }).eq('revisado', false);
+    if (error) throw error;
+    MAILS_OK = true; _mailsPend = count || 0;
+  } catch (e) { MAILS_OK = /does not exist|relation|schema cache|Could not find/i.test(String(e.message || e)) ? false : MAILS_OK; }
+  _mailsBadge();
+}
+// al entrar a la app
+async function mailsIniciar() {
+  if (!_mailsPuedeVer()) { _mailsBadge(); return; }
+  const antes = _mailsPend;
+  await _mailsContar();
+  if (MAILS_OK === false) return;
+  if (_mailsPend && !antes) _mailsCartel(`📩 Tenés <b>${_mailsPend}</b> mail${_mailsPend !== 1 ? 's' : ''} del DNRPA sin revisar.`);
+  try {
+    if (!_mailsCh && SB.channel) {
+      _mailsCh = SB.channel('mails-recibidos')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'mails_recibidos' }, (p) => {
+          if (p.eventType === 'INSERT') _mailsLlego(p.new);
+          else { _mailsContar(); if (_mailsVisible()) mailsCargar(true); }
+        })
+        .subscribe();
+    }
+  } catch (e) { console.warn('mails realtime:', e); }
+  clearInterval(_mailsTimer);
+  _mailsTimer = setInterval(async () => { const a = _mailsPend; await _mailsContar(); if (_mailsPend > a) _mailsLlego(null, _mailsPend - a); }, 180000);
+}
+const _mailsVisible = () => { const v = document.getElementById('v-mails'); return v && v.style.display !== 'none'; };
+function _mailsLlego(row, cant) {
+  if (row && _mailsUlt === row.id) return;
+  if (row) _mailsUlt = row.id;
+  _mailsContar();
+  const txt = row ? (row.asunto || '(sin asunto)') : (cant + ' mail' + (cant !== 1 ? 's' : '') + ' nuevo' + (cant !== 1 ? 's' : ''));
+  _mailsCartel(`📩 <b>Llegó documentación del DNRPA</b><br>${_mEsc(txt)}`);
+  _mailsSonido();
+  try { if ('Notification' in window && Notification.permission === 'granted') { const n = new Notification('📩 Llegó documentación del DNRPA', { body: txt, tag: 'lukaya-mails', renotify: true }); n.onclick = () => { window.focus(); abrirMails(); n.close(); }; } } catch (e) {}
+  if (_mailsVisible()) mailsCargar(true);
+}
+function _mailsSonido() {
+  try {
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    const ctx = new C(); const t = ctx.currentTime;
+    [[880, 0], [1175, 0.18]].forEach(([f, d]) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; o.type = 'sine';
+      g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.25, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.25);
+      o.connect(g); g.connect(ctx.destination); o.start(t + d); o.stop(t + d + 0.3); });
+    setTimeout(() => ctx.close(), 1200);
+  } catch (e) {}
+}
+function _mailsCartel(html) {
+  let c = document.getElementById('mails-cartel');
+  if (!c) {
+    c = document.createElement('div'); c.id = 'mails-cartel';
+    c.style.cssText = 'position:fixed;right:18px;top:70px;z-index:99998;background:#ea580c;color:#fff;border-radius:12px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:340px;font-size:13px;line-height:1.4;display:flex;gap:10px;align-items:flex-start;cursor:pointer';
+    document.body.appendChild(c);
+  }
+  c.innerHTML = `<div style="flex:1" onclick="abrirMails();document.getElementById('mails-cartel').remove()">${html}<div style="font-size:11.5px;opacity:.9;margin-top:4px">Tocá para ver</div></div><button onclick="event.stopPropagation();this.parentNode.remove()" style="border:none;background:none;color:#fff;font-size:15px;cursor:pointer">✕</button>`;
+}
+function abrirMails() {
+  if (!_mailsPuedeVer()) { toast('No tenés permiso para ver la documentación recibida', 'warn'); return; }
+  const actual = ['v-panel-principal', 'v-sol', 'v-cordoba', 'v-copas', 'v-sociedades', 'v-presupuestos', 'v-contabilidad2'].find(id => { const e = document.getElementById(id); return e && e.style.display !== 'none'; });
+  if (actual) window._mailsVolverA = actual.slice(2);
+  showV('mails');
+  mailsCargar();
+}
+function mailsVolver() {
+  const v = window._mailsVolverA || 'panel-principal';
+  if (v === 'cordoba' && typeof abrirCordoba === 'function') return abrirCordoba();
+  if (v === 'contabilidad2' && typeof abrirContabilidad2 === 'function') return abrirContabilidad2();
+  if (v === 'copas' && typeof abrirCopas === 'function') return abrirCopas('curso');
+  showV(v);
+}
+async function mailsCargar(silencio) {
+  const box = document.getElementById('mails-lista'); if (!box) return;
+  if (!silencio) box.innerHTML = '<div style="text-align:center;color:var(--muted);padding:40px">⏳ Cargando…</div>';
+  try {
+    let q = SB.from('mails_recibidos').select('*').order('fecha', { ascending: false }).limit(300);
+    if (_mailsFiltro === 'pend') q = q.eq('revisado', false);
+    if (_mailsFiltro === 'rev') q = q.eq('revisado', true);
+    const { data, error } = await q;
+    if (error) throw error;
+    MAILS = data || []; MAILS_OK = true;
+  } catch (e) {
+    const m = String(e.message || e);
+    MAILS_OK = /does not exist|relation|schema cache|Could not find/i.test(m) ? false : MAILS_OK;
+    box.innerHTML = MAILS_OK === false
+      ? '<div class="card" style="padding:30px;text-align:center;color:var(--muted)">⚠️ Falta preparar la base: hay que correr <b>1_SQL_documentacion_recibida.sql</b> en Supabase.</div>'
+      : `<div class="card" style="padding:30px;text-align:center;color:var(--red)">Error al cargar: ${_mEsc(m)}</div>`;
+    return;
+  }
+  _mailsContar();
+  mailsRender();
+}
+function mailsFiltrar(f) { _mailsFiltro = f; mailsCargar(); }
+function mailsRender() {
+  const box = document.getElementById('mails-lista'); if (!box) return;
+  ['pend', 'rev', 'todos'].forEach(k => { const b = document.getElementById('mails-f-' + k); if (b) b.className = 'btn ' + (_mailsFiltro === k ? 'btn-p' : 'btn-s'); });
+  const notif = document.getElementById('mails-notif');
+  if (notif) {
+    const st = 'Notification' in window ? Notification.permission : 'no';
+    notif.style.display = st === 'default' ? '' : 'none';
+  }
+  const q = (document.getElementById('mails-q')?.value || '').toLowerCase().trim();
+  const lista = MAILS.filter(m => !q || [m.asunto, m.cuerpo, m.remitente, (m.adjuntos || []).map(a => a.nombre).join(' ')].join(' ').toLowerCase().includes(q));
+  const cnt = document.getElementById('mails-count'); if (cnt) cnt.textContent = lista.length + ' mail' + (lista.length !== 1 ? 's' : '');
+  if (!lista.length) { box.innerHTML = `<div class="card" style="padding:40px;text-align:center;color:var(--muted)">${_mailsFiltro === 'pend' ? '✅ No hay mails pendientes de revisar' : 'Sin mails'}</div>`; return; }
+  const fh = v => { if (!v) return '—'; const d = new Date(v); return isNaN(d) ? v : d.toLocaleDateString('es-AR') + ' ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }); };
+  const kb = n => n ? (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB') : '';
+  box.innerHTML = lista.map(m => {
+    const adj = Array.isArray(m.adjuntos) ? m.adjuntos : [];
+    return `<div class="card" style="padding:16px 20px;${m.revisado ? 'opacity:.75' : 'border-left:4px solid #ea580c'}">
+      <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
+        <div style="min-width:0;flex:1"><div style="font-size:14.5px;font-weight:800;color:var(--ink)">${_mEsc(m.asunto || '(sin asunto)')}</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px">${fh(m.fecha)} · ${_mEsc(m.remitente || '')}</div></div>
+        <div style="display:flex;gap:8px;align-items:center">${m.revisado
+          ? `<span style="font-size:11.5px;color:#15803d;font-weight:700">✓ Revisado por ${_mEsc(m.revisado_por || '—')} · ${fh(m.revisado_at)}</span><button class="btn btn-s" style="font-size:11px;padding:4px 10px" onclick="mailsMarcar(${m.id},false)">Volver a pendiente</button>`
+          : `<button class="btn btn-p" style="font-size:12px;padding:6px 14px" onclick="mailsMarcar(${m.id},true)">✓ Revisado</button>`}</div>
+      </div>
+      ${adj.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${adj.map((a, i) => `<button class="btn btn-s" style="font-size:12px;padding:5px 10px" onclick="mailsAdjunto(${m.id},${i})">📎 ${_mEsc(a.nombre || 'adjunto')} <span style="color:var(--muted);font-weight:400">${kb(a.tamano)}</span></button>`).join('')}</div>` : ''}
+      ${m.cuerpo ? `<details style="margin-top:10px"><summary style="cursor:pointer;font-size:12.5px;color:var(--blue);font-weight:600">Ver texto del mail</summary><div style="white-space:pre-wrap;font-size:12.5px;line-height:1.55;background:var(--surface);border-radius:8px;padding:10px 12px;margin-top:6px;max-height:360px;overflow:auto">${_mEsc(m.cuerpo)}</div></details>` : ''}
+    </div>`;
+  }).join('');
+}
+async function mailsMarcar(id, rev) {
+  const row = rev ? { revisado: true, revisado_por: ME?.nom || ME?.usr || '—', revisado_at: new Date().toISOString() } : { revisado: false, revisado_por: null, revisado_at: null };
+  const { error } = await SB.from('mails_recibidos').update(row).eq('id', id);
+  if (error) { toast('No se pudo guardar: ' + error.message, 'er'); return; }
+  if (typeof registrarHistorial === 'function') registrarHistorial('mails_recibidos', id, [{ campo: 'revisado', ant: String(!rev), nuevo: String(rev) }]);
+  toast(rev ? 'Marcado como revisado ✓' : 'Volvió a pendiente', 'ok');
+  mailsCargar(true);
+}
+async function mailsAdjunto(id, i) {
+  const m = MAILS.find(x => x.id === id); const a = m && (m.adjuntos || [])[i]; if (!a || !a.path) return;
+  const win = window.open('', '_blank');
+  const r = await SB.storage.from(MAILS_BUCKET).createSignedUrl(a.path, 600);
+  if (r.error || !r.data) { if (win) win.close(); toast('No se pudo abrir el adjunto: ' + ((r.error && r.error.message) || 'sin respuesta'), 'er'); return; }
+  if (win) win.location = r.data.signedUrl; else window.location.href = r.data.signedUrl;
+}
+async function mailsActivarAvisos() {
+  if (!('Notification' in window)) { toast('Este navegador no permite notificaciones', 'warn'); return; }
+  const r = await Notification.requestPermission();
+  toast(r === 'granted' ? 'Avisos de Windows activados ✓' : 'No se activaron los avisos (lo podés cambiar desde el candado de la barra de direcciones)', r === 'granted' ? 'ok' : 'warn');
+  mailsRender();
 }
 
 let _formulariosItems = [];
@@ -7975,7 +8166,7 @@ const PERM_SECCIONES = [
   ['comercial.prendas_canceladas', 'Prendas canceladas / reversadas'], ['comercial.prendas_rechazadas', 'Prendas rechazadas'], ['comercial.creditos', 'Sistema de créditos'],
   ['comercial.stock_prendas', 'Stock de prendas'], ['comercial.concesionarias', 'Concesionarias'], ['comercial.clientes', 'Clientes'], ['comercial.gestores', 'Gestores'],
   ['comercial.valuacion', 'Valuación DNRPA'], ['comercial.codigo_postal', 'Código Postal'], ['comercial.notas', 'Block de notas'], ['comercial.calendario', 'Calendario'],
-  ['comercial.calculadores', 'Calculadores'], ['comercial.calc_galicia', 'Calculador p/mail Galicia'], ['comercial.genpdf', 'Generador PDF'],
+  ['comercial.calculadores', 'Calculadores'], ['comercial.calc_galicia', 'Calculador p/mail Galicia'], ['comercial.genpdf', 'Generador PDF'], ['comercial.mails', 'Documentación recibida (CAT)'],
   ['presup.presupuestos', 'Presupuestos'], ['presup.historico', 'Histórico de presupuestos'], ['presup.precios', 'Lista de precios'],
   ['soc.sociedades', 'Sociedades'], ['soc.finalizadas', 'Prendas Sociedades finalizadas'], ['soc.seguimiento', 'Seguimiento Sociedades'],
   ['contab.resumen', 'Resumen del mes'], ['contab.liquidacion', 'Liquidación por operación'], ['contab.cobrarpagar', 'Cobrar y pagar'], ['contab.caja', 'Caja y bancos'],
@@ -7992,7 +8183,7 @@ const PERM_VISTAS = {
   'prendas-entregadas': 'comercial.prendas_entregadas', 'prendas-canceladas': 'comercial.prendas_canceladas', 'creditos': 'comercial.creditos',
   'bancos': 'comercial.creditos', 'envios-gestor': 'comercial.stock_prendas', 'concesionarias': 'comercial.concesionarias', 'gestores': 'comercial.gestores',
   'codigopostal': 'comercial.codigo_postal', 'calendario': 'comercial.calendario', 'calculadores': 'comercial.calculadores',
-  'calc-galicia-mail': 'comercial.calc_galicia', 'genpdf': 'comercial.genpdf',
+  'calc-galicia-mail': 'comercial.calc_galicia', 'mails': 'comercial.mails', 'genpdf': 'comercial.genpdf',
   'presupuestos': 'presup.presupuestos', 'historico-presup': 'presup.historico',
   'sociedades': 'soc.sociedades', 'soc-nueva': 'soc.sociedades', 'soc-seguimiento': 'soc.seguimiento', 'soc-seguimiento-lista': 'soc.seguimiento',
 
@@ -8041,6 +8232,7 @@ function permLegacy(u, key) {
     if (key === 'comercial.stock_prendas' && !['admin', 'user', 'usuario_presupuestos'].includes(rol)) n = 'no';
     if (key === 'comercial.calc_galicia') n = usr === 'claudionieva' ? 'editar' : 'no';
     if (key === 'comercial.genpdf') n = rol === 'user' ? 'editar' : 'no';
+    if (key === 'comercial.mails') n = esAdmin || ['yohanavarro', 'rrodriguez', 'claudionieva'].includes(usr) ? 'editar' : 'no';   // v3.9.121
   } else if (m === 'presup') {
     n = rol === 'administracion' && usr === 'malvarez' ? 'no' : 'editar';
     if (key === 'presup.precios') n = ['admin', 'presupuestos', 'usuario_presupuestos'].includes(rol) ? 'editar' : (n === 'no' ? 'no' : 'ver');
@@ -13453,7 +13645,7 @@ function showV(v) {
       setTimeout(renderReportes, 50);
     }
   }
-  ['sol','gestores','concesionarias','prendas','prenda-edit','nueva','usuarios','config','micuenta','reportes','backup','contabilidad','contabilidad2','cordoba','creditos','bancos','datero','calendario','presupuestos','historico-presup','calculadores','codigopostal','genpdf','envios-gestor','administracion','calc-galicia-mail','sociedades','soc-nueva','soc-seguimiento','soc-seguimiento-lista','soc-presupuestos','soc-presupuesto-form','panel-principal','seguros','seguros-nueva','central-deudores','copas','copa-form','permisos','prendas-finalizadas','prendas-entregadas','prendas-canceladas'].forEach(id => {
+  ['sol','gestores','concesionarias','prendas','prenda-edit','nueva','usuarios','config','micuenta','reportes','backup','contabilidad','contabilidad2','cordoba','creditos','bancos','datero','calendario','presupuestos','historico-presup','calculadores','codigopostal','genpdf','envios-gestor','administracion','calc-galicia-mail','sociedades','soc-nueva','soc-seguimiento','soc-seguimiento-lista','soc-presupuestos','soc-presupuesto-form','panel-principal','seguros','seguros-nueva','central-deudores','copas','copa-form','mails','permisos','prendas-finalizadas','prendas-entregadas','prendas-canceladas'].forEach(id => {
     const el = document.getElementById('v-'+id);
     if (el) el.style.display = id===v ? '' : 'none';
 
