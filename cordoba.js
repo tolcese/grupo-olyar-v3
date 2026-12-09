@@ -73,6 +73,23 @@
   ];
   const NOMBRE = Object.fromEntries(COLS.map(c => [c[0], c[1]]));
   NOMBRE.ef_monto = 'EF entregado'; NOMBRE.ef_no = 'EF entregado (NO)'; NOMBRE.escribania_txt = 'Escribanía (texto)';
+  // v3.9.124: ESTADO DEL TRÁMITE — las fechas de seguimiento de siempre, en orden, como pasos con tilde + fecha (igual que Copias Registrales).
+  // No cambia la base: el tilde es "tiene fecha". Estado actual = último paso con fecha.
+  const PASOS = [['escribania', 'Escribanía'], ['control', 'Control'], ['entrega', 'Entrega'], ['ingreso_registro', 'Ingreso registro'], ['retiro_prenda', 'Retiro prenda'],
+    ['retiro_doc', 'Retiro doc'], ['entrega_prenda_agencia', 'Entrega de prenda agencia'], ['entrega_doc_cliente', 'Entrega doc a cliente']];
+  const estadoDe = r => { let u = null; PASOS.forEach(([k, t]) => { if (r && r[k]) u = { estado: t, fecha: r[k] }; }); return u; };
+  CBA.estadoDe = estadoDe;
+  CBA.etTilde = function (k) {
+    const c = document.getElementById('cba-t-' + k), d = document.getElementById('cba-' + k); if (!c || !d) return;
+    if (c.checked && !d.value) d.value = hoy();   // al tildar sin fecha, pone la de hoy
+    if (!c.checked) d.value = '';                  // destildar = sin fecha
+    CBA.etRecompute();
+  };
+  CBA.etRecompute = function () {
+    let u = null;
+    PASOS.forEach(([k, t]) => { const d = document.getElementById('cba-' + k), c = document.getElementById('cba-t-' + k); if (!d) return; if (c) c.checked = !!d.value; if (d.value) u = { estado: t, fecha: d.value }; });
+    const e = document.getElementById('cba-estado-txt'); if (e) e.innerHTML = u ? `<b>${esc(u.estado)}</b> · ${fD(u.fecha)}` : '<b>Ingresado</b> (sin pasos completos)';
+  };
   const efTxt = r => r.ef_no ? 'NO' : (num(r.ef_monto) !== null ? $(num(r.ef_monto)) : '');
   const escTxt = r => [fD(r.escribania), r.escribania_txt || ''].filter(Boolean).join(' · ');
 
@@ -133,6 +150,7 @@
 #v-cordoba table.cba-t td.dom{font-weight:800;letter-spacing:.03em}
 #v-cordoba table.cba-t th:nth-child(2),#v-cordoba table.cba-t td:nth-child(2){position:sticky;left:0;z-index:1}
 #v-cordoba table.cba-t th:nth-child(2){z-index:3}
+#v-cordoba .cba-est{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:700;background:#fef3c7;color:#92400e}#v-cordoba .cba-est.fin{background:#dcfce7;color:#15803d}#v-cordoba .cba-est.cero{background:#f1f5f9;color:#475569}
 #v-cordoba .cba-no{display:inline-block;padding:1px 7px;border-radius:6px;background:#f1f5f9;color:#475569;font-weight:700;font-size:11px}
 #v-cordoba .cba-empty{text-align:center;color:var(--muted);padding:40px 10px}
 #v-cordoba .cba-form{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:18px 20px;max-width:1000px;margin-top:14px}
@@ -253,6 +271,7 @@
     const filas = pagina.map(r => `<tr onclick="CBA.abrir(${r.id})" title="Tocá para editar">
         <td>${fD(r.ingreso_oficina)}</td>
         <td class="dom">${esc(r.dominio)}</td>
+        <td>${(u => u ? `<span class="cba-est${r.entrega_doc_cliente ? ' fin' : ''}">${esc(u.estado)}</span> <span class="cba-mini">${fD(u.fecha)}</span>` : '<span class="cba-est cero">Ingresado</span>')(estadoDe(r))}</td>
         <td>${esc(r.agencia || '')}</td>
         <td>${esc(r.comprador || '')}</td>
         <td>${esc(r.dni || '')}</td>
@@ -290,7 +309,7 @@
           ${filtrando ? `<button class="btn btn-s" onclick="CBA.f={q:'',tramite:'',registro:'',desde:'',hasta:'',agencia:''};CBA.pag=1;CBA.render()">✕ Limpiar</button>` : ''}
           <span class="cba-k" style="margin-left:auto">${l.length} de ${CBA.rows.length} · tocá una fila para editar</span>
         </div>
-        ${l.length ? `<div class="cba-wrap${total > POR_PAG ? '' : ' solo'}"><table class="cba-t"><thead><tr>${COLS.map(c => th(c[0], c[1])).join('')}</tr></thead><tbody>${filas}</tbody></table></div>
+        ${l.length ? `<div class="cba-wrap${total > POR_PAG ? '' : ' solo'}"><table class="cba-t"><thead><tr>${COLS.map((c, i) => th(c[0], c[1]) + (i === 1 ? '<th>Estado</th>' : '')).join('')}</tr></thead><tbody>${filas}</tbody></table></div>
         ${total > POR_PAG ? `<div class="pagination">
           <div class="pag-info">Mostrando ${ini + 1}–${fin} de ${total} registros</div>
           <div class="pag-btns">
@@ -364,24 +383,21 @@
         <label>Trámite${lista('tramite', d.tramite)}</label>
         <label>Registro${lista('registro', d.registro)}</label>
       </div>
-      <div class="sec">Seguimiento</div>
-      <div class="g">
-        <label>Escribanía<span class="row2"><input type="date" id="cba-escribania" value="${d.escribania ? String(d.escribania).slice(0, 10) : ''}" max="${hoy()}">
-          <input type="text" id="cba-escribania_txt" list="cba-esc-ops" placeholder="o texto" value="${esc(d.escribania_txt || '')}"></span>
-          <datalist id="cba-esc-ops"><option value="NO"><option value="CERT"><option value="REGISTRO"><option value="SI"></datalist></label>
-        ${fe('control', 'Control')}
-        ${fe('entrega', 'Entrega')}
-        ${tx('a_quien', 'A quién')}
-        ${fe('ingreso_registro', 'Fecha ingreso registro')}
-        ${fe('retiro_prenda', 'Retiro prenda')}
-        ${fe('retiro_doc', 'Retiro doc')}
-        ${fe('entrega_prenda_agencia', 'Entrega de prenda agencia')}
-        ${fe('entrega_doc_cliente', 'Entrega doc a cliente')}
+      <div class="sec">Estado del trámite</div>
+      <div class="pe-et-steps">
+        ${PASOS.map(([k, t]) => {
+          const val = d[k] ? String(d[k]).slice(0, 10) : '';
+          const extra = k === 'escribania' ? `<input type="text" id="cba-escribania_txt" list="cba-esc-ops" placeholder="o texto (NO, CERT…)" value="${esc(d.escribania_txt || '')}" style="max-width:150px"><datalist id="cba-esc-ops"><option value="NO"><option value="CERT"><option value="REGISTRO"><option value="SI"></datalist>`
+            : k === 'entrega' ? `<input type="text" id="cba-a_quien" placeholder="A quién" value="${esc(d.a_quien || '')}" style="max-width:170px">` : '';
+          return `<div class="pe-et-row" style="max-width:720px"><span class="pe-et-label">${esc(t)}</span>${extra}<input class="pe-et-date" type="date" id="cba-${k}" value="${val}" max="${hoy()}" onchange="CBA.etRecompute()"><input type="checkbox" id="cba-t-${k}"${val ? ' checked' : ''} onchange="CBA.etTilde('${k}')"></div>`;
+        }).join('')}
       </div>
+      <div class="cba-mini" style="margin-top:8px">Estado actual: <span id="cba-estado-txt">${(u => u ? `<b>${esc(u.estado)}</b> · ${fD(u.fecha)}` : '<b>Ingresado</b> (sin pasos completos)')(estadoDe(d))}</span> · tildá el paso cuando se hace (pone la fecha de hoy si está vacía)</div>
       <div class="sec">Observaciones</div>
       <textarea id="cba-obs" rows="3" style="width:100%;box-sizing:border-box">${esc(d.obs || '')}</textarea>`;
     const meta = r ? `<span class="meta">Cargó ${esc(r.creado_por || '—')} el ${fD(String(r.created_at).slice(0, 10))}${r.actualizado_por ? ` · última edición: ${esc(r.actualizado_por)} ${fD(String(r.updated_at).slice(0, 10))}` : ''}</span>` : '<span class="meta">* obligatorio</span>';
     const titulo = r ? `✏️ ${esc(r.dominio)} · ${esc(r.tramite || 'Trámite')}` : '➕ Nuevo ingreso';
+    setTimeout(() => { try { CBA.etRecompute(); } catch (e) {} }, 0);   // v3.9.124
     return `<div class="ph">
         <div style="display:flex;align-items:center;gap:12px">
           <button class="btn btn-s" onclick="CBA.volver()" style="padding:6px 12px">← Volver</button>

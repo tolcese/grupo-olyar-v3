@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.123</title>
+<title>Grupo Olyar — Solicitudes v3.9.124</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.123';
+    var APP_VER='v3.9.124';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -2766,10 +2766,19 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
 
 <div id="v-soc-nueva" style="display:none">
   <div class="ph">
-    <div><div class="ph-t" id="soc-form-title">Nueva operación de Sociedad</div><div class="ph-s">Completá y guardá</div></div>
-    <button class="btn btn-s" onclick="showV('sociedades')">← Volver</button>
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="btn btn-s" onclick="showV('sociedades')" style="padding:6px 12px">← Volver</button>
+      <div><div class="ph-t" id="soc-form-title">Nueva operación de Sociedad</div><div class="ph-s" id="soc-form-sub">🏛️ Sociedades · completá y guardá</div></div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap" id="soc-form-acc">
+      <button class="btn btn-s" onclick="duplicarSociedad(document.getElementById('soc-id').value)">📋 Duplicar</button>
+      <button class="btn btn-s" onclick="abrirSeguimientoSociedad(document.getElementById('soc-id').value)">📝 Seguimiento</button>
+      <button class="btn btn-s" id="soc-form-del" onclick="eliminarSociedad(document.getElementById('soc-id').value)" style="color:var(--red);display:none">🗑️ Eliminar</button>
+      <button class="btn btn-p" onclick="guardarSociedad()">💾 Guardar</button>
+    </div>
   </div>
-  <div class="card" style="padding:26px">
+  <div class="card" style="padding:26px;margin-bottom:16px">
+    <div class="card-t" style="margin-bottom:12px">Datos de la operación</div>
     <input type="hidden" id="soc-id">
     <div class="fg">
       <div class="fc"><label>Fecha</label><input type="date" id="soc-fecha"></div>
@@ -2815,14 +2824,18 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
         </select>
       </div>
 
-      <div class="fc span3" style="border:1.5px solid var(--line);border-radius:10px;padding:16px;margin-top:6px">
-        <label style="font-size:13px;font-weight:800;text-transform:uppercase;color:var(--muted);margin-bottom:10px;display:block">Prendas No Entregadas</label>
-        <div class="fg" style="margin:0">
-          <div class="fc"><label>Fecha envío</label><input type="date" id="soc-prenda-envio"></div>
-          <div class="fc"><label>Fecha entrega</label><input type="date" id="soc-prenda-entrega"></div>
-        </div>
-      </div>
+      <div style="display:none"><input type="date" id="soc-prenda-envio"><input type="date" id="soc-prenda-entrega"></div>   <!-- v3.9.124: se completan desde los pasos -->
 
+    </div>
+  </div>
+  <div class="card" style="padding:26px;margin-bottom:16px">
+    <div class="card-t" style="margin-bottom:12px">Estado del trámite</div>
+    <div class="pe-et-wrap"><div class="pe-et-steps" id="soc-pasos"></div></div>
+    <div style="font-size:12px;color:var(--muted);margin-top:10px">Estado actual: <b id="soc-estado-txt">—</b> · los dos últimos pasos son la fecha de envío y la de entrega de la prenda (con las dos, la operación pasa a Finalizadas)</div>
+  </div>
+  <div class="card" style="padding:26px">
+    <div class="card-t" style="margin-bottom:12px">Honorarios, gastos y comentarios</div>
+    <div class="fg">
       <div class="fc"><label>Pago honorarios</label>
         <select id="soc-pago-honorarios">
           <option value="false">NO</option>
@@ -10772,8 +10785,10 @@ async function loadSociedades() {
       pagoHonorarios: r.pago_honorarios,
       gastosDetalle: r.gastos_detalle,
       gastosImporte: r.gastos_importe,
-      comentarios: r.comentarios
+      comentarios: r.comentarios,
+      pasos: r.pasos || null
     }));
+    window._socTienePasos = !(data || []).length || 'pasos' in data[0];   // v3.9.124: ¿ya se corrió soc_pasos.sql?
     renderSociedades();
     poblarFiltrosSociedades();
   } catch (e) {
@@ -10974,9 +10989,9 @@ function renderSociedades() {
   data = data.slice(_P.ini, _P.fin);
 
   tbody.innerHTML = data.map((r, i) => `
-    <tr style="border-bottom:1px solid var(--line);cursor:pointer" onmouseover="this.style.background='var(--surface)'" onmouseout="this.style.background=''" onclick="openSociedadPanel('${r.id}')">
+    <tr style="border-bottom:1px solid var(--line);cursor:pointer" onmouseover="this.style.background='var(--surface)'" onmouseout="this.style.background=''" onclick="abrirNuevaSociedad('${r.id}')">
       <td style="padding:8px 10px;color:var(--muted);font-size:11px">${_P.ini+i+1}</td>
-      <td style="padding:8px 10px">${estadoSociedadBadge(r)}</td>
+      <td style="padding:8px 10px">${estadoSociedadBadge(r)}${(u => u ? `<div style="font-size:11px;color:var(--muted);margin-top:3px;white-space:nowrap">${_copaEsc(u.estado)} · ${fmtFechaSoc(u.fecha)}</div>` : '')(socUltimoPaso(r))}</td>
       <td style="padding:8px 10px;white-space:nowrap">${fmtFechaSoc(r.fecha)}</td>
       <td style="padding:8px 10px;font-weight:700">${r.nombreSociedad||'—'}</td>
       <td style="padding:8px 10px">${r.cuit||'—'}</td>
@@ -11074,6 +11089,7 @@ async function eliminarSociedad(id) {
     if (error) throw error;
     closeSociedadPanel();
     await loadSociedades();
+    if (document.getElementById('v-soc-nueva')?.style.display !== 'none') showV('sociedades');   // v3.9.124
     if (typeof toast === 'function') toast('Operación eliminada');
   } catch (e) {
     console.error('Error eliminando sociedad:', e);
@@ -11422,6 +11438,59 @@ async function eliminarPresupuestoSoc(id) {
   }
 }
 
+// ══ v3.9.124: ESTADO DEL TRÁMITE de Sociedades — mismos pasos que Copias Registrales (tilde + fecha) ══
+// Cada paso se habilita cuando el anterior está completo. "Prenda enviada a casa central" = prenda_fecha_envio y
+// "Prenda entregada" = prenda_fecha_entrega (las columnas de siempre); el resto va en sociedades.pasos (jsonb).
+function _socPasosDe(r) {
+  let p = r && r.pasos; try { if (typeof p === 'string') p = JSON.parse(p); } catch (e) { p = null; }
+  const o = Object.assign({}, p && typeof p === 'object' ? p : {});
+  delete o.enviada_casa_central; delete o.entregada;
+  if (r && r.prendaFechaEnvio) o.enviada_casa_central = { f: String(r.prendaFechaEnvio).slice(0, 10), t: true };
+  if (r && r.prendaFechaEntrega) o.entregada = { f: String(r.prendaFechaEntrega).slice(0, 10), t: true };
+  return o;
+}
+function socUltimoPaso(r) {
+  const p = _socPasosDe(r); let u = null;
+  COPA_PASOS.forEach(([k, t]) => { if (p[k] && p[k].t && p[k].f) u = { estado: t, fecha: p[k].f }; });
+  return u;
+}
+function _socRenderPasos(p) {
+  const cont = document.getElementById('soc-pasos'); if (!cont) return;
+  cont.innerHTML = COPA_PASOS.map(([k, t]) => {
+    const v = (p && p[k]) || {};
+    return `<div class="pe-et-row"><span class="pe-et-label">${_copaEsc(t)}</span><input class="pe-in pe-et-date" type="date" id="soc-et-f-${k}" value="${v.f ? String(v.f).slice(0, 10) : ''}" max="${hoyLocal()}" onchange="socEtRecompute()"><input type="checkbox" id="soc-et-t-${k}"${v.t ? ' checked' : ''} onchange="socEtTilde('${k}')"></div>`
+      + (k === 'presentado' ? `<div class="pe-f" style="margin:-2px 0 2px;padding-left:2px"><label>Observaciones — Presentado</label><textarea class="pe-in" id="soc-et-obs-presentado" rows="3" style="resize:vertical">${_copaEsc(p && p._obs_presentado || '')}</textarea></div>` : '');
+  }).join('');
+  socEtRecompute();
+}
+function socEtTilde(k) {
+  const c = document.getElementById('soc-et-t-' + k), d = document.getElementById('soc-et-f-' + k);
+  if (c && c.checked && d && !d.value) d.value = hoyLocal();   // al tildar sin fecha, pone la de hoy
+  socEtRecompute();
+}
+function socEtRecompute() {
+  const comp = COPA_PASOS.map(([k]) => { const d = document.getElementById('soc-et-f-' + k), c = document.getElementById('soc-et-t-' + k); return !!(d && c && c.checked && d.value); });
+  let prev = true;
+  COPA_PASOS.forEach(([k], i) => {
+    const d = document.getElementById('soc-et-f-' + k), c = document.getElementById('soc-et-t-' + k); if (!d || !c) return;
+    const en = prev || comp.slice(i + 1).some(Boolean);
+    d.disabled = !en; c.disabled = !en;
+    c.closest('.pe-et-row')?.classList.toggle('pe-et-locked', !en);
+    if (k === 'presentado') { const o = document.getElementById('soc-et-obs-presentado'); if (o) o.disabled = !en; }
+    if (!en && c.checked) c.checked = false;
+    prev = c.checked && !!d.value;
+  });
+  const p = _socPasosForm(); let e = 'Iniciada';
+  COPA_PASOS.forEach(([k, t]) => { if (p[k] && p[k].t && p[k].f) e = t; });
+  const el = document.getElementById('soc-estado-txt'); if (el) el.textContent = e;
+}
+function _socPasosForm() {
+  const o = {};
+  COPA_PASOS.forEach(([k]) => { const d = document.getElementById('soc-et-f-' + k), c = document.getElementById('soc-et-t-' + k); if (d && (d.value || (c && c.checked))) o[k] = { f: d.value || '', t: !!(c && c.checked) }; });
+  const op = String(document.getElementById('soc-et-obs-presentado')?.value || '').trim(); if (op) o._obs_presentado = op;
+  return o;
+}
+
 function duplicarSociedad(id) {
   abrirNuevaSociedad(id, true);
 }
@@ -11515,7 +11584,11 @@ async function guardarSeguimientoSociedad() {
 async function abrirNuevaSociedad(id, duplicar) {
   const isEdit = !!id && !duplicar;
   const isDuplicar = !!id && !!duplicar;
-  document.getElementById('soc-form-title').textContent = isEdit ? 'Editar operación de Sociedad' : (isDuplicar ? 'Duplicar operación de Sociedad' : 'Nueva operación de Sociedad');
+  const _r0 = id ? SOCIEDADES.find(x => x.id === id) : null;
+  document.getElementById('soc-form-title').textContent = isEdit ? '✏️ ' + ((_r0 && _r0.nombreSociedad) || 'Operación de Sociedad') : (isDuplicar ? '📋 Duplicar operación de Sociedad' : '➕ Nueva operación de Sociedad');
+  const _sub = document.getElementById('soc-form-sub'); if (_sub) _sub.textContent = '🏛️ Sociedades · ' + (isEdit ? 'CUIT ' + ((_r0 && _r0.cuit) || '—') + ' · completá o corregí los datos y el estado del trámite' : 'cargá los datos de la nueva operación');
+  const _acc = document.getElementById('soc-form-acc'); if (_acc) _acc.querySelectorAll('button:not(.btn-p)').forEach(b => b.style.display = isEdit ? '' : 'none');
+  const _del = document.getElementById('soc-form-del'); if (_del) _del.style.display = isEdit && ME?.rol === 'admin' ? '' : 'none';
   document.getElementById('soc-id').value = isEdit ? id : '';
 
   const setVal = (elId, v) => { const el = document.getElementById(elId); if (el) el.value = v || ''; };
@@ -11553,14 +11626,29 @@ async function abrirNuevaSociedad(id, duplicar) {
     setSel('soc-envio-prenda', false);
     setSel('soc-pago-honorarios', false);
   }
+  // v3.9.124: estado del trámite (una operación duplicada empieza sin pasos)
+  if (isDuplicar) { setVal('soc-prenda-envio', ''); setVal('soc-prenda-entrega', ''); }
+  _socRenderPasos(isEdit ? _socPasosDe(SOCIEDADES.find(x => x.id === id)) : {});
 
   showV('soc-nueva');
+  try { window.scrollTo(0, 0); } catch (e) {}
 }
 
 async function guardarSociedad() {
   if (!permPuedeEditar(_permSec && _permSec.startsWith('soc.') ? _permSec : 'soc.sociedades')) { toast('Solo lectura: no tenés permiso para modificar sociedades', 'warn'); return; }   // v3.9.96
   const id = document.getElementById('soc-id').value;
   const isEdit = !!id;
+  // v3.9.124: pasos del trámite → envío / entrega de la prenda salen de los dos últimos
+  const _pasos = _socPasosForm();
+  const _sinF = COPA_PASOS.find(([k]) => _pasos[k] && _pasos[k].t && !_pasos[k].f);
+  if (_sinF) { toast('Poné la fecha de "' + _sinF[1] + '"', 'er'); return; }
+  const _fut = COPA_PASOS.find(([k]) => _pasos[k] && _pasos[k].f > hoyLocal());
+  if (_fut) { toast('La fecha de "' + _fut[1] + '" no puede ser futura', 'er'); return; }
+  const _ok = k => _pasos[k] && _pasos[k].t && _pasos[k].f ? _pasos[k].f : '';
+  document.getElementById('soc-prenda-envio').value = _ok('enviada_casa_central');
+  document.getElementById('soc-prenda-entrega').value = _ok('entregada');
+  const _pasosGuardar = Object.assign({}, _pasos); delete _pasosGuardar.enviada_casa_central; delete _pasosGuardar.entregada;
+  const _hayOtros = Object.keys(_pasosGuardar).length > 0;
 
   const payload = {
     fecha: document.getElementById('soc-fecha').value || null,
@@ -11585,6 +11673,8 @@ async function guardarSociedad() {
     comentarios: document.getElementById('soc-comentarios').value || null,
     updated_at: new Date().toISOString()
   };
+  if (window._socTienePasos !== false) payload.pasos = _hayOtros ? _pasosGuardar : null;
+  else if (_hayOtros) toast('Falta correr soc_pasos.sql en Supabase: se guardan solo las fechas de envío y entrega', 'warn');
 
   try {
     if (isEdit) {
