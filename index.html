@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.177</title>
+<title>Grupo Olyar — Solicitudes v3.9.178</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.177';
+    var APP_VER='v3.9.178';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -4899,6 +4899,7 @@ async function enterApp() {
   setTimeout(() => { try { mailsIniciar(); } catch (e) {} }, 2500);   // v3.9.121: aviso de documentación recibida (CAT)
   setTimeout(() => { try { cumpleIniciar(); } catch (e) {} }, 1200);   // v3.9.175: modo cumpleaños
   setTimeout(() => { try { semaforoIniciar(); } catch (e) {} }, 1800);   // v3.9.176: semáforo de usuarios (administrador)
+  setTimeout(() => { try { accesoIniciar(); } catch (e) {} }, 2200);   // v3.9.178: aviso antes de que se corte por horario
   loading(false);
   if (['rrodriguez','abarco','yohanavarro'].includes(ME.usr)) {
     // Acceso restringido: solo Comercializadora, Presupuestos y Sociedades
@@ -5110,7 +5111,7 @@ function doLogout() {
   try { const t = _tok(); if (t) SB.rpc('logout', { p_token: t }).then(()=>{}).catch(()=>{}); } catch(e) {}   // v3.9.151
 
   limpiarSesion();
-  { const _sb = document.getElementById('sem-box'); if (_sb) _sb.remove(); }   // v3.9.176
+  { const _sb = document.getElementById('sem-box'); if (_sb) _sb.remove(); const _aa = document.getElementById('acc-aviso'); if (_aa) _aa.remove(); clearTimeout(window._accT1); clearTimeout(window._accT2); }   // v3.9.176 / 178
   ME = null; RECORDS = []; editId = null;
   const _lw = document.getElementById('login-wrap');
   _lw.style.display = 'flex';
@@ -15189,6 +15190,7 @@ async function semaforoActualizar() {
   if (!_semPuede()) { if (box) box.remove(); return; }
   let L = [];
   try { L = (await _rpc('usuarios_listar')) || []; } catch (e) { return; }
+  let B = {}; try { ((await _rpc('usuarios_bloqueos')) || []).forEach(x => { B[String(x.usr).toLowerCase()] = x; }); } catch (e) {}   // v3.9.178
   L = L.filter(u => u.activo !== false && u.usr !== ME.usr && u.usr !== 'Invitado');
   const ord = { verde: 0, amarillo: 1, rojo: 2 };
   L.forEach(u => { u._c = _semColor(u.last_seen); });
@@ -15209,6 +15211,7 @@ async function semaforoActualizar() {
         #sem-box .sem-u .t{font-size:11px;color:var(--muted);white-space:nowrap}
         #sem-box .dot{width:11px;height:11px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 0 2px #fff,0 0 0 3px rgba(15,23,42,.12)}
         #sem-box .dot.verde{background:#16a34a}#sem-box .dot.amarillo{background:#eab308}#sem-box .dot.rojo{background:#dc2626}
+        #sem-box .sem-bq{font-size:11px;color:#b45309;background:#fffbeb;border-radius:7px;padding:3px 7px;margin:-2px 0 6px 19px}#sem-box .sem-bq.ok{color:#166534;background:#f0fdf4}#sem-box .sem-bq a{color:inherit;font-weight:800}
         #sem-box .sem-ley{font-size:10.5px;color:var(--muted);margin-top:8px;line-height:1.4}
         @media (max-width:768px){#sem-box{top:auto;bottom:80px;transform:none}}`;
       document.head.appendChild(st);
@@ -15219,15 +15222,59 @@ async function semaforoActualizar() {
   const esc2 = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   b.innerHTML = abierto
     ? `<div class="sem-pan"><div class="sem-h"><span>🚦 Usuarios</span><button title="Achicar" onclick="semaforoToggle(false)">›</button></div>
-        ${L.map(u => `<div class="sem-u" title="${esc2(u.usr)} · último movimiento ${esc2(u.last_seen ? new Date(u.last_seen).toLocaleString('es-AR') : '—')}"><span class="dot ${u._c}"></span><span class="nm">${esc2(u.nom || u.usr)}</span><span class="t">${_semHace(u.last_seen)}</span></div>`).join('') || '<div class="sem-ley">No hay otros usuarios.</div>'}
+        ${L.map(u => `<div class="sem-u" title="${esc2(u.usr)} · último movimiento ${esc2(u.last_seen ? new Date(u.last_seen).toLocaleString('es-AR') : '—')}"><span class="dot ${u._c}"></span><span class="nm">${esc2(u.nom || u.usr)}</span><span class="t">${_semHace(u.last_seen)}</span></div>${_semBloq(B[String(u.usr).toLowerCase()], u.usr, esc2)}`).join('') || '<div class="sem-ley">No hay otros usuarios.</div>'}
         <div class="sem-ley">🟢 activo (últimos 5 min) · 🟡 5 a 15 min · 🔴 más de 15 min</div></div>`
     : `<div class="sem-tab" title="Ver usuarios activos" onclick="semaforoToggle(true)"><span>‹</span><span class="dot verde"></span>${n('verde')}<span class="dot amarillo"></span>${n('amarillo')}<span class="dot rojo"></span>${n('rojo')}</div>`;
+}
+function _semBloq(x, usr, esc2) {
+  if (!x) return '';
+  const u = esc2(usr).replace(/'/g, '');
+  if (x.pase_hasta) return `<div class="sem-bq ok">🔓 Pase hasta las ${esc2(x.pase_hasta)} <a href="#" onclick="semPase('${u}',0);return false">quitar</a></div>`;
+  if (x.motivo) return `<div class="sem-bq" title="${esc2(x.motivo)}">🔒 ${/vacaciones/i.test(x.motivo) ? 'De vacaciones' : /día de trabajo/i.test(x.motivo) ? 'Hoy no trabaja' : 'Fuera de horario'} · <a href="#" onclick="semPase('${u}',120);return false">dejar entrar 2 h</a></div>`;
+  return '';
 }
 function semaforoToggle(abrir) { try { localStorage.setItem('olyar_sem_cerrado', abrir ? '0' : '1'); } catch (e) {} semaforoActualizar(); }
 function semaforoIniciar() {
   if (!_semPuede()) return;
   semaforoActualizar();
   if (!window._semInt) window._semInt = setInterval(() => { if (ME && _semPuede()) semaforoActualizar(); else { const x = document.getElementById('sem-box'); if (x) x.remove(); } }, 60000);
+}
+// ── v3.9.178: ⏰ AVISO ANTES DE CORTAR. Si el usuario tiene horario (o un pase), 10 minutos antes del final le avisa,
+//    y al llegar la hora valida la sesión enseguida (la base ya no lo deja seguir). Usa mi_acceso (pase_aviso.sql).
+async function accesoRevisar() {
+  if (!ME) return;
+  let d = null;
+  try { d = await _rpc('mi_acceso'); } catch (e) { return; }
+  clearTimeout(window._accT1); clearTimeout(window._accT2);
+  const box = document.getElementById('acc-aviso'); if (box && (!d || d.restan_seg == null || d.restan_seg > 600)) box.remove();
+  if (!d || d.restan_seg == null) return;
+  const s = d.restan_seg;
+  const avisar = () => accesoAviso(d.hasta, d.pase);
+  if (s <= 600) avisar(); else window._accT1 = setTimeout(avisar, (s - 600) * 1000);
+  window._accT2 = setTimeout(() => { try { _heartbeat(); } catch (e) {} }, (s + 5) * 1000);
+}
+function accesoAviso(hasta, pase) {
+  if (!ME || document.getElementById('acc-aviso')) return;
+  const b = document.createElement('div'); b.id = 'acc-aviso';
+  b.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9500;background:#fffbeb;border:1.5px solid #f59e0b;color:#92400e;border-radius:12px;padding:10px 14px;font-weight:700;font-size:14px;box-shadow:0 8px 24px rgba(146,64,14,.18);display:flex;gap:10px;align-items:center;max-width:92vw';
+  b.innerHTML = '<span>⏰</span><span></span><button style="border:0;background:none;font-size:16px;cursor:pointer;color:#92400e" title="Cerrar">✕</button>';
+  b.children[1].textContent = 'A las ' + hasta + ' se cierra el sistema (' + (pase ? 'termina tu pase' : 'termina tu horario') + '). Guardá lo que estés cargando.';
+  b.querySelector('button').onclick = () => b.remove();
+  document.body.appendChild(b);
+}
+function accesoIniciar() {
+  accesoRevisar();
+  if (!window._accInt) window._accInt = setInterval(() => { if (ME) accesoRevisar(); }, 5 * 60000);
+}
+// pase de emergencia (solo administrador): deja entrar aunque esté fuera de horario o de vacaciones
+async function semPase(usr, min) {
+  if (!_semPuede()) return;
+  if (min > 0 && !confirm('¿Dejar entrar a ' + usr + ' por ' + (min / 60) + ' horas, aunque esté fuera de horario o de vacaciones?')) return;
+  try { await _rpc('usuario_pase', { p_usr: usr, p_min: min }); }
+  catch (e) { toast(/usuario_pase/.test(String(e.message || e)) ? 'Falta correr pase_aviso.sql en Supabase' : 'Error: ' + (e.message || e), 'er'); return; }
+  if (typeof registrarHistorial === 'function') registrarHistorial('usuarios', usr, [{ campo: 'Pase de emergencia', ant: null, nuevo: min > 0 ? (min / 60) + ' h' : 'quitado' }]);
+  toast(min > 0 ? 'Listo: ' + usr + ' puede entrar por ' + (min / 60) + ' h ✓' : 'Pase quitado ✓', 'ok');
+  semaforoActualizar();
 }
 // v3.9.176: si la base dice que el usuario no puede entrar (vacaciones u horario), muestra el motivo en la pantalla de ingreso
 function _bloqueoMsg(err) { const m = String((err && err.message) || err || ''); const i = m.indexOf('BLOQUEO:'); return i < 0 ? null : m.slice(i + 8).trim(); }

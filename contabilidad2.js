@@ -6537,7 +6537,8 @@
     return `<div style="margin-top:8px">${fila('Usuario', `<code>${esc(e.usr)}</code>`)}${fila('Nombre en el sistema', esc(u ? u.nom : '—'))}
       ${fila('Contraseña', '🔒 cifrada (nadie la puede ver)')}${fila('Último ingreso', u && u.last_seen ? fD(String(u.last_seen).slice(0, 10)) + ' ' + String(new Date(u.last_seen).toTimeString()).slice(0, 5) : '—')}
       ${u && u.activo === false ? fila('Estado', '<span class="c2-b gy">usuario desactivado</span>') : ''}
-      ${puedeClaves() ? `<button class="c2-btn" style="margin-top:10px" onclick="C2.empClave('${esc(e.usr)}')">🔑 Poner contraseña nueva</button>` : ''}</div>`;
+      ${e.pase_hasta && new Date(e.pase_hasta) > new Date() ? fila('Pase de emergencia', '🔓 hasta las ' + String(new Date(e.pase_hasta).toTimeString()).slice(0, 5)) : ''}
+      ${puedeClaves() ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="c2-btn" onclick="C2.empClave('${esc(e.usr)}')">🔑 Poner contraseña nueva</button><button class="c2-btn" title="Puede entrar aunque esté fuera de horario o de vacaciones" onclick="C2.empPase('${esc(e.usr)}')">🔓 Dejar entrar 2 h</button></div>` : ''}</div>`;
   }
   C2.empClave = function (usr) {
     if (!puedeClaves()) return;
@@ -6640,5 +6641,11 @@
     return horGuardarObj(id, h);
   };
 
+
+  // v3.9.178: pase de emergencia desde la ficha (usuario_pase, solo administrador de usuarios)
+  C2.empPase = async function (usr) {
+    if (!puedeClaves()) return;
+    if (typeof semPase === 'function') { await semPase(usr, 120); await cargarSueldos(); C2.render(); }
+  };
 
 })();
