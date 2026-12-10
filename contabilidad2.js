@@ -4367,11 +4367,18 @@
   const socOpBadge = s => { const e = socEstOp(s); return `<span class="c2-b ${e === 'Finalizada' ? 'gr' : e === 'Cancelada' ? 're' : e === 'En trámite' ? 'bl' : 'gy'}">${e === 'Cancelada' ? '🚫 Cancelada' : e}</span>`; };
   const r2 = v => Math.round(v * 100) / 100;
 
+  // v3.9.163: JOHN DEERE — honorario según el tipo de trámite (tarifa en Configuración, c2_soc_config 'jd_hon_<tipo>')
+  const JD_TR = (typeof window !== 'undefined' && window.JD_TRAMITES) || [['reinscripcion', 'Reinscripción de prenda'], ['leasing_caba', 'Leasing en CABA'], ['inscripcion_prenda', 'Inscripción de unidad c/ inscripción de prenda'], ['transferencia', 'Transferencia'], ['otros', 'Otros']];
+  const jdTrNom = k => (JD_TR.find(t => t[0] === k) || [0, ''])[1];
+  const jdTarifa = k => k ? num(C2.soc.cfg['jd_hon_' + k]) || 0 : 0;
   // modelo de una operación
   C2.socCalc = function (s) {
     const l = C2.soc.liq[String(s.id)] || {};
     const facturada = !!l.fac_numero;
-    const honorario = num(l.honorario) || 0;
+    const honMan = num(l.honorario);
+    const honTar = socTipo(s) === 'johndeere' ? jdTarifa(s.tipo_tramite) : 0;
+    const honAuto = !facturada && !honMan && honTar > 0;   // sin honorario a mano: usa la tarifa del tipo de trámite
+    const honorario = honMan || (honAuto ? honTar : 0);
     const ivaFijo = facturada && l.iva !== null && l.iva !== undefined;
     const iva = ivaFijo ? (num(l.iva) || 0) : Math.round(honorario * (C2.soc.cfg.iva || 0)) / 100;
     const total = r2(honorario + iva);
@@ -4389,7 +4396,7 @@
       gastos += monto || 0; if (pend >= 0.5) gPend += pend;
     });
     const estado = !facturada ? 'sin' : cobros.length && saldo < 0.5 ? 'cobrada' : 'facturada';
-    return { s, l, honorario, iva, ivaFijo, total, facturada, fac: facturada ? { numero: l.fac_numero, fecha: l.fac_fecha } : null, cobros, cobrado, saldo,
+    return { s, l, honorario, honAuto, honTar, iva, ivaFijo, total, facturada, fac: facturada ? { numero: l.fac_numero, fecha: l.fac_fecha } : null, cobros, cobrado, saldo,
       g, gastos, gPend, ganancia: total - gastos, estado, fin: socFin(s), movs: ms };
   };
   const socBadge = x => x.estado === 'cobrada' ? '<span class="c2-b gr">Cobrada</span>' : x.estado === 'facturada' ? (x.cobrado ? `<span class="c2-b am">Cobro parcial · ${esc(x.fac.numero)}</span>` : `<span class="c2-b bl">Factura ${esc(x.fac.numero)}</span>`) : '<span class="c2-b am">Sin facturar</span>';
@@ -4425,7 +4432,7 @@
     const tot = lista.reduce((a, x) => { a.h += x.honorario; a.i += x.iva; a.c += x.total; a.g += x.gastos; return a; }, { h: 0, i: 0, c: 0, g: 0 });
     const filas = lista.map(x => `<tr class="click" onclick="C2.socAbrir('${esc(x.s.id)}')">
         <td style="white-space:nowrap">${fD(x.s.fecha)}</td>
-        <td style="font-weight:700">${esc(x.s.nombre_sociedad || '—')}</td>
+        <td style="font-weight:700">${esc(x.s.nombre_sociedad || '—')}${socTipo(x.s) === 'johndeere' ? `<div class="c2-f" style="font-weight:400;font-size:var(--c2-fs-xs)">${x.s.tipo_tramite ? esc(jdTrNom(x.s.tipo_tramite)) : 'sin tipo de trámite'}</div>` : ''}</td>
         <td style="white-space:nowrap">${esc(x.s.cuit || '—')}</td>
         <td>${esc(x.s.gestor || '—')}</td>
         <td>${socOpBadge(x.s)}</td>
@@ -4494,7 +4501,7 @@
         <div>
           <div class="c2-kick"><a href="#" onclick="C2.socId=null;C2.render();return false" style="color:inherit">← Sociedades</a></div>
           <div class="c2-h1">${esc(s.nombre_sociedad || '—')}</div>
-          <div class="c2-sub">CUIT ${esc(s.cuit || '—')} · Cargada ${fD(s.fecha)} · Gestor: ${esc(s.gestor || '—')}${s.concesionario ? ' · Concesionario: ' + esc(s.concesionario) : ''}${s.localidad ? ' · ' + esc(s.localidad) : ''}</div>
+          <div class="c2-sub">${socTipo(s) === 'johndeere' ? '<b>' + esc(s.tipo_tramite ? jdTrNom(s.tipo_tramite) : 'Sin tipo de trámite') + '</b> · ' : ''}CUIT ${esc(s.cuit || '—')} · Cargada ${fD(s.fecha)} · Gestor: ${esc(s.gestor || '—')}${s.concesionario ? ' · Concesionario: ' + esc(s.concesionario) : ''}${s.localidad ? ' · ' + esc(s.localidad) : ''}</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${socBadge(x)}${socOpBadge(s)}${x.gPend >= 0.5 ? `<span class="c2-b re">Gastos sin pagar ${$c(x.gPend)}</span>` : ''}</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">${w && !bloq ? `<button class="c2-btn" onclick="C2.socEditar('${esc(s.id)}')">✏️ Cargar montos</button>` : ''}${w && !x.facturada && x.honorario ? `<button class="c2-btn pri" onclick="C2.socFacturar('${esc(s.id)}')">🧾 Facturar al cliente</button>` : ''}</div>
@@ -4505,7 +4512,7 @@
           <div class="c2-card">
             <h3>1 · Cuánto paga el cliente</h3>
             <table class="c2-t" style="margin-top:10px"><tbody>
-              <tr><td>Honorario</td><td class="c2-f">${x.facturada ? 'fijado al facturar' : 'se carga a mano'}</td><td class="n">${x.honorario ? $c(x.honorario) : '<span class="c2-f">sin cargar</span>'}</td></tr>
+              <tr><td>Honorario</td><td class="c2-f">${x.facturada ? 'fijado al facturar' : x.honAuto ? 'tarifa de ' + esc(jdTrNom(s.tipo_tramite)) : 'se carga a mano'}</td><td class="n">${x.honorario ? $c(x.honorario) : '<span class="c2-f">sin cargar</span>'}</td></tr>
               <tr><td>IVA</td><td class="c2-f">${x.ivaFijo ? 'fijado al facturar' : ivaTxt}</td><td class="n">${$c(x.iva)}</td></tr>
               <tr class="tot"><td>Total al cliente</td><td class="c2-f">honorario + IVA</td><td class="n">${$c(x.total)}</td></tr>
             </tbody></table>
@@ -4552,20 +4559,34 @@
     const x = C2.socCalc(s);
     if (x.facturada && C2.mesCerrado(x.fac.fecha)) { toast(msgCerrado(x.fac.fecha), 'warn'); return; }
     const inp = (k, n) => `<label class="c2m-l">${n}<input type="text" inputmode="decimal" id="c2so-${k}" value="${fmtIn(x.g[k].monto)}" placeholder="$ 0">${x.g[k].pagado ? `<span class="c2-f" style="font-size:var(--c2-fs-xs);font-weight:400">ya pagado ${$c(x.g[k].pagado)}</span>` : ''}</label>`;
+    const jd = socTipo(s) === 'johndeere';   // v3.9.163
     C2.modal('✏️ ' + esc(s.nombre_sociedad || ''), `
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
-        <label class="c2m-l" style="grid-column:1/-1">Honorario (sin IVA)${x.facturada ? ' · ya facturada' : ''}<input type="text" inputmode="decimal" id="c2so-hon" value="${x.honorario ? fmtIn(x.honorario) : ''}" placeholder="$ 0"${x.facturada ? ' disabled' : ''}>
-          <span class="c2-f" style="font-size:var(--c2-fs-xs);font-weight:400">Se le suma el IVA (${String(C2.soc.cfg.iva).replace('.', ',')} %) al facturar.</span></label>
+        ${jd ? `<label class="c2m-l" style="grid-column:1/-1">Tipo de trámite<select id="c2so-tr"${x.facturada ? ' disabled' : ''} onchange="C2.socTrCambio()"><option value="">— Seleccioná —</option>${JD_TR.map(([k, n]) => `<option value="${k}"${s.tipo_tramite === k ? ' selected' : ''}>${esc(n)}${jdTarifa(k) ? ' · ' + $c(jdTarifa(k)) : ''}</option>`).join('')}</select></label>` : ''}
+        <label class="c2m-l" style="grid-column:1/-1">Honorario (sin IVA)${x.facturada ? ' · ya facturada' : ''}<input type="text" inputmode="decimal" id="c2so-hon" value="${x.honorario && !x.honAuto ? fmtIn(x.honorario) : ''}" placeholder="${jd && x.honTar ? 'Tarifa: ' + fmtIn(x.honTar) : '$ 0'}"${x.facturada ? ' disabled' : ''}>
+          <span class="c2-f" style="font-size:var(--c2-fs-xs);font-weight:400">${jd ? 'Vacío = la tarifa del tipo de trámite (se cambia en ⚙️ Configuración). ' : ''}Se le suma el IVA (${String(C2.soc.cfg.iva).replace('.', ',')} %) al facturar.</span></label>
         ${SOC_GASTOS.map(([k, n]) => inp(k, 'Gasto ' + n.toLowerCase())).join('')}
         <label class="c2m-l" style="grid-column:1/-1">Observaciones<textarea id="c2so-obs" rows="2">${esc(x.l.obs || '')}</textarea></label>
       </div>
       <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Los gastos se pagan después, uno por uno, con el botón Pagar (queda en Caja y bancos).</div>`,
       `<button class="c2-btn pri" onclick="C2.socGuardar('${esc(s.id)}')">Guardar</button>`);
   };
+  C2.socTrCambio = function () {   // v3.9.163: muestra la tarifa del tipo elegido
+    const k = val('c2so-tr'), i = document.getElementById('c2so-hon'); if (i) i.placeholder = jdTarifa(k) ? 'Tarifa: ' + fmtIn(jdTarifa(k)) : '$ 0';
+  };
   C2.socGuardar = async function (id) {
     if (!C2.puedeEscribir()) return;
     const s = socDe(id); if (!s) return;
     const x = C2.socCalc(s);
+    if (socTipo(s) === 'johndeere' && !x.facturada && document.getElementById('c2so-tr')) {   // v3.9.163: tipo de trámite (va en la operación)
+      const tr = val('c2so-tr') || null;
+      if (tr !== (s.tipo_tramite || null)) {
+        const r = await SB.from('sociedades').update({ tipo_tramite: tr, updated_at: new Date().toISOString() }).eq('id', s.id);
+        if (r.error) return mErr(/tipo_tramite/.test(errTxt(r.error)) ? 'Falta correr jd_tramites.sql en Supabase' : 'Error: ' + errTxt(r.error));
+        if (typeof registrarHistorial === 'function') registrarHistorial('sociedades', s.id, [{ campo: 'Tipo de trámite', ant: jdTrNom(s.tipo_tramite) || null, nuevo: jdTrNom(tr) || null }]);
+        s.tipo_tramite = tr;
+      }
+    }
     const row = { sociedad_id: String(s.id), obs: String(val('c2so-obs') || '').trim() || null, actualizado_por: quien(), updated_at: new Date().toISOString() };
     if (!x.facturada) {
       const t = String(val('c2so-hon') || '').trim();
@@ -4755,6 +4776,9 @@
         <tr><td style="font-weight:700">IVA sobre el honorario</td><td class="n">${w ? `<input type="text" inputmode="decimal" id="c2sx-iva" value="${String(T.iva ?? '').replace('.', ',')}" placeholder="21" style="max-width:120px;text-align:right;border:1.5px solid var(--line);border-radius:8px;padding:6px 9px"> %` : String(T.iva).replace('.', ',') + ' %'}</td></tr>
         <tr><td style="font-weight:700">Tomar operaciones cargadas desde</td><td class="n">${w ? `<input type="date" id="c2sx-desde" value="${esc(socDesdeM())}" style="border:1.5px solid var(--line);border-radius:8px;padding:6px 9px">` : fD(socDesdeM())}</td></tr>
       </tbody></table>
+      ${C2.socModo === 'johndeere' ? `<h3 style="margin-top:18px">Honorario por tipo de trámite</h3>
+      <div class="c2-sub">Sin IVA. Se usa solo en las operaciones que no tienen el honorario cargado a mano; al facturar queda fijo. Cambiarlo afecta solo a las que todavía no se facturaron.</div>
+      <table class="c2-t" style="margin-top:10px"><tbody>${JD_TR.map(([k, n]) => `<tr><td style="font-weight:700">${esc(n)}</td><td class="n">${w ? `<input type="text" inputmode="decimal" id="c2sx-jd-${k}" value="${jdTarifa(k) ? fmtIn(jdTarifa(k)) : ''}" placeholder="$ 0" style="max-width:140px;text-align:right;border:1.5px solid var(--line);border-radius:8px;padding:6px 9px">` : (jdTarifa(k) ? $c(jdTarifa(k)) : '—')}</td></tr>`).join('')}</tbody></table>` : ''}
       ${w ? '<div style="margin-top:12px"><button class="c2-btn pri" onclick="C2.socGuardarConfig()">Guardar</button></div>' : ''}
     </div>`;
   }
@@ -4769,6 +4793,11 @@
     const cambios = [];
     if (Math.abs((C2.soc.cfg.iva || 0) - iva) > 0.004) cambios.push({ campo: 'IVA sociedades', ant: C2.soc.cfg.iva, nuevo: iva });
     if (socDesdeM() !== desde) cambios.push({ campo: (kd === 'jd_desde' ? 'John Deere' : 'Sociedades') + ' desde', ant: socDesdeM(), nuevo: desde });
+    if (C2.socModo === 'johndeere') for (const [k, n] of JD_TR) {   // v3.9.163: tarifas por tipo de trámite
+      const t = String(val('c2sx-jd-' + k) || '').trim(), v = t ? numIn(t) : 0;
+      if (v === null || v < 0) { toast('El honorario de ' + n + ' no es válido', 'warn'); return; }
+      if (Math.abs(jdTarifa(k) - v) > 0.004) { cambios.push({ campo: 'Honorario JD ' + n, ant: jdTarifa(k) || null, nuevo: v || null }); rows.push({ clave: 'jd_hon_' + k, valor: v ? String(v) : '', actualizado_por: quien(), updated_at: ahora }); }
+    }
     if (!cambios.length) { toast('No hay cambios', 'ok'); return; }
     const res = await SB.from('c2_soc_config').upsert(rows, { onConflict: 'clave' });
     if (res.error) { toast('Error: ' + errTxt(res.error), 'er'); return; }

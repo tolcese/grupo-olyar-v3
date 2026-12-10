@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.162</title>
+<title>Grupo Olyar — Solicitudes v3.9.163</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.162';
+    var APP_VER='v3.9.163';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -2991,6 +2991,8 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
       <div class="fc"><label>Localidad</label><input type="text" id="soc-localidad" placeholder="Localidad"></div>
       <div class="fc"><label>Comercial</label><input type="text" id="soc-comercial" placeholder="Nombre comercial"></div>
       <div class="fc"><label>Gestor</label><select id="soc-gestor"><option value="">— Seleccioná —</option></select></div>
+      <div class="fc" id="soc-jd-tramite-fc" style="display:none"><label>Tipo de trámite</label><select id="soc-jd-tramite"><option value="">— Seleccioná —</option>
+          <option value="reinscripcion">Reinscripción de prenda</option><option value="leasing_caba">Leasing en CABA</option><option value="inscripcion_prenda">Inscripción de unidad c/ inscripción de prenda</option><option value="transferencia">Transferencia</option><option value="otros">Otros</option></select></div>
       <div class="fc"><label>Nombre Sociedad</label><input type="text" id="soc-nombre" placeholder="Razón social" onblur="socBuscarPresup()"></div>
       <div class="fc"><label>CUIT</label><input type="text" id="soc-cuit" inputmode="numeric" placeholder="20-12345678-9" onblur="socBuscarPresup()"></div>
       <div class="fc"><label>WhatsApp</label><input type="tel" id="soc-telefono" placeholder="Ej.: 351 1234567"></div>
@@ -11541,6 +11543,7 @@ async function loadSociedades() {
     window._socTieneTipo = !(data || []).length || 'tipo' in data[0];   // v3.9.138: ¿ya se corrió contab_138.sql?
     SOC_TODAS = (data || []).map(r => ({
       tipo: r.tipo || 'sociedad',   // v3.9.138
+      tipoTramite: r.tipo_tramite || null,   // v3.9.163: John Deere
       id: r.id,
       fecha: r.fecha,
       localidad: r.localidad,
@@ -12214,6 +12217,8 @@ async function eliminarPresupuestoSoc(id) {
 // "Prenda entregada" = prenda_fecha_entrega (las columnas de siempre); el resto va en sociedades.pasos (jsonb).
 // v3.9.161: JOHN DEERE tiene sus propios pasos. "Retirado" usa la fecha de envío de la prenda y "Dejado en estudio" la de entrega
 // (las columnas de siempre): así "Dejado en estudio" la deja finalizada y lista para facturar en Contabilidad.
+const JD_TRAMITES = [['reinscripcion', 'Reinscripción de prenda'], ['leasing_caba', 'Leasing en CABA'], ['inscripcion_prenda', 'Inscripción de unidad c/ inscripción de prenda'], ['transferencia', 'Transferencia'], ['otros', 'Otros']];   // v3.9.163
+window.JD_TRAMITES = JD_TRAMITES;
 const JD_PASOS = [['aviso_mail', 'Aviso de operación por mail'], ['doc_estudio', 'Aviso de documentación en estudio'], ['retirada_doc', 'Retirada documentación estudio'],
   ['doc_completa', 'Tiene toda la documentación para presentar'], ['presentando', 'Presentando'], ['enviada_casa_central', 'Retirado'], ['entregada', 'Dejado en estudio']];
 const _socEsJD = r => r ? (r.tipo || 'sociedad') === 'johndeere' : (typeof SOC_MODO !== 'undefined' && SOC_MODO === 'johndeere');
@@ -12817,6 +12822,7 @@ async function abrirNuevaSociedad(id, duplicar) {
     ['soc-pre-prenda', 'soc-digital', 'soc-envio-prenda', 'soc-fecha-liq'].forEach(x => { const e = document.getElementById(x); const fc = e && e.closest('.fc'); if (fc) fc.style.display = jd ? 'none' : ''; });
     const h = document.getElementById('soc-card-hon'); if (h) h.style.display = jd ? 'none' : '';
     const g = document.getElementById('soc-jd-guardar'); if (g) g.style.display = jd ? '' : 'none';
+    const tf = document.getElementById('soc-jd-tramite-fc'); if (tf) tf.style.display = jd ? '' : 'none';   // v3.9.163
   }
 
   const setVal = (elId, v) => { const el = document.getElementById(elId); if (el) el.value = v || ''; };
@@ -12832,6 +12838,7 @@ async function abrirNuevaSociedad(id, duplicar) {
     setVal('soc-nombre', r.nombreSociedad);
     setVal('soc-cuit', r.cuit);
     setVal('soc-pre-prenda', r.prePrendaInscripta);
+    setVal('soc-jd-tramite', r.tipoTramite || '');   // v3.9.163
     setSel('soc-digital', r.digital);
     setSel('soc-envio-prenda', r.envioPrenda);
     setVal('soc-fecha-liq', r.fechaLiquidacionMutuo);
@@ -12849,7 +12856,7 @@ async function abrirNuevaSociedad(id, duplicar) {
   } else {
     ['soc-fecha','soc-localidad','soc-comercial','soc-nombre','soc-cuit','soc-pre-prenda',
      'soc-fecha-liq','soc-concesionario','soc-descripcion-bien','soc-moneda','soc-origen','soc-prenda-envio','soc-prenda-entrega',
-     'soc-gastos-detalle','soc-gastos-importe','soc-comentarios','soc-telefono'].forEach(elId => setVal(elId, ''));
+     'soc-gastos-detalle','soc-gastos-importe','soc-comentarios','soc-telefono','soc-jd-tramite'].forEach(elId => setVal(elId, ''));
     await poblarSelectGestorSociedad('');
     setSel('soc-digital', false);
     setSel('soc-envio-prenda', false);
@@ -12913,6 +12920,7 @@ async function guardarSociedad() {
     telefono: (document.getElementById('soc-telefono').value || '').trim() || null,   // v3.9.133
     updated_at: new Date().toISOString()
   };
+  if (SOC_MODO === 'johndeere') payload.tipo_tramite = document.getElementById('soc-jd-tramite').value || null;   // v3.9.163
   if (!isEdit && document.getElementById('soc-presupuesto-id').value) payload.presupuesto_id = document.getElementById('soc-presupuesto-id').value;   // v3.9.133: presupuesto sugerido
   if (window._socTienePasos !== false) payload.pasos = _hayOtros ? _pasosGuardar : null;
   else if (_hayOtros) toast('Falta correr soc_pasos.sql en Supabase: se guardan solo las fechas de envío y entrega', 'warn');
