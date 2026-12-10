@@ -4524,6 +4524,10 @@
     if (k.err) return head + avisoCarga('Sociedades', k.err);
     if (!k.ok) return head + '<div class="c2-card c2-empty" style="margin-top:16px">⏳ Cargando sociedades…</div>';
     if (C2.socId) return vistaSoc(C2.socId);
+    if (C2.socModo === 'johndeere') {   // v3.9.172: John Deere se ve y funciona como Empleado de Banco
+      const tj = `<div class="c2-tabs">${[['operaciones', 'Operaciones'], ['facturas', 'Facturas a John Deere'], ['config', 'Tarifas']].map(([t, n]) => `<button class="${C2.socTab === t ? 'on' : ''}" onclick="C2.socTab='${t}';C2.render()">${n}</button>`).join('')}</div>`;
+      return head + tj + (C2.socTab === 'config' ? vistaSocConfig(w) : C2.socTab === 'facturas' ? vistaJdFacturas(w) : vistaJdLista(w));
+    }
     const tabs = `<div class="c2-tabs">${[['operaciones', 'Operaciones'], ['config', 'Configuración']].map(([t, n]) => `<button class="${C2.socTab === t ? 'on' : ''}" onclick="C2.socTab='${t}';C2.render()">${n}</button>`).join('')}</div>`;
     return head + tabs + (C2.socTab === 'config' ? vistaSocConfig(w) : vistaSocLista(w));
   }
@@ -4824,12 +4828,143 @@
     await cargarSociedades(); C2.render();
   };
 
+  // ── v3.9.172: JOHN DEERE con la misma pantalla que Empleado de Banco (Operaciones · Facturas a John Deere · Tarifas) ──
+  const jdFinF = s => s.prenda_fecha_entrega || null;
+  const jdFacs = () => {   // facturas = operaciones de John Deere agrupadas por N° de factura
+    const G = {};
+    C2.soc.socs.filter(s => socTipo(s) === 'johndeere').map(C2.socCalc).filter(x => x.facturada).forEach(x => {
+      const k = String(x.fac.numero).trim().toLowerCase();
+      const g = G[k] = G[k] || { numero: x.fac.numero, fecha: x.fac.fecha, ops: [], h: 0, i: 0, total: 0, cobrado: 0, saldo: 0, movs: [] };
+      g.ops.push(x); g.h += x.honorario; g.i += x.iva; g.total += x.total; g.cobrado += x.cobrado; g.saldo += Math.max(x.saldo, 0); g.movs = g.movs.concat(x.cobros);
+      if (String(x.fac.fecha) > String(g.fecha)) g.fecha = x.fac.fecha;
+    });
+    return Object.values(G).map(g => Object.assign(g, { total: r2(g.total), saldo: r2(g.saldo), cobrada: g.saldo < 0.5 && g.cobrado > 0 })).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || String(b.numero).localeCompare(String(a.numero)));
+  };
+  C2.jdFacK = null;
+  function vistaJdLista(w) {
+    const f = C2.socF, xs = C2.soc.socs.filter(s => socTipo(s) === 'johndeere').filter(socEnContab).map(C2.socCalc);
+    const sinTar = !JD_TR.some(([k]) => jdTarifa(k));
+    const sinFac = xs.filter(x => x.estado === 'sin' && x.fin);
+    const porCobrar = xs.filter(x => x.facturada).reduce((a, x) => a + Math.max(x.saldo, 0), 0);
+    const gPend = xs.reduce((a, x) => a + x.gPend, 0);
+    const mes = hoy().slice(0, 7), delMes = xs.filter(x => x.facturada && String(x.fac.fecha).slice(0, 7) === mes);
+    const lista = xs.filter(x => {
+      if (f.estado === 'gpend' ? !(x.gPend >= 0.5) : f.estado === 'sinhon' ? !!x.honorario : (f.estado && x.estado !== f.estado)) return false;
+      if (f.q && ![x.s.nro_tramite, x.s.nombre_sociedad, x.s.cuit, x.s.gestor, jdTrNom(x.s.tipo_tramite), x.fac && x.fac.numero].join(' ').toLowerCase().includes(f.q.toLowerCase())) return false;
+      return true;
+    }).sort((a, b) => String(jdFinF(b.s) || b.s.fecha || '').localeCompare(String(jdFinF(a.s) || a.s.fecha || '')) || String(b.s.id).localeCompare(String(a.s.id)));
+    const sel = xs.filter(x => C2.socSel[x.s.id] && x.estado === 'sin');
+    const tot = lista.reduce((a, x) => { a.h += x.honorario; a.i += x.iva; a.c += x.total; a.g += x.gastos; return a; }, { h: 0, i: 0, c: 0, g: 0 });
+    const sinHon = xs.filter(x => x.estado === 'sin' && !x.honorario).length;
+    const filas = lista.map(x => `<tr class="click" onclick="C2.socAbrir('${esc(x.s.id)}')">
+        <td onclick="event.stopPropagation()" style="width:28px">${w && x.estado === 'sin' ? `<input type="checkbox" title="Para facturar"${C2.socSel[x.s.id] ? ' checked' : ''} onchange="C2.socSel['${esc(x.s.id)}']=this.checked;C2.render()">` : ''}</td>
+        <td style="white-space:nowrap">${jdFinF(x.s) ? fD(jdFinF(x.s)) : '<span class="c2-f">sin finalizar</span>'}</td>
+        <td style="font-weight:700">${esc(x.s.nombre_sociedad || '—')}${x.s.nro_tramite ? `<div class="c2-f" style="font-weight:700;font-size:var(--c2-fs-xs);color:#1d4ed8">${esc(x.s.nro_tramite)}</div>` : ''}</td>
+        <td style="white-space:nowrap">${esc(x.s.cuit || '—')}</td>
+        <td>${x.s.tipo_tramite ? esc(jdTrNom(x.s.tipo_tramite)) : '<span class="c2-f">sin tipo</span>'}</td>
+        <td>${esc(x.s.gestor || '—')}</td>
+        <td class="n dz">${x.honorario ? $c(x.honorario) : '<span class="c2-f">sin cargar</span>'}${x.honAuto ? '<span class="c2-aj" title="Tarifa del tipo de trámite">tarifa</span>' : ''}</td>
+        <td class="n dz">${$c(x.iva)}</td>
+        <td class="n" style="font-weight:700">${x.total ? $c(x.total) : '<span class="c2-f">sin honorario</span>'}</td>
+        <td class="n neg">${x.gastos ? $c(-x.gastos) : ''}</td>
+        <td class="n" style="font-weight:700">${$c(x.ganancia)}</td>
+        <td style="white-space:nowrap">${socBadge(x)}${w && x.estado === 'facturada' && C2.caja.ok ? ` <button class="c2-btn pri" style="padding:2px 9px" title="John Deere pagó la factura ${esc(x.fac.numero)}: registra el cobro en Caja" onclick="event.stopPropagation();C2.socPagado('${esc(x.s.id)}')">💰 Pagado</button>` : ''}${x.gPend >= 0.5 ? ` <span class="c2-b re" title="Gastos cargados sin pagar">gastos ${$c(x.gPend)}</span>` : ''}</td>
+      </tr>`).join('');
+    const limpiar = `C2.socF={q:'',estado:''};C2.render()`;
+    return `
+      ${sinTar && w ? `<div class="c2-note" style="background:var(--c2-pend-bg);margin:0 0 12px">Todavía no están cargadas las tarifas de John Deere. <a href="#" onclick="C2.socTab='config';C2.render();return false">Cargalas en Tarifas ›</a></div>` : ''}
+      <div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+        <div class="c2-kpi c2-kpi-click${f.estado === 'sin' ? ' on' : ''}" onclick="C2.socFiltrar('estado','${f.estado === 'sin' ? '' : 'sin'}')" title="Ver solo estas"><div class="l">Finalizadas sin facturar</div><div class="v">${sinFac.length}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${$c(sinFac.reduce((a, x) => a + x.total, 0))} a facturar</div></div>
+        <div class="c2-kpi c2-kpi-click" onclick="C2.socTab='facturas';C2.render()" title="Ver facturas"><div class="l">Facturado sin cobrar</div><div class="v">${$c(porCobrar)}</div></div>
+        <div class="c2-kpi c2-kpi-click${f.estado === 'gpend' ? ' on' : ''}" onclick="C2.socFiltrar('estado','${f.estado === 'gpend' ? '' : 'gpend'}')" title="Ver solo estas"><div class="l">Gastos sin pagar</div><div class="v ${gPend ? 'neg' : ''}">${$c(gPend)}</div></div>
+        <div class="c2-kpi"><div class="l">Ganancia del mes</div><div class="v pos">${$c(delMes.reduce((a, x) => a + x.ganancia, 0))}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${delMes.length} operaci${delMes.length !== 1 ? 'ones facturadas' : 'ón facturada'} este mes</div></div>
+      </div>
+      <div class="c2-card">
+        <div class="c2-fil" style="margin-top:0">
+          <input id="c2-soq" placeholder="🔍 Cliente, CUIT, gestor, tipo de trámite, N° factura…" value="${esc(f.q)}" oninput="C2.socF.q=this.value;clearTimeout(C2._t);C2._t=setTimeout(()=>{C2.render();const i=document.getElementById('c2-soq');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)">
+          <select onchange="C2.socFiltrar('estado',this.value)">${[['', 'Todos los estados'], ['sin', 'Sin facturar'], ['sinhon', 'Sin honorario'], ['facturada', 'Facturadas sin cobrar'], ['cobrada', 'Cobradas'], ['gpend', 'Con gastos sin pagar']].map(([v, t]) => `<option value="${v}"${f.estado === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
+          <button class="c2-btn" onclick="${limpiar}">✕ Limpiar</button>
+        </div>
+        ${w && sel.length ? `<div class="c2-note" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--c2-info-bg);margin:0 0 10px">${sel.length} operaci${sel.length !== 1 ? 'ones tildadas' : 'ón tildada'} · <b>${$c(sel.reduce((a, x) => a + x.total, 0))}</b>
+          <button class="c2-btn pri" onclick="C2.jdFacturar()">🧾 Facturar a John Deere</button><button class="c2-btn" onclick="C2.socSel={};C2.render()">Destildar</button></div>`
+        : w ? '<div class="c2-sub" style="margin-bottom:8px">Para facturar: tildá las operaciones que van en la misma factura y tocá 🧾 Facturar a John Deere. Tocá una fila para cargar el honorario y los gastos.</div>' : ''}
+        ${sinHon && w ? `<div class="c2-sub" style="margin-bottom:8px">⚠️ ${sinHon} sin honorario: cargá la tarifa en <a href="#" onclick="C2.socTab='config';C2.render();return false">Tarifas</a> (según el tipo de trámite) o tocá la fila para cargarlo a mano.</div>` : ''}
+        <div class="c2-sub" style="margin-bottom:8px">${lista.length} operaci${lista.length !== 1 ? 'ones' : 'ón'} · Cobro <b>${$c(tot.c)}</b> · Gastos <b class="neg">${$c(-tot.g)}</b> · Ganancia <b class="${tot.c - tot.g < 0 ? 'neg' : 'pos'}">${$c(tot.c - tot.g)}</b> · <button class="c2-desg" onclick="C2.copDesg=!C2.copDesg;C2.render()">${C2.copDesg ? '▴ Ocultar desglose' : '▾ Ver desglose (honorario, IVA)'}</button></div>
+        <div style="overflow-x:auto">
+        ${lista.length ? `<table class="c2-t ancha${C2.copDesg ? '' : ' sin-desg'}"><thead><tr><th></th><th>Finalizada</th><th>Nombre</th><th>CUIT</th><th>Tipo de trámite</th><th>Gestor</th><th class="n dz">Honorario</th><th class="n dz">IVA</th><th class="n">Total John Deere</th><th class="n">Gastos</th><th class="n">Ganancia</th><th>Estado</th></tr></thead><tbody>${filas}
+          <tr class="tot"><td colspan="6">Total (${lista.length} operaci${lista.length !== 1 ? 'ones' : 'ón'})</td><td class="n dz">${$c(tot.h)}</td><td class="n dz">${$c(tot.i)}</td><td class="n">${$c(tot.c)}</td><td class="n">${tot.g ? $c(-tot.g) : ''}</td><td class="n">${$c(tot.c - tot.g)}</td><td></td></tr></tbody></table>`
+        : (xs.length ? `<div class="c2-empty">No hay operaciones con estos filtros.<br><a href="#" onclick="${limpiar};return false">✕ Limpiar filtros</a></div>` : `<div class="c2-empty">Todavía no hay operaciones de John Deere${socDesdeM() ? ' cargadas desde el ' + fD(socDesdeM()) : ''}.</div>`)}
+        </div>
+      </div>`;
+  }
+  function vistaJdFacturas(w) {
+    const fs = jdFacs(), mes = hoy().slice(0, 7), delMes = fs.filter(g => String(g.fecha).slice(0, 7) === mes);
+    const filas = fs.map(g => {
+      const k = String(g.numero).trim().toLowerCase(), ab = C2.jdFacK === k;
+      const est = g.cobrada ? '<span class="c2-b gr">Cobrada</span>' : g.cobrado ? '<span class="c2-b am">Cobro parcial</span>' : '<span class="c2-b am">Sin cobrar</span>';
+      const det = !ab ? '' : `<tr><td colspan="9" style="background:#fafaf9">
+        <div style="overflow-x:auto"><table class="c2-t" style="min-width:640px"><thead><tr><th>Nombre</th><th>Tipo de trámite</th><th class="n">Honorario</th><th class="n">IVA</th><th class="n">Total</th><th class="n">Saldo</th></tr></thead><tbody>
+          ${g.ops.map(x => `<tr class="click" onclick="C2.socTab='operaciones';C2.socAbrir('${esc(x.s.id)}')"><td style="font-weight:700">${esc(x.s.nombre_sociedad || '—')}${x.s.nro_tramite ? ' · ' + esc(x.s.nro_tramite) : ''}</td><td>${esc(jdTrNom(x.s.tipo_tramite) || '—')}</td><td class="n">${$c(x.honorario)}</td><td class="n">${$c(x.iva)}</td><td class="n">${$c(x.total)}</td><td class="n">${x.saldo >= 0.5 ? $c(x.saldo) : ''}</td></tr>`).join('')}
+          <tr class="tot"><td colspan="2">Total factura (${g.ops.length} operaci${g.ops.length !== 1 ? 'ones' : 'ón'})</td><td class="n">${$c(g.h)}</td><td class="n">${$c(g.i)}</td><td class="n">${$c(g.total)}</td><td class="n">${g.saldo >= 0.5 ? $c(g.saldo) : ''}</td></tr></tbody></table></div>
+        ${g.movs.length ? `<div class="c2-sub" style="margin-top:8px">Cobros: ${g.movs.map(m => `${fD(m.fecha)} ${$c(num(m.monto))} (${esc((cuenta(m.cuenta_id) || {}).nombre || '—')})${w ? ` <a href="#" onclick="C2.abrirAnular('${m.id}');return false">anular</a>` : ''}`).join(' · ')}</div>` : ''}
+        ${w ? `<div style="display:flex;gap:8px;margin-top:10px">${g.saldo >= 0.5 && C2.caja.ok ? `<button class="c2-btn pri" onclick="C2.socPagado('${esc(g.ops[0].s.id)}')">💰 Pagado</button>` : ''}${!g.movs.length ? `<button class="c2-btn" style="color:var(--c2-neg);border-color:var(--c2-neg-line)" onclick="C2.jdAnularFac('${esc(g.ops[0].s.id)}')">Anular factura</button>` : ''}</div>` : ''}
+      </td></tr>`;
+      return `<tr class="click" onclick="C2.jdFacK=${ab ? 'null' : `'${esc(k).replace(/'/g, '')}'`};C2.render()">
+        <td>${fD(g.fecha)}</td><td style="font-weight:700">${esc(g.numero)}</td><td>${g.ops.length}</td>
+        <td class="n dz">${$c(g.h)}</td><td class="n dz">${$c(g.i)}</td>
+        <td class="n" style="font-weight:700">${$c(g.total)}</td><td class="n pos">${g.cobrado ? $c(g.cobrado) : ''}</td><td class="n">${g.saldo >= 0.5 ? $c(g.saldo) : ''}</td><td style="white-space:nowrap">${est}${w && g.saldo >= 0.5 && C2.caja.ok ? ` <button class="c2-btn pri" style="padding:2px 9px" onclick="event.stopPropagation();C2.socPagado('${esc(g.ops[0].s.id)}')">💰 Pagado</button>` : ''} ${ab ? '▴' : '▾'}</td></tr>${det}`;
+    }).join('');
+    return `
+      <div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+        <div class="c2-kpi"><div class="l">Facturado este mes</div><div class="v">${$c(delMes.reduce((a, g) => a + g.total, 0))}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${delMes.length} factura${delMes.length !== 1 ? 's' : ''}</div></div>
+        <div class="c2-kpi"><div class="l">Por cobrar a John Deere</div><div class="v">${$c(fs.reduce((a, g) => a + g.saldo, 0))}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${fs.filter(g => !g.cobrada).length} sin cobrar del todo</div></div>
+      </div>
+      <div class="c2-card">
+        <div class="c2-sub" style="margin-bottom:8px">Tocá una factura para ver sus operaciones y registrar el cobro. Las facturas se arman desde la pestaña Operaciones. · <button class="c2-desg" onclick="C2.copDesg=!C2.copDesg;C2.render()">${C2.copDesg ? '▴ Ocultar desglose' : '▾ Ver desglose (honorario, IVA)'}</button></div>
+        <div style="overflow-x:auto">
+        ${fs.length ? `<table class="c2-t${C2.copDesg ? '' : ' sin-desg'}" style="min-width:720px"><thead><tr><th>Fecha</th><th>N° factura</th><th>Operaciones</th><th class="n dz">Honorario</th><th class="n dz">IVA</th><th class="n">Total</th><th class="n">Cobrado</th><th class="n">Saldo</th><th>Estado</th></tr></thead><tbody>${filas}</tbody></table>`
+        : '<div class="c2-empty">Todavía no hay facturas.<br><small>Se arman en la pestaña Operaciones: tildá las operaciones y tocá 🧾 Facturar a John Deere.</small></div>'}
+        </div>
+      </div>`;
+  }
+  // anular una factura de John Deere entera (todas sus operaciones; solo si no tiene cobros)
+  C2.jdAnularFac = function (id) {
+    if (!C2.puedeEscribir()) return;
+    const s = socDe(id); if (!s) return;
+    const x = C2.socCalc(s); if (!x.facturada) return;
+    const g = jdFacs().find(f => String(f.numero).trim().toLowerCase() === String(x.fac.numero).trim().toLowerCase()); if (!g) return;
+    if (g.movs.length) { toast('La factura tiene cobros: anulalos primero', 'warn'); return; }
+    if (C2.mesCerrado(g.fecha)) { toast(msgCerrado(g.fecha), 'warn'); return; }
+    C2.modal('Anular factura ' + esc(g.numero), `
+      <div style="font-size:var(--c2-fs);margin-bottom:10px">Las ${g.ops.length} operaciones de esta factura vuelven a quedar <b>sin facturar</b>. Queda registrado en el historial.</div>
+      <label class="c2m-l">Motivo (obligatorio)<input type="text" id="c2ja-mot" placeholder="Ej.: número mal cargado"></label>`,
+      `<button class="c2-btn" style="background:var(--c2-neg);border-color:var(--c2-neg);color:#fff" onclick="C2.jdConfirmarAnular('${esc(id)}')">Anular</button>`);
+  };
+  C2.jdConfirmarAnular = async function (id) {
+    if (!C2.puedeEscribir()) return;
+    const s = socDe(id); if (!s) return;
+    const x = C2.socCalc(s), mot = String(val('c2ja-mot') || '').trim();
+    if (mot.length < 3) return mErr('Escribí el motivo');
+    const g = jdFacs().find(f => String(f.numero).trim().toLowerCase() === String(x.fac.numero).trim().toLowerCase());
+    if (!g) return mErr('No se encontró la factura');
+    if (g.movs.length) return mErr('La factura tiene cobros: anulalos primero');
+    bloquear(true); mErr('');
+    const res = await SB.from('c2_soc_liq').update({ fac_numero: null, fac_fecha: null, iva: null, actualizado_por: quien(), updated_at: new Date().toISOString() }).in('sociedad_id', g.ops.map(o => String(o.s.id)));
+    if (res.error) { bloquear(false); return mErr('Error: ' + errTxt(res.error)); }
+    if (typeof registrarHistorial === 'function') g.ops.forEach(o => registrarHistorial('sociedades', o.s.id, [{ campo: 'contabilidad · factura anulada', ant: g.numero + ' · ' + g.fecha, nuevo: 'motivo: ' + mot }]));
+    C2.cerrarModal(); C2.jdFacK = null; toast('Factura anulada', 'ok');
+    await cargarSociedades(); C2.render();
+  };
+
   // ── v3.9.170: John Deere: varias operaciones en una misma factura ──
   C2.socSel = {};
   C2.jdFacturar = function () {
     if (!C2.puedeEscribir()) return;
-    const xs = C2.soc.socs.filter(s => C2.socSel[s.id]).map(C2.socCalc).filter(x => x.estado === 'sin' && x.honorario > 0);
-    if (!xs.length) { toast('Tildá al menos una operación con honorario', 'warn'); return; }
+    const tod = C2.soc.socs.filter(s => C2.socSel[s.id]).map(C2.socCalc).filter(x => x.estado === 'sin');
+    const sinH = tod.filter(x => !(x.honorario > 0));
+    if (sinH.length) { toast(sinH.length + ' de las tildadas no tiene' + (sinH.length > 1 ? 'n' : '') + ' honorario: cargá la tarifa en Tarifas o el honorario en la operación', 'warn'); return; }
+    const xs = tod;
+    if (!xs.length) { toast('Tildá al menos una operación', 'warn'); return; }
     const t = xs.reduce((a, x) => ({ h: a.h + x.honorario, i: a.i + x.iva, c: a.c + x.total }), { h: 0, i: 0, c: 0 });
     C2.modal('🧾 Facturar a John Deere', `
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
