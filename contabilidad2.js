@@ -1154,9 +1154,11 @@
   };
   C2.feManual = function (l, tipo, fecha) {
     const prod = l && l.form_prod, cant = Math.max(Math.round(num(l && l.form_cant) || 0), 0);
-    if (!prod || !cant) return { prod: prod || null, cant: 0, unit: null, monto: 0, tipo };
-    const unit = C2.fe.ok ? feCostoProd(prod, fecha || hoy()) : null;   // v3.9.180: lo que PAGAMOS (costo del pedido), no lo que cobramos
-    return { prod, cant, unit, monto: unit === null ? 0 : Math.round(unit * cant * 100) / 100, sinPrecio: unit === null, tipo };
+    if (!prod || !cant) return { prod: prod || null, cant: 0, unit: null, monto: 0, cobroUnit: null, cobro: 0, tipo };
+    const unit = C2.fe.ok ? feCostoProd(prod, fecha || hoy()) : null;   // v3.9.180: lo que PAGAMOS (costo del pedido) → gasto
+    const p = C2.fe.ok ? fePrecioForm(prod, tipo, fecha || hoy()) : null, cu = p ? num(p.cobro) : null;   // v3.9.181: lo que COBRAMOS (precio del trámite) → factura
+    return { prod, cant, unit, monto: unit === null ? 0 : Math.round(unit * cant * 100) / 100, sinPrecio: unit === null, tipo,
+      cobroUnit: cu, cobro: cu === null ? 0 : Math.round(cu * cant * 100) / 100, sinCobro: cu === null };
   };
   C2.feFilaManual = function (FM, edita, kind, id) {
     const ed = edita ? `<button class="c2-ed" title="Producto y cantidad" onclick="C2.feManEditar('${kind}','${esc(id)}')">✏️</button>` : '';
@@ -1171,7 +1173,7 @@
     const l = (esCop ? C2.cop.liq : C2.soc.liq)[String(id)] || {}, tipo = esCop ? copTipo(o) : socTipo(o), fecha = esCop ? (o.fecha_pedido || o.fecha_entregada) : o.fecha;
     const prods = (C2.fe.prods || []).filter(p => p.activo !== false);
     C2._fmCtx = { tipo, fecha };
-    C2.modal('📄 Formularios de la operación', `<div class="c2-sub" style="margin-bottom:10px">Elegí el formulario y cuántos lleva. El gasto es cantidad × lo que nos costó cada uno (costo del último pedido recibido, en Contabilidad → Formularios → Lo que nos cuesta).</div>
+    C2.modal('📄 Formularios de la operación', `<div class="c2-sub" style="margin-bottom:10px">Elegí el formulario y cuántos lleva. Se le cobra cantidad × el precio de ${esc(feTipoNom(tipo))} (se suma a la factura) y el gasto es cantidad × lo que nos costó cada uno.</div>
       <div style="display:grid;grid-template-columns:2fr 1fr;gap:10px 12px">
         <label class="c2m-l">Formulario<select id="c2fm-p" onchange="C2.feManPrev()"><option value="">— elegí —</option>${prods.map(p => `<option value="${esc(p.codigo)}"${l.form_prod === p.codigo ? ' selected' : ''}>${esc(p.codigo)}</option>`).join('')}</select></label>
         <label class="c2m-l">Cantidad<input type="number" min="0" step="1" id="c2fm-c" value="${num(l.form_cant) || ''}" placeholder="0" oninput="C2.feManPrev()"></label>
@@ -1179,12 +1181,29 @@
       `${l.form_cant ? `<button class="c2-btn" onclick="C2.feManGuardar('${kind}','${esc(id)}',true)">Quitar</button>` : ''}<button class="c2-btn pri" onclick="C2.feManGuardar('${kind}','${esc(id)}')">Guardar</button>`);
     C2.feManPrev();
   };
+  // v3.9.181: campo "Formularios" dentro de ✏️ Cargar montos (producto + cantidad)
+  C2.feCampo = function (l, tipo, fecha, bloq) {
+    const prods = (C2.fe.prods || []).filter(p => p.activo !== false || p.codigo === l.form_prod);
+    C2._fmCtx = { tipo, fecha };
+    return `<label class="c2m-l">Formularios${bloq ? ' · ya facturada' : ''}<select id="c2fm-p" onchange="C2.feManPrev()"${bloq ? ' disabled' : ''}><option value="">— ninguno —</option>${prods.map(p => `<option value="${esc(p.codigo)}"${l.form_prod === p.codigo ? ' selected' : ''}>${esc(p.codigo)}</option>`).join('')}</select></label>
+      <label class="c2m-l">Cantidad<input type="number" min="0" step="1" id="c2fm-c" value="${num(l.form_cant) || ''}" placeholder="0" oninput="C2.feManPrev()"${bloq ? ' disabled' : ''}></label>
+      <div id="c2fm-prev" class="c2-note" style="grid-column:1/-1;margin:0;font-size:var(--c2-fs-sm)"></div>`;
+  };
+  const feCampoLeer = (row, ant) => {   // lee el campo y lo pone en la fila a guardar (null si no está o está bloqueado)
+    const pe = document.getElementById('c2fm-p'); if (!pe || pe.disabled) return null;
+    const prod = pe.value || null, cant = Math.round(Number(val('c2fm-c')) || 0);
+    if (cant < 0) return 'La cantidad de formularios no es válida';
+    if (cant && !prod) return 'Elegí qué formulario';
+    if (prod && !cant) return 'Poné la cantidad de formularios';
+    row.form_prod = cant ? prod : null; row.form_cant = cant || null; return null;
+  };
   C2.feManPrev = function () {
     const el = document.getElementById('c2fm-prev'); if (!el || !C2._fmCtx) return;
     const prod = val('c2fm-p'), cant = Math.round(Number(val('c2fm-c')) || 0);
-    if (!prod) { el.textContent = 'Elegí el formulario.'; return; }
-    const FM = C2.feManual({ form_prod: prod, form_cant: cant || 1 }, C2._fmCtx.tipo, C2._fmCtx.fecha);
-    el.innerHTML = FM.sinPrecio ? `⚠️ ${esc(prod)} no tiene el costo cargado. Cargalo en Contabilidad → Formularios → Lo que nos cuesta (costo del pedido).` : `${cant || 0} × ${$c(FM.unit)} (lo que nos cuesta cada uno) = <b>${$c(Math.round(FM.unit * (cant || 0) * 100) / 100)}</b> de gasto`;
+    if (!prod) { el.textContent = 'Elegí el formulario y la cantidad: se suma a la factura lo que cobramos y queda como gasto lo que nos cuesta.'; return; }
+    const FM = C2.feManual({ form_prod: prod, form_cant: cant || 1 }, C2._fmCtx.tipo, C2._fmCtx.fecha), n = cant || 0, m = v => $c(Math.round(v * n * 100) / 100);
+    el.innerHTML = (FM.sinCobro ? `⚠️ ${esc(prod)} no tiene precio para ${esc(feTipoNom(C2._fmCtx.tipo))}: cargalo en Contabilidad → Formularios (Cuánto cobramos).` : `🧾 Cobramos: ${n} × ${$c(FM.cobroUnit)} = <b>${m(FM.cobroUnit)}</b> <span class="c2-f">(se suma a la factura)</span>`)
+      + '<br>' + (FM.sinPrecio ? `⚠️ Falta el costo de ${esc(prod)} (Lo que nos cuesta).` : `📦 Nos cuesta: ${n} × ${$c(FM.unit)} = <b>${m(FM.unit)}</b> <span class="c2-f">(gasto)</span>`);
   };
   C2.feManGuardar = async function (kind, id, quitar) {
     if (!C2.puedeEscribir()) return;
@@ -4016,7 +4035,8 @@
     const fijo = !!l.factura_id && l.iva !== null && l.iva !== undefined;
     const iva = fijo ? (num(l.iva) || 0) : Math.round(honorario * (T.iva || 0)) / 100;
     const envio = fijo ? (num(l.envio_cobro) || 0) : (T.envio || 0);
-    const form = fijo ? (num(l.form_cobro) || 0) : COP_N_FORM * (T.formulario || 0);
+    const FM = C2.feManual(l, copTipo(c), c.fecha_pedido || c.fecha_entregada);   // v3.9.181: formularios cargados → cantidad × precio del trámite
+    const form = fijo ? (num(l.form_cobro) || 0) : FM.cant ? FM.cobro : COP_N_FORM * (T.formulario || 0);
     const legal = fijo ? (num(l.legal_cobro) || 0) : (T.legalizacion || 0);
     return { tarifa, honorario, iva, envio, form, legal, fijo, total: Math.round((honorario + iva + envio + form + legal) * 100) / 100 };
   }
@@ -4186,7 +4206,7 @@
               <tr><td>Honorario ${x.cobroAj && !x.factura ? '<span class="c2-aj">ajuste</span>' : ''}</td><td class="c2-f">${x.factura ? 'fijado al facturar' : x.l.cobro !== null && x.l.cobro !== undefined ? 'corregido a mano (tarifa ' + $c(x.tarifa) + ')' : 'tarifa ' + COP_ZONA[x.zona]}</td><td class="n">${$c(x.P.honorario)}</td></tr>
               <tr><td>IVA</td><td class="c2-f">${x.P.fijo ? 'fijado al facturar' : String(C2.cop.tar.iva).replace('.', ',') + ' % del honorario'}</td><td class="n">${$c(x.P.iva)}</td></tr>
               <tr><td>Envío</td><td class="c2-f">${x.P.fijo ? 'fijado al facturar' : 'fijo por copia'}</td><td class="n">${$c(x.P.envio)}</td></tr>
-              <tr><td>Formularios</td><td class="c2-f">${x.P.fijo ? 'fijado al facturar' : COP_N_FORM + ' × ' + $c(C2.cop.tar.formulario)}</td><td class="n">${$c(x.P.form)}</td></tr>
+              <tr><td>Formularios</td><td class="c2-f">${x.P.fijo ? 'fijado al facturar' : x.fm.cant ? x.fm.cant + ' × ' + esc(x.fm.prod) + (x.fm.sinCobro ? ' · <span class="c2-b am">falta precio</span>' : ' × ' + $c(x.fm.cobroUnit)) : COP_N_FORM + ' × ' + $c(C2.cop.tar.formulario) + ' (tarifa)'}</td><td class="n">${$c(x.P.form)}</td></tr>
               <tr><td>Legalización</td><td class="c2-f">${x.P.fijo ? 'fijado al facturar' : 'fija por copia'}</td><td class="n">${$c(x.P.legal)}</td></tr>
               <tr class="tot"><td>Cobro al banco</td><td class="c2-f">honorario + IVA + envío + formularios + legalización</td><td class="n">${$c(x.cobro)}</td></tr>
             </tbody></table>
@@ -4234,11 +4254,13 @@
           <option value=""${!x.zonaManual ? ' selected' : ''}>Automática (${COP_ZONA[x.zAuto]})</option>
           ${Object.entries(COP_ZONA).map(([v, t]) => `<option value="${v}"${x.zonaManual && x.l.zona === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
         <label class="c2m-l">Honorario${x.factura ? ' (ya facturada)' : ''}<input type="text" inputmode="decimal" id="c2cp-cobro" value="${x.l.cobro !== null && x.l.cobro !== undefined ? fmtIn(num(x.l.cobro)) : ''}" placeholder="vacío = tarifa (${$c(x.tarifa)})"${x.factura ? ' disabled' : ''}></label>
+        ${C2.feCampo(x.l, copTipo(c), c.fecha_pedido || c.fecha_entregada, !!x.factura)}
         ${COP_GASTOS.map(([k, n]) => inp(k, 'Gasto ' + n.toLowerCase())).join('')}
         <label class="c2m-l" style="grid-column:1/-1">Observaciones<textarea id="c2cp-obs" rows="2">${esc(x.l.obs || '')}</textarea></label>
       </div>
       <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Los gastos se pagan después, uno por uno, con el botón Pagar (queda en Caja y bancos).</div>`,
       `<button class="c2-btn pri" onclick="C2.copGuardar('${esc(c.id)}')">Guardar</button>`);
+    C2.feManPrev();
   };
   C2.copGuardar = async function (id) {
     if (!C2.puedeEscribir()) return;
@@ -4250,6 +4272,7 @@
       row.cobro = t ? numIn(t) : null;
       if (t && (row.cobro === null || row.cobro < 0)) return mErr('El honorario no es válido');
     }
+    { const e = feCampoLeer(row); if (e) return mErr(e); }   // v3.9.181
     for (const [k, n] of COP_GASTOS) {
       const t = String(val('c2cp-' + k) || '').trim();
       const v = t ? numIn(t) : null;
@@ -4332,6 +4355,8 @@
     if (!C2.puedeEscribir()) return;
     const xs = Object.keys(C2.copSel).filter(id => C2.copSel[id]).map(copDe).filter(c => c && c.fecha_entregada && copTipo(c) === C2.copModo).map(C2.copCalc).filter(x => x.estado === 'sin');
     if (!xs.length) { toast('Tildá las copias que van en la factura', 'warn'); return; }
+    const sinP = xs.filter(x => x.fm.cant && x.fm.sinCobro);   // v3.9.181
+    if (sinP.length) { toast('Falta el precio de ' + [...new Set(sinP.map(x => x.fm.prod))].join(', ') + ' en Contabilidad → Formularios', 'warn'); return; }
     const tot = xs.reduce((a, x) => a + x.cobro, 0), sumP = k => xs.reduce((a, x) => a + x.P[k], 0);
     const sinCobro = xs.filter(x => !x.P.honorario).length;
     C2.modal('🧾 Facturar al banco', `
@@ -4564,7 +4589,9 @@
     const honorario = honMan || (honAuto ? honTar : 0);
     const ivaFijo = facturada && l.iva !== null && l.iva !== undefined;
     const iva = ivaFijo ? (num(l.iva) || 0) : Math.round(honorario * (C2.soc.cfg.iva || 0)) / 100;
-    const total = r2(honorario + iva);
+    const FM = C2.feManual(l, socTipo(s), s.fecha);   // v3.9.179/181: formularios → se cobra cantidad × precio (factura) y se gasta cantidad × costo
+    const formCobro = facturada ? (num(l.form_cobro) || 0) : (FM.cobro || 0);
+    const total = r2(honorario + iva + formCobro);
     const ms = socMovs(s.id);
     const cobros = ms.filter(m => !m.soc_gasto && m.tipo === 'ingreso').sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
     const cobrado = cobros.reduce((a, m) => a + (num(m.monto) || 0), 0);
@@ -4580,10 +4607,9 @@
     });
     const FO = C2.feCostoOp(socTipo(s) === 'johndeere' ? ['johndeere', 'sociedad'] : 'sociedad', s.id);   // v3.9.170: formularios usados → gasto automático · v3.9.180: John Deere propio
     if (FO.monto) gastos += FO.monto;
-    const FM = C2.feManual(l, socTipo(s), s.fecha);   // v3.9.179: formularios a mano (cantidad × precio de Sociedad o John Deere)
     if (FM.monto) gastos += FM.monto;
     const estado = !facturada ? 'sin' : cobros.length && saldo < 0.5 ? 'cobrada' : 'facturada';
-    return { form: FO, fm: FM, s, l, honorario, honAuto, honTar, iva, ivaFijo, total, facturada, fac: facturada ? { numero: l.fac_numero, fecha: l.fac_fecha } : null, cobros, cobrado, saldo,
+    return { form: FO, fm: FM, formCobro, s, l, honorario, honAuto, honTar, iva, ivaFijo, total, facturada, fac: facturada ? { numero: l.fac_numero, fecha: l.fac_fecha } : null, cobros, cobrado, saldo,
       g, gastos, gPend, ganancia: total - gastos, estado, fin: socFin(s), movs: ms };
   };
   const socBadge = x => x.estado === 'cobrada' ? '<span class="c2-b gr">Cobrada</span>' : x.estado === 'facturada' ? (x.cobrado ? `<span class="c2-b am">Cobro parcial · ${esc(x.fac.numero)}</span>` : `<span class="c2-b bl">Factura ${esc(x.fac.numero)}</span>`) : '<span class="c2-b am">Sin facturar</span>';
@@ -4710,7 +4736,8 @@
             <table class="c2-t" style="margin-top:10px"><tbody>
               <tr><td>Honorario</td><td class="c2-f">${x.facturada ? 'fijado al facturar' : x.honAuto ? 'tarifa de ' + esc(jdTrNom(s.tipo_tramite)) : 'se carga a mano'}</td><td class="n">${x.honorario ? $c(x.honorario) : '<span class="c2-f">sin cargar</span>'}</td></tr>
               <tr><td>IVA</td><td class="c2-f">${x.ivaFijo ? 'fijado al facturar' : ivaTxt}</td><td class="n">${$c(x.iva)}</td></tr>
-              <tr class="tot"><td>Total al cliente</td><td class="c2-f">honorario + IVA</td><td class="n">${$c(x.total)}</td></tr>
+              ${x.formCobro || x.fm.cant ? `<tr><td>Formularios</td><td class="c2-f">${x.facturada ? 'fijado al facturar' : x.fm.cant + ' × ' + esc(x.fm.prod) + (x.fm.sinCobro ? ' · <span class="c2-b am">falta precio</span>' : ' × ' + $c(x.fm.cobroUnit))} · sin IVA</td><td class="n">${$c(x.formCobro)}</td></tr>` : ''}
+              <tr class="tot"><td>Total al cliente</td><td class="c2-f">honorario + IVA${x.formCobro ? ' + formularios' : ''}</td><td class="n">${$c(x.total)}</td></tr>
             </tbody></table>
             ${x.facturada ? `<table class="c2-t" style="margin-top:12px"><tbody>
               <tr><td>Factura</td><td class="n" style="font-weight:700">${esc(x.fac.numero)} · ${fD(x.fac.fecha)}</td></tr>
@@ -4761,11 +4788,13 @@
         ${jd ? `<label class="c2m-l" style="grid-column:1/-1">Tipo de trámite<select id="c2so-tr"${x.facturada ? ' disabled' : ''} onchange="C2.socTrCambio()"><option value="">— Seleccioná —</option>${JD_TR.map(([k, n]) => `<option value="${k}"${s.tipo_tramite === k ? ' selected' : ''}>${esc(n)}${jdTarifa(k) ? ' · ' + $c(jdTarifa(k)) : ''}</option>`).join('')}</select></label>` : ''}
         <label class="c2m-l" style="grid-column:1/-1">Honorario (sin IVA)${x.facturada ? ' · ya facturada' : ''}<input type="text" inputmode="decimal" id="c2so-hon" value="${x.honorario && !x.honAuto ? fmtIn(x.honorario) : ''}" placeholder="${jd && x.honTar ? 'Tarifa: ' + fmtIn(x.honTar) : '$ 0'}"${x.facturada ? ' disabled' : ''}>
           <span class="c2-f" style="font-size:var(--c2-fs-xs);font-weight:400">${jd ? 'Vacío = la tarifa del tipo de trámite (se cambia en ⚙️ Configuración). ' : ''}Se le suma el IVA (${String(C2.soc.cfg.iva).replace('.', ',')} %) al facturar.</span></label>
+        ${C2.feCampo(x.l, socTipo(s), s.fecha, x.facturada)}
         ${SOC_GASTOS.map(([k, n]) => inp(k, 'Gasto ' + n.toLowerCase())).join('')}
         <label class="c2m-l" style="grid-column:1/-1">Observaciones<textarea id="c2so-obs" rows="2">${esc(x.l.obs || '')}</textarea></label>
       </div>
       <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Los gastos se pagan después, uno por uno, con el botón Pagar (queda en Caja y bancos).</div>`,
       `<button class="c2-btn pri" onclick="C2.socGuardar('${esc(s.id)}')">Guardar</button>`);
+    C2.feManPrev();
   };
   C2.socTrCambio = function () {   // v3.9.163: muestra la tarifa del tipo elegido
     const k = val('c2so-tr'), i = document.getElementById('c2so-hon'); if (i) i.placeholder = jdTarifa(k) ? 'Tarifa: ' + fmtIn(jdTarifa(k)) : '$ 0';
@@ -4789,6 +4818,7 @@
       row.honorario = t ? numIn(t) : null;
       if (t && (row.honorario === null || row.honorario < 0)) return mErr('El honorario no es válido');
     }
+    { const e = feCampoLeer(row); if (e) return mErr(e); }   // v3.9.181
     for (const [k, n] of SOC_GASTOS) {
       const t = String(val('c2so-' + k) || '').trim(), v = t ? numIn(t) : null;
       if (t && (v === null || v < 0)) return mErr('El gasto ' + n.toLowerCase() + ' no es válido');
@@ -4872,6 +4902,7 @@
     const x = C2.socCalc(s);
     if (x.facturada) { toast('Ya está facturada', 'warn'); return; }
     if (!x.honorario) { toast('Cargá el honorario antes de facturar', 'warn'); return; }
+    if (x.fm.cant && x.fm.sinCobro) { toast('Falta el precio de ' + x.fm.prod + ' en Contabilidad → Formularios', 'warn'); return; }
     C2.modal('🧾 Facturar al cliente · ' + esc(s.nombre_sociedad || ''), `
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
         <label class="c2m-l">N° de factura<input type="text" id="c2sf-n" placeholder="Ej.: 0001-00001234"></label>
@@ -4880,6 +4911,7 @@
       <table class="c2-t" style="margin-top:12px"><tbody>
         <tr><td>Honorario</td><td class="n">${$c(x.honorario)}</td></tr>
         <tr><td>IVA ${String(C2.soc.cfg.iva).replace('.', ',')} %</td><td class="n">${$c(x.iva)}</td></tr>
+        ${x.formCobro ? `<tr><td>Formularios (${x.fm.cant} × ${esc(x.fm.prod)})</td><td class="n">${$c(x.formCobro)}</td></tr>` : ''}
         <tr class="tot"><td>Total de la factura</td><td class="n">${$c(x.total)}</td></tr></tbody></table>
       <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Al facturar quedan fijos el honorario y el IVA. La ganancia cuenta en el mes de la fecha de la factura.</div>`,
       `<button class="c2-btn pri" onclick="C2.socConfirmarFactura('${esc(s.id)}')">Facturar</button>`);
@@ -4896,7 +4928,7 @@
     if (Object.values(C2.soc.liq).some(l => l.fac_numero && String(l.sociedad_id) !== String(s.id) && String(l.fac_numero).trim().toLowerCase() === numero.toLowerCase())) return mErr('Ya hay otra operación con ese número de factura');
     if (x.facturada) return mErr('Ya está facturada');
     bloquear(true); mErr('');
-    const res = await SB.from('c2_soc_liq').upsert({ sociedad_id: String(s.id), honorario: x.honorario, iva: x.iva, fac_numero: numero, fac_fecha: fecha, actualizado_por: quien(), updated_at: new Date().toISOString() }, { onConflict: 'sociedad_id' });
+    const res = await SB.from('c2_soc_liq').upsert({ sociedad_id: String(s.id), honorario: x.honorario, iva: x.iva, form_cobro: x.formCobro || null, fac_numero: numero, fac_fecha: fecha, actualizado_por: quien(), updated_at: new Date().toISOString() }, { onConflict: 'sociedad_id' });
     if (res.error) { bloquear(false); return mErr('Error: ' + errTxt(res.error)); }
     if (typeof registrarHistorial === 'function') registrarHistorial('sociedades', s.id, [{ campo: 'contabilidad · factura', ant: null, nuevo: numero + ' · ' + x.total }]);
     C2.cerrarModal(); toast('Factura ' + numero + ' cargada ✓', 'ok');
@@ -5040,15 +5072,17 @@
     if (sinH.length) { toast(sinH.length + ' de las tildadas no tiene' + (sinH.length > 1 ? 'n' : '') + ' honorario: cargá la tarifa en Tarifas o el honorario en la operación', 'warn'); return; }
     const xs = tod;
     if (!xs.length) { toast('Tildá al menos una operación', 'warn'); return; }
-    const t = xs.reduce((a, x) => ({ h: a.h + x.honorario, i: a.i + x.iva, c: a.c + x.total }), { h: 0, i: 0, c: 0 });
+    const sinP = xs.filter(x => x.fm.cant && x.fm.sinCobro);
+    if (sinP.length) { toast('Falta el precio John Deere de ' + [...new Set(sinP.map(x => x.fm.prod))].join(', ') + ' en Contabilidad → Formularios', 'warn'); return; }
+    const t = xs.reduce((a, x) => ({ h: a.h + x.honorario, i: a.i + x.iva, f: a.f + x.formCobro, c: a.c + x.total }), { h: 0, i: 0, f: 0, c: 0 });
     C2.modal('🧾 Facturar a John Deere', `
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
         <label class="c2m-l">N° de factura<input type="text" id="c2jf-n" placeholder="Ej.: 0001-00001234"></label>
         <label class="c2m-l">Fecha de la factura<input type="date" id="c2jf-f" value="${hoy()}" max="${hoy()}"></label>
       </div>
-      <table class="c2-t" style="margin-top:12px"><thead><tr><th>Operación</th><th class="n">Honorario</th><th class="n">IVA</th><th class="n">Total</th></tr></thead><tbody>
-        ${xs.map(x => `<tr><td>${esc(x.s.nombre_sociedad || '—')}${x.s.nro_tramite ? ' · ' + esc(x.s.nro_tramite) : ''}</td><td class="n">${$c(x.honorario)}</td><td class="n">${$c(x.iva)}</td><td class="n">${$c(x.total)}</td></tr>`).join('')}
-        <tr class="tot"><td>Total de la factura</td><td class="n">${$c(t.h)}</td><td class="n">${$c(t.i)}</td><td class="n">${$c(t.c)}</td></tr></tbody></table>
+      <table class="c2-t" style="margin-top:12px"><thead><tr><th>Operación</th><th class="n">Honorario</th><th class="n">IVA</th><th class="n">Formularios</th><th class="n">Total</th></tr></thead><tbody>
+        ${xs.map(x => `<tr><td>${esc(x.s.nombre_sociedad || '—')}${x.s.nro_tramite ? ' · ' + esc(x.s.nro_tramite) : ''}</td><td class="n">${$c(x.honorario)}</td><td class="n">${$c(x.iva)}</td><td class="n">${x.formCobro ? $c(x.formCobro) + `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${x.fm.cant} × ${esc(x.fm.prod)}</div>` : ''}</td><td class="n">${$c(x.total)}</td></tr>`).join('')}
+        <tr class="tot"><td>Total de la factura</td><td class="n">${$c(t.h)}</td><td class="n">${$c(t.i)}</td><td class="n">${t.f ? $c(t.f) : ''}</td><td class="n">${$c(t.c)}</td></tr></tbody></table>
       <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Al facturar quedan fijos el honorario y el IVA de cada operación. La ganancia cuenta en el mes de la fecha de la factura.</div>`,
       `<button class="c2-btn pri" onclick="C2.jdConfirmarFactura()">Facturar</button>`);
   };
@@ -5064,7 +5098,7 @@
     const ids = new Set(xs.map(x => String(x.s.id)));
     if (Object.values(C2.soc.liq).some(l => l.fac_numero && !ids.has(String(l.sociedad_id)) && String(l.fac_numero).trim().toLowerCase() === numero.toLowerCase())) return mErr('Ya hay otra factura con ese número');
     bloquear(true); mErr('');
-    const rows = xs.map(x => ({ sociedad_id: String(x.s.id), honorario: x.honorario, iva: x.iva, fac_numero: numero, fac_fecha: fecha, actualizado_por: quien(), updated_at: new Date().toISOString() }));
+    const rows = xs.map(x => ({ sociedad_id: String(x.s.id), honorario: x.honorario, iva: x.iva, form_cobro: x.formCobro || null, fac_numero: numero, fac_fecha: fecha, actualizado_por: quien(), updated_at: new Date().toISOString() }));
     const res = await SB.from('c2_soc_liq').upsert(rows, { onConflict: 'sociedad_id' });
     if (res.error) { bloquear(false); return mErr('Error: ' + errTxt(res.error)); }
     if (typeof registrarHistorial === 'function') xs.forEach(x => registrarHistorial('sociedades', x.s.id, [{ campo: 'contabilidad · factura', ant: null, nuevo: numero + ' · ' + x.total }]));
