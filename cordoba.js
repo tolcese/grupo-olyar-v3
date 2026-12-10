@@ -279,7 +279,8 @@
   // v3.9.136: Cancelado / No avanzado (cba_tramites.cancelado + motivo). Sale de En curso, Trabados y Poner al día; tiene su pestaña.
   const canc = r => !!r.cancelado;
   const abierto = r => !finDe(r) && !canc(r);
-  const tabDe = r => canc(r) ? 'canc' : finDe(r) ? 'term' : (r.retiro_doc || r.entrega_prenda_agencia) ? 'entregar' : 'curso';
+  // v3.9.168: terminado = Pendiente de pago hasta que en Contabilidad → Trámites Córdoba se marca ✓ Cobrado (cba_tramites.pagado) → Finalizado
+  const tabDe = r => canc(r) ? 'canc' : finDe(r) ? (r.pagado ? 'pag' : 'term') : (r.retiro_doc || r.entrega_prenda_agencia) ? 'entregar' : 'curso';
   const trabado = r => abierto(r) && (diasDesde(ultMov(r)) || 0) > DIAS_TRABADO;
   const nPasos = r => PASOS.filter(([k]) => r[k]).length;
   const efPend = r => !r.ef_no && !r.ef_cerrado && (num(r.ef_monto) || 0) > 0 && !(CBA.caja.ok && movsDe(r.id).some(m => !m.anulado && esEF(m)));
@@ -295,14 +296,14 @@
   const estChip = r => {
     if (canc(r)) return `<span class="cba-est canc" title="${esc(r.cancelado_motivo || '')}">🚫 Cancelado / No avanzado</span>`;
     const f = finDe(r), u = estadoDe(r);
-    if (f) return `<span class="cba-est fin">${r.entrega_doc_cliente ? 'Entregado' : 'Terminado'}</span>`;
+    if (f) return r.pagado ? `<span class="cba-est fin" title="Cobrado el ${fD(r.pagado)}">✅ Finalizado</span>` : `<span class="cba-est ent" title="${r.entrega_doc_cliente ? 'Entregado' : 'Terminado'} · falta marcarlo cobrado en Contabilidad">⏳ Pendiente de pago</span>`;
     if (!u) return '<span class="cba-est cero">Ingresado</span>';
     return `<span class="cba-est${tabDe(r) === 'entregar' ? ' ent' : ''}">${esc(u.estado)}</span>`;
   };
   const barra = r => `<span class="cba-bar" title="${PASOS.map(([k, t]) => (r[k] ? '✓ ' : '· ') + t + (r[k] ? ' ' + fD(r[k]) : '')).join('&#10;')}">${PASOS.map(([k]) => `<i class="${r[k] ? 'on' : finDe(r) ? 'skip' : ''}"></i>`).join('')}</span>`;
   const diasTxt = r => { if (canc(r)) return `<span class="cba-mini">cancelado ${fD(r.cancelado)}</span>`; if (finDe(r)) return `<span class="cba-mini">terminó ${fD(finDe(r))}</span>`; const d = diasDesde(ultMov(r)); return `<span class="cba-dias${d > DIAS_VIEJO ? ' viejo' : d > DIAS_TRABADO ? ' trab' : ''}">${d === 0 ? 'hoy' : 'hace ' + d + ' día' + (d === 1 ? '' : 's')}</span>`; };
 
-  const TABS = [['curso', '🔄 En curso'], ['entregar', '📦 Para entregar'], ['trab', '⏰ Trabados'], ['term', '✅ Terminados'], ['canc', '🚫 Cancelados'], ['todos', 'Todos']];
+  const TABS = [['curso', '🔄 En curso'], ['entregar', '📦 Para entregar'], ['trab', '⏰ Trabados'], ['term', '⏳ Pendiente de pago'], ['pag', '✅ Finalizados'], ['canc', '🚫 Cancelados'], ['todos', 'Todos']];
   const enTab = (r, t) => t === 'todos' ? true : t === 'trab' ? trabado(r) : tabDe(r) === t;
 
   function filtrados() {

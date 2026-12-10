@@ -20,7 +20,7 @@
   const quien = () => ME?.nom || ME?.usr || '—';
   const TIPOS = [
     ['solicitud', '🚗', 'Solicitud'], ['sociedad', '🏢', 'Sociedad'], ['copia', '📄', 'Copia registral'],
-    ['empleado', '🏦', 'Empleado de banco'], ['informe', '🧾', 'Informe banco'], ['cordoba', '📍', 'Trámite Córdoba'], ['otro', '✏️', 'Otro']
+    ['empleado', '🏦', 'Empleado de banco'], ['informe', '🧾', 'Informe banco'], ['cancelacion', '🔓', 'Cancelación de prenda'], ['cordoba', '📍', 'Trámite Córdoba'], ['otro', '✏️', 'Otro']
   ];
   const tipoNom = t => (TIPOS.find(x => x[0] === t) || [, '', t || '—'])[2];
   const tipoIc = t => (TIPOS.find(x => x[0] === t) || [, '•'])[1];
@@ -276,7 +276,7 @@
       ${u.fijo ? `<div class="frm-elegido">${tipoIc(u.tipo)} <b>${esc(u.desc)}</b></div>` : `<div class="frm-tipos">${TIPOS.map(t => `<button class="${u.tipo === t[0] ? 'on' : ''}" onclick="FRM.u.tipo='${t[0]}';FRM.u.ref=null;FRM.u.desc='';FRM.u.res=[];FRM.u.q='';FRM.uRender()">${t[1]} ${t[2]}</button>`).join('')}</div>`}
       ${u.fijo ? '' : u.tipo === 'otro' ? `<label class="frm-full">Detalle<input id="fu-desc" value="${esc(u.desc)}" placeholder="Ej: dominio y nombre, o para qué se usó" oninput="FRM.u.desc=this.value"></label>`
         : u.ref ? `<div class="frm-elegido">${tipoIc(u.tipo)} <b>${esc(u.desc)}</b> <button class="frm-b chico" onclick="FRM.u.ref=null;FRM.u.desc='';FRM.uRender()">Cambiar</button></div>`
-        : `<label class="frm-full">Buscar ${esc(tipoNom(u.tipo).toLowerCase())}<input id="fu-q" value="${esc(u.q)}" placeholder="Dominio, nombre${u.tipo === 'sociedad' ? ', CUIT' : ''}${['copia', 'empleado', 'informe'].includes(u.tipo) ? ', N° de trámite' : ''}…" oninput="FRM.u.q=this.value;clearTimeout(FRM._t);FRM._t=setTimeout(FRM.buscar,300)"></label>
+        : `<label class="frm-full">Buscar ${esc(tipoNom(u.tipo).toLowerCase())}<input id="fu-q" value="${esc(u.q)}" placeholder="Dominio, nombre${u.tipo === 'sociedad' ? ', CUIT' : ''}${['copia', 'empleado', 'informe', 'cancelacion'].includes(u.tipo) ? ', N° de trámite' : ''}…" oninput="FRM.u.q=this.value;clearTimeout(FRM._t);FRM._t=setTimeout(FRM.buscar,300)"></label>
            <div class="frm-res">${u.res.map((x, i) => `<button onclick="FRM.elegir(${i})">${esc(x.txt)}</button>`).join('') || (u.q.trim().length >= 2 ? '<div class="frm-gr">Sin resultados</div>' : '<div class="frm-gr">Escribí al menos 2 letras</div>')}</div>`}
       <label class="frm-full">Nota (opcional)<input id="fu-obs" placeholder="Ej: va con el 08 del mismo trámite"></label>
       <div class="frm-pie"><button class="frm-b" onclick="FRM.cerrar()">Cancelar</button><button class="frm-b pri" onclick="FRM.guardarUso()">Guardar</button></div>`;
