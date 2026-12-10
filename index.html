@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.152</title>
+<title>Grupo Olyar — Solicitudes v3.9.153</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.152';
+    var APP_VER='v3.9.153';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -4062,7 +4062,8 @@ function _olyarHdr(input, init) {
     const t = typeof _tok === 'function' ? _tok() : null;
     const h = new Headers((init && init.headers) || (typeof Request !== 'undefined' && input instanceof Request ? input.headers : undefined));
     if (t) h.set('x-sesion', t);
-    if (typeof APP_VER !== 'undefined') h.set('x-app-ver', APP_VER);
+    const ver = window.OLYAR_VER || (typeof APP_VER !== 'undefined' ? APP_VER : '');   // v3.9.153: APP_VER vive adentro de otra función
+    if (ver) h.set('x-app-ver', ver);
     return Object.assign({}, init || {}, { headers: h });
   } catch (e) { return init; }
 }
