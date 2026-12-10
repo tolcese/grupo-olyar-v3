@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.156</title>
+<title>Grupo Olyar — Solicitudes v3.9.157</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.156';
+    var APP_VER='v3.9.157';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -2972,6 +2972,7 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
     <div style="display:flex;gap:8px;flex-wrap:wrap" id="soc-form-acc">
       <button class="btn btn-s" onclick="duplicarSociedad(document.getElementById('soc-id').value)">📋 Duplicar</button>
       <button class="btn btn-s" onclick="abrirSeguimientoSociedad(document.getElementById('soc-id').value)">📝 Seguimiento</button>
+      <button class="btn btn-s" onclick="_feSoc()">📄 Formularios y escribanía</button>
       <button class="btn btn-s" id="soc-form-del" onclick="eliminarSociedad(document.getElementById('soc-id').value)" style="color:var(--red);display:none">🗑️ Eliminar</button>
       <button class="btn btn-p" onclick="guardarSociedad()">💾 Guardar</button>
     </div>
@@ -3679,6 +3680,7 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
           <button class="btn btn-s" onclick="closeCopaForm()" style="padding:6px 12px">← Volver</button>
           <div><div class="ph-t" id="copa-form-title">📋 Nueva copia registral</div><div class="ph-s" id="copa-form-sub">Copias Registrales</div></div>
         </div>
+        <button class="btn btn-s" id="copa-btn-fe" style="display:none" onclick="_feCopa()">📄 Formularios y escribanía</button>
         <div id="copa-nro-badge" style="display:none;background:#eff6ff;color:var(--blue);font-family:monospace;font-weight:700;padding:6px 12px;border-radius:8px;font-size:13px"></div>
       </div>
       <input type="hidden" id="copa-id">
@@ -9533,6 +9535,7 @@ function _copaEstadoForm() {
 
 function nuevaCopa() {
   document.getElementById('copa-id').value = '';
+  { const b = document.getElementById('copa-btn-fe'); if (b) b.style.display = 'none'; }   // v3.9.157
   document.getElementById('copa-form-title').textContent = COPAS_MODO === 'empleado' ? '🏦 Nueva operación de Empleado de Banco' : COPAS_MODO === 'informe' ? '📑 Nueva operación de Informes Banco' : '📋 Nueva copia registral';
   document.getElementById('copa-form-sub').textContent = 'Cargá los datos del pedido';
   const badge = document.getElementById('copa-nro-badge');
@@ -9552,6 +9555,7 @@ function editCopa(id) {
   const c = COPAS_CACHE.find(x => x.id === id);
   if (!c) return;
   document.getElementById('copa-id').value = c.id;
+  { const b = document.getElementById('copa-btn-fe'); if (b) b.style.display = _puedeFormularios() ? '' : 'none'; }   // v3.9.157
   document.getElementById('copa-form-title').textContent = (COPAS_MODO === 'empleado' ? '🏦 ' : COPAS_MODO === 'informe' ? '📑 ' : '📋 ') + (c.nombre || _copaTxt('Copia registral')) + (c.dominio ? ' · ' + String(c.dominio).toUpperCase() : '');
   document.getElementById('copa-form-sub').textContent = _copaTxt(c.fechaEntregada ? 'Copia registral finalizada' : 'Copia registral en curso · completá el estado');
   const badge = document.getElementById('copa-nro-badge');
@@ -14864,6 +14868,32 @@ function abrirFormularios() {
   s.onerror = () => { s.remove(); if (cont) cont.innerHTML = '<div style="text-align:center;color:#b91c1c;padding:60px">No se pudo cargar formularios.js. Verificá que esté subido junto al index.</div>'; toast('No se pudo cargar Formularios', 'er'); };
   document.head.appendChild(s);
 }
+// v3.9.157: ventana "Formularios y escribanía" de UNA operación (desde Córdoba, Copias, Sociedades o una solicitud)
+async function abrirFormEscOp(tipo, ref, desc) {
+  if (!ref) { toast('Guardá primero la operación', 'warn'); return; }
+  if (!_puedeFormularios()) { toast('No tenés permisos para Formularios', 'warn'); return; }
+  if (!window.FRM) {
+    await new Promise((ok, mal) => { let s = document.getElementById('frm-script'); if (s) { s.addEventListener('load', ok); s.addEventListener('error', mal); return; }
+      s = document.createElement('script'); s.id = 'frm-script'; s.src = 'formularios.js?v=' + encodeURIComponent(window.OLYAR_VER || Date.now()); s.onload = ok; s.onerror = mal; document.head.appendChild(s); })
+      .catch(() => toast('No se pudo cargar Formularios', 'er'));
+    if (!window.FRM) return;
+  }
+  if (!FRM.ok) { toast('Cargando formularios…', 'ok'); await FRM.cargar(true); }
+  if (FRM.err) { toast(FRM.err, 'er'); return; }
+  FRM.abrirOp(tipo, ref, desc);
+}
+function _feCopa() {
+  const id = document.getElementById('copa-id').value, c = (typeof COPAS_CACHE !== 'undefined' ? COPAS_CACHE : []).find(x => String(x.id) === String(id)) || {};
+  abrirFormEscOp(COPAS_MODO === 'empleado' ? 'empleado' : COPAS_MODO === 'informe' ? 'informe' : 'copia', id, [c.nroTramite, c.dominio, c.nombre].filter(Boolean).join(' · '));
+}
+function _feSoc() {
+  const id = document.getElementById('soc-id').value, r = (typeof SOCIEDADES !== 'undefined' ? SOCIEDADES : []).find(x => String(x.id) === String(id)) || {};
+  abrirFormEscOp('sociedad', id, [r.nombreSociedad, r.cuit].filter(Boolean).join(' · '));
+}
+function _feSol() {
+  const id = window._panelSolId, r = RECORDS.find(x => x.id === id) || {};
+  abrirFormEscOp('solicitud', id, [r.dominio, r.nombrecliente, r.fecha ? String(r.fecha).slice(0, 10).split('-').reverse().join('/') : ''].filter(Boolean).join(' · '));
+}
 function _puedeContabilidad2() {
   if (ME && permConfigurado()) return !!permVeModulo('contab');   // v3.9.96
   if (_bloqContab()) return false;
@@ -18173,6 +18203,7 @@ function closeStatModal() {
 function openPanel(id) {
   const r = RECORDS.find(x=>x.id===id);
   if (!r) return;
+  window._panelSolId = id; { const b = document.getElementById('panel-fe'); if (b) b.style.display = _puedeFormularios() ? '' : 'none'; }   // v3.9.157
   document.getElementById('panel-name').textContent = r.nombrecliente || '—';
   { const _bs=getBancos(r); document.getElementById('panel-sub').textContent = _bs.length ? (_bs.length+' banco'+(_bs.length>1?'s':'')+' · '+_bs.map(b=>b.banco).filter(Boolean).join(', ')) : 'Sin bancos'; }
 
@@ -18448,6 +18479,7 @@ setInterval(() => {
     <div>
       <div class="panel-title" id="panel-name">—</div>
       <div class="panel-sub" id="panel-sub">—</div>
+      <button class="btn btn-s" id="panel-fe" style="margin-top:6px;font-size:12px;padding:4px 10px" onclick="_feSol()">📄 Formularios y escribanía</button>
     </div>
     <button class="xbtn" onclick="closePanel()" style="width:34px;height:34px;font-size:18px">×</button>
   </div>

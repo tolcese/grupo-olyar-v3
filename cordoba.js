@@ -657,6 +657,7 @@
           <button class="btn2" onclick="CBA.verPresupuesto(${r.id})">📄 ${r.presupuesto_id ? 'Ver presupuesto' : 'Buscar presupuesto'}</button>
           ${r.presupuesto_id ? `<a href="#" class="cba-mini" style="text-align:center" onclick="CBA.verPresupuesto(${r.id},true);return false">cambiar el presupuesto vinculado</a>` : ''}
           <button class="btn2 wa" onclick="CBA.whatsapp(${r.id})">📲 Avisar por WhatsApp</button>
+          ${typeof abrirFormEscOp === 'function' && typeof _puedeFormularios === 'function' && _puedeFormularios() ? `<button class="btn2" onclick="CBA.formEsc(${r.id})">📄 Formularios y escribanía</button>` : ''}
           ${puedeEd('tramites') ? (canc(r) ? `<button class="btn2" onclick="CBA.reactivar(${r.id})">↩ Reactivar trámite</button>` : (r.terminado ? `<button class="btn2" onclick="CBA.setTerminado(${r.id},false)">↩ Reabrir trámite</button>` : !r.entrega_doc_cliente ? `<button class="btn2" onclick="CBA.setTerminado(${r.id},true)">✔ Marcar como terminado</button>` : '') + (!finDe(r) ? `<button class="btn2 canc" onclick="CBA.cancelar(${r.id})">🚫 Cancelado / No avanzado</button>` : '')) : ''}
         </div>
       </aside>`;
@@ -1054,6 +1055,8 @@
   // v3.9.100: botón "Ver presupuesto del trámite" (busca en Presupuestos por dominio; ver abrirPresupDesdeCba en index)
   const _marcarSucio = e => { if (e.target && e.target.closest && e.target.closest('#cba-datos')) CBA._sucio = true; };
   document.addEventListener('input', _marcarSucio); document.addEventListener('change', _marcarSucio);
+  // v3.9.157: formularios usados y envíos a escribanía de este trámite
+  CBA.formEsc = function (id) { const r = CBA.rows.find(x => String(x.id) === String(id)); if (!r) return; abrirFormEscOp('cordoba', r.id, [r.dominio, r.comprador, r.tramite].filter(Boolean).join(' · ')); };
   CBA.verPresupuesto = function (id, elegir) {
     const r = CBA.rows.find(x => String(x.id) === String(id)); if (!r) return;
     if (CBA._sucio) { toast('Tenés cambios sin guardar en el trámite: tocá Guardar primero (o Cancelar si no querés guardarlos).', 'warn'); return; }

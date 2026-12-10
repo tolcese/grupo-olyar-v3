@@ -43,6 +43,11 @@
       const e = p.error || d.error || u.error;
       if (e) throw e;
       FRM.prod = p.data || []; FRM.ped = d.data || []; FRM.uni = u.data || []; FRM.ok = true; FRM.err = null;
+      // v3.9.157: escribanías (si falta el SQL, la pestaña avisa y lo demás sigue andando)
+      const [es, ac, en] = await Promise.all([SB.from('esc_escribanias').select('*').order('orden'), SB.from('esc_actos').select('*').order('escribania').order('orden').order('acto'),
+        _sbAll(() => SB.from('esc_envios').select('*').order('fecha', { ascending: false }).order('id', { ascending: false }))]);
+      const ee = es.error || ac.error || en.error;
+      FRM.esc = ee ? { err: /esc_|schema cache|does not exist/i.test(ee.message || '') ? 'Falta correr escribania_formularios.sql en la base.' : ee.message } : { escs: es.data || [], actos: ac.data || [], env: en.data || [] };
     } catch (e) {
       FRM.err = /form_|relation|schema cache/i.test(e.message || '') ? 'Falta correr formularios.sql en la base.' : (e.message || String(e));
     }
@@ -80,13 +85,22 @@
     let body;
     if (FRM.err) body = `<div class="frm-card frm-err">⚠️ ${esc(FRM.err)}</div>`;
     else if (!FRM.ok) body = `<div class="frm-card" style="text-align:center;color:var(--muted);padding:50px">⏳ Cargando formularios…</div>`;
-    else body = FRM.tab === 'pedidos' ? vPedidos(ed) : FRM.tab === 'hist' ? vHist(ed) : vStock(ed);
+    else body = FRM.tab === 'pedidos' ? vPedidos(ed) : FRM.tab === 'hist' ? vHist(ed) : FRM.tab === 'esc' ? vEsc(ed) : vStock(ed);
     const tab = (k, t) => `<button class="${FRM.tab === k ? 'on' : ''}" onclick="FRM.ir('${k}')">${t}</button>`;
-    root.innerHTML = `<style>${CSS}</style><div class="frm">
+    if (!document.getElementById('frm-css')) { const st = document.createElement('style'); st.id = 'frm-css'; st.textContent = CSS; document.head.appendChild(st); }
+    root.innerHTML = `<div class="frm frmS">
       <div class="frm-head"><div><button class="frm-b chico" style="margin:0 0 8px" onclick="volverAlPanelPrincipal()">← Panel</button><div class="frm-tt">📄 Formularios</div><div class="frm-s">Stock, pedidos y para qué se usa cada número</div></div>
         <div class="frm-acc">${ed && FRM.ok ? `<button class="frm-b pri" onclick="FRM.abrirUsar()">✍️ Usar formularios</button><button class="frm-b" onclick="FRM.abrirPedido()">📦 Nuevo pedido</button>` : ''}<button class="frm-b" onclick="FRM.cargar()">🔄</button></div></div>
-      <div class="frm-tabs">${tab('stock', '📊 Stock')}${tab('pedidos', '📦 Pedidos y llegadas')}${tab('hist', '🗂 Uso e historial')}</div>
-      ${body}</div>${FRM.modal ? `<div class="frm-ov" onclick="if(event.target===this)FRM.cerrar()"><div class="frm-mod">${FRM.modal}</div></div>` : ''}`;
+      <div class="frm-tabs">${tab('stock', '📊 Stock')}${tab('pedidos', '📦 Pedidos y llegadas')}${tab('hist', '🗂 Uso e historial')}${tab('esc', '✍️ Escribanía')}</div>
+      ${body}</div>`;
+    FRM.renderModal();
+  };
+  // la ventana va aparte (se puede abrir desde Córdoba, Copias, Sociedades o una solicitud sin estar en Formularios)
+  FRM.renderModal = function () {
+    if (!document.getElementById('frm-css')) { const st = document.createElement('style'); st.id = 'frm-css'; st.textContent = CSS; document.head.appendChild(st); }
+    let m = document.getElementById('frm-mod-root');
+    if (!m) { m = document.createElement('div'); m.id = 'frm-mod-root'; m.className = 'frmS'; document.body.appendChild(m); }
+    m.innerHTML = FRM.modal ? `<div class="frm-ov" onclick="if(event.target===this)FRM.cerrar()"><div class="frm-mod">${FRM.modal}</div></div>` : '';
   };
 
   function vStock(ed) {
@@ -238,11 +252,12 @@
 
   // USAR
   FRM.u = null;
-  FRM.abrirUsar = function (prod) {
+  FRM.abrirUsar = function (prod, pre) {
     const R = resumen(), conStock = FRM.prod.filter(p => p.activo !== false && R[p.codigo].disp);
     if (!conStock.length) { toast('No hay formularios disponibles: primero cargá una llegada', 'warn'); return; }
     if (!prod || !R[prod]?.disp) prod = conStock[0].codigo;
-    FRM.u = { prod, cant: 1, desde: '', tipo: 'solicitud', ref: null, desc: '', q: '', res: [] };
+    FRM.u = { modo: 'form', prod, cant: 1, desde: '', tipo: 'solicitud', ref: null, desc: '', q: '', res: [] };
+    if (pre) Object.assign(FRM.u, { tipo: pre.tipo, ref: pre.ref, desc: pre.desc, fijo: true, volverOp: pre.volver });
     usarModal();
   };
   function usarModal() {
@@ -256,8 +271,8 @@
       </div>
       <div class="frm-prev">${disp.length === u.cant ? `Se usan: <b>${disp.map(nF).join(', ')}</b>` : `<span style="color:#b91c1c">No hay ${u.cant} disponibles desde ese número</span>`}</div>
       <div class="frm-ct" style="margin-top:12px">¿Para qué?</div>
-      <div class="frm-tipos">${TIPOS.map(t => `<button class="${u.tipo === t[0] ? 'on' : ''}" onclick="FRM.u.tipo='${t[0]}';FRM.u.ref=null;FRM.u.desc='';FRM.u.res=[];FRM.u.q='';FRM.uRender()">${t[1]} ${t[2]}</button>`).join('')}</div>
-      ${u.tipo === 'otro' ? `<label class="frm-full">Detalle<input id="fu-desc" value="${esc(u.desc)}" placeholder="Ej: dominio y nombre, o para qué se usó" oninput="FRM.u.desc=this.value"></label>`
+      ${u.fijo ? `<div class="frm-elegido">${tipoIc(u.tipo)} <b>${esc(u.desc)}</b></div>` : `<div class="frm-tipos">${TIPOS.map(t => `<button class="${u.tipo === t[0] ? 'on' : ''}" onclick="FRM.u.tipo='${t[0]}';FRM.u.ref=null;FRM.u.desc='';FRM.u.res=[];FRM.u.q='';FRM.uRender()">${t[1]} ${t[2]}</button>`).join('')}</div>`}
+      ${u.fijo ? '' : u.tipo === 'otro' ? `<label class="frm-full">Detalle<input id="fu-desc" value="${esc(u.desc)}" placeholder="Ej: dominio y nombre, o para qué se usó" oninput="FRM.u.desc=this.value"></label>`
         : u.ref ? `<div class="frm-elegido">${tipoIc(u.tipo)} <b>${esc(u.desc)}</b> <button class="frm-b chico" onclick="FRM.u.ref=null;FRM.u.desc='';FRM.uRender()">Cambiar</button></div>`
         : `<label class="frm-full">Buscar ${esc(tipoNom(u.tipo).toLowerCase())}<input id="fu-q" value="${esc(u.q)}" placeholder="Dominio, nombre${u.tipo === 'sociedad' ? ', CUIT' : ''}${['copia', 'empleado', 'informe'].includes(u.tipo) ? ', N° de trámite' : ''}…" oninput="FRM.u.q=this.value;clearTimeout(FRM._t);FRM._t=setTimeout(FRM.buscar,300)"></label>
            <div class="frm-res">${u.res.map((x, i) => `<button onclick="FRM.elegir(${i})">${esc(x.txt)}</button>`).join('') || (u.q.trim().length >= 2 ? '<div class="frm-gr">Sin resultados</div>' : '<div class="frm-gr">Escribí al menos 2 letras</div>')}</div>`}
@@ -265,7 +280,7 @@
       <div class="frm-pie"><button class="frm-b" onclick="FRM.cerrar()">Cancelar</button><button class="frm-b pri" onclick="FRM.guardarUso()">Guardar</button></div>`;
     FRM.render();
   }
-  FRM.uRender = function () { const o = document.getElementById('fu-obs')?.value; usarModal(); if (o) { const e = document.getElementById('fu-obs'); if (e) e.value = o; } const q = document.getElementById('fu-q'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } };
+  FRM.uRender = function () { const o = document.getElementById('fu-obs')?.value; if (FRM.u && FRM.u.modo === 'esc') envioModal(); else usarModal(); if (o) { const e = document.getElementById('fu-obs'); if (e) e.value = o; } const q = document.getElementById('fu-q'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } };
   FRM.buscar = async function () {
     const u = FRM.u; if (!u) return;
     const q = u.q.trim().replace(/[,()%*]/g, ' ').trim();
@@ -299,7 +314,7 @@
     const r = await SB.rpc('form_usar', { p_producto: u.prod, p_cantidad: u.cant, p_desde: u.desde ? Number(u.desde) : null, p_tipo: u.tipo, p_ref: u.ref, p_desc: u.desc, p_fecha: hoy(), p_quien: quien(), p_obs: obs });
     if (r.error) { toast(r.error.message, 'er'); return; }
     toast(`Usado${u.cant > 1 ? 's' : ''}: ${u.prod} N° ${(r.data?.numeros || []).map(nF).join(', ')} ✓`, 'ok');
-    FRM.modal = null; FRM.u = null; await FRM.cargar(true);
+    const vo = u.volverOp; FRM.modal = null; FRM.u = null; await FRM.cargar(true); if (vo) FRM.abrirOp(vo.tipo, vo.ref, vo.desc);
   };
   FRM.liberar = async function (id) {
     const x = FRM.uni.find(u => u.id === id); if (!x) return;
@@ -316,6 +331,103 @@
     await FRM.cargar(true);
   };
 
+
+  // ══ v3.9.157: ESCRIBANÍA — envíos a Carnero / Gonzalo, cargados desde la operación (los precios están en Contabilidad) ══
+  const actoDe = id => ((FRM.esc && FRM.esc.actos) || []).find(a => String(a.id) === String(id));
+  function vEsc(ed) {
+    const E = FRM.esc || {};
+    if (E.err) return `<div class="frm-card frm-err">⚠️ ${esc(E.err)}</div>`;
+    const f = FRM.ef = FRM.ef || { esc: '', mes: '' };
+    let L = E.env || [];
+    if (f.esc) L = L.filter(x => (actoDe(x.acto_id) || {}).escribania === f.esc);
+    if (f.mes) L = L.filter(x => String(x.fecha).slice(0, 7) === f.mes);
+    const meses = [...new Set((E.env || []).map(x => String(x.fecha).slice(0, 7)))].sort().reverse();
+    const porEsc = {}; L.forEach(x => { const a = actoDe(x.acto_id) || {}; porEsc[a.escribania] = (porEsc[a.escribania] || 0) + (x.cantidad || 1); });
+    const actos = E.escs.map(e => `<div class="frm-escb"><b>${esc(e.nombre)}</b><div class="frm-rangos" style="margin-top:6px">${E.actos.filter(a => a.escribania === e.nombre && a.activo !== false).map(a => `<span>${esc(a.acto)}${ed ? ` <a href="#" title="Sacar de la lista" onclick="FRM.actoBaja(${a.id});return false">✕</a>` : ''}</span>`).join('') || '<span class="frm-gr">Sin actos cargados</span>'}</div>
+      ${ed ? `<div class="frm-fil" style="margin:8px 0 0"><input id="fa-${esc(e.nombre)}" placeholder="Nuevo acto (ej: Certificación de firma)"><button class="frm-b chico" onclick="FRM.actoAlta('${esc(e.nombre)}')">＋ Agregar</button></div>` : ''}</div>`).join('');
+    return `<div class="frm-card"><div class="frm-ct">Envíos a escribanía</div><div class="frm-sub">Se cargan desde cada operación (trámite de Córdoba, copia, sociedad, solicitud) con el botón <b>📄 Formularios y escribanía</b>, o acá con “Nuevo envío”. Costos y cobros: en Contabilidad.</div>
+      <div class="frm-fil"><select onchange="FRM.ef.esc=this.value;FRM.render()"><option value="">Todas las escribanías</option>${E.escs.map(e => `<option${f.esc === e.nombre ? ' selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select>
+        <select onchange="FRM.ef.mes=this.value;FRM.render()"><option value="">Todos los meses</option>${meses.map(m => `<option value="${m}"${f.mes === m ? ' selected' : ''}>${fD(m + '-01').slice(3)}</option>`).join('')}</select>
+        ${ed ? '<button class="frm-b pri" onclick="FRM.abrirEnvio()">＋ Nuevo envío</button>' : ''}</div>
+      ${Object.keys(porEsc).length ? `<div class="frm-rangos" style="margin-bottom:10px">${Object.keys(porEsc).map(k => `<span>✍️ ${esc(k)}: <b>${porEsc[k]}</b></span>`).join('')}</div>` : ''}
+      <div style="overflow-x:auto"><table class="frm-t"><thead><tr><th>Fecha</th><th>Escribanía</th><th>Acto</th><th class="n">Cant.</th><th>Para</th><th>Detalle</th><th>Nota</th><th>Cargó</th><th></th></tr></thead><tbody>
+      ${L.slice(0, 300).map(x => { const a = actoDe(x.acto_id) || {}; return `<tr><td>${fD(x.fecha)}</td><td><b>${esc(a.escribania || '')}</b></td><td>${esc(a.acto || '')}</td><td class="n">${x.cantidad || 1}</td><td>${tipoIc(x.op_tipo)} ${esc(tipoNom(x.op_tipo))}</td><td>${esc(x.op_desc || '')}</td><td>${esc(x.obs || '')}</td><td>${esc(x.creado_por || '')}</td><td class="n">${ed ? `<button class="frm-b chico" title="Borrar el envío" onclick="FRM.envioBorrar(${x.id})">✕</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="9" class="frm-vacio">No hay envíos</td></tr>'}
+      </tbody></table></div><div class="frm-pie"><button class="frm-b" onclick="FRM.excel(this.closest('.frm-card').querySelector('table'),'Escribania')">📊 Excel</button></div></div>
+      <div class="frm-card"><div class="frm-ct">Actos de cada escribanía</div><div class="frm-sub">La lista para elegir al cargar un envío.</div><div class="frm-escs">${actos}</div></div>`;
+  }
+  FRM.actoAlta = async function (e) {
+    const i = document.getElementById('fa-' + e), t = (i && i.value || '').trim(); if (!t) return;
+    const { error } = await SB.from('esc_actos').upsert({ escribania: e, acto: t, activo: true }, { onConflict: 'escribania,acto' });
+    if (error) { toast('Error: ' + error.message, 'er'); return; }
+    await FRM.cargar(true);
+  };
+  FRM.actoBaja = async function (id) {
+    const a = actoDe(id); if (!a || !confirm(`¿Sacar “${a.acto}” de la lista de ${a.escribania}? (los envíos ya cargados no se tocan)`)) return;
+    const { error } = await SB.from('esc_actos').update({ activo: false }).eq('id', id);
+    if (error) { toast('Error: ' + error.message, 'er'); return; }
+    await FRM.cargar(true);
+  };
+  FRM.envioBorrar = async function (id, vo) {
+    if (!confirm('¿Borrar este envío a escribanía?')) return;
+    const { error } = await SB.from('esc_envios').delete().eq('id', id);
+    if (error) { toast('Error: ' + error.message, 'er'); return; }
+    await FRM.cargar(true); if (vo) FRM.abrirOp(vo.tipo, vo.ref, vo.desc);
+  };
+  // pre = { tipo, ref, desc, volver } cuando se abre desde una operación
+  FRM.abrirEnvio = function (pre) {
+    const E = FRM.esc || {};
+    if (E.err) { toast(E.err, 'warn'); return; }
+    if (!E.actos || !E.actos.some(a => a.activo !== false)) { toast('Primero cargá los actos de cada escribanía (Formularios → ✍️ Escribanía)', 'warn'); FRM.modal = null; FRM.tab = 'esc'; if (typeof abrirFormularios === 'function') abrirFormularios(); return; }
+    FRM.u = { modo: 'esc', esc: (E.escs[0] || {}).nombre, acto: '', cant: 1, fecha: hoy(), tipo: 'cordoba', ref: null, desc: '', q: '', res: [] };
+    if (pre) Object.assign(FRM.u, { tipo: pre.tipo, ref: pre.ref, desc: pre.desc, fijo: true, volverOp: pre.volver });
+    envioModal();
+  };
+  function envioModal() {
+    const u = FRM.u, E = FRM.esc, acts = E.actos.filter(a => a.escribania === u.esc && a.activo !== false);
+    if (!acts.some(a => String(a.id) === String(u.acto))) u.acto = acts[0] ? String(acts[0].id) : '';
+    FRM.modal = `<div class="frm-mt">✍️ Envío a escribanía</div>
+      <div class="frm-tipos">${E.escs.map(e => `<button class="${u.esc === e.nombre ? 'on' : ''}" onclick="FRM.u.esc='${esc(e.nombre)}';FRM.uRender()">${esc(e.nombre)}</button>`).join('')}</div>
+      <div class="frm-grid">
+        <label>Acto<select onchange="FRM.u.acto=this.value">${acts.map(a => `<option value="${a.id}"${String(a.id) === String(u.acto) ? ' selected' : ''}>${esc(a.acto)}</option>`).join('') || '<option value="">(sin actos: cargalos en Formularios → Escribanía)</option>'}</select></label>
+        <label>Cantidad<input type="number" min="1" value="${u.cant}" onchange="FRM.u.cant=Math.max(1,parseInt(this.value,10)||1)"></label>
+        <label>Fecha<input type="date" value="${u.fecha}" onchange="FRM.u.fecha=this.value"></label>
+      </div>
+      <div class="frm-ct" style="margin-top:12px">¿Para qué operación?</div>
+      ${u.fijo ? `<div class="frm-elegido">${tipoIc(u.tipo)} <b>${esc(u.desc)}</b></div>` : `<div class="frm-tipos">${TIPOS.map(t => `<button class="${u.tipo === t[0] ? 'on' : ''}" onclick="FRM.u.tipo='${t[0]}';FRM.u.ref=null;FRM.u.desc='';FRM.u.res=[];FRM.u.q='';FRM.uRender()">${t[1]} ${t[2]}</button>`).join('')}</div>`}
+      ${u.fijo ? '' : u.tipo === 'otro' ? `<label class="frm-full">Detalle<input id="fu-desc" value="${esc(u.desc)}" placeholder="Para qué fue" oninput="FRM.u.desc=this.value"></label>`
+        : u.ref ? `<div class="frm-elegido">${tipoIc(u.tipo)} <b>${esc(u.desc)}</b> <button class="frm-b chico" onclick="FRM.u.ref=null;FRM.u.desc='';FRM.uRender()">Cambiar</button></div>`
+        : `<label class="frm-full">Buscar ${esc(tipoNom(u.tipo).toLowerCase())}<input id="fu-q" value="${esc(u.q)}" placeholder="Dominio, nombre…" oninput="FRM.u.q=this.value;clearTimeout(FRM._t);FRM._t=setTimeout(FRM.buscar,300)"></label>
+           <div class="frm-res">${u.res.map((x, i) => `<button onclick="FRM.elegir(${i})">${esc(x.txt)}</button>`).join('') || (u.q.trim().length >= 2 ? '<div class="frm-gr">Sin resultados</div>' : '<div class="frm-gr">Escribí al menos 2 letras</div>')}</div>`}
+      <label class="frm-full">Nota (opcional)<input id="fu-obs" placeholder="Ej: firma del comprador"></label>
+      <div class="frm-pie"><button class="frm-b" onclick="FRM.cerrar()">Cancelar</button><button class="frm-b pri" onclick="FRM.guardarEnvio()">Guardar</button></div>`;
+    FRM.renderModal();
+  }
+  FRM.guardarEnvio = async function () {
+    const u = FRM.u; if (!u) return;
+    if (u.tipo === 'otro' && !u.fijo) u.desc = (document.getElementById('fu-desc')?.value || '').trim();
+    if (!u.acto) { toast('Elegí el acto', 'warn'); return; }
+    if (u.tipo === 'otro' ? !u.desc : !u.ref) { toast('Elegí a qué operación corresponde', 'warn'); return; }
+    const { error } = await SB.from('esc_envios').insert({ acto_id: Number(u.acto), fecha: u.fecha || hoy(), op_tipo: u.tipo, op_ref: u.ref, op_desc: u.desc, cantidad: u.cant, obs: (document.getElementById('fu-obs')?.value || '').trim() || null, creado_por: quien() });
+    if (error) { toast('Error: ' + error.message, 'er'); return; }
+    toast('Envío a ' + u.esc + ' cargado ✓', 'ok');
+    const vo = u.volverOp; FRM.modal = null; FRM.u = null; await FRM.cargar(true); if (vo) FRM.abrirOp(vo.tipo, vo.ref, vo.desc);
+  };
+  // Ventana de UNA operación: sus formularios y sus envíos a escribanía (se abre con abrirFormEscOp desde index)
+  FRM.abrirOp = function (tipo, ref, desc) {
+    ref = String(ref); const vo = { tipo, ref, desc }, ed = FRM.puedeEditar(), E = FRM.esc || {};
+    const us = FRM.uni.filter(u => u.uso_tipo === tipo && String(u.uso_ref) === ref && u.estado !== 'disponible').sort((a, b) => a.producto.localeCompare(b.producto) || a.numero - b.numero);
+    const en = (E.env || []).filter(x => x.op_tipo === tipo && String(x.op_ref) === ref);
+    FRM._vo = vo;
+    FRM.modal = `<div class="frm-mt">📄 Formularios y escribanía</div><div class="frm-sub">${tipoIc(tipo)} ${esc(tipoNom(tipo))} · <b>${esc(desc || '')}</b></div>
+      <div class="frm-ct" style="margin-top:10px">Formularios usados</div>
+      ${us.length ? `<table class="frm-t"><tbody>${us.map(u => `<tr><td><b>${esc(u.producto)}</b></td><td class="n">N° ${nF(u.numero)}</td><td>${fD(u.uso_fecha)}</td><td>${u.estado === 'anulado' ? '<span class="frm-chip rojo">Anulado</span>' : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="frm-gr">Ninguno todavía.</div>'}
+      ${ed ? '<div style="margin-top:8px"><button class="frm-b chico" style="margin:0" onclick="FRM.abrirUsar(null,{tipo:FRM._vo.tipo,ref:FRM._vo.ref,desc:FRM._vo.desc,volver:FRM._vo})">✍️ Usar formularios</button></div>' : ''}
+      <div class="frm-ct" style="margin-top:16px">Envíos a escribanía</div>
+      ${E.err ? `<div class="frm-gr">${esc(E.err)}</div>` : en.length ? `<table class="frm-t"><tbody>${en.map(x => { const a = actoDe(x.acto_id) || {}; return `<tr><td><b>${esc(a.escribania || '')}</b></td><td>${esc(a.acto || '')}${x.cantidad > 1 ? ' × ' + x.cantidad : ''}</td><td>${fD(x.fecha)}</td><td>${esc(x.obs || '')}</td><td class="n">${ed ? `<button class="frm-b chico" onclick="FRM.envioBorrar(${x.id},FRM._vo)">✕</button>` : ''}</td></tr>`; }).join('')}</tbody></table>` : '<div class="frm-gr">Ninguno todavía.</div>'}
+      ${ed && !E.err ? '<div style="margin-top:8px"><button class="frm-b chico" style="margin:0" onclick="FRM.abrirEnvio({tipo:FRM._vo.tipo,ref:FRM._vo.ref,desc:FRM._vo.desc,volver:FRM._vo})">✍️ Cargar envío a escribanía</button></div>' : ''}
+      <div class="frm-pie"><button class="frm-b" onclick="FRM.cerrar()">Cerrar</button></div>`;
+    FRM.renderModal();
+  };
   FRM.excel = async function (t, nombre) {
     try {
       if (!window.XLSX) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
@@ -325,62 +437,65 @@
       XLSX.writeFile(wb, 'Formularios_' + nombre + '_' + hoy() + '.xlsx');
     } catch (e) { toast('No se pudo armar el Excel: ' + (e.message || e), 'er'); }
   };
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && FRM.modal && document.getElementById('v-formularios')?.offsetParent) FRM.cerrar(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && FRM.modal) FRM.cerrar(); });
 
   const CSS = `
-  #v-formularios .frm{max-width:1200px;margin:0 auto;padding:4px 0 40px}
-  #v-formularios .frm-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}
-  #v-formularios .frm-tt{font-size:24px;font-weight:800;color:var(--ink)}#v-formularios .frm-s{font-size:13px;color:var(--muted)}
-  #v-formularios .frm-acc{display:flex;gap:8px;flex-wrap:wrap}
-  #v-formularios .frm-b{border:1.5px solid var(--line);background:#fff;border-radius:9px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;color:var(--ink)}
-  #v-formularios .frm-b:hover{border-color:var(--blue)}#v-formularios .frm-b.pri{background:var(--blue);border-color:var(--blue);color:#fff}
-  #v-formularios .frm-b.chico{padding:4px 9px;font-size:12px;margin-left:4px}
-  #v-formularios .frm-tabs{display:flex;gap:4px;border-bottom:2px solid var(--line);margin-bottom:14px;overflow-x:auto}
-  #v-formularios .frm-tabs button{border:none;background:none;padding:10px 16px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}
-  #v-formularios .frm-tabs button.on{color:var(--blue);border-bottom-color:var(--blue);font-weight:800}
-  #v-formularios .frm-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px}
-  #v-formularios .frm-kpi{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:12px 16px}
-  #v-formularios .frm-kpi span{display:block;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-  #v-formularios .frm-kpi b{font-size:24px;font-weight:800;color:var(--ink)}#v-formularios .frm-kpi small{display:block;font-size:12px;color:#b45309}
-  #v-formularios .frm-kpi.mal b{color:#dc2626}
-  #v-formularios .frm-card{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:14px}
-  #v-formularios .frm-err{color:#b91c1c;background:#fef2f2;border-color:#fecaca}
-  #v-formularios .frm-ct{font-size:15px;font-weight:800;color:var(--ink)}#v-formularios .frm-sub{font-size:12px;color:var(--muted);margin:3px 0 10px}
-  #v-formularios .frm-t{width:100%;border-collapse:collapse;font-size:13px}
-  #v-formularios .frm-t th{text-align:left;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;padding:7px 8px;border-bottom:1.5px solid var(--line);white-space:nowrap}
-  #v-formularios .frm-t td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
-  #v-formularios .frm-t .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-  #v-formularios .frm-t tr.tot td{font-weight:800;background:#f8fafc}#v-formularios .frm-t tr.anul td{color:#94a3b8}
-  #v-formularios .frm-t a{color:var(--blue);text-decoration:none}
-  #v-formularios .frm-min{width:64px;padding:4px 6px;border:1.5px solid var(--line);border-radius:7px;text-align:right}
-  #v-formularios .frm-chip{display:inline-block;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px}
-  #v-formularios .frm-chip.verde{background:#dcfce7;color:#15803d}#v-formularios .frm-chip.amar{background:#fef3c7;color:#b45309}
-  #v-formularios .frm-chip.rojo{background:#fee2e2;color:#b91c1c}#v-formularios .frm-chip.gris{background:#f1f5f9;color:#64748b}
-  #v-formularios .frm-gr{font-size:11px;color:var(--muted)}#v-formularios .frm-vacio{color:var(--muted);text-align:center;padding:20px}
-  #v-formularios .frm-pie{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:12px}
-  #v-formularios .frm-fil{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
-  #v-formularios .frm-fil input,#v-formularios .frm-fil select{padding:8px 10px;border:1.5px solid var(--line);border-radius:9px;font-size:13px}
-  #v-formularios .frm-fil input{flex:1;min-width:200px}
-  #v-formularios .frm-seg{display:flex;border:1.5px solid var(--line);border-radius:9px;overflow:hidden}
-  #v-formularios .frm-seg button{border:none;background:#fff;padding:7px 12px;font-size:12px;font-weight:600;cursor:pointer;color:var(--muted)}
-  #v-formularios .frm-seg button.on{background:var(--blue);color:#fff}
-  #v-formularios .frm-rangos{display:flex;flex-wrap:wrap;gap:6px}
-  #v-formularios .frm-rangos span{background:#f1f5f9;border-radius:8px;padding:4px 10px;font-size:12px;font-variant-numeric:tabular-nums}
-  #v-formularios .frm-ov{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9500;display:flex;align-items:flex-start;justify-content:center;padding:6vh 14px;overflow:auto}
-  #v-formularios .frm-mod{background:#fff;border-radius:16px;padding:20px 22px;width:100%;max-width:640px;box-shadow:0 24px 60px rgba(0,0,0,.25)}
-  #v-formularios .frm-mt{font-size:18px;font-weight:800;color:var(--ink);margin-bottom:8px}
-  #v-formularios .frm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:8px 0}
-  #v-formularios label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--muted)}
-  #v-formularios label small{font-weight:600}#v-formularios .frm-full{margin-top:10px}
-  #v-formularios .frm-mod input,#v-formularios .frm-mod select{padding:9px 10px;border:1.5px solid var(--line);border-radius:9px;font-size:14px;color:var(--ink);font-weight:500}
-  #v-formularios .frm-prev{background:#eff6ff;border-radius:9px;padding:8px 12px;font-size:13px;color:var(--ink);margin-top:6px}
-  #v-formularios .frm-prev:empty{display:none}
-  #v-formularios .frm-tipos{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-  #v-formularios .frm-tipos button{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer}
-  #v-formularios .frm-tipos button.on{border-color:var(--blue);background:#eff6ff;color:var(--blue)}
-  #v-formularios .frm-res{display:flex;flex-direction:column;gap:4px;margin-top:6px;max-height:220px;overflow:auto}
-  #v-formularios .frm-res button{text-align:left;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 10px;font-size:13px;cursor:pointer}
-  #v-formularios .frm-res button:hover{background:#eff6ff;border-color:var(--blue)}
-  #v-formularios .frm-elegido{margin-top:10px;background:#f0fdf4;border:1.5px solid #bbf7d0;border-radius:10px;padding:9px 12px;font-size:13px}
-  @media (max-width:700px){#v-formularios .frm-t{font-size:12px}}`;
+  .frmS.frm{max-width:1200px;margin:0 auto;padding:4px 0 40px}
+  .frmS .frm-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+  .frmS .frm-tt{font-size:24px;font-weight:800;color:var(--ink)}.frmS .frm-s{font-size:13px;color:var(--muted)}
+  .frmS .frm-acc{display:flex;gap:8px;flex-wrap:wrap}
+  .frmS .frm-b{border:1.5px solid var(--line);background:#fff;border-radius:9px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;color:var(--ink)}
+  .frmS .frm-b:hover{border-color:var(--blue)}.frmS .frm-b.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+  .frmS .frm-b.chico{padding:4px 9px;font-size:12px;margin-left:4px}
+  .frmS .frm-tabs{display:flex;gap:4px;border-bottom:2px solid var(--line);margin-bottom:14px;overflow-x:auto}
+  .frmS .frm-tabs button{border:none;background:none;padding:10px 16px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}
+  .frmS .frm-tabs button.on{color:var(--blue);border-bottom-color:var(--blue);font-weight:800}
+  .frmS .frm-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px}
+  .frmS .frm-kpi{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:12px 16px}
+  .frmS .frm-kpi span{display:block;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .frmS .frm-kpi b{font-size:24px;font-weight:800;color:var(--ink)}.frmS .frm-kpi small{display:block;font-size:12px;color:#b45309}
+  .frmS .frm-kpi.mal b{color:#dc2626}
+  .frmS .frm-card{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:14px}
+  .frmS .frm-err{color:#b91c1c;background:#fef2f2;border-color:#fecaca}
+  .frmS .frm-ct{font-size:15px;font-weight:800;color:var(--ink)}.frmS .frm-sub{font-size:12px;color:var(--muted);margin:3px 0 10px}
+  .frmS .frm-t{width:100%;border-collapse:collapse;font-size:13px}
+  .frmS .frm-t th{text-align:left;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;padding:7px 8px;border-bottom:1.5px solid var(--line);white-space:nowrap}
+  .frmS .frm-t td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  .frmS .frm-t .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .frmS .frm-t tr.tot td{font-weight:800;background:#f8fafc}.frmS .frm-t tr.anul td{color:#94a3b8}
+  .frmS .frm-t a{color:var(--blue);text-decoration:none}
+  .frmS .frm-min{width:64px;padding:4px 6px;border:1.5px solid var(--line);border-radius:7px;text-align:right}
+  .frmS .frm-chip{display:inline-block;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px}
+  .frmS .frm-chip.verde{background:#dcfce7;color:#15803d}.frmS .frm-chip.amar{background:#fef3c7;color:#b45309}
+  .frmS .frm-chip.rojo{background:#fee2e2;color:#b91c1c}.frmS .frm-chip.gris{background:#f1f5f9;color:#64748b}
+  .frmS .frm-gr{font-size:11px;color:var(--muted)}.frmS .frm-vacio{color:var(--muted);text-align:center;padding:20px}
+  .frmS .frm-pie{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:12px}
+  .frmS .frm-fil{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+  .frmS .frm-fil input,.frmS .frm-fil select{padding:8px 10px;border:1.5px solid var(--line);border-radius:9px;font-size:13px}
+  .frmS .frm-fil input{flex:1;min-width:200px}
+  .frmS .frm-seg{display:flex;border:1.5px solid var(--line);border-radius:9px;overflow:hidden}
+  .frmS .frm-seg button{border:none;background:#fff;padding:7px 12px;font-size:12px;font-weight:600;cursor:pointer;color:var(--muted)}
+  .frmS .frm-seg button.on{background:var(--blue);color:#fff}
+  .frmS .frm-rangos{display:flex;flex-wrap:wrap;gap:6px}
+  .frmS .frm-rangos span{background:#f1f5f9;border-radius:8px;padding:4px 10px;font-size:12px;font-variant-numeric:tabular-nums}
+  .frmS .frm-ov{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9500;display:flex;align-items:flex-start;justify-content:center;padding:6vh 14px;overflow:auto}
+  .frmS .frm-mod{background:#fff;border-radius:16px;padding:20px 22px;width:100%;max-width:640px;box-shadow:0 24px 60px rgba(0,0,0,.25)}
+  .frmS .frm-mt{font-size:18px;font-weight:800;color:var(--ink);margin-bottom:8px}
+  .frmS .frm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:8px 0}
+  .frmS label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--muted)}
+  .frmS label small{font-weight:600}.frmS .frm-full{margin-top:10px}
+  .frmS .frm-mod input,.frmS .frm-mod select{padding:9px 10px;border:1.5px solid var(--line);border-radius:9px;font-size:14px;color:var(--ink);font-weight:500}
+  .frmS .frm-prev{background:#eff6ff;border-radius:9px;padding:8px 12px;font-size:13px;color:var(--ink);margin-top:6px}
+  .frmS .frm-prev:empty{display:none}
+  .frmS .frm-tipos{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .frmS .frm-tipos button{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer}
+  .frmS .frm-tipos button.on{border-color:var(--blue);background:#eff6ff;color:var(--blue)}
+  .frmS .frm-res{display:flex;flex-direction:column;gap:4px;margin-top:6px;max-height:220px;overflow:auto}
+  .frmS .frm-res button{text-align:left;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 10px;font-size:13px;cursor:pointer}
+  .frmS .frm-res button:hover{background:#eff6ff;border-color:var(--blue)}
+  .frmS .frm-elegido{margin-top:10px;background:#f0fdf4;border:1.5px solid #bbf7d0;border-radius:10px;padding:9px 12px;font-size:13px}
+  .frmS .frm-escs{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+  .frmS .frm-escb{border:1.5px solid var(--line);border-radius:12px;padding:12px}
+  .frmS .frm-rangos a{color:#b91c1c;text-decoration:none;margin-left:4px}
+  @media (max-width:700px){.frmS .frm-t{font-size:12px}}`;
 })();
