@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.174</title>
+<title>Grupo Olyar — Solicitudes v3.9.175</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.174';
+    var APP_VER='v3.9.175';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -4897,6 +4897,7 @@ async function enterApp() {
   setTimeout(() => { const badge = document.getElementById('prend-rech-badge'); if (badge) badge.style.display = RECORDS.filter(r => r.prendaRechazada && !r.fechaReingresoPrend).length ? '' : 'none'; }, 1500);
   if (ME.rol === 'admin') setTimeout(() => checkAutoBackup(), 2000);
   setTimeout(() => { try { mailsIniciar(); } catch (e) {} }, 2500);   // v3.9.121: aviso de documentación recibida (CAT)
+  setTimeout(() => { try { cumpleIniciar(); } catch (e) {} }, 1200);   // v3.9.175: modo cumpleaños
   loading(false);
   if (['rrodriguez','abarco','yohanavarro'].includes(ME.usr)) {
     // Acceso restringido: solo Comercializadora, Presupuestos y Sociedades
@@ -15062,6 +15063,9 @@ function aplicarModoSidebar(modo) {
     if (divCuenta3) divCuenta3.style.display = '';
     const lblCuenta3 = document.getElementById('sb-lbl-cuenta');
     if (lblCuenta3) lblCuenta3.style.display = '';
+  } else if (modo === 'empleados') {   // v3.9.175: Empleados es una pantalla aparte (solo Panel, Mi cuenta y Cerrar sesión)
+    ['sb-div-cuenta', 'sb-lbl-cuenta'].forEach(id => { const x = document.getElementById(id); if (x) x.style.display = ''; });
+    const _mc = document.querySelector('.sb-item[onclick*="micuenta"]'); if (_mc) _mc.style.display = '';
   } else if (modo === 'administracion-admin') {
     // Mostrar solo: Administración, Mi cuenta, Cerrar sesión
     document.getElementById('sb-administracion').style.display = '';
@@ -15172,8 +15176,68 @@ function _puedeContabilidad2() {
 }
 // v3.9.168: 👥 EMPLEADOS (solo Administración): es una pantalla de Contabilidad (contabilidad2.js) que se abre sola, sin el resto
 function _puedeEmpleados() { if (!ME) return false; const n = permNivel('admin.empleados'); return (n === null ? permLegacy(ME, 'admin.empleados') : n) !== 'no'; }
+// ── v3.9.175: 🎂 MODO CUMPLEAÑOS. Si hoy cumple el usuario que entró (c2_empleados.usr + fecha_nacimiento), el sistema se pone de fiesta:
+//    colores, papelitos y un saludo la primera vez del día, y un cartelito abajo. A los demás les avisa quién cumple hoy.
+async function cumpleIniciar() {
+  if (!ME || typeof SB === 'undefined') return;
+  let rows = [];
+  try { const r = await SB.from('c2_empleados').select('id,nombre,usr,fecha_nacimiento,activo').not('fecha_nacimiento', 'is', null); if (r.error) return; rows = r.data || []; } catch (e) { return; }
+  const d = new Date(), y = d.getFullYear(), hoy = y + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const cumpleHoy = nac => { const [, m, dd] = String(nac).slice(0, 10).split('-').map(Number); const ult = new Date(y, m, 0).getDate(); return y + '-' + String(m).padStart(2, '0') + '-' + String(Math.min(dd, ult)).padStart(2, '0') === hoy; };
+  const L = rows.filter(e => e.activo !== false && cumpleHoy(e.fecha_nacimiento));
+  const nom1 = e => String(e.nombre || '').trim().split(/\s+/)[0] || '';
+  const mio = L.find(e => e.usr && String(e.usr).toLowerCase() === String(ME.usr).toLowerCase());
+  if (mio) cumpleModo(nom1(mio), hoy);
+  const otros = L.filter(e => e !== mio);
+  if (otros.length) {
+    const k = 'olyar_cumple_aviso_' + hoy;
+    try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch (e) {}
+    setTimeout(() => toast('🎂 Hoy cumple ' + otros.map(nom1).join(' y ') + '. ¡Saludalo!', 'ok'), 1500);
+  }
+}
+function cumpleModo(nombre, hoy) {
+  if (document.body.classList.contains('modo-cumple')) return;
+  document.body.classList.add('modo-cumple');
+  const st = document.createElement('style'); st.id = 'cumple-css';
+  st.textContent = `body.modo-cumple{--blue:#db2777;--blue-d:#9d174d;--blue-soft:#fdf2f8}
+    #cumple-pill{position:fixed;right:18px;bottom:18px;z-index:9998;background:linear-gradient(90deg,#db2777,#f59e0b,#7c3aed);color:#fff;font-weight:800;font-size:14px;padding:10px 16px;border-radius:999px;box-shadow:0 8px 24px rgba(219,39,119,.35);display:flex;gap:10px;align-items:center;cursor:pointer}
+    #cumple-pill b{font-weight:900}
+    #cumple-pill span.x{opacity:.8;font-weight:700;padding-left:4px}
+    #cumple-ov{position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.35);display:flex;align-items:center;justify-content:center;overflow:hidden}
+    #cumple-card{position:relative;z-index:2;background:#fff;border-radius:22px;padding:34px 38px;text-align:center;max-width:420px;margin:20px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+    #cumple-card .t{font-size:30px;font-weight:900;color:#9d174d;margin:8px 0 6px}
+    #cumple-card .s{font-size:15px;color:#334155}
+    #cumple-card button{margin-top:18px;border:0;border-radius:12px;padding:10px 22px;font-weight:800;font-size:15px;color:#fff;background:linear-gradient(90deg,#db2777,#7c3aed);cursor:pointer}
+    .cumple-p{position:absolute;top:-20px;width:9px;height:14px;border-radius:2px;z-index:1;animation:cumpleCae linear forwards}
+    @keyframes cumpleCae{to{transform:translateY(110vh) rotate(720deg)}}
+    @media (prefers-reduced-motion:reduce){.cumple-p{display:none}}`;
+  document.head.appendChild(st);
+  const pill = document.createElement('div'); pill.id = 'cumple-pill'; pill.title = 'Ocultar';
+  pill.innerHTML = '🎂 <span>¡Feliz cumpleaños, <b></b>!</span> <span class="x">✕</span>';
+  pill.querySelector('b').textContent = nombre;
+  pill.onclick = () => pill.remove();
+  document.body.appendChild(pill);
+  // saludo con papelitos: la primera vez del día
+  const k = 'olyar_cumple_visto_' + hoy + '_' + ME.usr;
+  try { if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch (e) {}
+  const ov = document.createElement('div'); ov.id = 'cumple-ov';
+  ov.innerHTML = '<div id="cumple-card"><div style="font-size:56px">🎂🎉</div><div class="t">¡Feliz cumpleaños, <span></span>!</div><div class="s">Que tengas un día hermoso. Te saluda todo el equipo de LUKAYA! 🎈</div><button>¡Gracias! 🥳</button></div>';
+  ov.querySelector('.t span').textContent = nombre;
+  const cols = ['#db2777', '#f59e0b', '#7c3aed', '#10b981', '#3b82f6', '#ef4444'];
+  for (let i = 0; i < 90; i++) {
+    const p = document.createElement('i'); p.className = 'cumple-p';
+    p.style.left = Math.random() * 100 + 'vw'; p.style.background = cols[i % cols.length];
+    p.style.animationDuration = (2.8 + Math.random() * 2.6) + 's'; p.style.animationDelay = (Math.random() * 1.6) + 's';
+    ov.appendChild(p);
+  }
+  const cerrar = () => ov.remove();
+  ov.querySelector('button').onclick = cerrar;
+  ov.addEventListener('click', ev => { if (ev.target === ov) cerrar(); });
+  document.body.appendChild(ov);
+}
 function abrirEmpleados() {
   if (!_puedeEmpleados()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
+  window._modoPrincipal = 'empleados'; aplicarModoSidebar('empleados');   // v3.9.175: menú propio, no el de Comercializadora
   window._c2Solo = 'empleados';
   _abrirC2();
 }

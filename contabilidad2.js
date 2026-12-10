@@ -336,6 +336,16 @@
 #v-contabilidad2 .c2-tabs{display:flex;gap:6px;margin:14px 0}
 #v-contabilidad2 .c2-tabs button{border:1.5px solid var(--line);background:#fff;border-radius:9px;padding:7px 14px;font-size:var(--c2-fs);font-weight:600;cursor:pointer}
 #v-contabilidad2 .c2-tabs button.on{background:var(--c2-acc-bg);border-color:var(--c2-acc-line);color:var(--c2-acc)}
+#v-contabilidad2 .c2-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:12px}
+#v-contabilidad2 .c2-calh{font-size:var(--c2-fs-xs);font-weight:800;color:var(--muted);text-align:center;padding:4px 0;text-transform:uppercase}
+#v-contabilidad2 .c2-cald{min-height:92px;border:1px solid var(--line);border-radius:10px;padding:5px;background:#fff;display:flex;flex-direction:column;gap:3px;min-width:0}
+#v-contabilidad2 .c2-cald.click{cursor:pointer}
+#v-contabilidad2 .c2-cald.click:hover{border-color:var(--c2-acc-line);background:var(--c2-acc-bg)}
+#v-contabilidad2 .c2-cald.fuera{background:var(--surface);opacity:.55}
+#v-contabilidad2 .c2-cald.hoy{border:2px solid var(--c2-acc)}
+#v-contabilidad2 .c2-cald .n{font-size:var(--c2-fs-sm);font-weight:800;color:var(--ink2)}
+#v-contabilidad2 .c2-cald.hoy .n{color:var(--c2-acc)}
+#v-contabilidad2 .c2-calc{font-size:var(--c2-fs-xs);font-weight:700;border-radius:6px;padding:2px 6px;border:1px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 #v-contabilidad2 .c2-lg{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:start}
 @media(max-width:900px){#v-contabilidad2 .c2-lg{grid-template-columns:minmax(0,1fr)}}
 #v-contabilidad2 .c2-lf{margin-bottom:10px}#v-contabilidad2 .c2-lf .t{font-size:var(--c2-fs-sm);font-weight:700}#v-contabilidad2 .c2-lf .t span{color:var(--muted);font-weight:600}
@@ -621,8 +631,8 @@
     if (C2.solo === 'empleados') C2.seccion = 'empleados';   // v3.9.168
     root.innerHTML = `<div class="c2">
       <div class="c2-nav">
-        <div class="c2-brand"><div class="c2-logo">GG</div><div><div style="font-weight:900;font-size:var(--c2-fs-lg)">GOLCESE GROUP</div><div style="font-size:var(--c2-fs-sm);color:var(--muted)">${C2.solo === 'empleados' ? 'Administración' : 'Contabilidad'}</div></div></div>
-        ${C2.solo === 'empleados' ? '<div class="c2-ng"><button onclick="volverAlPanelPrincipal()"><span>← Panel</span></button><button class="on"><span>Empleados</span></button></div>' : '<div class="c2-ng"><button onclick="volverAlPanelPrincipal()" title="Volver al Panel principal"><span>← Panel</span></button></div>' + nav}
+        ${C2.solo === 'empleados' ? '<div class="c2-brand"><div class="c2-logo">👥</div><div><div style="font-weight:900;font-size:var(--c2-fs-lg)">Empleados</div><div style="font-size:var(--c2-fs-sm);color:var(--muted)">Administración</div></div></div>' : '<div class="c2-brand"><div class="c2-logo">GG</div><div><div style="font-weight:900;font-size:var(--c2-fs-lg)">GOLCESE GROUP</div><div style="font-size:var(--c2-fs-sm);color:var(--muted)">Contabilidad</div></div></div>'}
+        ${C2.solo === 'empleados' ? empNav() : '<div class="c2-ng"><button onclick="volverAlPanelPrincipal()" title="Volver al Panel principal"><span>← Panel</span></button></div>' + nav}
         <div style="border-top:1px solid var(--line);margin:10px 4px 0;padding-top:10px"><button onclick="C2.cargar(true)">🔄 Actualizar datos</button></div>
       </div>
       <div>${body}</div>
@@ -6238,11 +6248,12 @@
   // Se abre desde Contabilidad → Costos → Empleados, o desde el Panel → Administración → Empleados (solo esta pantalla).
   // ══════════════════════════════════════════════════════════════
   C2.vac = { ok: false, err: null, items: [] };
-  C2.empId = null; C2.empF = { q: '', inact: false };
+  C2.empId = null; C2.empF = { q: '', inact: false }; C2.empTab = 'lista'; C2.calMes = null; C2.usrs = { ok: false, items: [] };   // v3.9.175
   async function cargarVacaciones() {
     const k = C2.vac;
     try { const r = await SB.from('c2_vacaciones').select('*').order('desde', { ascending: false }); if (r.error) throw r.error; k.items = r.data || []; k.ok = true; k.err = null; }
     catch (e) { k.ok = false; k.err = e; }
+    try { if (typeof _rpc === 'function') { C2.usrs.items = (await _rpc('usuarios_listar')) || []; C2.usrs.ok = true; } } catch (e) { C2.usrs.ok = false; }   // v3.9.175
   }
   const _empNivel = () => { const n = typeof permNivel === 'function' ? permNivel('admin.empleados') : null; return n === null ? (typeof permLegacy === 'function' ? permLegacy(ME, 'admin.empleados') : 'no') : n; };
   C2.puedeEmpleados = () => _empNivel() !== 'no';
@@ -6270,21 +6281,25 @@
     if (!C2.sue.ok) return head + (C2.sue.err ? avisoCarga('los empleados', C2.sue.err) : '');
     if (!C2.vac.ok && C2.vac.err) return head + (/c2_vacaciones/.test(errTxt(C2.vac.err)) ? avisoSQL('Empleados', 'cancelacion_empleados.sql') : avisoCarga('las vacaciones', C2.vac.err));
     if (C2.empId) return vistaEmpleado(C2.empId);
+    const tabs = solo ? '' : `<div class="c2-tabs" style="margin:4px 0 12px">${[['lista', '👥 Empleados'], ['cal', '📅 Calendario']].map(([k, t]) => `<button class="${(C2.empTab || 'lista') === k ? 'on' : ''}" onclick="C2.empTab='${k}';C2.render()">${t}</button>`).join('')}</div>`;
+    if (C2.empTab === 'cal') return head + tabs + vistaCalendario();
     const f = C2.empF;
     const L = C2.sue.empl.filter(e => f.inact || e.activo !== false).filter(e => !f.q || [e.nombre, e.dni, e.cuil, e.puesto].join(' ').toLowerCase().includes(f.q.toLowerCase())).map(C2.empCalc)
       .sort((a, b) => (b.e.activo !== false) - (a.e.activo !== false) || String(a.e.nombre).localeCompare(String(b.e.nombre), 'es'));
     const act = C2.sue.empl.filter(e => e.activo !== false).map(C2.empCalc);
-    return head + `<div class="c2-kpis" style="grid-template-columns:repeat(3,1fr)">
+    const pc = proxCumple();
+    return head + tabs + `<div class="c2-kpis" style="grid-template-columns:repeat(4,1fr)">
         <div class="c2-kpi"><div class="l">Empleados activos</div><div class="v">${act.length}</div></div>
         <div class="c2-kpi"><div class="l">Vacaciones ${new Date().getFullYear()}: días que quedan</div><div class="v">${act.reduce((a, x) => a + Math.max(x.quedan, 0), 0)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">entre todos los activos</div></div>
         <div class="c2-kpi"><div class="l">De vacaciones hoy</div><div class="v">${act.filter(x => x.vacs.some(v => String(v.desde) <= hoy() && String(v.hasta) >= hoy())).length}</div></div>
+        <div class="c2-kpi"><div class="l">🎂 Próximo cumpleaños</div><div class="v" style="font-size:var(--c2-fs-lg)">${pc ? esc(nomCorto(pc.e)) : '—'}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${pc ? (pc.dias === 0 ? '¡hoy!' : fD(pc.f) + ' · en ' + pc.dias + ' día' + (pc.dias === 1 ? '' : 's')) : 'cargá la fecha de nacimiento en la ficha'}</div></div>
       </div>
       <div class="c2-card"><div class="c2-fil" style="margin-top:0">
         <input id="c2-empq" placeholder="🔍 Nombre, DNI, CUIL, puesto…" value="${esc(f.q)}" oninput="C2.empF.q=this.value;clearTimeout(C2._t);C2._t=setTimeout(()=>{C2.render();const i=document.getElementById('c2-empq');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)">
         <label style="display:flex;align-items:center;gap:6px;font-size:var(--c2-fs-sm)"><input type="checkbox"${f.inact ? ' checked' : ''} onchange="C2.empF.inact=this.checked;C2.render()"> Ver también los que ya no trabajan</label></div>
-      ${L.length ? `<div style="overflow-x:auto"><table class="c2-t" style="min-width:780px"><thead><tr><th>Empleado</th><th>Puesto</th><th>Ingreso</th><th>Antigüedad</th><th class="n">Vacaciones ${new Date().getFullYear()}</th><th>Último pago</th><th class="n">Total pagado</th></tr></thead><tbody>
+      ${L.length ? `<div style="overflow-x:auto"><table class="c2-t" style="min-width:780px"><thead><tr><th>Empleado</th><th>Usuario</th><th>Puesto</th><th>Ingreso</th><th>Antigüedad</th><th class="n">Vacaciones ${new Date().getFullYear()}</th><th>Último pago</th><th class="n">Total pagado</th></tr></thead><tbody>
         ${L.map(x => `<tr class="click" onclick="C2.empVer(${x.e.id})"${x.e.activo === false ? ' style="opacity:.55"' : ''}><td><b>${esc(x.e.nombre)}</b>${x.e.activo === false ? ' <span class="c2-b gy">ya no trabaja</span>' : ''}<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc([x.e.dni ? 'DNI ' + x.e.dni : '', x.e.cuil ? 'CUIL ' + x.e.cuil : ''].filter(Boolean).join(' · '))}</div></td>
-          <td>${esc(x.e.puesto || '—')}</td><td style="white-space:nowrap">${fD(x.e.fecha_ingreso)}</td><td>${antTxt(x.e.fecha_ingreso, x.e.fecha_egreso)}</td>
+          <td>${x.e.usr ? '<code>' + esc(x.e.usr) + '</code>' : '<span style="color:var(--muted)">—</span>'}</td><td>${esc(x.e.puesto || '—')}</td><td style="white-space:nowrap">${fD(x.e.fecha_ingreso)}</td><td>${antTxt(x.e.fecha_ingreso, x.e.fecha_egreso)}</td>
           <td class="n">${x.tom} de ${x.corr} · <b style="color:${x.quedan > 0 ? 'var(--c2-pos)' : 'var(--muted)'}">quedan ${Math.max(x.quedan, 0)}</b></td>
           <td style="white-space:nowrap">${x.ultPago ? fD(x.ultPago.fecha) + ' · ' + $c(num(x.ultPago.monto)) : '—'}</td><td class="n">${$c(x.totalPagado)}</td></tr>`).join('')}</tbody></table></div>`
       : '<div class="c2-empty">No hay empleados cargados.' + (empEdita() ? ' Tocá ＋ Nuevo empleado.' : '') + '</div>'}</div>`;
@@ -6318,6 +6333,7 @@
       </div>
       <div class="c2-grid2" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
         <div class="c2-card"><h3>Datos personales</h3>${grid(dato('DNI', esc(e.dni)) + dato('CUIL', esc(e.cuil)) + dato('Nacimiento', e.fecha_nacimiento ? fD(e.fecha_nacimiento) + (edad !== null ? ' · ' + edad + ' años' : '') : '') + dato('Teléfono', esc(e.telefono)) + dato('Email', esc(e.email)) + dato('Domicilio', esc(e.domicilio)) + dato('Contacto de emergencia', esc(e.contacto_emergencia)) + dato('Obra social', esc(e.obra_social)))}</div>
+        <div class="c2-card"><h3>Usuario del sistema</h3>${usrFicha(e)}</div>
         <div class="c2-card"><h3>Trabajo</h3>${grid(dato('Puesto', esc(e.puesto)) + dato('Empresa', esc(emp ? emp.nombre : '')) + dato('Centro de costo', esc(cen ? cen.nombre : '')) + dato('Ingreso', fD(e.fecha_ingreso)) + (e.fecha_egreso ? dato('Egreso', fD(e.fecha_egreso)) : '') + dato('Sueldo', num(e.sueldo) ? $c(num(e.sueldo)) : '') + dato('CBU / alias', esc(e.cbu)) + dato('Días de vacaciones por año', num(e.dias_vacaciones) ? e.dias_vacaciones + ' (a mano)' : diasLey(e.fecha_ingreso, x.per) + ' (por ley)'))}
           ${e.observaciones ? `<div class="c2-sub" style="margin-top:10px">${esc(e.observaciones)}</div>` : ''}</div>
       </div>
@@ -6343,6 +6359,7 @@
       ${EMP_CAMPOS.map(([k, t, tp]) => `<label class="c2m-l"${k === 'nombre' || k === 'domicilio' || k === 'contacto_emergencia' ? ' style="grid-column:1/-1"' : ''}>${t}<input type="${tp === 'date' ? 'date' : 'text'}"${tp === 'num' || tp === 'int' ? ' inputmode="decimal"' : ''} id="c2em-${k}" value="${esc(e ? (tp === 'num' ? fmtIn(num(e[k])) : e[k] ?? '') : '')}"></label>`).join('')}
       <label class="c2m-l">Empresa<select id="c2em-empresa_id">${opt(C2.sue.emp, e && e.empresa_id, '— sin empresa —')}</select></label>
       <label class="c2m-l">Centro de costo<select id="c2em-centro_id">${opt(C2.sue.cen, e && e.centro_id, '— sin centro —')}</select></label>
+      ${C2.usrs.ok ? `<label class="c2m-l" style="grid-column:1/-1">Usuario del sistema (para el calendario y el cumpleaños)<select id="c2em-usr"><option value="">— sin usuario —</option>${C2.usrs.items.map(u => `<option value="${esc(u.usr)}"${e && e.usr === u.usr ? ' selected' : ''}>${esc(u.nom || u.usr)} (${esc(u.usr)})</option>`).join('')}</select></label>` : ''}
       <label class="c2m-l" style="grid-column:1/-1">Observaciones<input type="text" id="c2em-observaciones" value="${esc(e ? e.observaciones || '' : '')}"></label>
       <label style="display:flex;gap:6px;align-items:center;font-size:var(--c2-fs-sm)"><input type="checkbox" id="c2em-activo"${!e || e.activo !== false ? ' checked' : ''}> Trabaja actualmente</label></div>`,
       `<button class="c2-btn pri" onclick="C2.empGuardar(${e ? e.id : 'null'})">Guardar</button>`);
@@ -6355,31 +6372,36 @@
     row.centro_id = val('c2em-centro_id') ? Number(val('c2em-centro_id')) : null;
     row.observaciones = String(val('c2em-observaciones') || '').trim() || null;
     row.activo = !!val('c2em-activo');
+    if (document.getElementById('c2em-usr')) row.usr = val('c2em-usr') || null;   // v3.9.175
     if (!row.nombre) return mErr('Poné el nombre');
     if (row.fecha_egreso && row.fecha_ingreso && row.fecha_egreso < row.fecha_ingreso) return mErr('La fecha de egreso no puede ser anterior al ingreso');
     bloquear(true); mErr('');
     const e = id ? sEmpl(id) : null;
     const r = e ? await SB.from('c2_empleados').update(row).eq('id', id) : await SB.from('c2_empleados').insert({ ...row, creado_por: quien() }).select().single();
-    if (r.error) { bloquear(false); return mErr(/dni|telefono|puesto|dias_vacaciones|fecha_egreso/.test(errTxt(r.error)) ? 'Falta correr cancelacion_empleados.sql en Supabase' : 'Error: ' + errTxt(r.error)); }
+    if (r.error) { bloquear(false); return mErr(/\busr\b/.test(errTxt(r.error)) ? 'Falta correr empleados_calendario.sql en Supabase' : /dni|telefono|puesto|dias_vacaciones|fecha_egreso/.test(errTxt(r.error)) ? 'Falta correr cancelacion_empleados.sql en Supabase' : 'Error: ' + errTxt(r.error)); }
     if (typeof registrarHistorial === 'function') registrarHistorial('c2_empleados', id || (r.data && r.data.id), e ? Object.keys(row).filter(k => String(e[k] ?? '') !== String(row[k] ?? '')).map(k => ({ campo: 'Empleado · ' + k, ant: e[k] ?? null, nuevo: row[k] })) : [{ campo: 'Empleado · nuevo', ant: null, nuevo: row.nombre }]);
     C2.cerrarModal(); toast('Ficha guardada ✓', 'ok');
     await cargarSueldos(); if (!e && r.data) C2.empId = r.data.id; C2.render();
   };
-  C2.vacNueva = function (id) {
+  C2.vacNueva = function (id, desde) {
     if (!empEdita()) return;
-    const e = sEmpl(id); if (!e) return;
-    C2.modal('🏖️ Vacaciones · ' + esc(e.nombre), `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
-      <label class="c2m-l">Desde *<input type="date" id="c2va-d" onchange="C2.vacDias()"></label>
+    const e = id ? sEmpl(id) : null; if (id && !e) return;
+    const acts = C2.sue.empl.filter(x => x.activo !== false).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
+    C2.modal('🏖️ Vacaciones' + (e ? ' · ' + esc(e.nombre) : ''), `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+      ${e ? '' : `<label class="c2m-l" style="grid-column:1/-1">Empleado *<select id="c2va-e" onchange="C2.vacEmp()"><option value="">— elegí quién se va —</option>${acts.map(x => `<option value="${x.id}">${esc(x.nombre)} · le quedan ${C2.empCalc(x).quedan}</option>`).join('')}</select></label>`}
+      <label class="c2m-l">Desde *<input type="date" id="c2va-d" value="${esc(desde || '')}" onchange="C2.vacDias()"></label>
       <label class="c2m-l">Hasta *<input type="date" id="c2va-h" onchange="C2.vacDias()"></label>
       <label class="c2m-l">Días *<input type="text" inputmode="numeric" id="c2va-n" placeholder="se calcula (corridos)"></label>
       <label class="c2m-l">De las vacaciones del año<input type="text" inputmode="numeric" id="c2va-p" value="${new Date().getFullYear()}"></label>
       <label class="c2m-l" style="grid-column:1/-1">Observación<input type="text" id="c2va-o" placeholder="Ej.: adelanto de las del año que viene"></label></div>
-      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Le quedan ${C2.empCalc(e).quedan} días de ${new Date().getFullYear()}. Las vacaciones son días corridos.</div>`,
-      `<button class="c2-btn pri" onclick="C2.vacGuardar(${e.id})">Guardar</button>`);
+      <div class="c2-f" id="c2va-q" style="font-size:var(--c2-fs-sm);margin-top:8px">${e ? `Le quedan ${C2.empCalc(e).quedan} días de ${new Date().getFullYear()}. ` : ''}Las vacaciones son días corridos.</div>`,
+      `<button class="c2-btn pri" onclick="C2.vacGuardar(${e ? e.id : 'null'})">Guardar</button>`);
   };
+  C2.vacEmp = function () { const e = sEmpl(val('c2va-e')), q = document.getElementById('c2va-q'); if (q) q.textContent = (e ? `Le quedan ${C2.empCalc(e).quedan} días de ${new Date().getFullYear()}. ` : '') + 'Las vacaciones son días corridos.'; };
   C2.vacDias = function () { const d = val('c2va-d'), h = val('c2va-h'), n = document.getElementById('c2va-n'); if (d && h && h >= d && n) n.value = Math.round((new Date(h + 'T12:00:00') - new Date(d + 'T12:00:00')) / 86400000) + 1; };
   C2.vacGuardar = async function (id) {
     if (!empEdita()) return;
+    if (!id) { id = Number(val('c2va-e')) || null; if (!id) return mErr('Elegí el empleado'); }
     const desde = val('c2va-d'), hasta = val('c2va-h'), dias = Math.round(Number(val('c2va-n'))), periodo = Math.round(Number(val('c2va-p'))) || Number(String(desde).slice(0, 4));
     if (!desde || !hasta) return mErr('Poné desde y hasta');
     if (hasta < desde) return mErr('"Hasta" no puede ser antes que "Desde"');
@@ -6388,7 +6410,7 @@
     const r = await SB.from('c2_vacaciones').insert({ empleado_id: id, desde, hasta, dias, periodo, obs: String(val('c2va-o') || '').trim() || null, creado_por: quien() });
     if (r.error) { bloquear(false); return mErr(/c2_vacaciones/.test(errTxt(r.error)) ? 'Falta correr cancelacion_empleados.sql en Supabase' : 'Error: ' + errTxt(r.error)); }
     if (typeof registrarHistorial === 'function') registrarHistorial('c2_vacaciones', id, [{ campo: 'Vacaciones · nuevas', ant: null, nuevo: desde + ' → ' + hasta + ' · ' + dias + ' días' }]);
-    C2.cerrarModal(); toast('Vacaciones cargadas ✓', 'ok'); await cargarVacaciones(); C2.render();
+    C2.cerrarModal(); toast('Vacaciones cargadas ✓', 'ok'); C2.calMes = String(desde).slice(0, 7); await cargarVacaciones(); C2.render();
   };
   C2.vacBorrar = async function (vid) {
     if (!empEdita()) return;
@@ -6399,6 +6421,101 @@
     if (r.error) { toast('Error: ' + errTxt(r.error), 'er'); return; }
     if (typeof registrarHistorial === 'function') registrarHistorial('c2_vacaciones', v.empleado_id, [{ campo: 'Vacaciones · borradas', ant: v.desde + ' → ' + v.hasta, nuevo: null }]);
     await cargarVacaciones(); C2.render();
+  };
+
+
+  // ══════════════════════════════════════════════════════════════
+  // v3.9.175 — 📅 CALENDARIO de Empleados (vacaciones y cumpleaños) + usuario del sistema de cada uno
+  // Las contraseñas están cifradas: nadie las puede ver. Un administrador de usuarios puede poner una nueva (usuario_clave).
+  // SQL: empleados_calendario.sql
+  // ══════════════════════════════════════════════════════════════
+  function empNav() {
+    const t = C2.empId ? 'lista' : (C2.empTab || 'lista');
+    return `<div class="c2-ng"><button onclick="volverAlPanelPrincipal()"><span>← Panel</span></button>
+      <button class="${t === 'lista' ? 'on' : ''}" onclick="C2.empId=null;C2.empTab='lista';C2.render()"><span>👥 Empleados</span></button>
+      <button class="${t === 'cal' ? 'on' : ''}" onclick="C2.empId=null;C2.empTab='cal';C2.render()"><span>📅 Calendario</span></button></div>`;
+  }
+  const nomCorto = e => { const p = String(e.nombre || '').trim().split(/\s+/); return p[0] || '—'; };
+  const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  // fecha del cumpleaños en un año dado (29/2 cae el 28/2 en los años no bisiestos)
+  const cumpleEn = (nac, y) => { const [, m, d] = String(nac).slice(0, 10).split('-').map(Number); const ult = new Date(y, m, 0).getDate(); return y + '-' + String(m).padStart(2, '0') + '-' + String(Math.min(d, ult)).padStart(2, '0'); };
+  function proxCumple() {
+    const h = hoy(), y = Number(h.slice(0, 4));
+    const L = C2.sue.empl.filter(e => e.activo !== false && e.fecha_nacimiento).map(e => { let f = cumpleEn(e.fecha_nacimiento, y); if (f < h) f = cumpleEn(e.fecha_nacimiento, y + 1); return { e, f, dias: Math.round((new Date(f + 'T12:00:00') - new Date(h + 'T12:00:00')) / 86400000) }; });
+    return L.sort((a, b) => a.dias - b.dias)[0] || null;
+  }
+  // un color fijo por empleado (por orden de id), para reconocerlo en el calendario
+  const CAL_COL = [['#dbeafe', '#1e40af'], ['#dcfce7', '#166534'], ['#fef3c7', '#92400e'], ['#fce7f3', '#9d174d'], ['#ede9fe', '#5b21b6'], ['#cffafe', '#155e75'], ['#ffedd5', '#9a3412'], ['#e2e8f0', '#334155']];
+  const calCol = id => { const ids = C2.sue.empl.map(e => Number(e.id)).sort((a, b) => a - b); const i = ids.indexOf(Number(id)); return CAL_COL[(i < 0 ? 0 : i) % CAL_COL.length]; };
+  C2.calMover = function (n) {
+    if (n === 0) { C2.calMes = hoy().slice(0, 7); C2.render(); return; }
+    const [y, m] = (C2.calMes || hoy().slice(0, 7)).split('-').map(Number); const d = new Date(y, m - 1 + n, 1);
+    C2.calMes = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); C2.render();
+  };
+  function vistaCalendario() {
+    const ym = C2.calMes || hoy().slice(0, 7), [y, m] = ym.split('-').map(Number), w = empEdita(), h = hoy();
+    const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+    const primero = new Date(y, m - 1, 1), ini = new Date(primero); ini.setDate(1 - ((primero.getDay() + 6) % 7));   // arranca el lunes
+    const dias = []; for (let i = 0; i < 42; i++) { const d = new Date(ini); d.setDate(ini.getDate() + i); dias.push(d); if (i >= 34 && d.getMonth() !== m - 1 && d.getDay() === 0) break; }
+    const vacs = C2.vac.items, emp = id => sEmpl(id);
+    const enDia = f => {
+      const out = [];
+      vacs.filter(v => String(v.desde) <= f && String(v.hasta) >= f).forEach(v => { const e = emp(v.empleado_id); if (e) out.push({ t: 'vac', e, v }); });
+      C2.sue.empl.filter(e => e.activo !== false && e.fecha_nacimiento && cumpleEn(e.fecha_nacimiento, Number(f.slice(0, 4))) === f).forEach(e => out.push({ t: 'cum', e }));
+      return out;
+    };
+    const chip = x => { const [bg, fg] = calCol(x.e.id);
+      return x.t === 'cum'
+        ? `<div class="c2-calc" style="background:#fff7ed;color:#9a3412;border-color:#fdba74" onclick="event.stopPropagation();C2.empVer(${x.e.id})" title="Cumpleaños de ${esc(x.e.nombre)}">🎂 ${esc(nomCorto(x.e))}</div>`
+        : `<div class="c2-calc" style="background:${bg};color:${fg}" onclick="event.stopPropagation();C2.empVer(${x.e.id})" title="${esc(x.e.nombre)} · vacaciones ${fD(x.v.desde)} → ${fD(x.v.hasta)} (${x.v.dias} días)">🏖️ ${esc(nomCorto(x.e))}</div>`; };
+    const celdas = dias.map(d => { const f = ymd(d), fuera = d.getMonth() !== m - 1, it = enDia(f);
+      return `<div class="c2-cald${fuera ? ' fuera' : ''}${f === h ? ' hoy' : ''}${w ? ' click' : ''}"${w ? ` onclick="C2.vacNueva(null,'${f}')" title="Cargar vacaciones desde el ${fD(f)}"` : ''}><div class="n">${d.getDate()}</div>${it.map(chip).join('')}</div>`; }).join('');
+    // lo que pasa este mes, en texto
+    const finMes = ymd(new Date(y, m, 0)), iniMes = ym + '-01';
+    const delMes = [
+      ...vacs.filter(v => String(v.desde) <= finMes && String(v.hasta) >= iniMes).map(v => ({ f: String(v.desde), txt: `🏖️ <b>${esc((emp(v.empleado_id) || {}).nombre || '—')}</b> · vacaciones ${fD(v.desde)} → ${fD(v.hasta)} · ${v.dias} días${v.obs ? ' · ' + esc(v.obs) : ''}` })),
+      ...C2.sue.empl.filter(e => e.activo !== false && e.fecha_nacimiento).map(e => ({ e, f: cumpleEn(e.fecha_nacimiento, y) })).filter(x => x.f.slice(0, 7) === ym).map(x => ({ f: x.f, txt: `🎂 <b>${esc(x.e.nombre)}</b> · cumpleaños el ${fD(x.f)}${anios(x.e.fecha_nacimiento, x.f) !== null ? ' · cumple ' + anios(x.e.fecha_nacimiento, x.f) : ''}` }))
+    ].sort((a, b) => a.f.localeCompare(b.f));
+    const sinNac = C2.sue.empl.filter(e => e.activo !== false && !e.fecha_nacimiento);
+    return `<div class="c2-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <div style="display:flex;align-items:center;gap:8px"><button class="c2-btn" onclick="C2.calMover(-1)" title="Mes anterior">‹</button><h3 style="margin:0;min-width:170px;text-align:center">${MESES[m - 1]} ${y}</h3><button class="c2-btn" onclick="C2.calMover(1)" title="Mes siguiente">›</button>${ym !== h.slice(0, 7) ? '<button class="c2-btn" onclick="C2.calMover(0)">Hoy</button>' : ''}</div>
+          ${w ? '<button class="c2-btn pri" onclick="C2.vacNueva(null)">🏖️ Cargar vacaciones</button>' : ''}
+        </div>
+        <div class="c2-sub" style="margin-top:6px">🏖️ vacaciones · 🎂 cumpleaños. ${w ? 'Tocá un día para cargar vacaciones desde esa fecha; tocá un nombre para ver su ficha.' : 'Tocá un nombre para ver su ficha.'}</div>
+        <div class="c2-cal">${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(x => `<div class="c2-calh">${x}</div>`).join('')}${celdas}</div>
+        <div style="margin-top:12px">${delMes.length ? delMes.map(x => `<div style="padding:5px 0;border-top:1px solid var(--line)">${x.txt}</div>`).join('') : '<div class="c2-sub">No hay vacaciones ni cumpleaños este mes.</div>'}</div>
+        ${sinNac.length ? `<div class="c2-f" style="font-size:var(--c2-fs-xs);margin-top:10px">Sin fecha de nacimiento cargada (no aparecen sus cumpleaños): ${sinNac.map(e => `<a href="#" onclick="C2.empVer(${e.id});return false">${esc(nomCorto(e))}</a>`).join(', ')}</div>` : ''}
+      </div>`;
+  }
+  // usuario del sistema en la ficha
+  const puedeClaves = () => { if (!ME) return false; if (ME.usr === 'admin') return true; const n = typeof permNivel === 'function' ? permNivel('sistema.usuarios') : null; return n === null ? ME.rol === 'admin' : n === 'editar'; };
+  function usrFicha(e) {
+    const u = e.usr ? C2.usrs.items.find(x => x.usr === e.usr) : null;
+    const fila = (t, v) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line)"><span class="c2-f">${t}</span><span style="font-weight:700;text-align:right">${v}</span></div>`;
+    if (!e.usr) return `<div class="c2-sub" style="margin-top:8px">No tiene un usuario asignado.${empEdita() ? ' Elegilo en ✏️ Editar ficha.' : ''}</div>`;
+    return `<div style="margin-top:8px">${fila('Usuario', `<code>${esc(e.usr)}</code>`)}${fila('Nombre en el sistema', esc(u ? u.nom : '—'))}
+      ${fila('Contraseña', '🔒 cifrada (nadie la puede ver)')}${fila('Último ingreso', u && u.last_seen ? fD(String(u.last_seen).slice(0, 10)) + ' ' + String(new Date(u.last_seen).toTimeString()).slice(0, 5) : '—')}
+      ${u && u.activo === false ? fila('Estado', '<span class="c2-b gy">usuario desactivado</span>') : ''}
+      ${puedeClaves() ? `<button class="c2-btn" style="margin-top:10px" onclick="C2.empClave('${esc(e.usr)}')">🔑 Poner contraseña nueva</button>` : ''}</div>`;
+  }
+  C2.empClave = function (usr) {
+    if (!puedeClaves()) return;
+    C2.modal('🔑 Contraseña nueva · ' + esc(usr), `<div class="c2-sub" style="margin-bottom:10px">Las contraseñas están cifradas y no se pueden ver. Acá le ponés una nueva; después se la pasás a la persona y la puede cambiar en Mi cuenta. Si estaba con el sistema abierto, va a tener que volver a entrar.</div>
+      <div style="display:grid;gap:10px"><label class="c2m-l">Contraseña nueva *<input type="password" id="c2cl-a" autocomplete="new-password"></label>
+      <label class="c2m-l">Repetila *<input type="password" id="c2cl-b" autocomplete="new-password"></label></div>`,
+      `<button class="c2-btn pri" onclick="C2.empClaveGuardar('${esc(usr)}')">Guardar contraseña</button>`);
+  };
+  C2.empClaveGuardar = async function (usr) {
+    if (!puedeClaves()) return;
+    const a = String(val('c2cl-a') || ''), b = String(val('c2cl-b') || '');
+    if (a.length < 4) return mErr('Tiene que tener al menos 4 caracteres');
+    if (a !== b) return mErr('Las dos no coinciden');
+    bloquear(true); mErr('');
+    try { await _rpc('usuario_clave', { p_usr: usr, p_nueva: a }); }
+    catch (e) { bloquear(false); return mErr(/usuario_clave/.test(String(e.message || e)) ? 'Falta correr empleados_calendario.sql en Supabase' : 'Error: ' + (e.message || e)); }
+    if (typeof registrarHistorial === 'function') registrarHistorial('usuarios', usr, [{ campo: 'Contraseña', ant: null, nuevo: 'cambiada por ' + quien() }]);
+    C2.cerrarModal(); toast('Contraseña nueva guardada ✓', 'ok');
   };
 
 })();
