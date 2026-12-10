@@ -327,6 +327,10 @@
 #v-contabilidad2 .c2cal-i.pend{background:var(--c2-pend-bg);color:var(--c2-pend)}
 #v-contabilidad2 .c2cal-i.ok{background:var(--c2-pos-bg);color:var(--c2-pos)}
 #v-contabilidad2 .c2cal-i.mal{background:var(--c2-neg-bg);color:var(--c2-neg)}
+#c2-modal .c2-hdia{position:relative;cursor:pointer}
+#c2-modal .c2-hdia input{position:absolute;opacity:0;pointer-events:none}
+#c2-modal .c2-hdia span{display:inline-flex;width:36px;height:36px;align-items:center;justify-content:center;border-radius:50%;border:1.5px solid var(--line);font-weight:800;color:var(--muted);background:#fff}
+#c2-modal .c2-hdia input:checked+span{background:var(--c2-acc);border-color:var(--c2-acc);color:#fff}
 #v-contabilidad2 .c2cal-i.prog{background:#fff;color:var(--ink2);border:1.5px dashed var(--line)}
 #v-contabilidad2 .c2cal-v{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
 @media (max-width:700px){#v-contabilidad2 .c2cal-d{min-height:60px}#v-contabilidad2 .c2cal-i{font-size:10px}}
@@ -6327,9 +6331,10 @@
       <div class="c2-card"><div class="c2-fil" style="margin-top:0">
         <input id="c2-empq" placeholder="🔍 Nombre, DNI, CUIL, puesto…" value="${esc(f.q)}" oninput="C2.empF.q=this.value;clearTimeout(C2._t);C2._t=setTimeout(()=>{C2.render();const i=document.getElementById('c2-empq');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)">
         <label style="display:flex;align-items:center;gap:6px;font-size:var(--c2-fs-sm)"><input type="checkbox"${f.inact ? ' checked' : ''} onchange="C2.empF.inact=this.checked;C2.render()"> Ver también los que ya no trabajan</label></div>
-      ${L.length ? `<div style="overflow-x:auto"><table class="c2-t" style="min-width:780px"><thead><tr><th>Empleado</th><th>Usuario</th><th>Puesto</th><th>Ingreso</th><th>Antigüedad</th><th class="n">Vacaciones ${new Date().getFullYear()}</th><th>Último pago</th><th class="n">Total pagado</th></tr></thead><tbody>
+      ${L.length ? `<div style="overflow-x:auto"><table class="c2-t" style="min-width:780px"><thead><tr><th>Empleado</th><th>Usuario</th><th>Horario del sistema</th><th>Puesto</th><th>Ingreso</th><th>Antigüedad</th><th class="n">Vacaciones ${new Date().getFullYear()}</th><th>Último pago</th><th class="n">Total pagado</th></tr></thead><tbody>
         ${L.map(x => `<tr class="click" onclick="C2.empVer(${x.e.id})"${x.e.activo === false ? ' style="opacity:.55"' : ''}><td><b>${esc(x.e.nombre)}</b>${x.e.activo === false ? ' <span class="c2-b gy">ya no trabaja</span>' : ''}<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc([x.e.dni ? 'DNI ' + x.e.dni : '', x.e.cuil ? 'CUIL ' + x.e.cuil : ''].filter(Boolean).join(' · '))}</div></td>
-          <td>${x.e.usr ? '<code>' + esc(x.e.usr) + '</code>' : '<span style="color:var(--muted)">—</span>'}</td><td>${esc(x.e.puesto || '—')}</td><td style="white-space:nowrap">${fD(x.e.fecha_ingreso)}</td><td>${antTxt(x.e.fecha_ingreso, x.e.fecha_egreso)}</td>
+          <td>${x.e.usr ? '<code>' + esc(x.e.usr) + '</code>' : '<span style="color:var(--muted)">—</span>'}</td>
+          <td${empEdita() ? ` onclick="event.stopPropagation();C2.horChico(${x.e.id})" title="Cambiar horario"` : ''} style="font-size:var(--c2-fs-sm);white-space:nowrap">${horDe(x.e) ? '🕘 ' + esc(horResumen(horDe(x.e))) : '<span style="color:var(--muted)">libre</span>'}${empEdita() ? ' <span style="color:var(--c2-acc)">✏️</span>' : ''}</td><td>${esc(x.e.puesto || '—')}</td><td style="white-space:nowrap">${fD(x.e.fecha_ingreso)}</td><td>${antTxt(x.e.fecha_ingreso, x.e.fecha_egreso)}</td>
           <td class="n">${x.tom} de ${x.corr} · <b style="color:${x.quedan > 0 ? 'var(--c2-pos)' : 'var(--muted)'}">quedan ${Math.max(x.quedan, 0)}</b></td>
           <td style="white-space:nowrap">${x.ultPago ? fD(x.ultPago.fecha) + ' · ' + $c(num(x.ultPago.monto)) : '—'}</td><td class="n">${$c(x.totalPagado)}</td></tr>`).join('')}</tbody></table></div>`
       : '<div class="c2-empty">No hay empleados cargados.' + (empEdita() ? ' Tocá ＋ Nuevo empleado.' : '') + '</div>'}</div>`;
@@ -6364,7 +6369,7 @@
       <div class="c2-grid2" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
         <div class="c2-card"><h3>Datos personales</h3>${grid(dato('DNI', esc(e.dni)) + dato('CUIL', esc(e.cuil)) + dato('Nacimiento', e.fecha_nacimiento ? fD(e.fecha_nacimiento) + (edad !== null ? ' · ' + edad + ' años' : '') : '') + dato('Teléfono', esc(e.telefono)) + dato('Email', esc(e.email)) + dato('Domicilio', esc(e.domicilio)) + dato('Contacto de emergencia', esc(e.contacto_emergencia)) + dato('Obra social', esc(e.obra_social)))}</div>
         <div class="c2-card"><h3>Usuario del sistema</h3>${usrFicha(e)}</div>
-        <div class="c2-card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3 style="margin:0">🕘 Horario de trabajo</h3>${w ? `<button class="c2-btn" onclick="C2.horEditar(${e.id})">✏️ Horario</button>` : ''}</div>${horFicha(e)}</div>
+        <div class="c2-card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3 style="margin:0">🕘 Horario de trabajo</h3>${w ? `<button class="c2-btn" onclick="C2.horChico(${e.id})">✏️ Horario</button>` : ''}</div>${horFicha(e)}</div>
         <div class="c2-card"><h3>Trabajo</h3>${grid(dato('Puesto', esc(e.puesto)) + dato('Empresa', esc(emp ? emp.nombre : '')) + dato('Centro de costo', esc(cen ? cen.nombre : '')) + dato('Ingreso', fD(e.fecha_ingreso)) + (e.fecha_egreso ? dato('Egreso', fD(e.fecha_egreso)) : '') + dato('Sueldo', num(e.sueldo) ? $c(num(e.sueldo)) : '') + dato('CBU / alias', esc(e.cbu)) + dato('Días de vacaciones por año', num(e.dias_vacaciones) ? e.dias_vacaciones + ' (a mano)' : diasLey(e.fecha_ingreso, x.per) + ' (por ley)'))}
           ${e.observaciones ? `<div class="c2-sub" style="margin-top:10px">${esc(e.observaciones)}</div>` : ''}</div>
       </div>
@@ -6564,7 +6569,7 @@
   function horFicha(e) {
     const h = horDe(e);
     if (!h) return `<div class="c2-sub" style="margin-top:8px">Sin horario: puede entrar al sistema a cualquier hora.${e.usr ? '' : ' (Además no tiene usuario asignado.)'}</div>`;
-    return `<table class="c2-t" style="margin-top:8px"><tbody>${DIAS_SEM.map(([k, n]) => { const r = h[k]; return `<tr><td>${n}</td><td class="n" style="font-weight:700">${r && r[0] && r[1] ? esc(r[0]) + ' a ' + esc(r[1]) : '<span style="color:var(--muted);font-weight:400">no trabaja</span>'}</td></tr>`; }).join('')}</tbody></table>
+    return `<div style="font-weight:800;margin-top:8px">${esc(horResumen(h))}</div><table class="c2-t" style="margin-top:6px"><tbody>${DIAS_SEM.map(([k, n]) => { const r = h[k]; return `<tr><td>${n}</td><td class="n" style="font-weight:700">${r && r[0] && r[1] ? esc(r[0]) + ' a ' + esc(r[1]) : '<span style="color:var(--muted);font-weight:400">no trabaja</span>'}</td></tr>`; }).join('')}</tbody></table>
       <div class="c2-f" style="font-size:var(--c2-fs-xs);margin-top:6px">${e.usr ? 'Fuera de este horario, y cuando está de vacaciones, no puede entrar al sistema.' : 'Asignale un usuario para que el horario limite su ingreso.'}</div>`;
   }
   C2.horEditar = function (id) {
@@ -6592,11 +6597,48 @@
       }
       if (!Object.keys(h).length) return mErr('Marcá al menos un día, o usá “Quitar horario”');
     }
+    return horGuardarObj(id, h, quitar);
+  };
+  async function horGuardarObj(id, h, quitar) {
+    const e = sEmpl(id); if (!e) return;
     bloquear(true); mErr('');
     const r = await SB.from('c2_empleados').update({ horarios: h }).eq('id', id);
     if (r.error) { bloquear(false); return mErr(/horarios/.test(errTxt(r.error)) ? 'Falta correr empleados_acceso.sql en Supabase' : 'Error: ' + errTxt(r.error)); }
     if (typeof registrarHistorial === 'function') registrarHistorial('c2_empleados', id, [{ campo: 'Empleado · horario', ant: JSON.stringify(horDe(e)), nuevo: JSON.stringify(h) }]);
     C2.cerrarModal(); toast(quitar ? 'Horario quitado ✓' : 'Horario guardado ✓', 'ok'); await cargarSueldos(); C2.render();
+  }
+  // v3.9.177: editor CHICO de horario: días con botoncitos + una sola franja (entra / sale). "Distinto por día" abre el detallado.
+  const DIA_L = { 1: 'L', 2: 'M', 3: 'X', 4: 'J', 5: 'V', 6: 'S', 7: 'D' }, DIA_C = { 1: 'Lun', 2: 'Mar', 3: 'Mié', 4: 'Jue', 5: 'Vie', 6: 'Sáb', 7: 'Dom' };
+  const hhmm = t => String(t || '').replace(/^0(\d):/, '$1:');
+  // "Lun a Vie 8:30–17:30 · Sáb 9:00–13:00"
+  function horResumen(h) {
+    if (!h) return '';
+    const g = []; for (let d = 1; d <= 7; d++) { const r = h[d] || h[String(d)]; const k = r ? r[0] + '-' + r[1] : null; const u = g[g.length - 1]; if (k && u && u.k === k && u.b === d - 1) u.b = d; else if (k) g.push({ k, a: d, b: d, r }); }
+    return g.map(x => (x.a === x.b ? DIA_C[x.a] : x.b - x.a === 1 ? DIA_C[x.a] + ' y ' + DIA_C[x.b] : DIA_C[x.a] + ' a ' + DIA_C[x.b]) + ' ' + hhmm(x.r[0]) + '–' + hhmm(x.r[1])).join(' · ');
+  }
+  C2.horChico = function (id) {
+    if (!empEdita()) return;
+    const e = sEmpl(id); if (!e) return;
+    const h = horDe(e), rs = h ? Object.values(h) : [];
+    const varios = new Set(rs.map(r => r.join('-'))).size > 1;
+    if (varios) return C2.horEditar(id);   // ya tiene franjas distintas: va directo al detallado
+    const r0 = rs[0] || ['08:30', '17:30'], on = d => h ? !!(h[d] || h[String(d)]) : d <= 5;
+    const inp = 'style="border:1.5px solid var(--line);border-radius:8px;padding:6px 8px;font-size:var(--c2-fs)"';
+    C2.modal('🕘 ' + esc(e.nombre), `<div class="c2-sub" style="margin-bottom:10px">Días y horario en que puede usar el sistema.</div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap">${[1, 2, 3, 4, 5, 6, 7].map(d => `<label class="c2-hdia" title="${DIA_C[d]}"><input type="checkbox" id="c2hc-${d}"${on(d) ? ' checked' : ''}><span>${DIA_L[d]}</span></label>`).join('')}</div>
+      <div style="display:flex;gap:6px;margin:8px 0 12px;flex-wrap:wrap">${[['Lun a Vie', [1, 2, 3, 4, 5]], ['Lun a Sáb', [1, 2, 3, 4, 5, 6]], ['Todos', [1, 2, 3, 4, 5, 6, 7]]].map(([t, L]) => `<button class="c2-btn" style="padding:3px 10px;font-size:var(--c2-fs-sm)" onclick="[1,2,3,4,5,6,7].forEach(d=>{document.getElementById('c2hc-'+d).checked=${JSON.stringify(L)}.includes(d)})">${t}</button>`).join('')}</div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="c2-f">Entra</span><input type="time" id="c2hc-d" value="${esc(r0[0])}" ${inp}><span class="c2-f">Sale</span><input type="time" id="c2hc-h" value="${esc(r0[1])}" ${inp}></div>
+      <div style="margin-top:12px;font-size:var(--c2-fs-sm)"><a href="#" onclick="C2.horEditar(${e.id});return false">Horario distinto por día →</a></div>`,
+      `${h ? `<button class="c2-btn" onclick="C2.horGuardar(${e.id},true)">Sin horario</button>` : ''}<button class="c2-btn pri" onclick="C2.horGuardarChico(${e.id})">Guardar</button>`);
   };
+  C2.horGuardarChico = function (id) {
+    const d = val('c2hc-d'), a = val('c2hc-h'), dias = [1, 2, 3, 4, 5, 6, 7].filter(x => val('c2hc-' + x));
+    if (!dias.length) return mErr('Marcá al menos un día, o usá “Sin horario”');
+    if (!d || !a) return mErr('Poné la hora de entrada y de salida');
+    if (a <= d) return mErr('La salida tiene que ser después de la entrada');
+    const h = {}; dias.forEach(x => { h[x] = [d, a]; });
+    return horGuardarObj(id, h);
+  };
+
 
 })();
