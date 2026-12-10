@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.164</title>
+<title>Grupo Olyar — Solicitudes v3.9.165</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.164';
+    var APP_VER='v3.9.165';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -758,6 +758,7 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
           <div style="font-size:26px;font-weight:800;color:#fff;margin-bottom:6px">¿A dónde querés ir?</div>
           <div style="font-size:14px;color:rgba(255,255,255,.82)">Elegí una sección para continuar</div>
         </div>
+        <div id="pp-borrados" style="display:none;margin-bottom:18px"></div>   <!-- v3.9.165: pedidos de borrado (solo admin) -->
         <div id="pp-grid">   <!-- v3.9.143: tarjetas agrupadas por tema; un grupo sin tarjetas visibles se oculta solo (ppGrupos) -->
           <div class="pp-grupo">
           <div class="pp-grupo-t">🏦 Banco</div>
@@ -3408,7 +3409,7 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
 
     <div id="v-sociedades" style="display:none">
       <div class="ph">
-        <div><div class="ph-t" id="soc-view-title">🏛️ Sociedades</div><div class="ph-s" id="soc-view-sub">Gestión de operaciones de sociedades</div></div>
+        <div><button class="btn btn-s" style="padding:5px 11px;font-size:12px;margin-bottom:8px" onclick="volverAlPanelPrincipal()">← Panel</button><div class="ph-t" id="soc-view-title">🏛️ Sociedades</div><div class="ph-s" id="soc-view-sub">Gestión de operaciones de sociedades</div></div>
         <div style="display:flex;gap:8px">
           <button class="btn btn-s" id="soc-presup-inline-btn" onclick="showV('soc-presupuestos');loadPresupuestosSociedades()" style="display:none">📄 Presupuestos</button>
           <button class="btn btn-s" id="soc-presup-prend-btn" onclick="irPresupDesdeSoc()" style="display:none">📄 Presupuestos</button>
@@ -3694,7 +3695,7 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
         <div id="copa-nro-badge" style="display:none;background:#eff6ff;color:var(--blue);font-family:monospace;font-weight:700;padding:6px 12px;border-radius:8px;font-size:13px"></div>
       </div>
       <input type="hidden" id="copa-id">
-      <div style="max-width:980px">
+      <div class="soc-lay" style="max-width:1280px"><div class="soc-main">   <!-- v3.9.165: ficha con resumen al costado, como Córdoba / Sociedades -->
         <div class="card" style="margin-bottom:16px">
           <div class="card-t" style="margin-bottom:12px">Datos de la copia</div>
           <div class="fg" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">
@@ -3722,7 +3723,7 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
           <button class="btn btn-s" onclick="closeCopaForm()">Cancelar</button>
           <button class="btn btn-p" id="copa-guardar" onclick="saveCopa()">💾 Guardar</button>
         </div>
-      </div>
+      </div><aside class="soc-aside" id="copa-aside"></aside></div>
     </div>
 
     <div id="v-contabilidad2" style="display:none"></div>
@@ -4707,6 +4708,7 @@ async function guardarGasto() {
 
 async function eliminarGasto() {
   const id = document.getElementById('gasto-id').value;
+  if (!borrarOPedir('gasto', id, '')) return;   // v3.9.165
   if (!id || !confirm('¿Eliminar este gasto?')) return;
   await SB.from('gastos').delete().eq('id', id);
   cerrarModalGasto();
@@ -5132,6 +5134,7 @@ function openSidebar() {
 
   // v3.9.87: dentro de Copias Registrales el menú muestra "en curso" / "finalizadas" (antes se pisaba al abrir el menú)
   if (document.body.classList.contains('in-copas')) { aplicarSidebarCopas(); return; }
+  if (document.body.classList.contains('in-simple')) { aplicarSidebarSimple(); return; }   // v3.9.165
 
   // Si hay un modo del Panel Principal activo, re-aplicar ESE modo en vez de la visibilidad por rol puro
   if (window._modoPrincipal) {
@@ -7314,6 +7317,7 @@ async function guardarPresupuesto(opts) {
 }
 
 async function eliminarPresupuesto(id) {
+  if (!borrarOPedir('presupuesto', id, '')) return;   // v3.9.165: solo admin borra
   if (!confirm('¿Eliminar este presupuesto?')) return;
   const { error } = await SB.from('presupuestos').delete().eq('id', id);
   if (error) { toast('Error al eliminar', 'er'); return; }
@@ -9383,6 +9387,98 @@ function abrirCopas(tab, modo) {
   const s = document.getElementById('copa-srch'); if (s) s.value = '';
   showV('copas');
 }
+// ══ v3.9.165: SOLO EL ADMIN BORRA. Los demás mandan un pedido (tabla pedidos_borrado) y el admin lo aprueba desde el Panel ══
+const BORR_TIPOS = {
+  presupuesto:  { n: 'Presupuesto', t: 'presupuestos', f: id => eliminarPresupuesto(id) },
+  presup_soc:   { n: 'Presupuesto de sociedad', t: 'presupuestos_sociedades', f: id => eliminarPresupuestoSoc(id) },
+  gasto:        { n: 'Gasto', t: 'gastos', f: id => { const i = document.getElementById('gasto-id'); if (i) i.value = id; return eliminarGasto(); } },
+  calendario:   { n: 'Evento del calendario', t: 'calendario', f: id => eliminarEventoCalendarioDirecto(id) },
+  tramite:      { n: 'Trámite', t: 'tramites', f: id => eliminarTramite(id) },
+  credito:      { n: 'Crédito', t: 'creditos', f: id => delCredito(id) },
+  copia:        { n: 'Copia / Empleado / Informe', t: 'copas_registrales', f: id => delCopa(id) },
+  solicitud:    { n: 'Solicitud', t: 'solicitudes', f: id => delRec(id) },
+  sociedad:     { n: 'Sociedad / John Deere', t: 'sociedades', f: id => eliminarSociedad(id) },
+  cupo:         { n: 'Cupo', t: 'cupos', f: id => eliminarCupo(id, '') },
+  porcentaje:   { n: 'Porcentaje de banco', t: 'porcentajes_banco', f: id => eliminarPorcentaje(id) },
+  coef:         { n: 'Coeficiente de banco', t: 'coeficientes_banco', f: id => eliminarCoefBanco(id) },
+  esc_envio:    { n: 'Envío a escribanía', t: 'esc_envios', f: id => window.FRM && FRM.envioBorrar(id) },
+  acuerdo:      { n: 'Acuerdo', t: 'c2_acuerdos', f: id => window.C2 && C2.acuConfirmarBorrar(Number(id)) },
+  socio_gasto:  { n: 'Gasto de socios', t: 'c2_socios_gastos', f: id => window.C2 && C2.sgBorrar(Number(id)), anul: true }
+};
+window._borrAprobando = false;
+// true = es admin y puede seguir borrando; false = se abre el pedido de autorización
+function borrarOPedir(tipo, id, desc) {
+  if (ME?.rol === 'admin') return true;
+  if (!id) return false;
+  const T = BORR_TIPOS[tipo] || { n: tipo };
+  let m = document.getElementById('borr-modal'); if (!m) { m = document.createElement('div'); m.id = 'borr-modal'; m.addEventListener('mousedown', e => { if (e.target === m) m.remove(); }); document.body.appendChild(m); }
+  window._borrPed = { tipo, id: String(id), desc: desc || '' };
+  m.innerHTML = `<div class="soc-adb" style="max-width:480px"><div class="soc-adh"><b>🗑️ Pedir que se elimine</b><button onclick="document.getElementById('borr-modal').remove()">✕</button></div><div class="soc-adc">
+    <div style="margin-bottom:10px">Solo el administrador puede borrar. Le mandamos el pedido y lo aprueba él.<br><br><b>${_copaEsc(T.n)}</b>${desc ? ': ' + _copaEsc(desc) : ''}</div>
+    <label style="font-size:12px;font-weight:700;color:var(--muted)">¿Por qué hay que borrarlo? (obligatorio)</label>
+    <input type="text" id="borr-mot" placeholder="Ej.: se cargó dos veces / era de prueba / el cliente no siguió" style="width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:8px;padding:9px 11px;margin-top:4px">
+    <div id="borr-err" style="color:var(--red);font-size:12.5px;font-weight:700;margin-top:6px"></div>
+    <div style="text-align:right;margin-top:14px"><button class="btn btn-s" onclick="document.getElementById('borr-modal').remove()">Volver</button> <button class="btn btn-p" id="borr-ok" onclick="borrEnviar()">Enviar pedido</button></div></div></div>`;
+  setTimeout(() => document.getElementById('borr-mot')?.focus(), 30);
+  return false;
+}
+async function borrEnviar() {
+  const P = window._borrPed, mot = String(document.getElementById('borr-mot')?.value || '').trim(), e = document.getElementById('borr-err'), b = document.getElementById('borr-ok');
+  if (!P) return; if (mot.length < 3) { if (e) e.textContent = 'Escribí el motivo'; return; }
+  if (b) b.disabled = true;
+  const ya = await SB.from('pedidos_borrado').select('id').eq('tipo', P.tipo).eq('ref_id', P.id).eq('estado', 'pendiente').limit(1);
+  if (ya.error) { if (e) e.textContent = /pedidos_borrado/.test(ya.error.message) ? 'Falta correr pedidos_borrado.sql en Supabase' : 'Error: ' + ya.error.message; if (b) b.disabled = false; return; }
+  if ((ya.data || []).length) { toast('Ya hay un pedido para borrar esto; lo tiene que aprobar el administrador', 'warn'); document.getElementById('borr-modal')?.remove(); return; }
+  const r = await SB.from('pedidos_borrado').insert({ tipo: P.tipo, ref_id: P.id, descripcion: P.desc || null, motivo: mot, pedido_por: ME?.nom || ME?.usr || null });
+  if (r.error) { if (e) e.textContent = 'Error: ' + r.error.message; if (b) b.disabled = false; return; }
+  document.getElementById('borr-modal')?.remove();
+  toast('Pedido enviado ✓ El administrador lo va a ver en el Panel', 'ok');
+}
+// Panel (admin): lista de pedidos pendientes
+async function borrPanel() {
+  const box = document.getElementById('pp-borrados'); if (!box) return;
+  if (ME?.rol !== 'admin') { box.style.display = 'none'; return; }
+  const { data, error } = await SB.from('pedidos_borrado').select('*').eq('estado', 'pendiente').order('created_at');
+  if (error || !(data || []).length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  // los que ya no existen (se borraron por otro lado) se cierran solos
+  const vivos = [];
+  for (const p of data) {
+    const T = BORR_TIPOS[p.tipo]; if (!T) { vivos.push(p); continue; }
+    try { const q = await SB.from(T.t).select(T.anul ? 'id,anulado' : 'id').eq('id', p.ref_id).maybeSingle(); if (!q.error && (!q.data || (T.anul && q.data.anulado))) { await SB.from('pedidos_borrado').update({ estado: 'hecho', resuelto_por: ME?.nom || ME?.usr, resuelto_at: new Date().toISOString() }).eq('id', p.id); continue; } } catch (e) {}
+    vivos.push(p);
+  }
+  window._borrLista = vivos;
+  if (!vivos.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  const fd = v => v ? String(v).slice(0, 10).split('-').reverse().join('/') : '';
+  box.style.display = '';
+  box.innerHTML = `<div style="background:#fff;border:2px solid #fecaca;border-radius:16px;padding:14px 16px">
+    <div style="font-weight:800;font-size:15px;color:#b91c1c;margin-bottom:8px">🗑️ ${vivos.length} pedido${vivos.length === 1 ? '' : 's'} para borrar · esperan tu autorización</div>
+    ${vivos.map(p => `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid #f1f5f9;font-size:13px">
+      <div style="flex:1;min-width:220px"><b>${_copaEsc((BORR_TIPOS[p.tipo] || { n: p.tipo }).n)}</b>${p.descripcion ? ': ' + _copaEsc(p.descripcion) : ''}<div style="font-size:12px;color:var(--muted)">Pidió ${_copaEsc(p.pedido_por || '—')} el ${fd(p.created_at)} · Motivo: ${_copaEsc(p.motivo || '—')}</div></div>
+      <button class="btn btn-s" style="color:#b91c1c;border-color:#fecaca" onclick="borrAprobar(${p.id})">🗑️ Borrar</button><button class="btn btn-s" onclick="borrRechazar(${p.id})">No borrar</button></div>`).join('')}</div>`;
+}
+async function borrAprobar(pid) {
+  const p = (window._borrLista || []).find(x => x.id === pid), T = p && BORR_TIPOS[p.tipo]; if (!p || !T) return;
+  if ((p.tipo === 'acuerdo' || p.tipo === 'socio_gasto') && !window.C2) { toast('Abrí Contabilidad una vez y volvé a tocar Borrar', 'warn'); return; }
+  if (p.tipo === 'esc_envio' && !window.FRM) { toast('Abrí Escribanía una vez y volvé a tocar Borrar', 'warn'); return; }
+  try { await T.f(p.ref_id); } catch (e) { toast('Error: ' + (e.message || e), 'er'); }
+  setTimeout(() => { if (document.getElementById('v-panel-principal')?.style.display !== 'none') borrPanel(); }, 600);
+}
+async function borrRechazar(pid) {
+  if (!confirm('¿No borrar? El pedido queda rechazado.')) return;
+  const { error } = await SB.from('pedidos_borrado').update({ estado: 'rechazado', resuelto_por: ME?.nom || ME?.usr, resuelto_at: new Date().toISOString() }).eq('id', pid);
+  if (error) { toast('Error: ' + error.message, 'er'); return; }
+  toast('Pedido rechazado', 'ok'); borrPanel();
+}
+// v3.9.165: Córdoba, Formularios y Escribanía no tienen submenú: el menú muestra solo Panel Principal, Mi cuenta y Cerrar sesión
+function aplicarSidebarSimple() {
+  document.querySelectorAll('.sb-item').forEach(btn => btn.style.display = 'none');
+  const pp = document.getElementById('sb-panel-principal'); if (pp) pp.style.display = '';
+  const mc = document.querySelector('.sb-item[onclick*="micuenta"]'); if (mc) mc.style.display = '';
+  const ls = document.querySelector('.sb-item[onclick*="doLogout"]'); if (ls) ls.style.display = '';
+  ['sb-div-cuenta', 'sb-lbl-cuenta'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = ''; });
+  document.querySelectorAll('[id^="sb-lbl-"],[id^="sb-div-"]').forEach(e => { if (e.id !== 'sb-div-cuenta' && e.id !== 'sb-lbl-cuenta') e.style.display = 'none'; });
+}
 function aplicarSidebarCopas() {
   document.querySelectorAll('.sb-item').forEach(btn => btn.style.display = 'none');
   ['sb-panel-principal', 'sb-copas-curso', 'sb-copas-fin'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = ''; });
@@ -9489,7 +9585,7 @@ function renderCopas() {
       <td style="padding:8px 12px" onclick="event.stopPropagation()">
         <div class="abtns">
           <button class="ibtn" onclick="editCopa('${c.id}')" title="Ver / editar">✏️</button>
-          ${isAdmin ? `<button class="ibtn" onclick="delCopa('${c.id}')" title="Eliminar">🗑️</button>` : ''}
+          ${isAdmin || canEdit() ? `<button class="ibtn" onclick="delCopa('${c.id}')" title="${isAdmin ? 'Eliminar' : 'Pedir que se elimine'}">🗑️</button>` : ''}
         </div>
       </td>
       <td style="padding:8px 12px;white-space:nowrap">${c.cancelado && !c.fechaEntregada ? `<span style="display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:700;background:#fee2e2;color:#b91c1c" title="${_copaEsc(c.canceladoMotivo || '')}">🚫 Cancelada / No avanzó</span><span style="margin-left:6px;font-size:11.5px;color:var(--muted)">${fmtD(c.cancelado)}</span>` : (u => `<span style="display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:700;${colEst(u.estado)}">${_copaEsc(u.estado)}</span>${u.fecha ? `<span style="margin-left:6px;font-size:12px;color:var(--muted);font-weight:600">${fmtD(u.fecha)}</span>` : ''}`)(copaUltimoEstado(c))}</td>
@@ -9539,6 +9635,7 @@ function copaEtRecompute() {
     prev = c.checked && !!d.value;
   });
   const e = document.getElementById('copa-estado-txt'); if (e) e.textContent = _copaEstadoForm();
+  try { copaAsideRender(); } catch (e2) {}   // v3.9.165
 }
 function _copaPasosForm() {
   const o = {};
@@ -9566,6 +9663,7 @@ function nuevaCopa() {
   document.getElementById('copa-estado-meta').textContent = '—';
   document.getElementById('copa-guardar').disabled = false;
   _copaCancPintar(null);   // v3.9.136
+  window._copaPlata = null; copaAsideRender();   // v3.9.165
   showV('copa-form');
   setTimeout(() => document.getElementById('copa-nombre')?.focus(), 30);
 }
@@ -9593,7 +9691,71 @@ function editCopa(id) {
   document.getElementById('copa-estado-meta').textContent = c.estadoAt ? `${c.estadoPor || '—'} · ${fd(c.estadoAt)}` : '—';
   document.getElementById('copa-guardar').disabled = false;
   _copaCancPintar(c);   // v3.9.136
+  copaPlataCargar(c.id);   // v3.9.165
   showV('copa-form');
+}
+// ══ v3.9.165: RESUMEN AL COSTADO en Copias / Empleado de Banco / Informes Banco (como Córdoba y Sociedades) ══
+async function copaPlataCargar(id) {
+  window._copaPlata = { id, ok: false, movs: [] }; copaAsideRender();
+  try {
+    const { data, error } = await SB.from('c2_movimientos').select('tipo,monto,anulado').eq('copia_id', String(id));
+    if (!window._copaPlata || window._copaPlata.id !== id) return;
+    window._copaPlata = { id, ok: !error, err: !!error, movs: data || [] };
+  } catch (e) { if (window._copaPlata && window._copaPlata.id === id) window._copaPlata = { id, ok: false, err: true, movs: [] }; }
+  copaAsideRender();
+}
+function copaAsideRender() {
+  const a = document.getElementById('copa-aside'); if (!a) return;
+  const id = document.getElementById('copa-id').value, c = id ? COPAS_CACHE.find(x => x.id === id) : null;
+  const L = _copaPL(), pf = _copaPasosForm(), h = L.map(([k, t]) => ({ k, t, f: pf[k] && pf[k].t && pf[k].f ? pf[k].f : null }));
+  const hechos = h.filter(x => x.f), ult = hechos.length ? hechos[hechos.length - 1] : null, fin = !!(pf.entregada && pf.entregada.t && pf.entregada.f);
+  const ed = typeof canEdit !== 'function' || canEdit();
+  if (c && c.cancelado && !c.fechaEntregada) {
+    a.innerHTML = `<div class="soc-asb" style="background:#7f1d1d"><div class="l">Estado</div><div class="e">🚫 Cancelada / No avanzó</div><div class="l">El ${fmtFechaSoc(c.cancelado)}${c.canceladoPor ? ' por ' + _copaEsc(c.canceladoPor) : ''}${c.canceladoMotivo ? '<br>Motivo: ' + _copaEsc(c.canceladoMotivo) : ''}</div></div>
+      <div class="soc-acc"><button class="btn btn-p" onclick="saveCopa()">💾 Guardar</button>${ed ? `<button class="btn btn-s" onclick="copaReactivar('${c.id}')">↩ Reactivar</button>` : ''}${c ? `<button class="btn btn-s" style="color:#b91c1c;border-color:#fecaca" onclick="delCopa('${c.id}')">🗑️ ${ME?.rol === 'admin' ? 'Eliminar' : 'Pedir que se elimine'}</button>` : ''}</div>`;
+    return;
+  }
+  let u = document.getElementById('copa-fecha-pedido')?.value || ''; hechos.forEach(x => { if (!u || x.f > u) u = x.f; }); const dd = _socDias(u);
+  const k = window._copaPlata && c && window._copaPlata.id === c.id ? window._copaPlata : null, act = k && k.ok ? k.movs.filter(m => !m.anulado) : [];
+  const ing = act.filter(m => m.tipo === 'ingreso').reduce((t, m) => t + (Number(m.monto) || 0), 0), egr = act.filter(m => m.tipo === 'egreso').reduce((t, m) => t + (Number(m.monto) || 0), 0);
+  const mon = v => (v < 0 ? '−$' : '$') + Math.abs(Math.round(v)).toLocaleString('es-AR');
+  const pv = v => k && k.ok ? mon(v) : k && k.err ? '—' : '…';
+  a.innerHTML = `<div class="soc-asb">
+      <div class="l">Estado${c && c.nroTramite ? ' · <b style="color:#fff">' + _copaEsc(c.nroTramite) + '</b>' : ''}</div>
+      <div class="e">${fin ? '✅ ' + _copaEsc(L[L.length - 1][1]) : ult ? _copaEsc(ult.t) : _copaEsc(COPA_ESTADO_INICIAL)}</div>
+      <span class="soc-bar g">${h.map(x => `<i class="${x.f ? 'on' : fin ? 'skip' : ''}"></i>`).join('')}</span>
+      <div class="l" style="margin-top:8px">${fin ? 'Finalizada' : `${hechos.length} de ${L.length} pasos${dd !== null ? ' · último movimiento ' + (dd === 0 ? 'hoy' : 'hace ' + dd + ' día' + (dd === 1 ? '' : 's')) + (dd > SOC_DIAS_TRAB ? ' ⏰' : '') : ''}`}</div>
+    </div>
+    ${c ? `<div class="soc-asr"><span>Ingresos</span><b style="color:var(--green)">${pv(ing)}</b></div>
+    <div class="soc-asr"><span>Egresos</span><b style="color:var(--red)">${pv(egr)}</b></div>
+    <div class="soc-asr tot"><span>Resultado</span><b style="color:${ing - egr < 0 ? 'var(--red)' : 'var(--green)'}">${pv(ing - egr)}</b></div>
+    <div class="soc-asr"><span>Gestor</span><b style="font-weight:600">${_copaEsc(c.gestor || '—')}</b></div>` : '<div style="font-size:12px;color:var(--muted);margin:6px 0">Guardá la operación para ver la plata y avisar por WhatsApp.</div>'}
+    <div class="soc-acc">
+      <button class="btn btn-p" onclick="saveCopa()">💾 Guardar</button>
+      ${c ? `<button class="btn btn-s" style="border-color:#25d366;color:#128c7e" onclick="copaWhatsapp()">📲 Avisar por WhatsApp</button>
+      ${_puedeFormularios() || _puedeEscribania() ? '<button class="btn btn-s" onclick="_feCopa()">📄 Formularios y escribanía</button>' : ''}
+      ${ed && !c.fechaEntregada ? `<button class="btn btn-s" style="color:#b91c1c;border-color:#fecaca" onclick="copaCancelar('${c.id}')">🚫 Cancelada / No avanzó</button>` : ''}
+      <button class="btn btn-s" style="color:#b91c1c;border-color:#fecaca" onclick="delCopa('${c.id}')">🗑️ ${ME?.rol === 'admin' ? 'Eliminar' : 'Pedir que se elimine'}</button>` : ''}
+    </div>`;
+}
+function copaWhatsapp() {
+  const id = document.getElementById('copa-id').value, c = COPAS_CACHE.find(x => x.id === id); if (!c) return;
+  const que = (COPAS_MODO === 'empleado' ? 'el trámite de empleado de banco' : COPAS_MODO === 'informe' ? 'el informe de banco' : 'la copia registral') + (c.dominio ? ' del dominio ' + String(c.dominio).toUpperCase() : '') + (c.nroTramite ? ' (N° ' + c.nroTramite + ')' : '');
+  const e = _copaEstadoForm(), fin = !!c.fechaEntregada;
+  const texto = `Hola${c.nombre ? ' ' + String(c.nombre).trim().split(/\s+/)[0] : ''}! Te escribimos de LUKAYA!: ${fin ? que + ' ya está terminado.' : 'te contamos que ' + que + ' está en estado "' + e + '". Te avisamos cuando avance.'}`;
+  let m = document.getElementById('soc-wa-modal'); if (!m) { m = document.createElement('div'); m.id = 'soc-wa-modal'; m.addEventListener('mousedown', ev => { if (ev.target === m) m.remove(); }); document.body.appendChild(m); }
+  m.innerHTML = `<div class="soc-adb" style="max-width:520px"><div class="soc-adh"><b>📲 Avisar por WhatsApp</b><button onclick="document.getElementById('soc-wa-modal').remove()">✕</button></div><div class="soc-adc">
+    <label style="font-size:12px;font-weight:700;color:var(--muted)">Mensaje</label><textarea id="copa-wa-txt" rows="5" style="width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;font-family:inherit;font-size:13.5px">${_copaEsc(texto)}</textarea>
+    <label style="font-size:12px;font-weight:700;color:var(--muted);display:block;margin-top:10px">WhatsApp</label><input type="tel" id="copa-wa-tel" placeholder="Ej.: 351 1234567 (vacío = elegís el contacto)" style="width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:8px;padding:8px 10px">
+    <div style="text-align:right;margin-top:14px"><button class="btn btn-p" style="background:#25d366;border-color:#25d366" onclick="copaWhatsappOk()">Abrir WhatsApp</button></div></div></div>`;
+}
+function copaWhatsappOk() {
+  const id = document.getElementById('copa-id').value;
+  const txt = String(document.getElementById('copa-wa-txt')?.value || '').trim(), tel = String(document.getElementById('copa-wa-tel')?.value || '').trim();
+  if (!txt) return;
+  window.open('https://wa.me/' + (tel ? presupTelWa(tel) : '') + '?text=' + encodeURIComponent(txt), '_blank');
+  if (typeof registrarHistorial === 'function') registrarHistorial('copas_registrales', id, [{ campo: 'WhatsApp', ant: null, nuevo: (tel || 'contacto elegido') + ' · ' + txt.slice(0, 120) }]);
+  const m = document.getElementById('soc-wa-modal'); if (m) m.remove();
 }
 // v3.9.136: 🚫 Cancelada / No avanzó en Copias Registrales y Empleado de Banco
 function _copaCancPintar(c) {
@@ -9703,8 +9865,9 @@ async function saveCopa() {
 }
 
 async function delCopa(id) {
-  if (!requireEdit()) return;
   const c = COPAS_CACHE.find(x => x.id === id);
+  if (!borrarOPedir('copia', id, c ? [c.nroTramite, c.nombre, c.dominio].filter(Boolean).join(' · ') : '')) return;   // v3.9.165
+  if (!requireEdit()) return;
   if (!confirm(_copaTxt(`¿Eliminar la copia registral de "${c?.nombre||'esta copia'}"? Esta acción no se puede deshacer.`))) return;
   try {
     const { error } = await SB.from('copas_registrales').delete().eq('id', id);
@@ -10725,6 +10888,7 @@ async function marcarPagada(cuotaId, creditoId) {
 }
 
 async function delCredito(id) {
+  if (!borrarOPedir('credito', id, '')) return;   // v3.9.165: solo admin borra
   if (!confirm('¿Eliminar este crédito y todas sus cuotas?')) return;
   try {
     const { error } = await SB.from('creditos').delete().eq('id', id);
@@ -11837,7 +12001,7 @@ function openSociedadPanel(id) {
   document.getElementById('soc-panel-nombre').textContent = r.nombreSociedad || '—';
   document.getElementById('soc-panel-sub').textContent = 'CUIT ' + (r.cuit || '—');
   const delBtn = document.getElementById('soc-panel-del-btn');
-  if (delBtn) delBtn.style.display = ME?.rol === 'admin' ? '' : 'none';
+  if (delBtn) { delBtn.style.display = permPuedeEditar('soc.sociedades') ? '' : 'none'; delBtn.title = ME?.rol === 'admin' ? 'Eliminar' : 'Pedir que se elimine'; }   // v3.9.165
 
   document.getElementById('soc-panel-body').innerHTML = generarDetalleSociedadHTML(r, true);
 
@@ -11855,10 +12019,9 @@ function closeSociedadPanel() {
 }
 
 async function eliminarSociedad(id) {
-  if (ME?.rol !== 'admin') return;
-  const r = SOCIEDADES.find(x => x.id === id);
-  if (!r) return;
-  if (!confirm(`¿Eliminar la operación de "${r.nombreSociedad || 'esta sociedad'}"? Esta acción no se puede deshacer.`)) return;
+  const r = (typeof SOC_TODAS !== 'undefined' && SOC_TODAS.find(x => x.id === id)) || SOCIEDADES.find(x => x.id === id);
+  if (!borrarOPedir('sociedad', id, r ? [r.nroTramite, r.nombreSociedad].filter(Boolean).join(' · ') : '')) return;   // v3.9.165
+  if (!confirm(`¿Eliminar la operación de "${(r && r.nombreSociedad) || 'esta sociedad'}"? Esta acción no se puede deshacer.`)) return;
 
   try {
     const { error } = await SB.from('sociedades').delete().eq('id', id);
@@ -12202,6 +12365,7 @@ function imprimirPresupuestoSoc(id) {
 }
 
 async function eliminarPresupuestoSoc(id) {
+  if (!borrarOPedir('presup_soc', id, '')) return;   // v3.9.165: solo admin borra
   if (!confirm('¿Eliminar este presupuesto? Esta acción no se puede deshacer.')) return;
   try {
     const { error } = await SB.from('presupuestos_sociedades').delete().eq('id', id);
@@ -12458,7 +12622,7 @@ function socAsideRender() {
       <div class="l">Estado</div>
       <div class="e">${fin ? '✅ ' + (r && r.terminado && !(h.find(x => x.k === 'entregada').f) ? 'Terminada' : 'Finalizada') : ult ? _copaEsc(ult.t) : 'Iniciada'}</div>
       <span class="soc-bar g">${h.map(x => `<i class="${x.f ? 'on' : fin ? 'skip' : ''}"></i>`).join('')}</span>
-      <div class="l" style="margin-top:8px">${fin ? (r && r.terminado ? 'Terminada el ' + fmtFechaSoc(r.terminado) + (r.terminadoPor ? ' por ' + _copaEsc(r.terminadoPor) : '') : 'Prenda entregada') : `${hechos.length} de ${COPA_PASOS.length} pasos${dd !== null ? ' · último movimiento ' + (dd === 0 ? 'hoy' : 'hace ' + dd + ' día' + (dd === 1 ? '' : 's')) + (dd > SOC_DIAS_TRAB ? ' ⏰' : '') : ''}`}</div>
+      <div class="l" style="margin-top:8px">${fin ? (r && r.terminado ? 'Terminada el ' + fmtFechaSoc(r.terminado) + (r.terminadoPor ? ' por ' + _copaEsc(r.terminadoPor) : '') : 'Prenda entregada') : `${hechos.length} de ${_socPL().length} pasos${dd !== null ? ' · último movimiento ' + (dd === 0 ? 'hoy' : 'hace ' + dd + ' día' + (dd === 1 ? '' : 's')) + (dd > SOC_DIAS_TRAB ? ' ⏰' : '') : ''}`}</div>
     </div>
     ${r ? `<div class="soc-asr"><span>Ingresos</span><b style="color:var(--green)">${k.ok ? mon(ing) : '…'}</b></div>
     <div class="soc-asr"><span>Egresos</span><b style="color:var(--red)">${k.ok ? mon(egr) : '…'}</b></div>
@@ -12595,8 +12759,8 @@ function _socPlataEd() { return typeof permPuedeEditar !== 'function' || permPue
 async function socPlataCargar(id) {
   const card = document.getElementById('soc-plata-card');
   window._socPlata = { id, ok: false, err: null, movs: [], cuentas: [], presup: null, form: null, verAnul: false };
-  if (card) card.style.display = id && SOC_MODO !== 'johndeere' ? '' : 'none';   // v3.9.161: John Deere: la plata va en Contabilidad
-  if (!id || SOC_MODO === 'johndeere') return;
+  if (card) card.style.display = 'none';   // v3.9.165: ni Sociedades ni John Deere muestran la plata acá (va en Contabilidad); se lee igual para el resumen del costado
+  if (!id) return;
   socPlataRender();
   const r = SOCIEDADES.find(x => x.id === id) || {};
   try {
@@ -12817,13 +12981,13 @@ async function abrirNuevaSociedad(id, duplicar) {
     const _s = document.getElementById('soc-form-sub'); if (_s) _s.textContent = _s.textContent.replace('🏛️ Sociedades', '🚜 John Deere');
   }
   const _acc = document.getElementById('soc-form-acc'); if (_acc) _acc.querySelectorAll('button:not(.btn-p)').forEach(b => b.style.display = isEdit ? '' : 'none');
-  const _del = document.getElementById('soc-form-del'); if (_del) _del.style.display = isEdit && ME?.rol === 'admin' ? '' : 'none';
+  const _del = document.getElementById('soc-form-del'); if (_del) { _del.style.display = isEdit && permPuedeEditar('soc.sociedades') ? '' : 'none'; _del.textContent = ME?.rol === 'admin' ? '🗑️ Eliminar' : '🗑️ Pedir que se elimine'; }   // v3.9.165
   document.getElementById('soc-id').value = isEdit ? id : '';
   {   // v3.9.161: John Deere sin Pre prenda / Digital / Envío prenda digital / Fecha liquidación, ni Honorarios y Plata (eso va en Contabilidad)
     const jd = SOC_MODO === 'johndeere';
     ['soc-pre-prenda', 'soc-digital', 'soc-envio-prenda', 'soc-fecha-liq'].forEach(x => { const e = document.getElementById(x); const fc = e && e.closest('.fc'); if (fc) fc.style.display = jd ? 'none' : ''; });
-    const h = document.getElementById('soc-card-hon'); if (h) h.style.display = jd ? 'none' : '';
-    const g = document.getElementById('soc-jd-guardar'); if (g) g.style.display = jd ? '' : 'none';
+    const h = document.getElementById('soc-card-hon'); if (h) h.style.display = 'none';   // v3.9.165: Sociedades tampoco muestra las partes 3 y 4 (eso va en Contabilidad)
+    const g = document.getElementById('soc-jd-guardar'); if (g) g.style.display = '';
     const tf = document.getElementById('soc-jd-tramite-fc'); if (tf) tf.style.display = jd ? '' : 'none';   // v3.9.163
   }
 
@@ -13726,6 +13890,7 @@ async function editarCupo(id, totalActual) {
 }
 
 async function eliminarCupo(id, banco) {
+  if (!borrarOPedir('cupo', id, banco || '')) return;   // v3.9.165: solo admin borra
   if (!confirm(`¿Eliminar el cupo de ${banco}?`)) return;
   await SB.from('cupos').delete().eq('id', id);
   loadCupos();
@@ -13854,6 +14019,7 @@ async function guardarPorcentaje() {
 }
 
 async function eliminarPorcentaje(id) {
+  if (!borrarOPedir('porcentaje', id, '')) return;   // v3.9.165: solo admin borra
   if (!confirm('¿Eliminar este porcentaje?')) return;
   await SB.from('porcentajes_banco').delete().eq('id', id);
   loadPorcentajes();
@@ -13944,6 +14110,7 @@ async function guardarCoefBanco() {
 }
 
 async function eliminarCoefBanco(id) {
+  if (!borrarOPedir('coef', id, '')) return;   // v3.9.165: solo admin borra
   if (!confirm('¿Eliminar este coeficiente?')) return;
   await SB.from('coeficientes_banco').delete().eq('id', id);
   await loadCoefBanco();
@@ -15106,8 +15273,11 @@ function showV(v) {
   if (v==='copas' || v==='copa-form') aplicarSidebarCopas();   // v3.9.84: sidebar con en curso / finalizadas
   else ['sb-copas-curso','sb-copas-fin'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = 'none'; });
   document.body.classList.toggle('in-copas', v === 'copas' || v === 'copa-form');
+  document.body.classList.toggle('in-simple', v === 'cordoba' || v === 'formularios' || v === 'escribania');   // v3.9.165: menú propio (solo Panel y la cuenta)
+  if (v === 'cordoba' || v === 'formularios' || v === 'escribania') { window._modoPrincipal = null; aplicarSidebarSimple(); }
   _socTopbar(v);   // v3.9.108
   if (v==='panel-principal') {
+    try { borrPanel(); } catch (e) {}   // v3.9.165
     const _pk=document.getElementById('pp-card-copas'); if(_pk) _pk.style.display=_puedeCopias()?'':'none';
     const _pe=document.getElementById('pp-card-eb'); if(_pe) _pe.style.display=_puedeEmpBanco()?'':'none';   // v3.9.123
     const _pib=document.getElementById('pp-card-ib'); if(_pib) _pib.style.display=_puedeInfBanco()?'':'none';   // v3.9.141
@@ -16073,6 +16243,7 @@ function duplicarRec(id) {
 }
 
 async function delRec(id) {
+  { const _r = RECORDS.find(x => x.id === id); if (!borrarOPedir('solicitud', id, _r ? (_r.nombrecliente || '') : '')) return; }   // v3.9.165
   const r=RECORDS.find(x=>x.id===id);
   if (!confirm(`¿Eliminar la solicitud de ${r?.nombrecliente||'este cliente'}?`)) return;
   RECORDS=RECORDS.filter(x=>x.id!==id);
@@ -16781,6 +16952,7 @@ async function guardarEventoCalendario() {
 
 async function eliminarEventoCalendario() {
   const id = document.getElementById('cal-id').value;
+  if (!borrarOPedir('calendario', id, '')) return;   // v3.9.165
   if (!id || !confirm('¿Eliminar este evento?')) return;
   await SB.from('calendario').delete().eq('id', id);
   cerrarModalCalendario();
@@ -16789,6 +16961,7 @@ async function eliminarEventoCalendario() {
 }
 
 async function eliminarEventoCalendarioDirecto(id) {
+  if (!borrarOPedir('calendario', id, '')) return;   // v3.9.165: solo admin borra
   if (!confirm('¿Eliminar este evento?')) return;
   await SB.from('calendario').delete().eq('id', id);
   await loadCalendario();
@@ -17772,6 +17945,7 @@ async function guardarTramite() {
 }
 
 async function eliminarTramite(id) {
+  if (!borrarOPedir('tramite', id, '')) return;   // v3.9.165: solo admin borra
   if (!confirm('¿Eliminar este trámite?')) return;
   try {
     const { error } = await SB.from('tramites').delete().eq('id', id);

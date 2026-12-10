@@ -5177,10 +5177,12 @@
   };
   C2.acuBorrar = function (id) {
     const a = acuDe(id); if (!a || !C2.puedeEscribir()) return;
+    if (typeof borrarOPedir === 'function' && !borrarOPedir('acuerdo', id, a.acreedor || '')) return;   // v3.9.165: solo admin borra
     C2.modal('🗑 Borrar acuerdo', `<div style="font-size:var(--c2-fs)">Se borra el acuerdo con <b>${esc(a.acreedor)}</b> y sus cuotas. Solo se puede porque todavía no tiene pagos.</div>`,
       `<button class="c2-btn" style="background:var(--c2-neg);border-color:var(--c2-neg);color:#fff" onclick="C2.acuConfirmarBorrar(${a.id})">Borrar</button>`);
   };
   C2.acuConfirmarBorrar = async function (id) {
+    if (ME?.rol !== 'admin') return;   // v3.9.165
     const a = acuDe(id); if (!a || !C2.puedeEscribir()) return;
     if (C2.acuCalc(a).pagado > 0) return mErr('Tiene pagos: anulalos primero');
     bloquear(true);
@@ -5372,6 +5374,7 @@
   };
   C2.sgBorrar = async function (id) {
     const g = sgDe(id); if (!g || !C2.puedeEscribir()) return;
+    if (typeof borrarOPedir === 'function' && !borrarOPedir('socio_gasto', id, [g.rubro, g.monto].filter(Boolean).join(' · '))) return;   // v3.9.165: solo admin borra
     if (C2.sgCalc(g).pagado) return mErr('Tiene pagos en Caja: anulalos primero');
     bloquear(true);
     const r = await SB.from('c2_socios_gastos').update({ anulado: true, actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('id', id);

@@ -115,18 +115,19 @@
         <div class="frm-kpi"><span>Usados este mes</span><b>${nF(tot.usadoMes)}</b></div>
         <div class="frm-kpi ${sin ? 'mal' : ''}"><span>Productos sin stock</span><b>${sin}</b>${bajos ? `<small>${bajos} con stock bajo</small>` : ''}</div>
       </div>
-      <div class="frm-card"><div class="frm-ct">Stock por producto</div><div class="frm-sub">Tocá un producto para ver qué números quedan. “Mínimo”: cuando el stock llega a ese número, se marca como bajo.</div>
-      <div style="overflow-x:auto"><table class="frm-t"><thead><tr><th>Producto</th><th class="n">Disponibles</th><th class="n">En camino</th><th class="n">Usados (mes)</th><th class="n">Próximo número</th><th class="n">Mínimo</th><th>Estado</th><th></th></tr></thead><tbody>
-      ${L.map(r => `<tr><td><a href="#" onclick="FRM.verProd('${esc(r.p.codigo)}');return false"><b>${esc(r.p.codigo)}</b></a></td><td class="n"><b>${nF(r.disp)}</b></td><td class="n">${r.camino ? nF(r.camino) : '—'}</td><td class="n">${r.usadoMes || '—'}</td><td class="n">${r.prox === null ? '—' : nF(r.prox)}</td>
-        <td class="n">${ed ? `<input class="frm-min" type="number" min="0" value="${r.p.minimo || 0}" onchange="FRM.minimo('${esc(r.p.codigo)}',this.value)">` : (r.p.minimo || '—')}</td><td>${estado(r)}</td>
-        <td class="n">${ed ? `${r.disp ? `<button class="frm-b chico" onclick="FRM.abrirUsar('${esc(r.p.codigo)}')">Usar</button>` : ''}<button class="frm-b chico" onclick="FRM.abrirPedido('${esc(r.p.codigo)}')">Pedir</button>` : ''}</td></tr>`).join('')}
-      <tr class="tot"><td>Total</td><td class="n">${nF(tot.disp)}</td><td class="n">${nF(tot.camino)}</td><td class="n">${nF(tot.usadoMes)}</td><td colspan="4"></td></tr>
-      </tbody></table></div><div class="frm-pie"><button class="frm-b" onclick="FRM.excel(this.closest('.frm-card').querySelector('table'),'Stock')">📊 Excel</button></div></div>`;
+      <div class="frm-card"><div class="frm-ct">Stock por producto</div><div class="frm-sub">Tocá un producto para ver qué números quedan. “Mín.”: cuando el stock llega a ese número, se marca como bajo.</div>
+      <table class="frm-t frm-st"><thead><tr><th>Producto</th><th class="n">Quedan</th><th class="n">En camino</th><th class="n">Usados<br>(mes)</th><th class="n">Mín.</th><th>Estado</th>${ed ? '<th></th>' : ''}</tr></thead><tbody>
+      ${L.map(r => `<tr class="frm-clic" onclick="FRM.verProd('${esc(r.p.codigo)}')" title="Ver qué números quedan"><td><b style="color:var(--blue)">${esc(r.p.codigo)}</b>${r.prox === null ? '' : `<div class="frm-mini">próx. ${nF(r.prox)}</div>`}</td><td class="n"><b>${nF(r.disp)}</b></td><td class="n">${r.camino ? nF(r.camino) : '—'}</td><td class="n">${r.usadoMes || '—'}</td>
+        <td class="n" onclick="event.stopPropagation()">${ed ? `<input class="frm-min" type="number" min="0" value="${r.p.minimo || 0}" onchange="FRM.minimo('${esc(r.p.codigo)}',this.value)">` : (r.p.minimo || '—')}</td><td>${estado(r)}</td>
+        ${ed ? `<td class="n frm-acc2" onclick="event.stopPropagation()">${r.disp ? `<button class="frm-b chico" onclick="FRM.abrirUsar('${esc(r.p.codigo)}')">Usar</button>` : ''}<button class="frm-b chico" onclick="FRM.abrirPedido('${esc(r.p.codigo)}')">Pedir</button></td>` : ''}</tr>`).join('')}
+      <tr class="tot"><td>Total</td><td class="n">${nF(tot.disp)}</td><td class="n">${nF(tot.camino)}</td><td class="n">${nF(tot.usadoMes)}</td><td colspan="${ed ? 3 : 2}"></td></tr>
+      </tbody></table><div class="frm-pie"><button class="frm-b" onclick="FRM.excel(this.closest('.frm-card').querySelector('table'),'Stock')">📊 Excel</button></div></div>`;
   }
   FRM.verProd = function (cod) {
     const rs = rangos(cod), us = FRM.uni.filter(u => u.producto === cod && u.estado !== 'disponible').sort((a, b) => String(b.uso_fecha || '').localeCompare(String(a.uso_fecha || '')) || b.numero - a.numero).slice(0, 15);
-    FRM.modal = `<div class="frm-mt">📄 ${esc(cod)}</div>
-      <div class="frm-ct" style="margin-top:6px">Números disponibles</div>
+    const nq = rs.reduce((t, [a, b]) => t + (b - a + 1), 0);
+    FRM.modal = `<div class="frm-mt">📄 ${esc(cod)} · ${nq ? 'quedan <b>' + nF(nq) + '</b>' : 'no queda ninguno'}</div>
+      <div class="frm-ct" style="margin-top:6px">Números que quedan</div>
       ${rs.length ? `<div class="frm-rangos">${rs.map(([a, b]) => `<span>${rangoTxt(a, b)}</span>`).join('')}</div>` : '<div class="frm-sub">No queda ninguno.</div>'}
       <div class="frm-ct" style="margin-top:14px">Últimos usados</div>
       ${us.length ? `<table class="frm-t"><tbody>${us.map(u => `<tr><td class="n">${nF(u.numero)}</td><td>${fD(u.uso_fecha)}</td><td>${u.estado === 'anulado' ? '<span class="frm-chip rojo">Anulado</span>' : tipoIc(u.uso_tipo) + ' ' + esc(tipoNom(u.uso_tipo))}</td><td>${esc(u.uso_desc || u.obs || '')}</td></tr>`).join('')}</tbody></table>` : '<div class="frm-sub">Todavía no se usó ninguno.</div>'}
@@ -388,6 +389,7 @@
     await FRM.cargar(true);
   };
   FRM.envioBorrar = async function (id, vo) {
+    if (typeof borrarOPedir === 'function') { const e = (FRM.esc && FRM.esc.env || []).find(x => x.id === id); if (!borrarOPedir('esc_envio', id, e ? (e.op_desc || '') + (e.fecha ? ' · ' + String(e.fecha).split('-').reverse().join('/') : '') : '')) return; }   // v3.9.165: solo admin borra
     if (!confirm('¿Borrar este envío a escribanía?')) return;
     const { error } = await SB.from('esc_envios').delete().eq('id', id);
     if (error) { toast('Error: ' + error.message, 'er'); return; }
@@ -478,13 +480,24 @@
   .frmS .frm-card{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:14px}
   .frmS .frm-err{color:#b91c1c;background:#fef2f2;border-color:#fecaca}
   .frmS .frm-ct{font-size:15px;font-weight:800;color:var(--ink)}.frmS .frm-sub{font-size:12px;color:var(--muted);margin:3px 0 10px}
-  .frmS .frm-t{width:100%;border-collapse:collapse;font-size:13px}
+  .frmS .frm-t{width:100%;border-collapse:collapse;font-size:13px;min-width:0}
   .frmS .frm-t th{text-align:left;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;padding:7px 8px;border-bottom:1.5px solid var(--line);white-space:nowrap}
   .frmS .frm-t td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
   .frmS .frm-t .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   .frmS .frm-t tr.tot td{font-weight:800;background:#f8fafc}.frmS .frm-t tr.anul td{color:#94a3b8}
   .frmS .frm-t a{color:var(--blue);text-decoration:none}
-  .frmS .frm-min{width:64px;padding:4px 6px;border:1.5px solid var(--line);border-radius:7px;text-align:right}
+  .frmS .frm-st{table-layout:auto}
+.frmS .frm-st th{white-space:normal;font-size:10.5px;line-height:1.2}
+.frmS .frm-st td{padding:6px 6px}
+.frmS .frm-st th{padding:6px 6px}
+.frmS .frm-clic{cursor:pointer}
+.frmS .frm-clic:hover td{background:#f5f9ff}
+.frmS .frm-mini{font-size:11px;color:var(--muted);font-weight:400;white-space:nowrap}
+.frmS .frm-acc2{white-space:nowrap}
+.frmS .frm-acc2 .frm-b.chico{margin:2px 0 2px 4px}
+.frmS .frm-st .frm-min{width:52px}
+@media (max-width:700px){.frmS .frm-st td,.frmS .frm-st th{padding:5px 4px;font-size:12px}.frmS .frm-acc2 .frm-b.chico{display:block;margin:2px 0 2px auto}}
+.frmS .frm-min{width:64px;padding:4px 6px;border:1.5px solid var(--line);border-radius:7px;text-align:right}
   .frmS .frm-chip{display:inline-block;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px}
   .frmS .frm-chip.verde{background:#dcfce7;color:#15803d}.frmS .frm-chip.amar{background:#fef3c7;color:#b45309}
   .frmS .frm-chip.rojo{background:#fee2e2;color:#b91c1c}.frmS .frm-chip.gris{background:#f1f5f9;color:#64748b}
