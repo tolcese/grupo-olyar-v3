@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.160</title>
+<title>Grupo Olyar — Solicitudes v3.9.161</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.160';
+    var APP_VER='v3.9.161';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -3039,9 +3039,10 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
   <div class="card" style="padding:26px;margin-bottom:16px">
     <div class="soc-sh"><span class="n">2</span><span class="t">🧭 Estado del trámite</span><span class="s">tildá cada paso cuando se hace</span></div>
     <div class="pe-et-wrap"><div class="pe-et-steps" id="soc-pasos"></div></div>
+    <div class="mfoot" id="soc-jd-guardar" style="display:none"><button class="btn btn-s" onclick="showV('sociedades')">Cancelar</button><button class="btn btn-p" onclick="guardarSociedad()">💾 Guardar operación</button></div>
     <div style="font-size:12px;color:var(--muted);margin-top:10px">Estado actual: <b id="soc-estado-txt">—</b> · los dos últimos pasos son la fecha de envío y la de entrega de la prenda (con las dos, la operación pasa a Finalizadas)</div>
   </div>
-  <div class="card" style="padding:26px">
+  <div class="card" id="soc-card-hon" style="padding:26px">
     <div class="soc-sh"><span class="n">3</span><span class="t">💵 Honorarios y comentarios</span></div>
     <div class="fg">
       <div class="fc"><label>Pago honorarios</label>
@@ -12206,6 +12207,12 @@ async function eliminarPresupuestoSoc(id) {
 // ══ v3.9.124: ESTADO DEL TRÁMITE de Sociedades — mismos pasos que Copias Registrales (tilde + fecha) ══
 // Cada paso se habilita cuando el anterior está completo. "Prenda enviada a casa central" = prenda_fecha_envio y
 // "Prenda entregada" = prenda_fecha_entrega (las columnas de siempre); el resto va en sociedades.pasos (jsonb).
+// v3.9.161: JOHN DEERE tiene sus propios pasos. "Retirado" usa la fecha de envío de la prenda y "Dejado en estudio" la de entrega
+// (las columnas de siempre): así "Dejado en estudio" la deja finalizada y lista para facturar en Contabilidad.
+const JD_PASOS = [['aviso_mail', 'Aviso de operación por mail'], ['doc_estudio', 'Aviso de documentación en estudio'], ['retirada_doc', 'Retirada documentación estudio'],
+  ['doc_completa', 'Tiene toda la documentación para presentar'], ['presentando', 'Presentando'], ['enviada_casa_central', 'Retirado'], ['entregada', 'Dejado en estudio']];
+const _socEsJD = r => r ? (r.tipo || 'sociedad') === 'johndeere' : (typeof SOC_MODO !== 'undefined' && SOC_MODO === 'johndeere');
+const _socPL = r => _socEsJD(r) ? JD_PASOS : COPA_PASOS;   // r = registro; sin r = la ficha abierta
 function _socPasosDe(r) {
   let p = r && r.pasos; try { if (typeof p === 'string') p = JSON.parse(p); } catch (e) { p = null; }
   const o = Object.assign({}, p && typeof p === 'object' ? p : {});
@@ -12216,12 +12223,12 @@ function _socPasosDe(r) {
 }
 function socUltimoPaso(r) {
   const p = _socPasosDe(r); let u = null;
-  COPA_PASOS.forEach(([k, t]) => { if (p[k] && p[k].t && p[k].f) u = { estado: t, fecha: p[k].f }; });
+  _socPL(r).forEach(([k, t]) => { if (p[k] && p[k].t && p[k].f) u = { estado: t, fecha: p[k].f }; });
   return u;
 }
 function _socRenderPasos(p) {
   const cont = document.getElementById('soc-pasos'); if (!cont) return;
-  cont.innerHTML = COPA_PASOS.map(([k, t]) => {
+  cont.innerHTML = _socPL().map(([k, t]) => {
     const v = (p && p[k]) || {};
     return `<div class="pe-et-row"><span class="pe-et-label">${_copaEsc(t)}</span><input class="pe-in pe-et-date" type="date" id="soc-et-f-${k}" value="${v.f ? String(v.f).slice(0, 10) : ''}" max="${hoyLocal()}" onchange="socEtRecompute()"><input type="checkbox" id="soc-et-t-${k}"${v.t ? ' checked' : ''} onchange="socEtTilde('${k}')"></div>`
       + (k === 'presentado' ? `<div class="pe-f" style="margin:-2px 0 2px;padding-left:2px"><label>Observaciones — Presentado</label><textarea class="pe-in" id="soc-et-obs-presentado" rows="3" style="resize:vertical">${_copaEsc(p && p._obs_presentado || '')}</textarea></div>` : '');
@@ -12234,9 +12241,9 @@ function socEtTilde(k) {
   socEtRecompute();
 }
 function socEtRecompute() {
-  const comp = COPA_PASOS.map(([k]) => { const d = document.getElementById('soc-et-f-' + k), c = document.getElementById('soc-et-t-' + k); return !!(d && c && c.checked && d.value); });
+  const comp = _socPL().map(([k]) => { const d = document.getElementById('soc-et-f-' + k), c = document.getElementById('soc-et-t-' + k); return !!(d && c && c.checked && d.value); });
   let prev = true;
-  COPA_PASOS.forEach(([k], i) => {
+  _socPL().forEach(([k], i) => {
     const d = document.getElementById('soc-et-f-' + k), c = document.getElementById('soc-et-t-' + k); if (!d || !c) return;
     const en = prev || comp.slice(i + 1).some(Boolean);
     d.disabled = !en; c.disabled = !en;
@@ -12246,13 +12253,13 @@ function socEtRecompute() {
     prev = c.checked && !!d.value;
   });
   const p = _socPasosForm(); let e = 'Iniciada';
-  COPA_PASOS.forEach(([k, t]) => { if (p[k] && p[k].t && p[k].f) e = t; });
+  _socPL().forEach(([k, t]) => { if (p[k] && p[k].t && p[k].f) e = t; });
   const el = document.getElementById('soc-estado-txt'); if (el) el.textContent = e;
   try { socAsideRender(); } catch (e2) {}   // v3.9.133
 }
 function _socPasosForm() {
   const o = {};
-  COPA_PASOS.forEach(([k]) => { const d = document.getElementById('soc-et-f-' + k), c = document.getElementById('soc-et-t-' + k); if (d && (d.value || (c && c.checked))) o[k] = { f: d.value || '', t: !!(c && c.checked) }; });
+  _socPL().forEach(([k]) => { const d = document.getElementById('soc-et-f-' + k), c = document.getElementById('soc-et-t-' + k); if (d && (d.value || (c && c.checked))) o[k] = { f: d.value || '', t: !!(c && c.checked) }; });
   const op = String(document.getElementById('soc-et-obs-presentado')?.value || '').trim(); if (op) o._obs_presentado = op;
   return o;
 }
@@ -12287,7 +12294,7 @@ const cancUpd = mot => mot === null ? { cancelado: null, cancelado_motivo: null,
 const SOC_DIAS_TRAB = 15, SOC_DIAS_VIEJO = 60;
 const _socDias = f => f ? Math.max(0, Math.round((new Date(hoyLocal() + 'T12:00:00') - new Date(String(f).slice(0, 10) + 'T12:00:00')) / 86400000)) : null;
 const _socFin = r => estadoSociedad(r) === 'FINALIZADA';
-function _socHechos(r) { const p = _socPasosDe(r); return COPA_PASOS.map(([k, t]) => ({ k, t, f: p[k] && p[k].t && p[k].f ? String(p[k].f).slice(0, 10) : null })); }
+function _socHechos(r) { const p = _socPasosDe(r); return _socPL(r).map(([k, t]) => ({ k, t, f: p[k] && p[k].t && p[k].f ? String(p[k].f).slice(0, 10) : null })); }
 function _socUltMov(r) { let u = r.fecha ? String(r.fecha).slice(0, 10) : null; _socHechos(r).forEach(x => { if (x.f && (!u || x.f > u)) u = x.f; }); return u; }
 const _socCanc = r => !!r.cancelado && !_socFin(r);   // v3.9.136
 const _socAbierta = r => !_socFin(r) && !_socCanc(r);
@@ -12420,7 +12427,7 @@ function socAsideRender() {
   const id = document.getElementById('soc-id').value, r = id ? SOCIEDADES.find(x => x.id === id) : null;
   // estado en vivo con lo que está en pantalla
   const pf = typeof _socPasosForm === 'function' ? _socPasosForm() : {};
-  const h = COPA_PASOS.map(([k, t]) => ({ k, t, f: pf[k] && pf[k].t && pf[k].f ? pf[k].f : null }));
+  const h = _socPL().map(([k, t]) => ({ k, t, f: pf[k] && pf[k].t && pf[k].f ? pf[k].f : null }));
   const hechos = h.filter(x => x.f), ult = hechos.length ? hechos[hechos.length - 1] : null;
   const fecha = document.getElementById('soc-fecha')?.value || (r && r.fecha) || '';
   const fin = (h.find(x => x.k === 'enviada_casa_central').f && h.find(x => x.k === 'entregada').f) || (r && r.terminado);
@@ -12576,8 +12583,8 @@ function _socPlataEd() { return typeof permPuedeEditar !== 'function' || permPue
 async function socPlataCargar(id) {
   const card = document.getElementById('soc-plata-card');
   window._socPlata = { id, ok: false, err: null, movs: [], cuentas: [], presup: null, form: null, verAnul: false };
-  if (card) card.style.display = id ? '' : 'none';
-  if (!id) return;
+  if (card) card.style.display = id && SOC_MODO !== 'johndeere' ? '' : 'none';   // v3.9.161: John Deere: la plata va en Contabilidad
+  if (!id || SOC_MODO === 'johndeere') return;
   socPlataRender();
   const r = SOCIEDADES.find(x => x.id === id) || {};
   try {
@@ -12800,6 +12807,12 @@ async function abrirNuevaSociedad(id, duplicar) {
   const _acc = document.getElementById('soc-form-acc'); if (_acc) _acc.querySelectorAll('button:not(.btn-p)').forEach(b => b.style.display = isEdit ? '' : 'none');
   const _del = document.getElementById('soc-form-del'); if (_del) _del.style.display = isEdit && ME?.rol === 'admin' ? '' : 'none';
   document.getElementById('soc-id').value = isEdit ? id : '';
+  {   // v3.9.161: John Deere sin Pre prenda / Digital / Envío prenda digital / Fecha liquidación, ni Honorarios y Plata (eso va en Contabilidad)
+    const jd = SOC_MODO === 'johndeere';
+    ['soc-pre-prenda', 'soc-digital', 'soc-envio-prenda', 'soc-fecha-liq'].forEach(x => { const e = document.getElementById(x); const fc = e && e.closest('.fc'); if (fc) fc.style.display = jd ? 'none' : ''; });
+    const h = document.getElementById('soc-card-hon'); if (h) h.style.display = jd ? 'none' : '';
+    const g = document.getElementById('soc-jd-guardar'); if (g) g.style.display = jd ? '' : 'none';
+  }
 
   const setVal = (elId, v) => { const el = document.getElementById(elId); if (el) el.value = v || ''; };
   const setSel = (elId, v) => { const el = document.getElementById(elId); if (el) el.value = v ? 'true' : 'false'; };
@@ -12854,12 +12867,12 @@ async function guardarSociedad() {
   const isEdit = !!id;
   // v3.9.124: pasos del trámite → envío / entrega de la prenda salen de los dos últimos
   const _pasos = _socPasosForm();
-  const _sinF = COPA_PASOS.find(([k]) => _pasos[k] && _pasos[k].t && !_pasos[k].f);
+  const _sinF = _socPL().find(([k]) => _pasos[k] && _pasos[k].t && !_pasos[k].f);
   if (_sinF) { toast('Poné la fecha de "' + _sinF[1] + '"', 'er'); return; }
-  const _fut = COPA_PASOS.find(([k]) => _pasos[k] && _pasos[k].f > hoyLocal());
+  const _fut = _socPL().find(([k]) => _pasos[k] && _pasos[k].f > hoyLocal());
   if (_fut) { toast('La fecha de "' + _fut[1] + '" no puede ser futura', 'er'); return; }
   {   // v3.9.133: control de fechas — ningún paso antes de la fecha de la operación; desordenados: avisa
-    const _fe = document.getElementById('soc-fecha').value, _h = COPA_PASOS.map(([k, t]) => ({ k, t, f: _pasos[k] && _pasos[k].t && _pasos[k].f ? _pasos[k].f : null }));
+    const _fe = document.getElementById('soc-fecha').value, _h = _socPL().map(([k, t]) => ({ k, t, f: _pasos[k] && _pasos[k].t && _pasos[k].f ? _pasos[k].f : null }));
     const _antes = _fe && _h.find(x => x.f && x.f < _fe);
     if (_antes) { toast('"' + _antes.t + '" (' + fmtFechaSoc(_antes.f) + ') no puede ser anterior a la fecha de la operación (' + fmtFechaSoc(_fe) + ')', 'er'); return; }
     const _mal = socFechasMal(_fe, _h);
