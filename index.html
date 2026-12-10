@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.139</title>
+<title>Grupo Olyar — Solicitudes v3.9.140</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.139';
+    var APP_VER='v3.9.140';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -713,10 +713,9 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
         <button class="tn" id="tn-pe" onclick="openPrendasEntregadas()" style="display:none">✅ Prendas entregadas</button>
         <button class="tn" id="tn-copas-curso" onclick="abrirCopas('curso',COPAS_MODO)">📋 Copias en curso</button>
         <button class="tn" id="tn-copas-fin" onclick="abrirCopas('fin',COPAS_MODO)">✅ Copias finalizadas</button>
-        <button class="tn" id="tn-soc-todas" onclick="socModo('sociedad');showV('sociedades');loadSociedades().then(()=>setSocTab('todas'))">🏛️ Sociedades</button>
+        <button class="tn" id="tn-soc-todas" onclick="socModo(_socSec());showV('sociedades');loadSociedades().then(()=>setSocTab('todas'))">🏛️ Sociedades</button>
         <button class="tn" id="tn-soc-fin" onclick="showV('sociedades');loadSociedades().then(()=>setSocTab('finalizadas'))">🏁 Prendas Sociedades Finalizadas</button>
-        <button class="tn" id="tn-soc-seg" onclick="socModo('sociedad');showV('soc-seguimiento-lista');loadSeguimientoSociedades()">📝 Seguimiento Sociedades</button>
-        <button class="tn" id="tn-soc-jd" onclick="socAbrirJD()">🚜 John Deere</button>
+        <button class="tn" id="tn-soc-seg" onclick="socModo(_socSec());showV('soc-seguimiento-lista');loadSeguimientoSociedades()">📝 Seguimiento Sociedades</button>
         <button class="tn" onclick="showV('datero')" id="tn-datero" style="position:relative">
           📨 Datero
           <span id="datero-badge" style="display:none;position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green)"></span>
@@ -760,6 +759,11 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
             <div style="font-size:46px;margin-bottom:14px">🏛️</div>
             <div style="font-size:16px;font-weight:800;color:var(--ink)">Sociedades</div>
             <div style="font-size:12px;color:var(--muted);margin-top:4px">Operaciones de sociedades</div>
+          </div>
+          <div class="pp-card" id="pp-card-jd" onclick="irAModoPrincipal('johndeere')" style="cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:34px 22px;text-align:center;transition:all .15s;background:#fff" onmouseenter="this.style.borderColor='var(--blue)';this.style.boxShadow='0 8px 24px rgba(29,111,206,.12)';this.style.transform='translateY(-3px)'" onmouseleave="this.style.borderColor='var(--line)';this.style.boxShadow='none';this.style.transform='none'">
+            <div style="font-size:46px;margin-bottom:14px">🚜</div>
+            <div style="font-size:16px;font-weight:800;color:var(--ink)">John Deere</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px">Operaciones de John Deere</div>
           </div>
           <div class="pp-card" onclick="irAModoPrincipal('comercializadora')" style="cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:34px 22px;text-align:center;transition:all .15s;background:#fff" onmouseenter="this.style.borderColor='var(--blue)';this.style.boxShadow='0 8px 24px rgba(29,111,206,.12)';this.style.transform='translateY(-3px)'" onmouseleave="this.style.borderColor='var(--line)';this.style.boxShadow='none';this.style.transform='none'">
             <div style="font-size:46px;margin-bottom:14px">🚗</div>
@@ -8757,7 +8761,7 @@ const PERM_SIDEBAR = [
   ['[onclick*="openNotasBlock"]', 'comercial.notas'], ["[onclick*=\"showV('calendario')\"]", 'comercial.calendario'], ["[onclick*=\"showV('calculadores')\"]", 'comercial.calculadores'],
   ['#sb-genpdf', 'comercial.genpdf'], ['#sb-calc-galicia-mail', 'comercial.calc_galicia'],
   ["[onclick*=\"setSocTab('todas')\"]", 'soc.sociedades'], ["[onclick*=\"setSocTab('finalizadas')\"]", 'soc.finalizadas'],
-  ['#sb-soc-seguimiento', 'soc.seguimiento'], ['#sb-soc-jd', 'soc.johndeere'],
+  ['#sb-soc-seguimiento', 'soc.seguimiento'],
   ['#sb-presupuestos', 'presup.presupuestos'], ['#sb-historico-presup', 'presup.historico'],
   ['#sb-copas-curso', 'copias.curso'], ['#sb-copas-fin', 'copias.finalizadas'], ['#sb-administracion', 'admin.administracion'],
   ["[onclick*=\"showV('micuenta')\"]", 'sistema.micuenta'], ['#sb-config', 'sistema.config'], ['#sb-usuarios', 'sistema.usuarios'], ['#sb-backup', 'sistema.backup']
@@ -8891,6 +8895,7 @@ function permAplicarMenus() {
   card(".pp-card[onclick*=\"'comercializadora'\"]", 'comercial');
   card(".pp-card[onclick*=\"'presupuestos'\"]", 'presup');
   card(".pp-card[onclick*=\"'sociedades'\"]", 'soc');
+  card('#pp-card-jd', 'soc');   // v3.9.140
   card('#pp-card-copas', 'copias');
   card('#pp-card-eb', 'empbanco');
   card('#pp-card-cordoba', 'cordoba');
@@ -11333,13 +11338,23 @@ let SOCIEDADES = [];
 // ══ v3.9.138: JOHN DEERE = mismas pantallas que Sociedades, filtradas por sociedades.tipo ('sociedad' | 'johndeere') ══
 let SOC_MODO = 'sociedad', SOC_TODAS = [];
 const socNom = () => SOC_MODO === 'johndeere' ? 'John Deere' : 'Sociedades';
+const _socSec = () => window._modoPrincipal === 'johndeere' ? 'johndeere' : 'sociedad';   // v3.9.140: sección en la que se está
 function socModo(m) {
   SOC_MODO = m === 'johndeere' ? 'johndeere' : 'sociedad';
   SOCIEDADES = SOC_TODAS.filter(r => (r.tipo || 'sociedad') === SOC_MODO);
-  const b = document.getElementById('tn-soc-fin'); if (b) b.textContent = SOC_MODO === 'johndeere' ? '🏁 John Deere finalizadas' : '🏁 Prendas Sociedades Finalizadas';
+  const jd = SOC_MODO === 'johndeere';
+  const T = { todas: jd ? '🚜 John Deere' : '🏛️ Sociedades', fin: jd ? '🏁 John Deere finalizadas' : '🏁 Prendas Sociedades Finalizadas', seg: jd ? '📝 Seguimiento John Deere' : '📝 Seguimiento Sociedades' };
+  const set = (id, t) => { const b = document.getElementById(id); if (b) b.textContent = t; };
+  set('tn-soc-todas', T.todas); set('tn-soc-fin', T.fin); set('tn-soc-seg', T.seg);
+  const sb = (sel, ico, t) => { const b = document.querySelector(sel); if (b) b.innerHTML = `<span class="sb-icon">${ico}</span> ${t}`; };
+  sb(`.sb-item[onclick*="setSocTab('todas')"]`, jd ? '🚜' : '🏛️', jd ? 'John Deere' : 'Sociedades');
+  sb(`.sb-item[onclick*="setSocTab('finalizadas')"]`, '🏁', jd ? 'John Deere finalizadas' : 'Prendas Sociedades Finalizadas');
+  sb('#sb-soc-seguimiento', '📝', jd ? 'Seguimiento John Deere' : 'Seguimiento Sociedades');
+  const sg = document.querySelector('#v-soc-seguimiento-lista .ph-t'); if (sg) sg.textContent = T.seg;
+  const sv = document.querySelector('#v-soc-seguimiento-lista .ph .btn'); if (sv) sv.textContent = '← Volver a ' + (jd ? 'John Deere' : 'Sociedades');
   try { _socTopbar(); } catch (e) {}
 }
-function socAbrirJD() { socModo('johndeere'); showV('sociedades'); loadSociedades().then(() => setSocTab('todas')); }
+function socAbrirJD() { irAModoPrincipal('johndeere'); }
 
 async function loadSociedades() {
   try {
@@ -11445,8 +11460,7 @@ function _socTopbar(v) {
   document.body.classList.toggle('in-soc', en);
   if (!en) return;
   const pv = k => typeof permVe !== 'function' || permVe(k) !== false;
-  [['tn-soc-todas', 'soc.sociedades', v === 'sociedades' && window._socTab !== 'finalizadas' && SOC_MODO === 'sociedad'],
-   ['tn-soc-jd', 'soc.johndeere', (v === 'sociedades' || v === 'soc-nueva') && SOC_MODO === 'johndeere' && window._socTab !== 'finalizadas'],
+  [['tn-soc-todas', SOC_MODO === 'johndeere' ? 'soc.johndeere' : 'soc.sociedades', v === 'sociedades' && window._socTab !== 'finalizadas'],
    ['tn-soc-fin', 'soc.finalizadas', v === 'sociedades' && window._socTab === 'finalizadas'],
    ['tn-soc-seg', 'soc.seguimiento', v === 'soc-seguimiento-lista' || v === 'soc-seguimiento']]
     .forEach(([id, k, act]) => { const b = document.getElementById(id); if (!b) return; b.classList.toggle('tn-off', !pv(k)); b.classList.toggle('active', !!act); });
@@ -14577,7 +14591,7 @@ function aplicarModoSidebar(modo) {
     if (divCuenta) divCuenta.style.display = '';
     const lblCuenta = document.getElementById('sb-lbl-cuenta');
     if (lblCuenta) lblCuenta.style.display = '';
-  } else if (modo === 'sociedades') {
+  } else if (modo === 'sociedades' || modo === 'johndeere') {   // v3.9.140: John Deere usa el mismo menú (con sus nombres)
     // Mostrar solo: Sociedades, Prendas Sociedades Finalizadas, Seguimiento (Presupuestos Sociedades se quitó en v3.9.103)
     document.querySelectorAll('.sb-item[onclick*="sociedades"]').forEach(btn => btn.style.display = '');
     document.querySelectorAll('.sb-item[onclick*="soc-presupuestos"]').forEach(btn => btn.style.display = '');
@@ -14707,7 +14721,8 @@ async function irAModoPrincipal(modo) {
   if (modo === 'presupuestos') {
     await loadPresupuestos();
     showV('presupuestos');
-  } else if (modo === 'sociedades') {
+  } else if (modo === 'sociedades' || modo === 'johndeere') {   // v3.9.140: John Deere = sección propia
+    socModo(modo === 'johndeere' ? 'johndeere' : 'sociedad');
     await loadSociedades();
     setSocTab('todas');
     showV('sociedades');
@@ -19794,16 +19809,13 @@ function renderReportes() {
       <span class="sb-icon">🚚</span> Stock de prendas
     </button>
 
-    <button class="sb-item" onclick="closeSidebar();socModo('sociedad');showV('sociedades');loadSociedades().then(()=>setSocTab('todas'))">
+    <button class="sb-item" onclick="closeSidebar();socModo(_socSec());showV('sociedades');loadSociedades().then(()=>setSocTab('todas'))">
       <span class="sb-icon">🏛️</span> Sociedades
     </button>
-    <button class="sb-item" onclick="closeSidebar();socModo('sociedad');showV('sociedades');loadSociedades().then(()=>setSocTab('finalizadas'))">
+    <button class="sb-item" onclick="closeSidebar();socModo(_socSec());showV('sociedades');loadSociedades().then(()=>setSocTab('finalizadas'))">
       <span class="sb-icon">🏁</span> Prendas Sociedades Finalizadas
     </button>
-    <button class="sb-item" id="sb-soc-jd" onclick="closeSidebar();socAbrirJD()">
-      <span class="sb-icon">🚜</span> John Deere
-    </button>
-    <button class="sb-item" id="sb-soc-seguimiento" onclick="closeSidebar();socModo('sociedad');showV('soc-seguimiento-lista');loadSeguimientoSociedades()">
+    <button class="sb-item" id="sb-soc-seguimiento" onclick="closeSidebar();socModo(_socSec());showV('soc-seguimiento-lista');loadSeguimientoSociedades()">
       <span class="sb-icon">📝</span> Seguimiento Sociedades
     </button>
     <button class="sb-item" id="sb-soc-presupuestos" onclick="closeSidebar();showV('soc-presupuestos');loadPresupuestosSociedades()" style="display:none">
