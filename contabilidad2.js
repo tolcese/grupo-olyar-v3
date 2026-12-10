@@ -403,6 +403,19 @@
 #v-contabilidad2 .c2-sw b{font-size:var(--c2-fs-xs);padding:2px 7px;color:var(--c2-gris2);background:#fff}
 #v-contabilidad2 .c2-sw b.on{background:var(--c2-pos);color:#fff}
 #v-contabilidad2 .c2-sw b.on.no{background:var(--c2-neg)}
+#v-contabilidad2 .c2{padding-bottom:64px}
+#v-contabilidad2 #c2-qa{position:fixed;right:22px;bottom:22px;z-index:9000;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+#v-contabilidad2 .c2-qa-btn{background:var(--c2-acc);color:#fff;border:none;border-radius:999px;padding:13px 20px;font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 8px 22px rgba(194,65,12,.35)}
+#v-contabilidad2 .c2-qa-btn:hover{filter:brightness(1.07)}
+#v-contabilidad2 #c2-qa.open .c2-qa-btn{background:#44403c;box-shadow:0 6px 16px rgba(0,0,0,.25)}
+#v-contabilidad2 .c2-qa-menu{background:#fff;border:1.5px solid var(--line);border-radius:14px;box-shadow:0 18px 44px rgba(0,0,0,.18);padding:6px;width:280px}
+#v-contabilidad2 .c2-qa-menu button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:none;background:none;padding:9px 10px;border-radius:9px;cursor:pointer;color:var(--ink)}
+#v-contabilidad2 .c2-qa-menu button:hover{background:var(--c2-acc-soft)}
+#v-contabilidad2 .c2-qa-menu .ic{font-size:20px;width:26px;text-align:center;flex:none}
+#v-contabilidad2 .c2-qa-menu b{display:block;font-size:var(--c2-fs)}
+#v-contabilidad2 .c2-qa-menu small{display:block;font-size:var(--c2-fs-xs);color:var(--c2-gris)}
+#v-contabilidad2 .c2-qa-sep{height:1px;background:var(--line);margin:4px 8px}
+@media (max-width:700px){#v-contabilidad2 #c2-qa{right:14px;bottom:14px}#v-contabilidad2 .c2-qa-btn{padding:12px 18px}}
 #c2-modal{position:fixed;inset:0;background:rgba(15,15,15,.45);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px}
 #c2-modal .c2m-box{background:#fff;border-radius:14px;width:100%;max-width:560px;max-height:92vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.25)}
 #c2-modal .c2m-h{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid #e7e5e4;font-size:var(--c2-fs-lg)}
@@ -565,8 +578,43 @@
         <div style="border-top:1px solid var(--line);margin:10px 4px 0;padding-top:10px"><button onclick="C2.cargar(true)">🔄 Actualizar datos</button></div>
       </div>
       <div>${body}</div>
-    </div>`;
+    </div>${C2.cargado ? qaHTML() : ''}`;
   };
+
+  // ══ v3.9.149: BOTÓN "＋ Cargar" — abajo a la derecha en toda Contabilidad ══
+  // Abre los mismos formularios de siempre; antes lleva a la sección que corresponde (para que se vea lo cargado
+  // y para respetar los permisos de esa sección). Solo muestra lo que el usuario puede cargar.
+  const QA = [
+    ['ingreso', '💰', 'Ingreso', 'Plata que entra a una cuenta', 'caja', () => C2.abrirMov('ingreso')],
+    ['egreso', '💸', 'Egreso', 'Plata que sale de una cuenta', 'caja', () => C2.abrirMov('egreso')],
+    ['transf', '⇄', 'Transferencia', 'Entre dos cuentas propias', 'caja', () => C2.abrirMov('transferencia')],
+    ['gasto', '🧾', 'Gasto', 'Con categoría (va a Gastos)', 'gastos', () => C2.abrirGasto()],
+    ['oficina', '🏢', 'Gasto de oficina', 'Alquiler, expensas, servicios…', 'gastos', () => { C2.sgMes = hoy().slice(0, 7); C2.sgNuevo('oficina'); }],
+    ['socio', '🤝', 'Retiro o pago de socio', 'Lo que retira o se le paga', 'socios', () => { C2.sgMes = hoy().slice(0, 7); C2.sgNuevo(''); }],
+    ['acuerdo', '📑', 'Acuerdo de deuda', 'Plan de cuotas con un acreedor', 'acuerdos', () => C2.acuNuevo()]
+  ];
+  const qaPuede = sec => { if (!C2.puedeSeccion(sec)) return false; const s0 = C2.seccion; C2.seccion = sec; try { return !!C2.puedeEscribir(); } catch (e) { return false; } finally { C2.seccion = s0; } };
+  C2.qaAbierto = false;
+  function qaHTML() {
+    const ops = QA.filter(o => qaPuede(o[4]));
+    if (!ops.length) return '';
+    return `<div id="c2-qa" class="${C2.qaAbierto ? 'open' : ''}">
+      ${C2.qaAbierto ? `<div class="c2-qa-menu">${ops.map((o, i) => `${i && ops[i - 1][4] !== o[4] ? '<div class="c2-qa-sep"></div>' : ''}<button onclick="C2.qaIr('${o[0]}')"><span class="ic">${o[1]}</span><span><b>${o[2]}</b><small>${o[3]}</small></span></button>`).join('')}</div>` : ''}
+      <button class="c2-qa-btn" onclick="C2.qaToggle()" title="Cargar algo nuevo">${C2.qaAbierto ? '✕ Cerrar' : '＋ Cargar'}</button></div>`;
+  }
+  C2.qaToggle = function () { C2.qaAbierto = !C2.qaAbierto; C2.render(); };
+  C2.qaIr = function (k) {
+    const o = QA.find(x => x[0] === k); if (!o) return;
+    C2.qaAbierto = false;
+    if (o[4] === 'gastos') C2.gastTab = k === 'oficina' ? 'oficina' : 'movimientos';
+    if (o[4] === 'socios') C2.sgTab = 'gastos';
+    if (o[4] === 'caja') C2.cajaTab = 'movimientos';
+    C2.ir(o[4]);
+    if (!C2.puedeEscribir()) { toast('Con tu usuario no podés cargar en esta sección', 'warn'); return; }
+    o[5]();
+  };
+  document.addEventListener('click', e => { if (!C2.qaAbierto || !e.target.isConnected) return; const q = document.getElementById('c2-qa'); if (q && !q.contains(e.target)) { C2.qaAbierto = false; C2.render(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && C2.qaAbierto) { C2.qaAbierto = false; C2.render(); } });
 
   // ── LISTA ──
   // v3.9.134: Abonada = todo pagado y cobrado (estado Cerrada).
