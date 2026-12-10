@@ -2289,7 +2289,7 @@
       if (f.tramite && t.tramite !== f.tramite) return false;
       if (f.desde && String(t.ingreso_oficina) < f.desde) return false;
       if (f.hasta && String(t.ingreso_oficina) > f.hasta) return false;
-      if (f.q && ![t.dominio, t.comprador, t.agencia, t.tramite, t.registro].join(' ').toLowerCase().includes(f.q.toLowerCase())) return false;
+      if (f.q && ![t.nro_tramite, t.dominio, t.comprador, t.agencia, t.tramite, t.registro].join(' ').toLowerCase().includes(f.q.toLowerCase())) return false;
       return true;
     }).sort((a, b) => String(b.ingreso_oficina).localeCompare(String(a.ingreso_oficina)) || b.id - a.id);
     const tot = lista.reduce((s, t) => { const o = porT[t.id] || { i: 0, e: 0 }; s.i += o.i; s.e += o.e; return s; }, { i: 0, e: 0 });
@@ -4426,13 +4426,13 @@
     const sinHon = xs.filter(x => !x.honorario).length;
     const lista = xs.filter(x => {
       if (f.estado === 'gpend' ? !(x.gPend >= 0.5) : f.estado === 'sinhon' ? !!x.honorario : f.estado === 'fin' ? !(x.estado === 'sin' && x.fin) : (f.estado && x.estado !== f.estado)) return false;
-      if (f.q && ![x.s.nombre_sociedad, x.s.cuit, x.s.gestor, x.s.comercial, x.s.concesionario, x.s.localidad, x.fac && x.fac.numero].join(' ').toLowerCase().includes(f.q.toLowerCase())) return false;
+      if (f.q && ![x.s.nro_tramite, x.s.nombre_sociedad, x.s.cuit, x.s.gestor, x.s.comercial, x.s.concesionario, x.s.localidad, x.fac && x.fac.numero].join(' ').toLowerCase().includes(f.q.toLowerCase())) return false;
       return true;
     }).sort((a, b) => String(b.s.fecha || '').localeCompare(String(a.s.fecha || '')) || String(b.s.id).localeCompare(String(a.s.id)));
     const tot = lista.reduce((a, x) => { a.h += x.honorario; a.i += x.iva; a.c += x.total; a.g += x.gastos; return a; }, { h: 0, i: 0, c: 0, g: 0 });
     const filas = lista.map(x => `<tr class="click" onclick="C2.socAbrir('${esc(x.s.id)}')">
         <td style="white-space:nowrap">${fD(x.s.fecha)}</td>
-        <td style="font-weight:700">${esc(x.s.nombre_sociedad || '—')}${socTipo(x.s) === 'johndeere' ? `<div class="c2-f" style="font-weight:400;font-size:var(--c2-fs-xs)">${x.s.tipo_tramite ? esc(jdTrNom(x.s.tipo_tramite)) : 'sin tipo de trámite'}</div>` : ''}</td>
+        <td style="font-weight:700">${esc(x.s.nombre_sociedad || '—')}${x.s.nro_tramite ? `<div class="c2-f" style="font-weight:700;font-size:var(--c2-fs-xs);color:#1d4ed8">${esc(x.s.nro_tramite)}</div>` : ''}${socTipo(x.s) === 'johndeere' ? `<div class="c2-f" style="font-weight:400;font-size:var(--c2-fs-xs)">${x.s.tipo_tramite ? esc(jdTrNom(x.s.tipo_tramite)) : 'sin tipo de trámite'}</div>` : ''}</td>
         <td style="white-space:nowrap">${esc(x.s.cuit || '—')}</td>
         <td>${esc(x.s.gestor || '—')}</td>
         <td>${socOpBadge(x.s)}</td>
@@ -4501,7 +4501,7 @@
         <div>
           <div class="c2-kick"><a href="#" onclick="C2.socId=null;C2.render();return false" style="color:inherit">← Sociedades</a></div>
           <div class="c2-h1">${esc(s.nombre_sociedad || '—')}</div>
-          <div class="c2-sub">${socTipo(s) === 'johndeere' ? '<b>' + esc(s.tipo_tramite ? jdTrNom(s.tipo_tramite) : 'Sin tipo de trámite') + '</b> · ' : ''}CUIT ${esc(s.cuit || '—')} · Cargada ${fD(s.fecha)} · Gestor: ${esc(s.gestor || '—')}${s.concesionario ? ' · Concesionario: ' + esc(s.concesionario) : ''}${s.localidad ? ' · ' + esc(s.localidad) : ''}</div>
+          <div class="c2-sub">${s.nro_tramite ? 'N° ' + esc(s.nro_tramite) + ' · ' : ''}${socTipo(s) === 'johndeere' ? '<b>' + esc(s.tipo_tramite ? jdTrNom(s.tipo_tramite) : 'Sin tipo de trámite') + '</b> · ' : ''}CUIT ${esc(s.cuit || '—')} · Cargada ${fD(s.fecha)} · Gestor: ${esc(s.gestor || '—')}${s.concesionario ? ' · Concesionario: ' + esc(s.concesionario) : ''}${s.localidad ? ' · ' + esc(s.localidad) : ''}</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${socBadge(x)}${socOpBadge(s)}${x.gPend >= 0.5 ? `<span class="c2-b re">Gastos sin pagar ${$c(x.gPend)}</span>` : ''}</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">${w && !bloq ? `<button class="c2-btn" onclick="C2.socEditar('${esc(s.id)}')">✏️ Cargar montos</button>` : ''}${w && !x.facturada && x.honorario ? `<button class="c2-btn pri" onclick="C2.socFacturar('${esc(s.id)}')">🧾 Facturar al cliente</button>` : ''}</div>

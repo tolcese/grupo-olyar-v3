@@ -314,7 +314,7 @@
       if (f.agencia && agNorm(r.agencia) !== f.agencia) return false;   // v3.9.111
       if (f.desde && String(r.ingreso_oficina) < f.desde) return false;
       if (f.hasta && String(r.ingreso_oficina) > f.hasta) return false;
-      if (q && ![r.dominio, r.agencia, r.comprador, r.dni, r.vehiculo, r.tramite, r.registro, r.a_quien, r.obs, r.escribania_txt, r.telefono].join(' ').toLowerCase().includes(q)) return false;
+      if (q && ![r.nro_tramite, r.dominio, r.agencia, r.comprador, r.dni, r.vehiculo, r.tramite, r.registro, r.a_quien, r.obs, r.escribania_txt, r.telefono].join(' ').toLowerCase().includes(q)) return false;
       return true;
     });
     const k = CBA.orden.k, sg = CBA.orden.dir === 'asc' ? 1 : -1;
@@ -361,7 +361,7 @@
       const mal = fechasMal(r), ep = efPend(r);
       return `<tr onclick="CBA.abrir(${r.id})" title="Tocá para abrir">
         <td>${fD(r.ingreso_oficina)}</td>
-        <td class="dom">${esc(r.dominio)}${r.presupuesto_id ? ' <span title="Vinculado a un presupuesto">📄</span>' : ''}${mal.length ? ` <span title="${esc(mal.join('\n'))}">⚠️</span>` : ''}</td>
+        <td class="dom">${esc(r.dominio)}${r.presupuesto_id ? ' <span title="Vinculado a un presupuesto">📄</span>' : ''}${mal.length ? ` <span title="${esc(mal.join('\n'))}">⚠️</span>` : ''}${r.nro_tramite ? `<div style="font-family:ui-monospace,monospace;font-size:11px;font-weight:700;color:#1d4ed8;white-space:nowrap;margin-top:2px">${esc(r.nro_tramite)}</div>` : ''}</td>
         <td>${estChip(r)}<div>${barra(r)}</div></td>
         <td>${diasTxt(r)}</td>
         <td class="cut">${esc(r.comprador || '')}${r.dni ? `<div class="cba-mini">${esc(r.dni)}</div>` : ''}</td>
@@ -416,9 +416,9 @@
     try {
       if (!window.XLSX) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
       const l = filtrados();
-      const head = ['Ingreso oficina', 'Dominio', 'Estado', 'Agencia', 'Comprador', 'DNI', 'WhatsApp', 'Vehículo', 'EF entregado', 'Trámite', 'Registro', 'Escribanía', 'Control', 'Entrega', 'A quién', 'Fecha ingreso registro', 'Retiro prenda', 'Retiro doc', 'Entrega de prenda agencia', 'Entrega doc a cliente', 'Terminado', 'Obs'];
+      const head = ['N° seguimiento', 'Ingreso oficina', 'Dominio', 'Estado', 'Agencia', 'Comprador', 'DNI', 'WhatsApp', 'Vehículo', 'EF entregado', 'Trámite', 'Registro', 'Escribanía', 'Control', 'Entrega', 'A quién', 'Fecha ingreso registro', 'Retiro prenda', 'Retiro doc', 'Entrega de prenda agencia', 'Entrega doc a cliente', 'Terminado', 'Obs'];
       const d = x => x ? String(x).slice(0, 10).split('-').reverse().join('/') : '';
-      const rows = l.map(r => [d(r.ingreso_oficina), r.dominio, canc(r) ? 'Cancelado / No avanzado' + (r.cancelado_motivo ? ' (' + r.cancelado_motivo + ')' : '') : finDe(r) ? (r.entrega_doc_cliente ? 'Entregado' : 'Terminado') : (estadoDe(r) || { estado: 'Ingresado' }).estado, r.agencia || '', r.comprador || '', r.dni || '', r.telefono || '', r.vehiculo || '',
+      const rows = l.map(r => [r.nro_tramite || '', d(r.ingreso_oficina), r.dominio, canc(r) ? 'Cancelado / No avanzado' + (r.cancelado_motivo ? ' (' + r.cancelado_motivo + ')' : '') : finDe(r) ? (r.entrega_doc_cliente ? 'Entregado' : 'Terminado') : (estadoDe(r) || { estado: 'Ingresado' }).estado, r.agencia || '', r.comprador || '', r.dni || '', r.telefono || '', r.vehiculo || '',
         r.ef_no ? 'NO' : (num(r.ef_monto) || ''), r.tramite || '', r.registro || '', escTxt(r), d(r.control), d(r.entrega), r.a_quien || '', d(r.ingreso_registro), d(r.retiro_prenda), d(r.retiro_doc), d(r.entrega_prenda_agencia), d(r.entrega_doc_cliente), d(r.terminado), r.obs || '']);
       const ws = XLSX.utils.aoa_to_sheet([head].concat(rows)); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Córdoba');
       XLSX.writeFile(wb, 'Cordoba_tramites_' + hoy() + '.xlsx');
@@ -597,7 +597,7 @@
     const tx = (k, t, extra) => `<label>${t}<input type="text" id="cba-${k}" value="${esc(d[k] || '')}" ${extra || ''}></label>`;
     const sh = (n, t, sub) => `<div class="cba-sh"><span class="n">${n}</span><span class="t">${t}</span>${sub ? `<span class="s">${sub}</span>` : ''}</div>`;
     const html = `
-      ${sh(1, '📥 Ingreso')}
+      ${sh(1, '📥 Ingreso', r && r.nro_tramite ? 'N° de seguimiento <b style="color:#1d4ed8">' + esc(r.nro_tramite) + '</b>' : '')}
       <div class="g">
         ${fe('ingreso_oficina', 'Ingreso oficina *')}
         ${tx('dominio', 'Dominio *', 'style="text-transform:uppercase" autocomplete="off"' + (r ? '' : ' onblur="CBA.buscarPresup()"'))}

@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.163</title>
+<title>Grupo Olyar — Solicitudes v3.9.164</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.163';
+    var APP_VER='v3.9.164';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -3480,7 +3480,7 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
       <div class="card" style="padding:0;overflow-x:auto">
         <table style="width:100%;border-collapse:collapse;font-size:12.5px">
           <thead>
-            <tr style="background:var(--surface)"><th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">#</th><th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Fecha</th><th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Sociedad</th><th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Estado</th><th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Último movimiento</th><th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Gestor</th><th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Comercial</th><th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Localidad</th></tr>
+            <tr style="background:var(--surface)"><th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">N° seguimiento</th><th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Fecha</th><th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Sociedad</th><th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Estado</th><th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Último movimiento</th><th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Gestor</th><th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Comercial</th><th style="padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--line);white-space:nowrap">Localidad</th></tr>
           </thead>
           <tbody id="soc-tbody"></tbody>
         </table>
@@ -9493,7 +9493,7 @@ function renderCopas() {
         </div>
       </td>
       <td style="padding:8px 12px;white-space:nowrap">${c.cancelado && !c.fechaEntregada ? `<span style="display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:700;background:#fee2e2;color:#b91c1c" title="${_copaEsc(c.canceladoMotivo || '')}">🚫 Cancelada / No avanzó</span><span style="margin-left:6px;font-size:11.5px;color:var(--muted)">${fmtD(c.cancelado)}</span>` : (u => `<span style="display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:700;${colEst(u.estado)}">${_copaEsc(u.estado)}</span>${u.fecha ? `<span style="margin-left:6px;font-size:12px;color:var(--muted);font-weight:600">${fmtD(u.fecha)}</span>` : ''}`)(copaUltimoEstado(c))}</td>
-      <td style="padding:8px 12px;font-weight:700">${val(c.nombre)}</td>
+      <td style="padding:8px 12px;font-weight:700">${val(c.nombre)}${c.nroTramite ? `<div style="font-family:ui-monospace,monospace;font-size:11px;font-weight:700;color:#1d4ed8;white-space:nowrap;margin-top:2px">${_copaEsc(c.nroTramite)}</div>` : ''}</td>
       <td style="padding:8px 12px">${val(c.dni)}</td>
       <td style="padding:8px 12px;font-family:monospace;text-transform:uppercase">${val(c.dominio)}</td>
       <td style="padding:8px 12px">${val(c.sucursal)}</td>
@@ -11544,6 +11544,7 @@ async function loadSociedades() {
     SOC_TODAS = (data || []).map(r => ({
       tipo: r.tipo || 'sociedad',   // v3.9.138
       tipoTramite: r.tipo_tramite || null,   // v3.9.163: John Deere
+      nroTramite: r.nro_tramite || null,   // v3.9.164: número de seguimiento (SO- / JD-)
       id: r.id,
       fecha: r.fecha,
       localidad: r.localidad,
@@ -11754,6 +11755,7 @@ function renderSociedades() {
   if (q) {
     data = data.filter(r =>
       (r.nombreSociedad||'').toLowerCase().includes(q) ||
+      (r.nroTramite||'').toLowerCase().includes(q) ||   // v3.9.164
       (r.cuit||'').toString().toLowerCase().includes(q) ||
       (r.gestor||'').toLowerCase().includes(q) ||
       (r.comercial||'').toLowerCase().includes(q)
@@ -12348,7 +12350,7 @@ function _socCabecera() {
 function _socFila(r, n) {
   const mal = _socMal(r), u = socUltimoPaso(r);
   return `<tr class="soc-tr" onclick="abrirNuevaSociedad('${r.id}')">
-      <td style="color:var(--muted);font-size:11px">${n}</td>
+      <td style="font-family:ui-monospace,monospace;font-size:11px;font-weight:700;color:#1d4ed8;white-space:nowrap">${r.nroTramite ? _copaEsc(r.nroTramite) : '<span style="color:var(--muted);font-weight:400">' + n + '</span>'}</td>
       <td style="white-space:nowrap">${fmtFechaSoc(r.fecha)}</td>
       <td><b>${_copaEsc(r.nombreSociedad || '—')}</b>${r.presupuestoId ? ' <span title="Vinculada a un presupuesto">📄</span>' : ''}${mal.length ? ` <span title="${_copaEsc(mal.join('\n'))}">⚠️</span>` : ''}${r.digital ? ' <span title="Digital">💻</span>' : ''}<div style="font-size:11px;color:var(--muted)">${_copaEsc(r.cuit || '')}</div></td>
       <td>${estadoSociedadBadge(r)}${u && !_socFin(r) ? `<div style="font-size:11px;color:var(--muted);margin-top:2px">${_copaEsc(u.estado)}</div>` : ''}<div>${_socBarra(r)}</div></td>
@@ -12365,8 +12367,8 @@ async function socExcel() {
     if (!window.XLSX) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
     const l = window._socUltLista || SOCIEDADES;
     const d = x => x ? String(x).slice(0, 10).split('-').reverse().join('/') : '';
-    const head = ['Fecha', 'Sociedad', 'CUIT', 'Estado', 'Último paso', 'Localidad', 'Comercial', 'Gestor', 'Pre prenda / Inscripta', 'Digital', 'Concesionario', 'Descripción del bien', 'Moneda', 'Origen', 'WhatsApp'].concat(COPA_PASOS.map(p => p[1]), ['Terminada', 'Cancelada', 'Motivo cancelación', 'Comentarios']);
-    const rows = l.map(r => { const h = _socHechos(r), u = socUltimoPaso(r); return [d(r.fecha), r.nombreSociedad || '', r.cuit || '', estadoSociedad(r), u ? u.estado : '', r.localidad || '', r.comercial || '', r.gestor || '', r.prePrendaInscripta || '', r.digital ? 'SÍ' : 'NO', r.concesionario || '', r.descripcionBien || '', r.moneda || '', r.origen || '', r.telefono || ''].concat(h.map(x => d(x.f)), [d(r.terminado), d(r.cancelado), r.canceladoMotivo || '', r.comentarios || '']); });
+    const head = ['N° seguimiento', 'Fecha', 'Sociedad', 'CUIT', 'Estado', 'Último paso', 'Localidad', 'Comercial', 'Gestor', 'Pre prenda / Inscripta', 'Digital', 'Concesionario', 'Descripción del bien', 'Moneda', 'Origen', 'WhatsApp'].concat(_socPL().map(p => p[1]), ['Terminada', 'Cancelada', 'Motivo cancelación', 'Comentarios']);
+    const rows = l.map(r => { const h = _socHechos(r), u = socUltimoPaso(r); return [r.nroTramite || '', d(r.fecha), r.nombreSociedad || '', r.cuit || '', estadoSociedad(r), u ? u.estado : '', r.localidad || '', r.comercial || '', r.gestor || '', r.prePrendaInscripta || '', r.digital ? 'SÍ' : 'NO', r.concesionario || '', r.descripcionBien || '', r.moneda || '', r.origen || '', r.telefono || ''].concat(h.map(x => d(x.f)), [d(r.terminado), d(r.cancelado), r.canceladoMotivo || '', r.comentarios || '']); });
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([head].concat(rows)), socNom());
     XLSX.writeFile(wb, socNom().replace(' ', '_') + '_' + hoyLocal() + '.xlsx');
   } catch (e) { toast('No se pudo armar el Excel: ' + (e.message || e), 'er'); }
@@ -12809,7 +12811,7 @@ async function abrirNuevaSociedad(id, duplicar) {
   const isDuplicar = !!id && !!duplicar;
   const _r0 = id ? SOCIEDADES.find(x => x.id === id) : null;
   document.getElementById('soc-form-title').textContent = isEdit ? '✏️ ' + ((_r0 && _r0.nombreSociedad) || 'Operación de Sociedad') : (isDuplicar ? '📋 Duplicar operación de Sociedad' : '➕ Nueva operación de Sociedad');
-  const _sub = document.getElementById('soc-form-sub'); if (_sub) _sub.textContent = '🏛️ Sociedades · ' + (isEdit ? 'CUIT ' + ((_r0 && _r0.cuit) || '—') + ' · completá o corregí los datos y el estado del trámite' : 'cargá los datos de la nueva operación');
+  const _sub = document.getElementById('soc-form-sub'); if (_sub) _sub.textContent = '🏛️ Sociedades · ' + (isEdit && _r0 && _r0.nroTramite ? 'N° ' + _r0.nroTramite + ' · ' : '') + (isEdit ? 'CUIT ' + ((_r0 && _r0.cuit) || '—') + ' · completá o corregí los datos y el estado del trámite' : 'cargá los datos de la nueva operación');
   if (SOC_MODO === 'johndeere') {   // v3.9.138
     const _t = document.getElementById('soc-form-title'); if (_t) _t.textContent = _t.textContent.replace(/de Sociedad/g, 'de John Deere');
     const _s = document.getElementById('soc-form-sub'); if (_s) _s.textContent = _s.textContent.replace('🏛️ Sociedades', '🚜 John Deere');
