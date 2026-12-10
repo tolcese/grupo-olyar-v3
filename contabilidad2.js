@@ -295,7 +295,7 @@
 #v-contabilidad2 table.c2-t tr.click{cursor:pointer}
 #v-contabilidad2 table.c2-t tr.click:hover td{background:#fafaf9 !important}
 #v-contabilidad2 table.c2-t tr.tot td,#v-contabilidad2 table.c2-t tr.tot td:first-child{background:#fafaf9;font-weight:800;border-top:1.5px solid var(--line);border-bottom:none}
-#v-contabilidad2 .c2-franja{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;background:#fff;border:1px solid var(--line);border-radius:14px;margin-top:16px;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.04)}#v-contabilidad2 .c2-franja>div{padding:12px 16px;border-right:1px solid #f1f5f9}#v-contabilidad2 .c2-franja>div:last-child{border-right:none}#v-contabilidad2 .c2-franja .l{font-size:var(--c2-fs-xs);color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em}#v-contabilidad2 .c2-franja .v{font-size:var(--c2-fs-xl);font-weight:900;margin-top:2px;font-variant-numeric:tabular-nums}#v-contabilidad2 details.c2-mas{background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(15,23,42,.04)}#v-contabilidad2 details.c2-mas>summary{cursor:pointer;list-style:none;padding:14px 20px;font-weight:800;font-size:var(--c2-fs-lg);display:flex;justify-content:space-between;align-items:center}#v-contabilidad2 details.c2-mas>summary::-webkit-details-marker{display:none}#v-contabilidad2 details.c2-mas>summary::after{content:'▾';color:var(--muted);font-size:13px}#v-contabilidad2 details.c2-mas[open]>summary::after{content:'▴'}#v-contabilidad2 details.c2-mas>.c2-card{border:none;box-shadow:none;margin:0;padding-top:0}#v-contabilidad2 details.c2-mas>.c2-card>h3{display:none}#v-contabilidad2 .c2-l2{font-size:var(--c2-fs-xs);color:#78716c;font-weight:600;margin-top:2px;letter-spacing:.02em}#v-contabilidad2 .c2-f{font-family:inherit;font-size:var(--c2-fs-sm);color:#78716c}
+@media (max-width:700px){#v-contabilidad2 table.c2-t.ancha{min-width:0 !important}#v-contabilidad2 table.c2-t.ancha>thead{display:none}#v-contabilidad2 table.c2-t.ancha>tbody>tr{display:block;border:1px solid var(--line);border-radius:12px;margin:0 0 10px;padding:6px 2px;background:#fff}#v-contabilidad2 table.c2-t.ancha>tbody>tr>td{display:block;border:none !important;padding:4px 10px !important;text-align:right;overflow:hidden}#v-contabilidad2 table.c2-t.ancha>tbody>tr>td[data-l]::before{content:attr(data-l);float:left;margin-right:12px;font-size:var(--c2-fs-xs);color:var(--muted);font-weight:700;text-transform:uppercase;text-align:left;white-space:nowrap;line-height:1.9}#v-contabilidad2 table.c2-t.ancha>tbody>tr>td:empty{display:none}#v-contabilidad2 table.sin-desg>tbody>tr>td.dz{display:none !important}#v-contabilidad2 table.c2-t.ancha>tbody>tr.tot{background:#fafaf9}}#v-contabilidad2 .c2-franja{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;background:#fff;border:1px solid var(--line);border-radius:14px;margin-top:16px;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.04)}#v-contabilidad2 .c2-franja>div{padding:12px 16px;border-right:1px solid #f1f5f9}#v-contabilidad2 .c2-franja>div:last-child{border-right:none}#v-contabilidad2 .c2-franja .l{font-size:var(--c2-fs-xs);color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em}#v-contabilidad2 .c2-franja .v{font-size:var(--c2-fs-xl);font-weight:900;margin-top:2px;font-variant-numeric:tabular-nums}#v-contabilidad2 details.c2-mas{background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(15,23,42,.04)}#v-contabilidad2 details.c2-mas>summary{cursor:pointer;list-style:none;padding:14px 20px;font-weight:800;font-size:var(--c2-fs-lg);display:flex;justify-content:space-between;align-items:center}#v-contabilidad2 details.c2-mas>summary::-webkit-details-marker{display:none}#v-contabilidad2 details.c2-mas>summary::after{content:'▾';color:var(--muted);font-size:13px}#v-contabilidad2 details.c2-mas[open]>summary::after{content:'▴'}#v-contabilidad2 details.c2-mas>.c2-card{border:none;box-shadow:none;margin:0;padding-top:0}#v-contabilidad2 details.c2-mas>.c2-card>h3{display:none}#v-contabilidad2 .c2-l2{font-size:var(--c2-fs-xs);color:#78716c;font-weight:600;margin-top:2px;letter-spacing:.02em}#v-contabilidad2 .c2-f{font-family:inherit;font-size:var(--c2-fs-sm);color:#78716c}
 #v-contabilidad2 .neg{color:var(--c2-neg)}
 #v-contabilidad2 .pos{color:var(--c2-pos)}
 #v-contabilidad2 .c2-b{display:inline-block;padding:3px 9px;border-radius:7px;font-size:var(--c2-fs-sm);font-weight:700;white-space:nowrap}
@@ -311,7 +311,7 @@
 #v-contabilidad2 .c2-fil{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
 #v-contabilidad2 .c2-fil input,#v-contabilidad2 .c2-fil select{border:1.5px solid var(--line);border-radius:8px;padding:7px 10px;font-size:var(--c2-fs);background:#fff}
 #v-contabilidad2 .c2-btn{border:1.5px solid var(--line);background:#fff;border-radius:9px;padding:8px 14px;font-size:var(--c2-fs);font-weight:600;cursor:pointer}
-#v-contabilidad2 .c2-btn.pri{background:var(--c2-acc);border-color:var(--c2-acc);color:#fff}
+#v-contabilidad2 .c2-btn.pri{background:var(--c2-acc);border-color:var(--c2-acc);color:#fff}#v-contabilidad2 .c2-btn:hover{filter:brightness(.97)}#v-contabilidad2 table .c2-btn.pri{background:#fff;color:var(--c2-acc);border-color:var(--c2-acc)}#v-contabilidad2 table .c2-btn.pri:hover{background:var(--c2-acc-soft)}
 #v-contabilidad2 .c2-btn[disabled]{opacity:.45;cursor:not-allowed}
 #v-contabilidad2 .c2-grid2{display:grid;grid-template-columns:1fr 360px;gap:16px;align-items:start}
 #v-contabilidad2 .c2cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
@@ -373,10 +373,10 @@
 #v-contabilidad2 tr.click.on td{background:var(--c2-info-bg)}
 #v-contabilidad2 .c2-lgi{min-height:20px;margin-top:8px;padding:8px 10px;background:#f8fafc;border-radius:8px;font-size:var(--c2-fs-sm)}
 #v-contabilidad2 .c2-ctas{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin:0 0 14px}
-#v-contabilidad2 .c2-cta{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer}
+#v-contabilidad2 .c2-cta{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;box-shadow:0 1px 2px rgba(15,23,42,.04)}
 #v-contabilidad2 .c2-cta:hover{border-color:var(--c2-acc-line)}
 #v-contabilidad2 .c2-cta.on{border-color:var(--c2-acc);box-shadow:0 0 0 2px #fde2cf}
-#v-contabilidad2 .c2-cta.tot{background:var(--c2-acc-soft);cursor:default}
+#v-contabilidad2 .c2-cta.tot{background:#fafaf9;cursor:default}
 #v-contabilidad2 .c2-cta .l{font-size:var(--c2-fs-sm);color:var(--muted);font-weight:700}
 #v-contabilidad2 .c2-cta .v{font-size:var(--c2-fs-xl);font-weight:900;margin:3px 0 1px}
 #v-contabilidad2 .c2-kpi-click{cursor:pointer}
@@ -648,12 +648,13 @@
       <div>${body}</div>
     </div>${C2.cargado && !C2.solo ? qaHTML() : ''}`;
     if (C2.cargado) { try { c2Tablas(root); } catch (e) { console.warn('tablas:', e); } C2._recGuardar(); }   // v3.9.150
+    try { root.querySelectorAll('table.c2-t.ancha').forEach(t => { const th = [...t.querySelectorAll(':scope>thead>tr>th')].map(h => h.textContent.trim()); t.querySelectorAll(':scope>tbody>tr').forEach(tr => { let i = 0; [...tr.children].forEach(td => { if (th[i]) td.setAttribute('data-l', th[i]); i += Number(td.getAttribute('colspan') || 1); }); }); }); } catch (e) {}   // v3.9.199: títulos para verlas como tarjetas en el celular
   };
 
   // ══ v3.9.150: PROLIJIDAD ══
   // (1) Se recuerdan en este navegador el mes y la pestaña elegidos en cada sección (no los filtros de búsqueda,
   //     para que nunca quede algo escondido sin darse cuenta).
-  const C2_RECORDAR = ['resMes', 'sgMes', 'sgTab', 'gastTab', 'sueTab', 'cpVista', 'liqTab', 'copTab', 'socTab'];
+  const C2_RECORDAR = ['resMes', 'sgMes', 'sgTab', 'gastTab', 'gastComp', 'sueTab', 'cpVista', 'liqTab', 'copTab', 'socTab'];
   C2._recLeer = function () { try { const o = JSON.parse(localStorage.getItem('c2Recordar') || '{}') || {}; C2_RECORDAR.forEach(k => { if (o[k] !== undefined && o[k] !== null) C2[k] = o[k]; }); if (o.suePer) C2.sueF.periodo = o.suePer; if (o.acuEst) C2.acuF.estado = o.acuEst; } catch (e) {} };
   C2._recGuardar = function () { try { const o = {}; C2_RECORDAR.forEach(k => { o[k] = C2[k]; }); o.suePer = C2.sueF && C2.sueF.periodo; o.acuEst = C2.acuF && C2.acuF.estado; localStorage.setItem('c2Recordar', JSON.stringify(o)); } catch (e) {} };
   // (2) Toda lista de Contabilidad (tabla con títulos y 3 filas o más) lleva: fila de TOTAL al pie si no la tenía
@@ -3533,6 +3534,33 @@
   const _iniMas7 = () => { const d = new Date(); d.setDate(d.getDate() + 7); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const _iniRes = ym => { const c = cierreDe(ym); return c && c.estado === 'cerrado' && c.foto ? { v: num(c.foto.resultado) || 0, cerrado: true } : { v: C2.fotoMes(ym).resultado, cerrado: false }; };
   C2.iniVerPend = function (tipo, venc) { C2.cpVista = 'todo'; C2.cpF2 = { tipo: tipo || '', area: '', q: '', venc: !!venc }; C2.ir('cobrarpagar'); };
+  // v3.9.199: lo que hay que hacer (los mismos números del menú), ordenado por urgencia, con "ir ›"
+  function iniParaHacer() {
+    if (!C2.cargado) return '';
+    const P = pendientesNav(), ord = { rj: 0, am: 1, gy: 2 };
+    const xs = Object.entries(P).filter(([k, v]) => v && v.n && C2.puedeSeccion(k) && k !== 'cobrarpagar').sort((a, b) => (ord[a[1].c] ?? 3) - (ord[b[1].c] ?? 3) || b[1].n - a[1].n);
+    if (!xs.length) return `<div class="c2-card" style="margin-top:12px"><h3>📝 Para hacer</h3><div class="c2-sub">🎉 No hay nada pendiente.</div></div>`;
+    const tit = k => (SECCIONES.find(x => x[0] === k) || [, k])[1];
+    return `<div class="c2-card" style="margin-top:12px"><h3>📝 Para hacer</h3><div class="c2-sub">Lo pendiente en cada sección, lo más urgente primero.</div>
+      <table class="c2-t" style="margin-top:6px"><tbody>${xs.map(([k, v]) => `<tr class="click" onclick="C2.ir('${k}')"><td style="width:44px"><span class="c2-b ${v.c === 'rj' ? 're' : v.c === 'gy' ? 'gy' : 'am'}">${v.n}</span></td><td><div style="font-weight:700">${esc(v.t.replace(/^./, c => c.toUpperCase()))}</div><div class="c2-l2">${esc(tit(k))}</div></td><td style="text-align:right"><a href="#" onclick="event.stopPropagation();C2.ir('${k}');return false">ir ›</a></td></tr>`).join('')}</tbody></table></div>`;
+  }
+  // v3.9.199: buscador general (dominio, nombre, CUIT, N° de trámite o de factura) en todas las secciones
+  C2.busq = '';
+  function iniBuscador() {
+    const q = String(C2.busq || '').trim().toLowerCase();
+    const inp = `<div class="c2-fil" style="margin-top:12px"><input id="c2-busq" placeholder="🔍 Buscar en todo: dominio, nombre, CUIT, N° de trámite o de factura…" value="${esc(C2.busq || '')}" style="flex:1;min-width:260px" oninput="C2.busq=this.value;clearTimeout(C2._tb);C2._tb=setTimeout(()=>{C2.render();const i=document.getElementById('c2-busq');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)">${q ? `<button class="c2-btn" onclick="C2.busq='';C2.render()">✕</button>` : ''}</div>`;
+    if (q.length < 2) return inp;
+    const has = arr => arr.some(v => String(v || '').toLowerCase().includes(q));
+    const out = [], secCop = t => Object.keys(COP_MODO_DE).find(k => COP_MODO_DE[k] === t) || 'copias', nomSec = k => (SECCIONES.find(x => x[0] === k) || [, k])[1];
+    if (C2.cop.ok) {
+      C2.cop.copias.filter(c => has([c.dominio, c.nombre, c.nro_tramite, c.dni])).forEach(c => { const k = secCop(copTipo(c)); if (C2.puedeSeccion(k)) out.push([nomSec(k), `${c.nombre || '—'} · ${c.dominio || '—'}`, c.nro_tramite ? 'Trámite ' + c.nro_tramite : '', `C2.busq='';C2.ir('${k}','${esc(c.id)}')`]); });
+      C2.cop.fac.filter(f => !f.anulada && has([f.numero])).forEach(f => { const k = secCop(facTipo(f)); if (C2.puedeSeccion(k)) out.push([nomSec(k), 'Factura ' + f.numero, fD(f.fecha), `C2.busq='';C2.ir('${k}');C2.copTab='facturas';C2.render()`]); });
+    }
+    if (C2.soc.ok) C2.soc.socs.filter(s => { const l = C2.soc.liq[s.id] || {}; return has([s.nombre_sociedad, s.cuit, s.nro_tramite, l.fac_numero]); }).forEach(s => { const k = socTipo(s) === 'johndeere' ? 'johndeere' : 'sociedades', l = C2.soc.liq[s.id] || {}; if (C2.puedeSeccion(k)) out.push([nomSec(k), s.nombre_sociedad || '—', [s.cuit ? 'CUIT ' + s.cuit : '', l.fac_numero ? 'Factura ' + l.fac_numero : ''].filter(Boolean).join(' · '), `C2.busq='';C2.ir('${k}','${esc(s.id)}')`]); });
+    if (C2.puedeSeccion('liquidacion')) (RECORDS || []).filter(r => has([r.nombrecliente, r.dni, r.dominio])).forEach(r => out.push([nomSec('liquidacion'), r.nombrecliente || '—', [r.dominio, r.dni].filter(Boolean).join(' · '), `C2.busq='';C2.ir('liquidacion','${esc(r.id)}')`]));
+    return inp + `<div class="c2-card" style="margin-top:8px"><h3>Resultados</h3><div class="c2-sub">${out.length ? out.length + ' encontrado' + (out.length !== 1 ? 's' : '') + (out.length > 30 ? ' · se muestran los primeros 30' : '') : 'No se encontró nada con «' + esc(C2.busq) + '».'}</div>
+      ${out.length ? `<table class="c2-t" style="margin-top:6px"><tbody>${out.slice(0, 30).map(([sec, t, sub, js]) => `<tr class="click" onclick="${js}"><td><div style="font-weight:700">${esc(t)}</div><div class="c2-l2">${esc(sub)}</div></td><td><span class="c2-b gy">${esc(sec)}</span></td><td style="text-align:right"><a href="#" onclick="event.stopPropagation();${js};return false">abrir ›</a></td></tr>`).join('')}</tbody></table>` : ''}</div>`;
+  }
   function vistaInicio() {
     const ym = hoy().slice(0, 7), h = hoy(), en7 = _iniMas7();
     const fecha = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -3589,7 +3617,7 @@
           ${chk.length ? `<table class="c2-t" style="margin-top:6px"><tbody>${chk.slice(0, 5).map(x => `<tr><td>${x.bloquea ? '<span class="c2-b re">frena</span>' : '<span class="c2-b am">revisar</span>'} ${esc(x.txt)}</td><td class="n">${x.n}</td></tr>`).join('')}</tbody></table>` : ''}</div>`;
       } else cardCierre = `<div class="c2-card"><div class="c2-ini-h"><h3>✅ Cierres al día</h3><button class="c2-btn" onclick="C2.ir('cierres')">Cierres ›</button></div><div class="c2-sub">Todos los meses anteriores están cerrados.</div></div>`;
     }
-    return head + `<div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:12px">${kpis}</div>
+    return head + iniBuscador() + iniParaHacer() + `<div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:12px">${kpis}</div>
       <div class="c2-ini">
         <div class="c2-ini-col">${cardVenc}${cardSem}</div>
         <div class="c2-ini-col">${cardCierre}${cardCtas}</div>
@@ -5022,7 +5050,11 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         <label class="c2m-l" style="grid-column:1/-1">Honorario (sin IVA)${x.facturada ? ' · ya facturada' : ''}<input type="text" inputmode="decimal" id="c2so-hon" value="${x.honorario && !x.honAuto ? fmtIn(x.honorario) : ''}" placeholder="${jd && x.honTar ? 'Tarifa: ' + fmtIn(x.honTar) : '$ 0'}"${x.facturada ? ' disabled' : ''}>
           <span class="c2-f" style="font-size:var(--c2-fs-xs);font-weight:400">${jd ? 'Vacío = la tarifa del tipo de trámite (se cambia en ⚙️ Configuración). ' : ''}Se le suma el IVA (${String(C2.soc.cfg.iva).replace('.', ',')} %) al facturar.</span></label>
         ${C2.feCampo(x.l, socTipo(s), s.fecha, x.facturada)}
-        ${SOC_GASTOS.map(([k, n]) => k === 'otros' ? otrosFila(inpJ(k, 'Gasto otros (monto)'), 'c2so', x.l) : inpJ(k, 'Gasto ' + n.toLowerCase())).join('')}
+        <div style="grid-column:1/-1;overflow-x:auto"><table class="c2m-tg"><thead><tr><th>Gasto</th><th>Pagamos</th>${jd ? '<th style="text-align:center">¿Se le cobra a John Deere?</th>' : ''}</tr></thead><tbody>
+          ${SOC_GASTOS.map(([k, n]) => `<tr><td><b>${k === 'otros' ? 'Otros' : n}</b>${x.g[k].pagado ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">ya pagado ${$c(x.g[k].pagado)}</div>` : ''}${k === 'otros' ? `<div style="margin-top:4px">${otrosCampo('c2so', x.l)}</div>` : ''}</td>
+            <td><input type="text" inputmode="decimal" id="c2so-${k}" value="${fmtIn(x.g[k].monto)}" placeholder="$ 0"></td>
+            ${jd ? `<td style="text-align:center"><input type="checkbox" id="c2so-cb-${k}"${x.cobra[k] ? ' checked' : ''}${x.facturada ? ' disabled' : ''} onchange="C2.socCbPrev()" style="width:18px;height:18px"></td>` : ''}</tr>`).join('')}
+        </tbody></table></div>
         ${jd ? '<div id="c2so-cbprev" class="c2-note" style="grid-column:1/-1;margin:0;font-size:var(--c2-fs-sm)"></div>' : ''}
         <label class="c2m-l" style="grid-column:1/-1">Observaciones<textarea id="c2so-obs" rows="2">${esc(x.l.obs || '')}</textarea></label>
       </div>
