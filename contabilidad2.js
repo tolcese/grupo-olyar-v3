@@ -38,7 +38,7 @@
   'use strict';
 
   const C2 = window.C2 = {
-    seccion: 'liquidacion',
+    seccion: 'inicio',   // v3.9.146: Contabilidad abre en Inicio
     opId: null,
     cont: {},            // solicitud_id -> fila de tabla contabilidad
     coef: { impCredito: 1.2, comLukaya: 3.2, comGestor: 0.5, retribBanco: 4.0 },
@@ -70,7 +70,7 @@
   // v3.9.113: sin permisos cargados, cada sección sigue la regla vieja (permLegacy en index): Copias Registrales la ven
   //           admin, malvarez, tolcese y el rol Administración (que de Contabilidad solo ve esa sección)
   const _pLeg = k => typeof permLegacy === 'function' ? permLegacy(ME, 'contab.' + k) : 'editar';
-  C2.puedeSeccion = k => _pConf() ? (_pn(k) || 'no') !== 'no' : _pLeg(k) !== 'no';
+  C2.puedeSeccion = k => k === 'inicio' ? true : _pConf() ? (_pn(k) || 'no') !== 'no' : _pLeg(k) !== 'no';
   C2.puede = () => _pConf() ? !!(typeof permVeModulo === 'function' && permVeModulo('contab')) :
     (typeof _bloqContab !== 'function' || !_bloqContab()) && (typeof canEdit !== 'function' || canEdit()) &&
     (ME?.rol === 'admin' || ['claudionieva', 'golcese', 'tolcese', 'Invitado', 'malvarez'].includes(ME?.usr) || _pLeg('copias') !== 'no' || _pLeg('empbanco') !== 'no' || _pLeg('infbanco') !== 'no' || _pLeg('sociedades') !== 'no' || _pLeg('socios') !== 'no');   // v3.9.63: + malvarez · v3.9.113: + copias · v3.9.120: + sociedades
@@ -336,6 +336,26 @@
 #v-contabilidad2 .c2-cta .l{font-size:var(--c2-fs-sm);color:var(--muted);font-weight:700}
 #v-contabilidad2 .c2-cta .v{font-size:var(--c2-fs-xl);font-weight:900;margin:3px 0 1px}
 #v-contabilidad2 .c2-kpi-click{cursor:pointer}
+/* v3.9.146: Inicio */
+#v-contabilidad2 .c2-ini{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+#v-contabilidad2 .c2-ini-col{display:flex;flex-direction:column;gap:16px;min-width:0}
+#v-contabilidad2 .c2-ini-col>.c2-card,#v-contabilidad2 .c2-ini+.c2-card{margin:0}
+#v-contabilidad2 .c2-ini+.c2-card{margin-top:16px}
+#v-contabilidad2 .c2-ini-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+#v-contabilidad2 .c2-ini-h .c2-btn{padding:4px 10px;font-size:var(--c2-fs-sm)}
+#v-contabilidad2 .c2-ini-urg{border-left:4px solid var(--c2-neg)}
+#v-contabilidad2 .c2-ini-mes{display:grid;grid-template-columns:240px minmax(0,1fr);gap:22px;align-items:center;margin-top:8px}
+#v-contabilidad2 .c2-ini-big{font-size:30px;font-weight:900;margin:2px 0 4px;font-variant-numeric:tabular-nums}
+#v-contabilidad2 .c2-ini-bars{display:flex;flex-direction:column;gap:6px}
+#v-contabilidad2 .c2-ini-bar{display:grid;grid-template-columns:140px minmax(0,1fr) 120px;gap:10px;align-items:center;font-size:var(--c2-fs-sm);padding:2px 4px;border-radius:6px}
+#v-contabilidad2 .c2-ini-bar.click{cursor:pointer}
+#v-contabilidad2 .c2-ini-bar.click:hover{background:#f8fafc}
+#v-contabilidad2 .c2-ini-bar .tr{background:#f1f5f9;border-radius:5px;height:12px;overflow:hidden}
+#v-contabilidad2 .c2-ini-bar .tr i{display:block;height:100%;border-radius:5px}
+#v-contabilidad2 .c2-ini-bar .tr i.pos{background:var(--c2-pos)}
+#v-contabilidad2 .c2-ini-bar .tr i.neg{background:var(--c2-neg)}
+#v-contabilidad2 .c2-ini-bar .n{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+@media (max-width:900px){#v-contabilidad2 .c2-ini,#v-contabilidad2 .c2-ini-mes{grid-template-columns:1fr}#v-contabilidad2 .c2-ini-bar{grid-template-columns:110px minmax(0,1fr) 100px}}
 #v-contabilidad2 .c2-kpi-click:hover{border-color:var(--c2-acc-line)}
 #v-contabilidad2 .c2-kpi-click.on{border-color:var(--c2-acc);box-shadow:0 0 0 2px #fde2cf}
 #v-contabilidad2 .c2-grp{border:1.5px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden}
@@ -381,6 +401,7 @@
 
   // ── navegación ──
   const SECCIONES = [
+    ['inicio', 'Inicio', 0],   // v3.9.146
     ['resumen', 'Resumen del mes', 5],
     ['liquidacion', 'Liquidación por operación', 1],
     ['cobrarpagar', 'Cobrar y pagar', 3],
@@ -401,6 +422,7 @@
   ];
   // v3.9.114: menú agrupado. El nombre del grupo también va arriba del título de cada sección.
   const GRUPOS = [
+    ['', ['inicio']],   // v3.9.146: Inicio arriba de todo, sin título de grupo
     ['Día a día', ['caja', 'cobrarpagar']],
     ['Operaciones', ['liquidacion', 'tramites', 'copias', 'empbanco', 'infbanco', 'sociedades', 'johndeere']],
     ['Costos', ['gastos', 'sueldos', 'acuerdos']],
@@ -475,10 +497,11 @@
     const P = C2.cargado ? pendientesNav() : {}, tit = k => NAV_TXT[k] || (SECCIONES.find(x => x[0] === k) || [, k])[1];
     const nav = GRUPOS.map(([g, ks]) => {
       const bs = ks.filter(k => C2.puedeSeccion(k)).map(k => `<button class="${C2.seccion === k ? 'on' : ''}" onclick="C2.ir('${k}')"><span>${tit(k)}</span>${P[k] ? `<i class="c2-cnt ${P[k].c}" title="${P[k].n} ${P[k].t}">${P[k].n > 99 ? '99+' : P[k].n}</i>` : ''}</button>`).join('');
-      return bs ? `<div class="c2-ng"><div class="c2-ngt">${g}</div>${bs}</div>` : '';
+      return bs ? `<div class="c2-ng">${g ? `<div class="c2-ngt">${g}</div>` : ''}${bs}</div>` : '';
     }).join('');
     let body;
     if (!C2.cargado) body = `<div class="c2-card c2-empty">${C2.cargando ? '⏳ Cargando datos contables…' : 'No hay datos cargados. Tocá 🔄 Actualizar datos.'}</div>`;
+    else if (C2.seccion === 'inicio') body = vistaInicio();   // v3.9.146
     else if (C2.seccion === 'liquidacion' && C2.opId) body = vistaOperacion(C2.opId);
     else if (C2.seccion === 'liquidacion') body = vistaLista();
     else if (C2.seccion === 'caja') body = vistaCaja();
@@ -2937,6 +2960,77 @@
   };
 
   // ── RESUMEN DEL MES ──
+  // ══════════════════════════════════════════════════════════════
+  // v3.9.146 — INICIO: lo primero que se ve al entrar a Contabilidad.
+  // Plata hoy, lo vencido, lo que vence esta semana, cómo viene el mes y qué falta para cerrar.
+  // Solo junta lo que ya calcula cada sección (no carga nada nuevo) y cada tarjeta respeta los permisos de su sección.
+  // ══════════════════════════════════════════════════════════════
+  const _iniMas7 = () => { const d = new Date(); d.setDate(d.getDate() + 7); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const _iniRes = ym => { const c = cierreDe(ym); return c && c.estado === 'cerrado' && c.foto ? { v: num(c.foto.resultado) || 0, cerrado: true } : { v: C2.fotoMes(ym).resultado, cerrado: false }; };
+  C2.iniVerPend = function (tipo, venc) { C2.cpVista = 'todo'; C2.cpF2 = { tipo: tipo || '', area: '', q: '', venc: !!venc }; C2.ir('cobrarpagar'); };
+  function vistaInicio() {
+    const ym = hoy().slice(0, 7), h = hoy(), en7 = _iniMas7();
+    const fecha = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const verCaja = C2.puedeSeccion('caja') && C2.caja.ok, verCP = C2.puedeSeccion('cobrarpagar') && C2.caja.ok, verMes = C2.puedeSeccion('resumen') && C2.caja.ok, verCierre = C2.puedeSeccion('cierres') && C2.cierresOk;
+    const head = `<div class="c2-h1">Inicio</div><div class="c2-sub" style="text-transform:none">${esc(fecha.replace(/^./, c => c.toUpperCase()))} · lo importante de hoy, de un vistazo.</div>`;
+    if (!verCaja && !verCP && !verMes && !verCierre) return head + '<div class="c2-card c2-empty" style="margin-top:16px">Elegí una sección en el menú de la izquierda.</div>';
+    const S = arr => arr.reduce((a, p) => a + p.monto, 0);
+    // pendientes de todo el negocio
+    const P = verCP ? C2.pendTodo() : [];
+    const cob = P.filter(p => p.tipo === 'cobrar'), pag = P.filter(p => p.tipo === 'pagar');
+    const venc = pag.filter(p => p.vencido).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+    const semana = pag.filter(p => p.vence && p.fecha >= h && p.fecha <= en7).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+    const cuentas = verCaja ? C2.caja.cuentas.filter(c => c.activa).map(c => ({ c, s: C2.saldoCuenta(c) })) : [];
+    const plata = cuentas.reduce((a, x) => a + x.s, 0);
+    const kpi = (l, v, cls, sub, onclick) => `<div class="c2-kpi${onclick ? ' c2-kpi-click' : ''}"${onclick ? ` onclick="${onclick}"` : ''}><div class="l">${l}</div><div class="v ${cls || ''}">${v}</div>${sub ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${sub}</div>` : ''}</div>`;
+    const kpis = [
+      verCaja ? kpi('💰 Plata hoy', $c(plata), plata < 0 ? 'neg' : '', `en ${cuentas.length} cuenta${cuentas.length !== 1 ? 's' : ''}`, "C2.ir('caja')") : '',
+      verCP ? kpi('Falta cobrar', $c(S(cob)), 'pos', `${cob.length} pendiente${cob.length !== 1 ? 's' : ''}`, "C2.iniVerPend('cobrar')") : '',
+      verCP ? kpi('Falta pagar', $c(S(pag)), 'neg', `${pag.length} pendiente${pag.length !== 1 ? 's' : ''}`, "C2.iniVerPend('pagar')") : '',
+      verCP ? kpi('🔴 Pagos vencidos', $c(S(venc)), venc.length ? 'neg' : '', venc.length ? `${venc.length} sin pagar` : 'nada vencido 👌', "C2.iniVerPend('pagar',true)") : ''
+    ].join('');
+    const filaP = p => `<tr class="click" onclick="${esc(p.ir)}"><td style="white-space:nowrap">${fD(p.fecha)}</td><td><b>${esc(p.quien)}</b><div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(p.area)} · ${esc(p.det)}</div></td><td class="n neg" style="font-weight:700;white-space:nowrap">${$c(p.monto)}</td></tr>`;
+    const lista = (arr, vacio, max) => arr.length ? `<table class="c2-t" style="margin-top:6px"><tbody>${arr.slice(0, max).map(filaP).join('')}</tbody></table>${arr.length > max ? `<div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:6px">y ${arr.length - max} más…</div>` : ''}` : `<div class="c2-empty" style="padding:16px">${vacio}</div>`;
+    const cardVenc = verCP ? `<div class="c2-card c2-ini-urg"><div class="c2-ini-h"><h3>🔴 Vencido, a pagar</h3><button class="c2-btn" onclick="C2.iniVerPend('pagar',true)">Ver todo ›</button></div>
+        <div class="c2-sub">${venc.length ? `${venc.length} pago${venc.length !== 1 ? 's' : ''} por ${$c(S(venc))}, del más viejo al más nuevo.` : ''}</div>${lista(venc, '🎉 No hay pagos vencidos.', 6)}</div>` : '';
+    const cardSem = verCP ? `<div class="c2-card"><div class="c2-ini-h"><h3>📅 Vence en los próximos 7 días</h3><button class="c2-btn" onclick="C2.iniVerPend('pagar')">Ver todo ›</button></div>
+        <div class="c2-sub">${semana.length ? `${semana.length} pago${semana.length !== 1 ? 's' : ''} por ${$c(S(semana))}.` : ''}</div>${lista(semana, 'No vence nada esta semana.', 6)}</div>` : '';
+    const cardCtas = verCaja ? `<div class="c2-card"><div class="c2-ini-h"><h3>🏦 Plata en cada cuenta</h3><button class="c2-btn" onclick="C2.ir('caja')">Caja ›</button></div>
+        ${cuentas.length ? `<table class="c2-t" style="margin-top:6px"><tbody>${cuentas.sort((a, b) => b.s - a.s).map(x => `<tr class="click" onclick="C2.cajaF={cuenta:'${x.c.id}',desde:'',hasta:'',concepto:'',q:'',anulados:false};C2._mantenerFiltro=true;C2.ir('caja')"><td>${esc(x.c.nombre)}</td><td class="n ${x.s < 0 ? 'neg' : ''}" style="font-weight:700">${$c(x.s)}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td class="n">${$c(plata)}</td></tr></tbody></table>` : '<div class="c2-empty" style="padding:16px">Todavía no hay cuentas.</div>'}</div>` : '';
+    // cómo viene el mes
+    let cardMes = '';
+    if (verMes) {
+      const F = C2.fotoMes(ym), ant = _iniRes(mesAnterior(ym));
+      const dif = F.resultado - ant.v;
+      const areas = [['Comer', F.ops.gananciaCobrada, 'liquidacion'], ['Córdoba', F.tramites.resultado, 'tramites'], ['Copias Registrales', F.copias.resultado, 'copias'], ['Empleado de Banco', F.empbanco.resultado, 'empbanco'], ['Informes Banco', F.infbanco.resultado, 'infbanco'],
+        ['Sociedades', F.sociedades.resultado, 'sociedades'], ['John Deere', F.johndeere.resultado, 'johndeere'], ['Gastos', F.gastos.total, 'gastos'], ['Sueldos', -F.sueldos.costo, 'sueldos']]
+        .filter(a => Math.abs(a[1] || 0) >= 0.5).sort((a, b) => b[1] - a[1]);
+      const max = Math.max(1, ...areas.map(a => Math.abs(a[1])));
+      const barras = areas.map(([n, v, sec]) => `<div class="c2-ini-bar${C2.puedeSeccion(sec) ? ' click' : ''}"${C2.puedeSeccion(sec) ? ` onclick="C2.ir('${sec}')"` : ''}><span class="nm">${n}</span><span class="tr"><i class="${v < 0 ? 'neg' : 'pos'}" style="width:${Math.max(2, Math.round(Math.abs(v) / max * 100))}%"></i></span><span class="n ${v < 0 ? 'neg' : 'pos'}">${$c(v)}</span></div>`).join('');
+      cardMes = `<div class="c2-card"><div class="c2-ini-h"><h3>📈 ${esc(nomMes(ym))} hasta hoy</h3><button class="c2-btn" onclick="C2.ir('resumen')">Resumen del mes ›</button></div>
+        <div class="c2-ini-mes"><div><div class="c2-f" style="font-size:var(--c2-fs-sm)">Resultado del mes</div><div class="c2-ini-big ${F.resultado < 0 ? 'neg' : 'pos'}">${$c(F.resultado)}</div>
+          <div class="c2-f" style="font-size:var(--c2-fs-sm)">${esc(nomMes(mesAnterior(ym)))}: <b>${$c(ant.v)}</b>${ant.cerrado ? ' (cerrado)' : ''} · <span class="${dif < 0 ? 'neg' : 'pos'}" style="font-weight:700">${dif >= 0 ? '▲' : '▼'} ${$c(Math.abs(dif))}</span></div></div>
+          <div class="c2-ini-bars">${barras || '<div class="c2-empty" style="padding:12px">Todavía no hay movimientos este mes.</div>'}</div></div>
+        <div class="c2-f" style="font-size:var(--c2-fs-xs);margin-top:8px">Lo que deja cada área en el mes (verde suma, rojo resta). Tocá una barra para ir a esa sección.</div></div>`;
+    }
+    // qué falta para cerrar
+    let cardCierre = '';
+    if (verCierre) {
+      const abiertos = mesesDisponibles().filter(m => m < ym && !(cierreDe(m) && cierreDe(m).estado === 'cerrado')).sort();
+      if (abiertos.length) {
+        const m0 = abiertos[0], chk = C2.checklistMes(m0).filter(x => x.n), bloq = chk.filter(x => x.bloquea);
+        cardCierre = `<div class="c2-card" style="border-color:var(--c2-pend-bg)"><div class="c2-ini-h"><h3>✅ Falta cerrar ${abiertos.length === 1 ? esc(nomMes(m0)) : abiertos.length + ' meses'}</h3><button class="c2-btn pri" onclick="C2.ir('cierres')">Ir a cerrar ›</button></div>
+          <div class="c2-sub">${abiertos.length > 1 ? 'El más viejo es ' + esc(nomMes(m0)) + '. ' : ''}${bloq.length ? `Antes de cerrar ${esc(nomMes(m0))} hay que resolver:` : chk.length ? 'No hay nada que lo frene. Para revisar:' : 'Está todo listo para cerrarlo.'}</div>
+          ${chk.length ? `<table class="c2-t" style="margin-top:6px"><tbody>${chk.slice(0, 5).map(x => `<tr><td>${x.bloquea ? '<span class="c2-b re">frena</span>' : '<span class="c2-b am">revisar</span>'} ${esc(x.txt)}</td><td class="n">${x.n}</td></tr>`).join('')}</tbody></table>` : ''}</div>`;
+      } else cardCierre = `<div class="c2-card"><div class="c2-ini-h"><h3>✅ Cierres al día</h3><button class="c2-btn" onclick="C2.ir('cierres')">Cierres ›</button></div><div class="c2-sub">Todos los meses anteriores están cerrados.</div></div>`;
+    }
+    return head + `<div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:12px">${kpis}</div>
+      <div class="c2-ini">
+        <div class="c2-ini-col">${cardVenc}${cardSem}</div>
+        <div class="c2-ini-col">${cardCierre}${cardCtas}</div>
+      </div>${cardMes}`;
+  }
+
   function vistaResumen() {
     const meses = mesesDisponibles();
     if (!C2.resMes || !meses.includes(C2.resMes)) C2.resMes = meses[0];
