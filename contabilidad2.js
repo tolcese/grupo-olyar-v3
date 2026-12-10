@@ -6177,7 +6177,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         C2.cop.copias.filter(copEnContab).map(C2.copCalc).forEach(x => {
           const area = COP_NOM[copTipo(x.c)], ir = `C2.verCopiaContab('${q(x.c.id)}')`;
           if (x.estado === 'sin' && x.c.fecha_entregada) add(area, 'cobrar', 'Banco', 'Falta facturar · ' + (x.c.nombre || x.c.dominio || '—'), x.cobro, x.c.fecha_entregada, ir, { facturar: true });
-          COP_GASTOS.forEach(([k, n]) => { if (x.g[k].pend >= 0.5) add(area, 'pagar', k === 'gestor' ? x.c.gestor_interviniente || 'Gestor' : n, 'Gasto ' + n.toLowerCase() + ' · ' + (x.c.nombre || x.c.dominio || '—'), x.g[k].pend, x.c.fecha_entregada, ir); });
+          COP_GASTOS.forEach(([k, n]) => { if (x.g[k].pend >= 0.5) add(area, 'pagar', k === 'gestor' ? x.c.gestor_interviniente || 'Gestor' : n, 'Gasto ' + n.toLowerCase() + ' · ' + (x.c.nombre || x.c.dominio || '—'), x.g[k].pend, x.c.fecha_entregada, ir, { pg: 'cop|' + x.c.id + '|' + k }); });
         });
       } catch (e) { console.warn('pendTodo copias', e); }
     }
@@ -6188,7 +6188,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
           const jd = socTipo(x.s) === 'johndeere', area = jd ? 'John Deere' : 'Sociedades', ir = `C2.verSocContab('${q(x.s.id)}')`, nom = x.s.nombre_sociedad || '—';
           if (x.facturada && x.saldo >= 0.5) add(area, 'cobrar', jd ? 'John Deere' : nom, 'Factura ' + x.fac.numero + ' sin cobrar' + (jd ? ' · ' + nom : ''), x.saldo, x.fac.fecha, ir);
           if (!x.facturada && x.fin && x.honorario) add(area, 'cobrar', jd ? 'John Deere' : nom, 'Falta facturar' + (jd ? ' · ' + nom : ''), x.total, x.s.prenda_fecha_entrega, ir, { facturar: true });
-          SOC_GASTOS.forEach(([k, n]) => { if (x.g[k].pend >= 0.5) add(area, 'pagar', k === 'gestor' ? x.s.gestor || 'Gestor' : n, 'Gasto ' + n.toLowerCase() + ' · ' + nom, x.g[k].pend, x.s.fecha, ir); });
+          SOC_GASTOS.forEach(([k, n]) => { if (x.g[k].pend >= 0.5) add(area, 'pagar', k === 'gestor' ? x.s.gestor || 'Gestor' : n, 'Gasto ' + n.toLowerCase() + ' · ' + nom, x.g[k].pend, x.s.fecha, ir, { pg: 'soc|' + x.s.id + '|' + k }); });
         });
       } catch (e) { console.warn('pendTodo soc', e); }
     }
@@ -6218,6 +6218,43 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     return out;
   };
 
+  // v3.9.200: pagar varios gastos de operaciones juntos (un movimiento de Caja por cada gasto, igual que el botón Pagar)
+  C2.cpPgSel = {};
+  C2.cpPgTildar = function (k, on) { if (on) C2.cpPgSel[k] = true; else delete C2.cpPgSel[k]; C2.render(); };
+  const _pgItems = () => Object.keys(C2.cpPgSel).map(key => {
+    const [t, id, k] = key.split('|');
+    if (t === 'cop') { const c = copDe(id); if (!c) return null; const g = C2.copCalc(c).g[k]; return g && g.pend >= 0.5 ? { key, t, id, k, nom: COP_GNOM[k], quien: c.nombre || '', ref: c.dominio || '', pend: g.pend, det: COP_GNOM[k] + ' · ' + (c.dominio || '') + (k === 'gestor' && c.gestor_interviniente ? ' · ' + c.gestor_interviniente : '') } : null; }
+    if (t === 'soc') { const s = socDe(id); if (!s) return null; const g = C2.socCalc(s).g[k]; return g && g.pend >= 0.5 ? { key, t, id, k, nom: SOC_GNOM[k], quien: s.nombre_sociedad || '', ref: s.cuit || '', pend: g.pend, det: SOC_GNOM[k] + ' · ' + (s.nombre_sociedad || '') + (k === 'gestor' && s.gestor ? ' · ' + s.gestor : '') } : null; }
+    return null;
+  }).filter(Boolean);
+  C2.cpPagarVarios = function () {
+    if (!C2.puedeEscribir()) return;
+    const xs = _pgItems(); if (!xs.length) { toast('Tildá los gastos que querés pagar', 'warn'); return; }
+    const tot = xs.reduce((a, x) => a + x.pend, 0);
+    C2.modal('💸 Pagar ' + xs.length + ' gasto' + (xs.length !== 1 ? 's' : '') + ' juntos', `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+        <label class="c2m-l">Fecha del pago<input type="date" id="c2pv-f" value="${hoy()}" max="${hoy()}"></label>
+        <label class="c2m-l">Cuenta de donde sale<select id="c2pv-c">${optCuentas('')}</select></label>
+      </div>
+      <div style="overflow-x:auto"><table class="c2-t" style="margin-top:12px"><thead><tr><th>Gasto</th><th>Operación</th><th class="n">Monto</th></tr></thead><tbody>
+        ${xs.map(x => `<tr><td style="font-weight:700">${esc(x.nom)}</td><td>${esc(x.quien)}<div class="c2-l2">${esc(x.ref)}</div></td><td class="n">${$c(x.pend)}</td></tr>`).join('')}
+        <tr class="tot"><td colspan="2">Total</td><td class="n">${$c(tot)}</td></tr></tbody></table></div>
+      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Se paga lo pendiente completo de cada gasto. En Caja queda un egreso por cada uno (igual que con el botón Pagar), así cada operación muestra su gasto pagado. Para pagar solo una parte, usá el botón Pagar de esa operación.</div>`,
+      `<button class="c2-btn pri" onclick="C2.cpConfirmarVarios()">Pagar ${$c(tot)}</button>`);
+  };
+  C2.cpConfirmarVarios = async function () {
+    if (!C2.puedeEscribir()) return;
+    const xs = _pgItems(); if (!xs.length) return mErr('No hay gastos pendientes tildados');
+    const fecha = val('c2pv-f'), cta = val('c2pv-c');
+    const ef = validarFechaCuenta(fecha, cta); if (ef) return mErr(ef);
+    bloquear(true); mErr('');
+    const rows = xs.map(x => Object.assign({ fecha, tipo: 'egreso', cuenta_id: Number(cta), monto: r2(x.pend), detalle: x.det, creado_por: quien() }, x.t === 'cop' ? { copia_id: String(x.id), copia_gasto: x.k } : { soc_id: String(x.id), soc_gasto: x.k }));
+    const res = await SB.from('c2_movimientos').insert(rows);
+    if (res.error) { bloquear(false); return mErr('Error: ' + errTxt(res.error)); }
+    if (typeof registrarHistorial === 'function') xs.forEach(x => registrarHistorial(x.t === 'cop' ? 'copas_registrales' : 'sociedades', x.id, [{ campo: 'contabilidad · pago ' + x.nom.toLowerCase(), ant: null, nuevo: r2(x.pend) + ' · ' + ((cuenta(cta) || {}).nombre || '') }]));
+    C2.cerrarModal(); C2.cpPgSel = {}; toast(xs.length + ' pago' + (xs.length !== 1 ? 's' : '') + ' registrado' + (xs.length !== 1 ? 's' : '') + ' en Caja ✓', 'ok');
+    await cargarCaja(); C2.render();
+  };
   function vistaCPTodo() {
     const todos = C2.pendTodo(), f = C2.cpF2;
     const fil = todos.filter(p => (!f.tipo || p.tipo === f.tipo) && (!f.area || p.area === f.area) && (!f.venc || p.vencido)
@@ -6230,7 +6267,10 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const colDias = p => p.dias === null ? '<span class="c2-f">—</span>' : p.vence ? (p.dias > 0 ? `<span class="c2-b re">vencido ${p.dias} d</span>` : `<span class="c2-b gy">en ${-p.dias} d</span>`) : `<span class="c2-b ${p.dias > 30 ? 're' : p.dias > 10 ? 'am' : 'gy'}">${p.dias} d</span>`;
     const lista = fil.slice().sort((a, b) => (b.vencido - a.vencido) || String(a.fecha || '9').localeCompare(String(b.fecha || '9')));
     const MAX = 300;
-    const filas = lista.slice(0, MAX).map(p => `<tr class="click" onclick="${esc(p.ir)}">
+    const wPg = C2.puedeEscribir() && C2.caja.ok, hayPg = wPg && lista.some(p => p.pg);
+    const vivos = new Set(todos.filter(p => p.pg).map(p => p.pg)); Object.keys(C2.cpPgSel).forEach(k => { if (!vivos.has(k)) delete C2.cpPgSel[k]; });
+    const selPg = todos.filter(p => p.pg && C2.cpPgSel[p.pg]);
+    const filas = lista.slice(0, MAX).map(p => `<tr class="click" onclick="${esc(p.ir)}">${hayPg ? `<td onclick="event.stopPropagation()" style="width:28px">${p.pg ? `<input type="checkbox"${C2.cpPgSel[p.pg] ? ' checked' : ''} onchange="C2.cpPgTildar('${esc(p.pg)}',this.checked)" title="Tildar para pagar junto con otros" style="width:17px;height:17px">` : ''}</td>` : ''}
         <td style="white-space:nowrap">${fD(p.fecha)}</td><td>${colDias(p)}</td>
         <td><span class="c2-b ${p.tipo === 'cobrar' ? 'gr' : 're'}">${p.tipo === 'cobrar' ? (p.facturar ? 'a facturar' : 'a cobrar') : 'a pagar'}</span></td>
         <td>${esc(p.area)}</td><td style="font-weight:700">${esc(p.quien)}</td><td>${esc(p.det)}</td>
@@ -6258,7 +6298,8 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
           <span class="c2-kick">${lista.length} pendiente${lista.length !== 1 ? 's' : ''} · cobrar ${$c(S(fil.filter(p => p.tipo === 'cobrar')))} · pagar ${$c(S(fil.filter(p => p.tipo === 'pagar')))}</span>
         </div>
         <div class="c2-sub" style="margin-bottom:8px">Tocá una fila para ir a cargarlo en su sección. Días = desde la fecha (liquidado, factura, entrega) o hasta el vencimiento.</div>
-        <div style="overflow-x:auto">${lista.length ? `<table class="c2-t ancha"><thead><tr><th>Fecha</th><th>Días</th><th></th><th>Área</th><th>Quién</th><th>Detalle</th><th class="n">Monto</th><th></th></tr></thead><tbody>${filas}</tbody></table>${lista.length > MAX ? `<div class="c2-sub" style="margin-top:8px">Se muestran los primeros ${MAX}. Usá los filtros para ver el resto.</div>` : ''}`
+        ${hayPg ? `<div class="c2-note" style="margin:0 0 8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">${selPg.length ? `<b>${selPg.length} gasto${selPg.length !== 1 ? 's' : ''} tildado${selPg.length !== 1 ? 's' : ''} · ${$c(S(selPg))}</b><button class="c2-btn pri" onclick="C2.cpPagarVarios()">💸 Pagar tildados</button><button class="c2-btn" onclick="C2.cpPgSel={};C2.render()">Destildar</button>` : `<span>Para <b>pagar varios gastos juntos</b> (gestor, registro, envío… de Banco, Sociedades y John Deere), tildalos en la lista y tocá «Pagar tildados».</span>`}</div>` : ''}
+        <div style="overflow-x:auto">${lista.length ? `<table class="c2-t ancha"><thead><tr>${hayPg ? '<th></th>' : ''}<th>Fecha</th><th>Días</th><th></th><th>Área</th><th>Quién</th><th>Detalle</th><th class="n">Monto</th><th></th></tr></thead><tbody>${filas}</tbody></table>${lista.length > MAX ? `<div class="c2-sub" style="margin-top:8px">Se muestran los primeros ${MAX}. Usá los filtros para ver el resto.</div>` : ''}`
           : `<div class="c2-empty">✅ No hay nada pendiente${f.tipo || f.area || f.q || f.venc ? ' con estos filtros. <a href="#" onclick="' + limpiar + ';return false">✕ Limpiar</a>' : '.'}</div>`}</div>
       </div>`;
   }
