@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.142</title>
+<title>Grupo Olyar — Solicitudes v3.9.143</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.142';
+    var APP_VER='v3.9.143';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -480,6 +480,14 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
 
 /* SLIDE PANEL */
 /* v3.9.55: tarjeta Seguros oculta para todos (para volver a mostrarla, borrar esta línea) */
+/* v3.9.143: panel principal agrupado */
+#pp-grid .pp-grupo{margin-bottom:26px}
+#pp-grid .pp-grupo-t{font-size:12.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.9);margin:0 0 10px 4px;display:flex;align-items:center;gap:10px}
+#pp-grid .pp-grupo-t::after{content:'';flex:1;height:1px;background:rgba(255,255,255,.28)}
+#pp-grid .pp-sub{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+#pp-grid .pp-card{padding:24px 18px !important}
+#pp-grid .pp-card > div:first-child{font-size:38px !important;margin-bottom:10px !important}
+@media (max-width:700px){#pp-grid .pp-sub{grid-template-columns:repeat(2,1fr);gap:12px}#pp-grid .pp-card{padding:18px 12px !important}}
 #pp-card-seguros{display:none !important;}
 /* v3.9.73: tarjeta Contabilidad (la vieja) oculta para todos; Contabilidad 2 sigue. Para mostrarla, borrar esta línea */
 #pp-card-contabilidad{display:none !important;}
@@ -749,32 +757,10 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
           <div style="font-size:26px;font-weight:800;color:#fff;margin-bottom:6px">¿A dónde querés ir?</div>
           <div style="font-size:14px;color:rgba(255,255,255,.82)">Elegí una sección para continuar</div>
         </div>
-        <div id="pp-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:22px">
-          <div class="pp-card" onclick="irAModoPrincipal('presupuestos')" style="cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:34px 22px;text-align:center;transition:all .15s;background:#fff" onmouseenter="this.style.borderColor='var(--blue)';this.style.boxShadow='0 8px 24px rgba(29,111,206,.12)';this.style.transform='translateY(-3px)'" onmouseleave="this.style.borderColor='var(--line)';this.style.boxShadow='none';this.style.transform='none'">
-            <div style="font-size:46px;margin-bottom:14px">📄</div>
-            <div style="font-size:16px;font-weight:800;color:var(--ink)">Presupuestos</div>
-            <div style="font-size:12px;color:var(--muted);margin-top:4px">Cargar y consultar presupuestos</div>
-          </div>
-          <div class="pp-card" onclick="irAModoPrincipal('sociedades')" style="cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:34px 22px;text-align:center;transition:all .15s;background:#fff" onmouseenter="this.style.borderColor='var(--blue)';this.style.boxShadow='0 8px 24px rgba(29,111,206,.12)';this.style.transform='translateY(-3px)'" onmouseleave="this.style.borderColor='var(--line)';this.style.boxShadow='none';this.style.transform='none'">
-            <div style="font-size:46px;margin-bottom:14px">🏛️</div>
-            <div style="font-size:16px;font-weight:800;color:var(--ink)">Sociedades</div>
-            <div style="font-size:12px;color:var(--muted);margin-top:4px">Operaciones de sociedades</div>
-          </div>
-          <div class="pp-card" id="pp-card-jd" onclick="irAModoPrincipal('johndeere')" style="cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:34px 22px;text-align:center;transition:all .15s;background:#fff" onmouseenter="this.style.borderColor='var(--blue)';this.style.boxShadow='0 8px 24px rgba(29,111,206,.12)';this.style.transform='translateY(-3px)'" onmouseleave="this.style.borderColor='var(--line)';this.style.boxShadow='none';this.style.transform='none'">
-            <div style="font-size:46px;margin-bottom:14px">🚜</div>
-            <div style="font-size:16px;font-weight:800;color:var(--ink)">John Deere</div>
-            <div style="font-size:12px;color:var(--muted);margin-top:4px">Operaciones de John Deere</div>
-          </div>
-          <div class="pp-card" onclick="irAModoPrincipal('comercializadora')" style="cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:34px 22px;text-align:center;transition:all .15s;background:#fff" onmouseenter="this.style.borderColor='var(--blue)';this.style.boxShadow='0 8px 24px rgba(29,111,206,.12)';this.style.transform='translateY(-3px)'" onmouseleave="this.style.borderColor='var(--line)';this.style.boxShadow='none';this.style.transform='none'">
-            <div style="font-size:46px;margin-bottom:14px">🚗</div>
-            <div style="font-size:16px;font-weight:800;color:var(--ink)">Comercializadora</div>
-            <div style="font-size:12px;color:var(--muted);margin-top:4px">Sistema de solicitudes y gestión</div>
-          </div>
-          <div class="pp-card" id="pp-card-seguros" onclick="irAModoPrincipal('seguros')" style="cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:34px 22px;text-align:center;transition:all .15s;background:#fff" onmouseenter="this.style.borderColor='var(--blue)';this.style.boxShadow='0 8px 24px rgba(29,111,206,.12)';this.style.transform='translateY(-3px)'" onmouseleave="this.style.borderColor='var(--line)';this.style.boxShadow='none';this.style.transform='none'">
-            <div style="font-size:46px;margin-bottom:14px">🛡️</div>
-            <div style="font-size:16px;font-weight:800;color:var(--ink)">Seguros</div>
-            <div style="font-size:12px;color:var(--muted);margin-top:4px">Gestión de seguros</div>
-          </div>
+        <div id="pp-grid">   <!-- v3.9.143: tarjetas agrupadas por tema; un grupo sin tarjetas visibles se oculta solo (ppGrupos) -->
+          <div class="pp-grupo">
+          <div class="pp-grupo-t">🏦 Banco</div>
+          <div class="pp-sub">
           <div class="pp-card" id="pp-card-copas" onclick="abrirCopas('curso')" style="display:none;cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:34px 22px;text-align:center;transition:all .15s;background:#fff" onmouseenter="this.style.borderColor='var(--blue)';this.style.boxShadow='0 8px 24px rgba(29,111,206,.12)';this.style.transform='translateY(-3px)'" onmouseleave="this.style.borderColor='var(--line)';this.style.boxShadow='none';this.style.transform='none'">
             <div style="font-size:46px;margin-bottom:14px">📋</div>
             <div style="font-size:16px;font-weight:800;color:var(--ink)">Copias Registrales</div>
@@ -790,25 +776,67 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
             <div style="font-size:16px;font-weight:800;color:var(--ink)">Informes Banco</div>
             <div style="font-size:12px;color:var(--muted);margin-top:4px">Registro y seguimiento de informes</div>
           </div>
-          <div class="pp-card" id="pp-card-contabilidad" onclick="irAModoPrincipal('contabilidad')" style="display:none;cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:34px 22px;text-align:center;transition:all .15s;background:#fff" onmouseenter="this.style.borderColor='var(--blue)';this.style.boxShadow='0 8px 24px rgba(29,111,206,.12)';this.style.transform='translateY(-3px)'" onmouseleave="this.style.borderColor='var(--line)';this.style.boxShadow='none';this.style.transform='none'">
-            <div style="font-size:46px;margin-bottom:14px">🧾</div>
-            <div style="font-size:16px;font-weight:800;color:var(--ink)">Contabilidad</div>
-            <div style="font-size:12px;color:var(--muted);margin-top:4px">Acceso exclusivo de administración</div>
           </div>
+          </div>
+          <div class="pp-grupo">
+          <div class="pp-grupo-t">📂 Operaciones</div>
+          <div class="pp-sub">
+          <div class="pp-card" onclick="irAModoPrincipal('sociedades')" style="cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:34px 22px;text-align:center;transition:all .15s;background:#fff" onmouseenter="this.style.borderColor='var(--blue)';this.style.boxShadow='0 8px 24px rgba(29,111,206,.12)';this.style.transform='translateY(-3px)'" onmouseleave="this.style.borderColor='var(--line)';this.style.boxShadow='none';this.style.transform='none'">
+            <div style="font-size:46px;margin-bottom:14px">🏛️</div>
+            <div style="font-size:16px;font-weight:800;color:var(--ink)">Sociedades</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px">Operaciones de sociedades</div>
+          </div>
+          <div class="pp-card" id="pp-card-jd" onclick="irAModoPrincipal('johndeere')" style="cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:34px 22px;text-align:center;transition:all .15s;background:#fff" onmouseenter="this.style.borderColor='var(--blue)';this.style.boxShadow='0 8px 24px rgba(29,111,206,.12)';this.style.transform='translateY(-3px)'" onmouseleave="this.style.borderColor='var(--line)';this.style.boxShadow='none';this.style.transform='none'">
+            <div style="font-size:46px;margin-bottom:14px">🚜</div>
+            <div style="font-size:16px;font-weight:800;color:var(--ink)">John Deere</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px">Operaciones de John Deere</div>
+          </div>
+          <div class="pp-card" id="pp-card-cordoba" onclick="abrirCordoba()" style="display:none;cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:34px 22px;text-align:center;transition:all .15s;background:#fff" onmouseenter="this.style.borderColor='var(--blue)';this.style.boxShadow='0 8px 24px rgba(29,111,206,.12)';this.style.transform='translateY(-3px)'" onmouseleave="this.style.borderColor='var(--line)';this.style.boxShadow='none';this.style.transform='none'">
+            <div style="font-size:46px;margin-bottom:14px">📍</div>
+            <div style="font-size:16px;font-weight:800;color:var(--ink)">Córdoba</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px">Seguimiento de trámites de registro</div>
+          </div>
+          </div>
+          </div>
+          <div class="pp-grupo">
+          <div class="pp-grupo-t">🚗 Comercial</div>
+          <div class="pp-sub">
+          <div class="pp-card" onclick="irAModoPrincipal('comercializadora')" style="cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:34px 22px;text-align:center;transition:all .15s;background:#fff" onmouseenter="this.style.borderColor='var(--blue)';this.style.boxShadow='0 8px 24px rgba(29,111,206,.12)';this.style.transform='translateY(-3px)'" onmouseleave="this.style.borderColor='var(--line)';this.style.boxShadow='none';this.style.transform='none'">
+            <div style="font-size:46px;margin-bottom:14px">🚗</div>
+            <div style="font-size:16px;font-weight:800;color:var(--ink)">Comercializadora</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px">Sistema de solicitudes y gestión</div>
+          </div>
+          <div class="pp-card" onclick="irAModoPrincipal('presupuestos')" style="cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:34px 22px;text-align:center;transition:all .15s;background:#fff" onmouseenter="this.style.borderColor='var(--blue)';this.style.boxShadow='0 8px 24px rgba(29,111,206,.12)';this.style.transform='translateY(-3px)'" onmouseleave="this.style.borderColor='var(--line)';this.style.boxShadow='none';this.style.transform='none'">
+            <div style="font-size:46px;margin-bottom:14px">📄</div>
+            <div style="font-size:16px;font-weight:800;color:var(--ink)">Presupuestos</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px">Cargar y consultar presupuestos</div>
+          </div>
+          <div class="pp-card" id="pp-card-seguros" onclick="irAModoPrincipal('seguros')" style="cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:34px 22px;text-align:center;transition:all .15s;background:#fff" onmouseenter="this.style.borderColor='var(--blue)';this.style.boxShadow='0 8px 24px rgba(29,111,206,.12)';this.style.transform='translateY(-3px)'" onmouseleave="this.style.borderColor='var(--line)';this.style.boxShadow='none';this.style.transform='none'">
+            <div style="font-size:46px;margin-bottom:14px">🛡️</div>
+            <div style="font-size:16px;font-weight:800;color:var(--ink)">Seguros</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px">Gestión de seguros</div>
+          </div>
+          </div>
+          </div>
+          <div class="pp-grupo">
+          <div class="pp-grupo-t">🧾 Administración</div>
+          <div class="pp-sub">
           <div class="pp-card" id="pp-card-contabilidad2" onclick="irAModoPrincipal('contabilidad2')" style="display:none;cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:34px 22px;text-align:center;transition:all .15s;background:#fff" onmouseenter="this.style.borderColor='var(--blue)';this.style.boxShadow='0 8px 24px rgba(29,111,206,.12)';this.style.transform='translateY(-3px)'" onmouseleave="this.style.borderColor='var(--line)';this.style.boxShadow='none';this.style.transform='none'">
             <div style="font-size:46px;margin-bottom:14px">🧾</div>
             <div style="font-size:16px;font-weight:800;color:var(--ink)">Contabilidad</div>
             <div style="font-size:12px;color:var(--muted);margin-top:4px">Caja, cobros, pagos y cierres</div>
+          </div>
+          <div class="pp-card" id="pp-card-contabilidad" onclick="irAModoPrincipal('contabilidad')" style="display:none;cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:34px 22px;text-align:center;transition:all .15s;background:#fff" onmouseenter="this.style.borderColor='var(--blue)';this.style.boxShadow='0 8px 24px rgba(29,111,206,.12)';this.style.transform='translateY(-3px)'" onmouseleave="this.style.borderColor='var(--line)';this.style.boxShadow='none';this.style.transform='none'">
+            <div style="font-size:46px;margin-bottom:14px">🧾</div>
+            <div style="font-size:16px;font-weight:800;color:var(--ink)">Contabilidad</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px">Acceso exclusivo de administración</div>
           </div>
           <div class="pp-card" id="pp-card-administracion" onclick="irAModoPrincipal('administracion-admin')" style="display:none;cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:34px 22px;text-align:center;transition:all .15s;background:#fff" onmouseenter="this.style.borderColor='var(--blue)';this.style.boxShadow='0 8px 24px rgba(29,111,206,.12)';this.style.transform='translateY(-3px)'" onmouseleave="this.style.borderColor='var(--line)';this.style.boxShadow='none';this.style.transform='none'">
             <div style="font-size:46px;margin-bottom:14px">🏢</div>
             <div style="font-size:16px;font-weight:800;color:var(--ink)">Administración</div>
             <div style="font-size:12px;color:var(--muted);margin-top:4px">Acceso exclusivo de administración</div>
           </div>
-          <div class="pp-card" id="pp-card-cordoba" onclick="abrirCordoba()" style="display:none;cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:34px 22px;text-align:center;transition:all .15s;background:#fff" onmouseenter="this.style.borderColor='var(--blue)';this.style.boxShadow='0 8px 24px rgba(29,111,206,.12)';this.style.transform='translateY(-3px)'" onmouseleave="this.style.borderColor='var(--line)';this.style.boxShadow='none';this.style.transform='none'">
-            <div style="font-size:46px;margin-bottom:14px">📍</div>
-            <div style="font-size:16px;font-weight:800;color:var(--ink)">Córdoba</div>
-            <div style="font-size:12px;color:var(--muted);margin-top:4px">Seguimiento de trámites de registro</div>
+          </div>
           </div>
         </div>
       </div>
@@ -4645,6 +4673,19 @@ function showErr(msg) {
 
 // v3.9.138: decoración navideña del 1/12 al 6/1
 (function () { try { const d = new Date(), m = d.getMonth(), dd = d.getDate(); if (m === 11 || (m === 0 && dd <= 6)) { const on = () => document.body && document.body.classList.add('navidad'); if (document.body) on(); else document.addEventListener('DOMContentLoaded', on); } } catch (e) {} })();
+// v3.9.143: panel principal en grupos — oculta el título de un grupo cuando ninguna de sus tarjetas se ve
+function ppGrupos() {
+  document.querySelectorAll('#pp-grid .pp-grupo').forEach(g => {
+    const hay = [...g.querySelectorAll('.pp-card')].some(c => getComputedStyle(c).display !== 'none');
+    g.style.display = hay ? '' : 'none';
+  });
+}
+(function ppGruposIniciar() {
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', ppGruposIniciar); return; }
+  const pg = document.getElementById('pp-grid'); if (!pg) return;
+  new MutationObserver(() => ppGrupos()).observe(pg, { subtree: true, attributes: true, attributeFilter: ['style'] });
+  ppGrupos();
+})();
 async function enterApp() {
   const lw = document.getElementById('login-wrap');
   lw.style.opacity = '0';
