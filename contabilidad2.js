@@ -4174,9 +4174,9 @@
         <td class="n dz">${$c(x.P.form)}</td>
         <td class="n dz">${$c(x.P.legal)}</td>
         <td class="n" style="font-weight:700">${$c(x.cobro)}</td>
-        <td class="n neg">${x.gastos ? $c(-x.gastos) : ''}</td>
+        <td class="n neg">${x.gastos ? $c(-x.gastos) : ''}${(x.P ? x.P.reint : x.reint) ? `<div class="c2-f" style="font-size:var(--c2-fs-xs);color:var(--c2-pos)" title="Gastos que se le cobran: van sumados en el total a cobrar">se le cobra +${$c(x.P ? x.P.reint : x.reint)}</div>` : ''}</td>
         <td class="n" style="font-weight:700">${$c(x.ganancia)}</td>
-        <td style="white-space:nowrap">${copBadge(x)}${w && x.estado === 'facturada' && C2.caja.ok ? ` <button class="c2-btn pri" style="padding:2px 9px" title="El banco pagó la factura ${esc(x.factura.numero)}: registra el cobro en Caja" onclick="event.stopPropagation();C2.copCobrar(${x.factura.id})">💰 Pagado</button>` : ''}${x.gPend >= 0.5 ? ` <span class="c2-b re" title="Gastos cargados sin pagar">gastos ${$c(x.gPend)}</span>` : ''}</td>
+        <td style="white-space:nowrap">${copBadge(x)}${w && x.estado === 'facturada' && C2.caja.ok ? ` <button class="c2-btn pri" style="padding:2px 9px" title="El banco pagó la factura ${esc(x.factura.numero)}: registra el cobro en Caja" onclick="event.stopPropagation();C2.copCobrar(${x.factura.id})">💰 Pagado</button>` : ''}${x.gPend >= 0.5 ? ` <span class="c2-b am" title="Gastos cargados que todavía no pagaste (no es pérdida: se pagan con el botón Pagar)">a pagar ${$c(x.gPend)}</span>` : ''}</td>
       </tr>`).join('');
     return `
       ${sinTar && w ? `<div class="c2-note" style="background:var(--c2-pend-bg);margin:0 0 12px">Todavía no están cargadas las tarifas del banco. <a href="#" onclick="C2.copTab='tarifas';C2.render();return false">Cargalas en Tarifas ›</a></div>` : ''}
@@ -4201,7 +4201,7 @@
         <div class="c2-sub" style="margin-bottom:8px">${lista.length} copia${lista.length !== 1 ? 's' : ''} · Cobro <b>${$c(tot.c)}</b> · Gastos <b class="neg">${$c(-tot.g)}</b> · Ganancia <b class="${tot.c - tot.i - tot.g < 0 ? 'neg' : 'pos'}">${$c(tot.c - tot.i - tot.g)}</b>${lista.length ? ` · ${botonDesg()}` : ''}</div>
         <div style="overflow-x:auto">
         ${lista.length ? `<table class="c2-t ancha${C2.copDesg ? '' : ' sin-desg'}"><thead><tr><th></th><th>Finalizada</th><th>Nombre</th><th>Dominio</th><th>Registro</th><th>Gestor</th><th>Zona</th><th class="n dz">Honorario</th><th class="n dz">IVA</th><th class="n dz">Envío</th><th class="n dz">Formularios</th><th class="n dz">Legalización</th><th class="n">Total banco</th><th class="n">Gastos</th><th class="n">Ganancia</th><th>Estado</th></tr></thead><tbody>${filas}
-          <tr class="tot"><td colspan="7">Total (${lista.length} copia${lista.length !== 1 ? 's' : ''})</td><td class="n dz">${$c(tot.h)}</td><td class="n dz">${$c(tot.i)}</td><td class="n dz">${$c(tot.e)}</td><td class="n dz">${$c(tot.f)}</td><td class="n dz">${$c(tot.l)}</td><td class="n">${$c(tot.c)}</td><td class="n">${tot.g ? $c(-tot.g) : ''}</td><td class="n">${$c(tot.c - tot.g)}</td><td></td></tr></tbody></table>`
+          <tr class="tot"><td colspan="7">Total (${lista.length} copia${lista.length !== 1 ? 's' : ''})</td><td class="n dz">${$c(tot.h)}</td><td class="n dz">${$c(tot.i)}</td><td class="n dz">${$c(tot.e)}</td><td class="n dz">${$c(tot.f)}</td><td class="n dz">${$c(tot.l)}</td><td class="n">${$c(tot.c)}</td><td class="n">${tot.g ? $c(-tot.g) : ''}</td><td class="n">${$c(tot.c - tot.i - tot.g)}</td><td></td></tr></tbody></table>`
         : (xs.length ? '<div class="c2-empty">No hay copias con estos filtros.<br><a href="#" onclick="C2.copF={q:\'\',estado:\'\',zona:\'\'};C2.render();return false">✕ Limpiar filtros</a></div>' : '<div class="c2-empty">Todavía no hay copias finalizadas.<br><small>Entran acá solas cuando en Copias Registrales se completa <b>Prenda entregada</b>.</small></div>')}
         </div>
       </div>`;
@@ -4780,9 +4780,9 @@
         <td class="n">${x.honorario ? $c(x.honorario) : '<span class="c2-f">sin cargar</span>'}</td>
         <td class="n">${$c(x.iva)}</td>
         <td class="n" style="font-weight:700">${$c(x.total)}</td>
-        <td class="n neg">${x.gastos ? $c(-x.gastos) : ''}</td>
+        <td class="n neg">${x.gastos ? $c(-x.gastos) : ''}${(x.P ? x.P.reint : x.reint) ? `<div class="c2-f" style="font-size:var(--c2-fs-xs);color:var(--c2-pos)" title="Gastos que se le cobran: van sumados en el total a cobrar">se le cobra +${$c(x.P ? x.P.reint : x.reint)}</div>` : ''}</td>
         <td class="n" style="font-weight:700">${$c(x.ganancia)}</td>
-        <td style="white-space:nowrap">${socBadge(x)}${w && x.estado === 'facturada' && C2.caja.ok ? ` <button class="c2-btn pri" style="padding:2px 9px" title="Registra el cobro de la factura ${esc(x.fac.numero)} en Caja" onclick="event.stopPropagation();C2.socPagado('${esc(x.s.id)}')">💰 Pagado</button>` : ''}${x.gPend >= 0.5 ? ` <span class="c2-b re" title="Gastos cargados sin pagar">gastos ${$c(x.gPend)}</span>` : ''}</td>
+        <td style="white-space:nowrap">${socBadge(x)}${w && x.estado === 'facturada' && C2.caja.ok ? ` <button class="c2-btn pri" style="padding:2px 9px" title="Registra el cobro de la factura ${esc(x.fac.numero)} en Caja" onclick="event.stopPropagation();C2.socPagado('${esc(x.s.id)}')">💰 Pagado</button>` : ''}${x.gPend >= 0.5 ? ` <span class="c2-b am" title="Gastos cargados que todavía no pagaste (no es pérdida: se pagan con el botón Pagar)">a pagar ${$c(x.gPend)}</span>` : ''}</td>
       </tr>`).join('');
     const limpiar = `C2.socF={q:'',estado:''};C2.render()`;
     return `
@@ -4805,7 +4805,7 @@
         <div class="c2-sub" style="margin-bottom:8px">${lista.length} operaci${lista.length !== 1 ? 'ones' : 'ón'} · Total <b>${$c(tot.c)}</b> · Gastos <b class="neg">${$c(-tot.g)}</b> · Ganancia <b class="${tot.c - tot.i - tot.g < 0 ? 'neg' : 'pos'}">${$c(tot.c - tot.i - tot.g)}</b></div>
         <div style="overflow-x:auto">
         ${lista.length ? `<table class="c2-t ancha"><thead><tr>${jd ? '<th></th>' : ''}<th>Cargada</th><th>Sociedad</th><th>CUIT</th><th>Gestor</th><th>Operación</th><th class="n">Honorario</th><th class="n">IVA</th><th class="n">Total cliente</th><th class="n">Gastos</th><th class="n">Ganancia</th><th>Estado</th></tr></thead><tbody>${filas}
-          <tr class="tot"><td colspan="${jd ? 6 : 5}">Total (${lista.length} operaci${lista.length !== 1 ? 'ones' : 'ón'})</td><td class="n">${$c(tot.h)}</td><td class="n">${$c(tot.i)}</td><td class="n">${$c(tot.c)}</td><td class="n">${tot.g ? $c(-tot.g) : ''}</td><td class="n">${$c(tot.c - tot.g)}</td><td></td></tr></tbody></table>`
+          <tr class="tot"><td colspan="${jd ? 6 : 5}">Total (${lista.length} operaci${lista.length !== 1 ? 'ones' : 'ón'})</td><td class="n">${$c(tot.h)}</td><td class="n">${$c(tot.i)}</td><td class="n">${$c(tot.c)}</td><td class="n">${tot.g ? $c(-tot.g) : ''}</td><td class="n">${$c(tot.c - tot.i - tot.g)}</td><td></td></tr></tbody></table>`
         : (xs.length ? `<div class="c2-empty">No hay operaciones con estos filtros.<br><a href="#" onclick="${limpiar};return false">✕ Limpiar filtros</a></div>` : `<div class="c2-empty">Todavía no hay operaciones de Sociedades${socDesdeM() ? ' cargadas desde el ' + fD(socDesdeM()) : ''}.<br><small>Entran acá solas apenas se cargan en Sociedades → ＋ Nueva operación.</small></div>`)}
         </div>
       </div>`;
@@ -5125,9 +5125,9 @@
         <td class="n dz">${x.honorario ? $c(x.honorario) : '<span class="c2-f">sin cargar</span>'}${x.honAuto ? '<span class="c2-aj" title="Tarifa del tipo de trámite">tarifa</span>' : ''}</td>
         <td class="n dz">${$c(x.iva)}</td>
         <td class="n" style="font-weight:700">${x.total ? $c(x.total) : '<span class="c2-f">sin honorario</span>'}</td>
-        <td class="n neg">${x.gastos ? $c(-x.gastos) : ''}</td>
+        <td class="n neg">${x.gastos ? $c(-x.gastos) : ''}${(x.P ? x.P.reint : x.reint) ? `<div class="c2-f" style="font-size:var(--c2-fs-xs);color:var(--c2-pos)" title="Gastos que se le cobran: van sumados en el total a cobrar">se le cobra +${$c(x.P ? x.P.reint : x.reint)}</div>` : ''}</td>
         <td class="n" style="font-weight:700">${$c(x.ganancia)}</td>
-        <td style="white-space:nowrap">${socBadge(x)}${w && x.estado === 'facturada' && C2.caja.ok ? ` <button class="c2-btn pri" style="padding:2px 9px" title="John Deere pagó la factura ${esc(x.fac.numero)}: registra el cobro en Caja" onclick="event.stopPropagation();C2.socPagado('${esc(x.s.id)}')">💰 Pagado</button>` : ''}${x.gPend >= 0.5 ? ` <span class="c2-b re" title="Gastos cargados sin pagar">gastos ${$c(x.gPend)}</span>` : ''}</td>
+        <td style="white-space:nowrap">${socBadge(x)}${w && x.estado === 'facturada' && C2.caja.ok ? ` <button class="c2-btn pri" style="padding:2px 9px" title="John Deere pagó la factura ${esc(x.fac.numero)}: registra el cobro en Caja" onclick="event.stopPropagation();C2.socPagado('${esc(x.s.id)}')">💰 Pagado</button>` : ''}${x.gPend >= 0.5 ? ` <span class="c2-b am" title="Gastos cargados que todavía no pagaste (no es pérdida: se pagan con el botón Pagar)">a pagar ${$c(x.gPend)}</span>` : ''}</td>
       </tr>`).join('');
     const limpiar = `C2.socF={q:'',estado:''};C2.render()`;
     return `
@@ -5152,7 +5152,7 @@
         <div class="c2-sub" style="margin-bottom:8px">${lista.length} operaci${lista.length !== 1 ? 'ones' : 'ón'} · Cobro <b>${$c(tot.c)}</b> · Gastos <b class="neg">${$c(-tot.g)}</b> · Ganancia <b class="${tot.c - tot.i - tot.g < 0 ? 'neg' : 'pos'}">${$c(tot.c - tot.i - tot.g)}</b> · <button class="c2-desg" onclick="C2.copDesg=!C2.copDesg;C2.render()">${C2.copDesg ? '▴ Ocultar desglose' : '▾ Ver desglose (honorario, IVA)'}</button></div>
         <div style="overflow-x:auto">
         ${lista.length ? `<table class="c2-t ancha${C2.copDesg ? '' : ' sin-desg'}"><thead><tr><th></th><th>Finalizada</th><th>Nombre</th><th>CUIT</th><th>Tipo de trámite</th><th>Gestor</th><th class="n dz">Honorario</th><th class="n dz">IVA</th><th class="n">Total John Deere</th><th class="n">Gastos</th><th class="n">Ganancia</th><th>Estado</th></tr></thead><tbody>${filas}
-          <tr class="tot"><td colspan="6">Total (${lista.length} operaci${lista.length !== 1 ? 'ones' : 'ón'})</td><td class="n dz">${$c(tot.h)}</td><td class="n dz">${$c(tot.i)}</td><td class="n">${$c(tot.c)}</td><td class="n">${tot.g ? $c(-tot.g) : ''}</td><td class="n">${$c(tot.c - tot.g)}</td><td></td></tr></tbody></table>`
+          <tr class="tot"><td colspan="6">Total (${lista.length} operaci${lista.length !== 1 ? 'ones' : 'ón'})</td><td class="n dz">${$c(tot.h)}</td><td class="n dz">${$c(tot.i)}</td><td class="n">${$c(tot.c)}</td><td class="n">${tot.g ? $c(-tot.g) : ''}</td><td class="n">${$c(tot.c - tot.i - tot.g)}</td><td></td></tr></tbody></table>`
         : (xs.length ? `<div class="c2-empty">No hay operaciones con estos filtros.<br><a href="#" onclick="${limpiar};return false">✕ Limpiar filtros</a></div>` : `<div class="c2-empty">Todavía no hay operaciones de John Deere${socDesdeM() ? ' cargadas desde el ' + fD(socDesdeM()) : ''}.</div>`)}
         </div>
       </div>`;
