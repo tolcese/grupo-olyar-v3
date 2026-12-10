@@ -336,6 +336,30 @@
 #v-contabilidad2 .c2-cta .l{font-size:var(--c2-fs-sm);color:var(--muted);font-weight:700}
 #v-contabilidad2 .c2-cta .v{font-size:var(--c2-fs-xl);font-weight:900;margin:3px 0 1px}
 #v-contabilidad2 .c2-kpi-click{cursor:pointer}
+/* v3.9.147: gráficos del Resumen */
+#v-contabilidad2 .c2-gr-wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px;margin-top:14px}
+#v-contabilidad2 .c2-gr-wrap>.c2-card{margin:0}
+#v-contabilidad2 .c2-gr-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+#v-contabilidad2 .c2-gr{width:100%;height:auto;display:block;margin-top:6px;overflow:visible}
+#v-contabilidad2 .c2-gr .g{stroke:#eef0f3;stroke-width:1}
+#v-contabilidad2 .c2-gr .z{stroke:#94a3b8;stroke-width:1}
+#v-contabilidad2 .c2-gr .ax{font-size:11px;fill:#78716c}
+#v-contabilidad2 .c2-gr .ax.sel{fill:#0f172a;font-weight:800}
+#v-contabilidad2 .c2-gr .lv{font-size:12px;font-weight:800;fill:#0f172a}
+#v-contabilidad2 .c2-gr .bp{fill:var(--c2-pos)}
+#v-contabilidad2 .c2-gr .bn{fill:var(--c2-neg)}
+#v-contabilidad2 .c2-gr .bs{fill:url(#c2-rayas)}
+#v-contabilidad2 .c2-gr .dim{opacity:.55}
+#v-contabilidad2 .c2-gr .hit{cursor:pointer}
+#v-contabilidad2 .c2-gr .hit:hover .dim{opacity:.9}
+#v-contabilidad2 .c2-gr-ley{display:flex;gap:14px;font-size:var(--c2-fs-sm);color:#57534e}
+#v-contabilidad2 .c2-gr-ley i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+#v-contabilidad2 .c2-gr-ley i.bp{background:var(--c2-pos)}
+#v-contabilidad2 .c2-gr-ley i.bs{background:repeating-linear-gradient(45deg,var(--c2-neg) 0 3px,#d97777 3px 5px)}
+#v-contabilidad2 .c2-gr-tabla{margin:8px 2px 14px;font-size:var(--c2-fs-sm)}
+#v-contabilidad2 .c2-gr-tabla summary{cursor:pointer;color:var(--c2-info);font-weight:600}
+#c2-tt{position:fixed;z-index:99999;display:none;pointer-events:none;background:#0f172a;color:#fff;font-size:12.5px;line-height:1.45;padding:8px 10px;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.25);max-width:260px}
+@media (max-width:700px){#v-contabilidad2 .c2-gr-wrap{grid-template-columns:1fr}}
 /* v3.9.146: Inicio */
 #v-contabilidad2 .c2-ini{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
 #v-contabilidad2 .c2-ini-col{display:flex;flex-direction:column;gap:16px;min-width:0}
@@ -3031,6 +3055,71 @@
       </div>${cardMes}`;
   }
 
+  // ══ v3.9.147: GRÁFICOS del Resumen del mes — los 12 meses que terminan en el mes elegido ══
+  // Resultado de cada mes (barras arriba/abajo del cero) y lo que entró y salió de caja (sin transferencias).
+  // Mes cerrado = foto del cierre; mes abierto = calculado al momento. Al pasar el mouse muestra el detalle.
+  const _grMes = ym => {
+    const c = cierreDe(ym), F = c && c.estado === 'cerrado' && c.foto ? c.foto : C2.fotoMes(ym);
+    const res = F.cero ? 0 : (num(F.resultado) || 0);
+    return { ym, res, ing: F.caja ? num(F.caja.ingresos) || 0 : null, egr: F.caja ? num(F.caja.egresos) || 0 : null, cerrado: !!(c && c.estado === 'cerrado') };
+  };
+  const _grCorto = ym => (MESES[Number(ym.slice(5, 7)) - 1] || '').slice(0, 3).toLowerCase() + (ym.slice(5, 7) === '01' ? ' ' + ym.slice(2, 4) : '');
+  const _grK = v => { const a = Math.abs(v), s = v < 0 ? '−' : ''; return a >= 1e6 ? s + '$' + (a / 1e6).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' M' : a >= 1e3 ? s + '$' + Math.round(a / 1e3).toLocaleString('es-AR') + ' mil' : s + '$' + Math.round(a); };
+  // escala con valores redondos (1, 2, 2,5 o 5 × 10ⁿ)
+  const _grEscala = (mn, mx, n) => {
+    const crudo = (mx - mn) / (n || 3) || 1, p = Math.pow(10, Math.floor(Math.log10(crudo))), f = crudo / p;
+    const paso = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+    const a = Math.floor(mn / paso) * paso, b = Math.ceil(mx / paso) * paso, ticks = [];
+    for (let v = a; v <= b + paso / 2; v += paso) ticks.push(Math.round(v));
+    return { mn: a, mx: b, ticks };
+  };
+  C2.grTip = function (e, html) {
+    let t = document.getElementById('c2-tt'); if (!t) { t = document.createElement('div'); t.id = 'c2-tt'; document.body.appendChild(t); }
+    if (!html) { t.style.display = 'none'; return; }
+    t.innerHTML = html; t.style.display = 'block';
+    const w = t.offsetWidth, x = Math.min(e.clientX + 14, window.innerWidth - w - 8);
+    t.style.left = Math.max(8, x) + 'px'; t.style.top = Math.max(8, e.clientY - t.offsetHeight - 12) + 'px';
+  };
+  function graficosResumen(ym, meses) {
+    const lista = meses.filter(m => m <= ym).sort().slice(-12);
+    if (lista.length < 2) return '';
+    const D = lista.map(_grMes);
+    const W = 720, H = 210, L = 64, R = 10, T = 14, B = 26, pw = W - L - R, ph = H - T - B, slot = pw / D.length;
+    const tip = s => ` onmousemove="C2.grTip(event,'${esc(s.replace(/\\/g, '\\\\').replace(/'/g, '\\x27'))}')" onmouseleave="C2.grTip(event,'')"`;
+    const ejeY = (ticks, y) => { return ticks.map(v => {; return `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="g"/><text x="${L - 8}" y="${y(v) + 4}" class="ax" text-anchor="end">${_grK(v)}</text>`; }).join(''); };
+    const ejeX = D.map((d, i) => `<text x="${L + slot * i + slot / 2}" y="${H - 8}" class="ax${d.ym === ym ? ' sel' : ''}" text-anchor="middle">${_grCorto(d.ym)}</text>`).join('');
+    // 1) resultado por mes
+    const E1 = _grEscala(Math.min(0, ...D.map(d => d.res)), Math.max(0, ...D.map(d => d.res)) || 1, 3), mx = E1.mx, mn = E1.mn;
+    const y1 = v => T + (mx - v) / (mx - mn) * ph, bw = Math.min(34, slot * 0.6);
+    const barras1 = D.map((d, i) => {
+      const x = L + slot * i + (slot - bw) / 2, y0 = y1(0), yv = y1(d.res), h = Math.max(1, Math.abs(yv - y0)), top = Math.min(yv, y0);
+      const r = Math.min(4, h / 2), up = d.res >= 0;
+      const path = up ? `M${x},${top + h} V${top + r} Q${x},${top} ${x + r},${top} H${x + bw - r} Q${x + bw},${top} ${x + bw},${top + r} V${top + h} Z`
+        : `M${x},${top} V${top + h - r} Q${x},${top + h} ${x + r},${top + h} H${x + bw - r} Q${x + bw},${top + h} ${x + bw},${top + h - r} V${top} Z`;
+      return `<g class="hit"${tip(`<b>${nomMes(d.ym)}</b>${d.cerrado ? ' 🔒' : ' · abierto'}<br>Resultado: <b>${$c(d.res)}</b>`)} onclick="C2.resMes='${d.ym}';C2.render()"><rect x="${L + slot * i}" y="${T}" width="${slot}" height="${ph}" fill="transparent"/><path d="${path}" class="${up ? 'bp' : 'bn'}${d.ym === ym ? '' : ' dim'}"/></g>`;
+    }).join('');
+    const sel = D.find(d => d.ym === ym), ySel = y1(sel.res), iSel = D.indexOf(sel);
+    const lblSel = `<text x="${L + slot * iSel + slot / 2}" y="${sel.res >= 0 ? ySel - 6 : y1(0) - 6}" class="lv" text-anchor="middle">${_grK(sel.res)}</text>`;   // el de un mes en pérdida va arriba del cero
+    const prom = D.reduce((a, d) => a + d.res, 0) / D.length, pos = D.filter(d => d.res >= 0).length;
+    const g1 = `<svg viewBox="0 0 ${W} ${H}" class="c2-gr" role="img" aria-label="Resultado de cada mes, ${esc(nomMes(lista[0]))} a ${esc(nomMes(lista[lista.length - 1]))}">${ejeY(E1.ticks, y1)}${barras1}<line x1="${L}" x2="${W - R}" y1="${y1(0)}" y2="${y1(0)}" class="z"/>${lblSel}${ejeX}</svg>`;
+    // 2) entró y salió de caja
+    const D2 = D.filter(d => d.ing !== null);
+    let g2 = '';
+    if (D2.length >= 2) {
+      const E2 = _grEscala(0, Math.max(1, ...D.map(d => Math.max(d.ing || 0, d.egr || 0))), 3), mx2 = E2.mx, y2 = v => T + (mx2 - v) / mx2 * ph, b2 = Math.min(18, slot * 0.32);
+      const barra = (x, v, cls) => { const yv = y2(v), h = Math.max(0, T + ph - yv), r = Math.min(4, h / 2); return h < 0.5 ? '' : `<path d="M${x},${T + ph} V${yv + r} Q${x},${yv} ${x + r},${yv} H${x + b2 - r} Q${x + b2},${yv} ${x + b2},${yv + r} V${T + ph} Z" class="${cls}"/>`; };
+      const barras2 = D.map((d, i) => { if (d.ing === null) return ''; const cx = L + slot * i + slot / 2;
+        return `<g class="hit"${tip(`<b>${nomMes(d.ym)}</b><br>Entró: <b>${$c(d.ing)}</b><br>Salió: <b>${$c(d.egr)}</b><br>Diferencia: <b>${$c(d.ing - d.egr)}</b>`)}><rect x="${L + slot * i}" y="${T}" width="${slot}" height="${ph}" fill="transparent"/>${barra(cx - b2 - 1, d.ing, 'bp' + (d.ym === ym ? '' : ' dim'))}${barra(cx + 1, d.egr, 'bs' + (d.ym === ym ? '' : ' dim'))}</g>`; }).join('');
+      const ejeY2 = E2.ticks.map(v => {; return `<line x1="${L}" x2="${W - R}" y1="${y2(v)}" y2="${y2(v)}" class="g"/><text x="${L - 8}" y="${y2(v) + 4}" class="ax" text-anchor="end">${_grK(v)}</text>`; }).join('');
+      g2 = `<div class="c2-card"><div class="c2-gr-h"><h3>Entró y salió de caja por mes</h3><div class="c2-gr-ley"><span><i class="bp"></i>Entró</span><span><i class="bs"></i>Salió</span></div></div>
+        <div class="c2-sub">Todo lo que entró y salió de las cuentas en cada mes (sin las transferencias entre cuentas propias).</div>
+        <svg viewBox="0 0 ${W} ${H}" class="c2-gr" role="img" aria-label="Entró y salió de caja por mes"><defs><pattern id="c2-rayas" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--c2-neg)"/><line x1="0" y1="0" x2="0" y2="6" stroke="rgba(255,255,255,.45)" stroke-width="2"/></pattern></defs>${ejeY2}${barras2}<line x1="${L}" x2="${W - R}" y1="${T + ph}" y2="${T + ph}" class="z"/>${ejeX}</svg></div>`;
+    }
+    const tabla = `<details class="c2-gr-tabla"><summary>Ver los números en una tabla</summary><table class="c2-t" style="margin-top:6px"><thead><tr><th>Mes</th><th class="n">Resultado</th><th class="n">Entró</th><th class="n">Salió</th></tr></thead><tbody>${D.slice().reverse().map(d => `<tr><td>${nomMes(d.ym)}${d.cerrado ? ' 🔒' : ''}</td><td class="n ${d.res < 0 ? 'neg' : 'pos'}" style="font-weight:700">${$c(d.res)}</td><td class="n">${d.ing === null ? '—' : $c(d.ing)}</td><td class="n">${d.egr === null ? '—' : $c(d.egr)}</td></tr>`).join('')}</tbody></table></details>`;
+    return `<div class="c2-gr-wrap"><div class="c2-card"><div class="c2-gr-h"><h3>Resultado de cada mes</h3><div class="c2-f" style="font-size:var(--c2-fs-sm)">Promedio <b class="${prom < 0 ? 'neg' : 'pos'}">${$c(Math.round(prom))}</b> · ${pos} de ${D.length} meses con ganancia</div></div>
+      <div class="c2-sub">Los últimos ${D.length} meses hasta ${esc(nomMes(ym))}. Arriba del cero ganó, abajo perdió. Tocá una barra para ver ese mes.</div>${g1}</div>${g2}</div>${tabla}`;
+  }
+
   function vistaResumen() {
     const meses = mesesDisponibles();
     if (!C2.resMes || !meses.includes(C2.resMes)) C2.resMes = meses[0];
@@ -3042,6 +3131,7 @@
       <div class="c2-sub">Números del mes ${ci && ci.estado === 'cerrado' ? 'tal como quedaron al cerrarlo' : 'actualizados al momento'}, comparados con el mes anterior.</div>
       <div class="c2-fil"><select onchange="C2.resMes=this.value;C2.render()">${meses.map(m => `<option value="${m}"${m === ym ? ' selected' : ''}>${nomMes(m)}${cierreDe(m) && cierreDe(m).estado === 'cerrado' ? ' 🔒' : ''}</option>`).join('')}</select>${estado}
         <button class="c2-btn" onclick="C2.imprimirFoto('${ym}')">🖨️ Imprimir / PDF</button><button class="c2-btn" onclick="C2.excelFoto('${ym}')">📊 Excel</button></div>
+      ${(() => { try { return graficosResumen(ym, meses); } catch (e) { console.warn('gráficos:', e); return ''; } })()}
       ${fotoHTML(F, Cmp)}`;
   }
 
