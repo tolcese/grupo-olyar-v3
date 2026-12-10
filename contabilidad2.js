@@ -73,7 +73,7 @@
   C2.puedeSeccion = k => _pConf() ? (_pn(k) || 'no') !== 'no' : _pLeg(k) !== 'no';
   C2.puede = () => _pConf() ? !!(typeof permVeModulo === 'function' && permVeModulo('contab')) :
     (typeof _bloqContab !== 'function' || !_bloqContab()) && (typeof canEdit !== 'function' || canEdit()) &&
-    (ME?.rol === 'admin' || ['claudionieva', 'golcese', 'tolcese', 'Invitado', 'malvarez'].includes(ME?.usr) || _pLeg('copias') !== 'no' || _pLeg('empbanco') !== 'no' || _pLeg('sociedades') !== 'no' || _pLeg('socios') !== 'no');   // v3.9.63: + malvarez · v3.9.113: + copias · v3.9.120: + sociedades
+    (ME?.rol === 'admin' || ['claudionieva', 'golcese', 'tolcese', 'Invitado', 'malvarez'].includes(ME?.usr) || _pLeg('copias') !== 'no' || _pLeg('empbanco') !== 'no' || _pLeg('infbanco') !== 'no' || _pLeg('sociedades') !== 'no' || _pLeg('socios') !== 'no');   // v3.9.63: + malvarez · v3.9.113: + copias · v3.9.120: + sociedades
 
   // v3.9.44: impuesto al crédito FIJO en 1,2 % (no se toma de Parámetros / coeficientes)
   const IMP_CREDITO_PCT = 1.2;
@@ -390,6 +390,7 @@
     ['tramites', 'Trámites', 4],
     ['copias', 'Copias Registrales', 4],   // v3.9.113
     ['empbanco', 'Empleado de Banco', 4],   // v3.9.123
+    ['infbanco', 'Informes Banco', 4],   // v3.9.141
     ['sociedades', 'Sociedades', 4],   // v3.9.120
     ['johndeere', 'John Deere', 4],   // v3.9.138
     ['acuerdos', 'Acuerdos de deudas', 4],   // v3.9.138
@@ -401,7 +402,7 @@
   // v3.9.114: menú agrupado. El nombre del grupo también va arriba del título de cada sección.
   const GRUPOS = [
     ['Día a día', ['caja', 'cobrarpagar']],
-    ['Operaciones', ['liquidacion', 'tramites', 'copias', 'empbanco', 'sociedades', 'johndeere']],
+    ['Operaciones', ['liquidacion', 'tramites', 'copias', 'empbanco', 'infbanco', 'sociedades', 'johndeere']],
     ['Costos', ['gastos', 'sueldos', 'acuerdos']],
     ['Fin de mes', ['resumen', 'socios', 'cierres']],
     ['Configuración', ['parametros', 'controles']]
@@ -432,6 +433,7 @@
     prueba('johndeere', () => C2.soc.ok ? { n: C2.soc.socs.filter(s => socTipo(s) === 'johndeere').filter(socEnContab).map(C2.socCalc).filter(x => x.estado === 'sin' && x.fin).length, t: 'operaciones de John Deere finalizadas sin facturar', c: 'am' } : null);
     prueba('acuerdos', () => C2.acu.ok ? { n: C2.acu.acs.filter(a => !a.cancelado).map(C2.acuCalc).reduce((s, x) => s + x.venc.length, 0), t: 'cuotas de acuerdos vencidas sin pagar', c: 'rj' } : null);
     prueba('socios', () => C2.sg.ok ? { n: C2.sg.items.filter(g => !g.anulado && g.periodo <= hoy().slice(0, 7)).map(C2.sgCalc).filter(x => !x.ok).length, t: 'gastos de socios u oficina sin pagar', c: 'am' } : null);
+    prueba('infbanco', () => C2.cop.ok ? { n: C2.cop.copias.filter(c => copTipo(c) === 'informe').filter(copEnContab).map(C2.copCalc).filter(x => x.estado === 'sin' && x.c.fecha_entregada).length, t: 'operaciones de Informes Banco finalizadas sin facturar', c: 'am' } : null);   // v3.9.141
     prueba('empbanco', () => C2.cop.ok ? { n: C2.cop.copias.filter(c => copTipo(c) === 'empleado').filter(copEnContab).map(C2.copCalc).filter(x => x.estado === 'sin' && x.c.fecha_entregada).length, t: 'operaciones de Empleado de Banco finalizadas sin facturar', c: 'am' } : null);
     prueba('copias', () => C2.cop.ok ? { n: C2.cop.copias.filter(c => copTipo(c) === 'copia').filter(copEnContab).map(C2.copCalc).filter(x => x.estado === 'sin' && x.c.fecha_entregada).length, t: 'copias finalizadas sin facturar', c: 'am' } : null);
     prueba('sociedades', () => C2.soc.ok ? { n: C2.soc.socs.filter(s => socTipo(s) === 'sociedad').filter(socEnContab).map(C2.socCalc).filter(x => x.estado === 'sin' && x.fin).length, t: 'sociedades finalizadas sin facturar', c: 'am' } : null);
@@ -447,8 +449,8 @@
     C2._mantenerFiltro = false;
     if (sec === 'sueldos' && C2.seccion !== 'sueldos') { C2.sueEmpl = null; C2.sueLiqSel = null; }   // v3.9.99
     if (sec !== 'caja') C2._resaltar = null;
-    if (sec === 'copias' || sec === 'empbanco') {   // v3.9.113 · v3.9.123: Empleado de Banco usa las mismas pantallas
-      const md = sec === 'empbanco' ? 'empleado' : 'copia';
+    if (sec === 'copias' || sec === 'empbanco' || sec === 'infbanco') {   // v3.9.113 · v3.9.123: Empleado de Banco usa las mismas pantallas · v3.9.141: + Informes Banco
+      const md = COP_MODO_DE[sec];
       if (C2.copModo !== md) { C2.copModo = md; C2.copSel = {}; if (!opId) C2.copFacId = null; C2.copF = Object.assign({ q: '', estado: '', zona: '' }, C2._copFNext || {}); }
       C2._copFNext = null;
       C2.copId = opId || null;
@@ -484,7 +486,7 @@
     else if (C2.seccion === 'gastos') body = vistaGastos();
     else if (C2.seccion === 'sueldos') body = vistaSueldos();
     else if (C2.seccion === 'tramites') body = vistaTramites();
-    else if (C2.seccion === 'copias' || C2.seccion === 'empbanco') { C2.copModo = C2.seccion === 'empbanco' ? 'empleado' : 'copia'; body = C2.copModo === 'empleado' ? ebTxt(vistaCopias()) : vistaCopias(); }   // v3.9.113 · v3.9.123
+    else if (C2.seccion === 'copias' || C2.seccion === 'empbanco' || C2.seccion === 'infbanco') { C2.copModo = COP_MODO_DE[C2.seccion]; body = C2.copModo === 'empleado' ? ebTxt(vistaCopias()) : C2.copModo === 'informe' ? ibTxt(vistaCopias()) : vistaCopias(); }   // v3.9.141   // v3.9.113 · v3.9.123
     else if (C2.seccion === 'sociedades' || C2.seccion === 'johndeere') { C2.socModo = C2.seccion === 'johndeere' ? 'johndeere' : 'sociedad'; body = C2.socModo === 'johndeere' ? jdTxt(vistaSociedades()) : vistaSociedades(); }   // v3.9.120 · v3.9.138
     else if (C2.seccion === 'acuerdos') body = vistaAcuerdos();   // v3.9.138
     else if (C2.seccion === 'socios') body = vistaSocios();   // v3.9.138
@@ -862,7 +864,7 @@
 
   C2.puedeEscribir = () => _pConf() ? (C2.puede() && (typeof canEdit !== 'function' || canEdit()) && _pn(C2.seccion || 'resumen') === 'editar') :
     C2.puede() && (typeof canEdit !== 'function' || canEdit()) &&
-    (['copias', 'empbanco', 'sociedades', 'johndeere', 'socios'].includes(C2.seccion) ? _pLeg(C2.seccion) === 'editar' : _C2_ESCRIBEN.includes(String(ME?.usr || '').toLowerCase()));   // v3.9.113
+    (['copias', 'empbanco', 'infbanco', 'sociedades', 'johndeere', 'socios'].includes(C2.seccion) ? _pLeg(C2.seccion) === 'editar' : _C2_ESCRIBEN.includes(String(ME?.usr || '').toLowerCase()));   // v3.9.113
 
   const hoy = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const quien = () => ME?.nom || ME?.usr || '—';
@@ -1276,9 +1278,9 @@
   function descMov(m) {
     if (m.sueldo_liq_id) { const l = C2.sue.liq.find(x => String(x.id) === String(m.sueldo_liq_id)); const e = l && C2.sue.empl.find(x => String(x.id) === String(l.empleado_id)); return 'Sueldos · ' + (e ? e.nombre : '—'); }   // v3.9.99
     if (m.cba_tramite_id) { const c = cbaC(m.cba_concepto_id); return 'Trámite · ' + (c ? c.nombre : '—'); }
-    if (m.copia_factura_id) { const f = C2.cop.fac.find(x => String(x.id) === String(m.copia_factura_id)); return (f && f.tipo === 'empleado' ? 'Empleado de Banco' : 'Copias') + ' · Cobro factura ' + (f ? f.numero : '—'); }   // v3.9.113
+    if (m.copia_factura_id) { const f = C2.cop.fac.find(x => String(x.id) === String(m.copia_factura_id)); return (f && f.tipo !== 'copia' && COP_NOM[f.tipo] ? COP_NOM[f.tipo] : 'Copias') + ' · Cobro factura ' + (f ? f.numero : '—'); }   // v3.9.113
     if (m.soc_id) { const so = C2.soc.socs.find(x => String(x.id) === String(m.soc_id)); return (so && so.tipo === 'johndeere' ? 'John Deere' : 'Sociedades') + ' · ' + (m.soc_gasto ? ({ gestor: 'Gestor', registro: 'Registro', escribania: 'Escribanía', envio: 'Envío', legalizacion: 'Legalización', presupuesto: 'Transferencia del cliente', arancel: 'Arancel de registro', sellado_base: 'Sellado de base imponible', sellado_prenda: 'Sellado de prenda', otro: 'Otro gasto' }[m.soc_gasto] || 'Gasto') : 'Cobro factura ' + ((so && C2.soc.liq[String(so.id)] || {}).fac_numero || '')) + (so ? ' · ' + (so.nombre_sociedad || '') : ''); }   // v3.9.120
-    if (m.copia_id) return (copTipo(C2.cop.copias.find(x => String(x.id) === String(m.copia_id))) === 'empleado' ? 'Empleado de Banco' : 'Copias') + ' · ' + ({ gestor: 'Gestor', registro: 'Registro', escribania: 'Escribanía', envio: 'Envío' }[m.copia_gasto] || 'Gasto');
+    if (m.copia_id) { const tp = copTipo(C2.cop.copias.find(x => String(x.id) === String(m.copia_id))); return (tp === 'copia' ? 'Copias' : COP_NOM[tp]) + ' · ' + ({ gestor: 'Gestor', registro: 'Registro', escribania: 'Escribanía', envio: 'Envío' }[m.copia_gasto] || 'Gasto'); }
     if (m.acuerdo_cuota_id) { const q = C2.acu.cuotas.find(x => String(x.id) === String(m.acuerdo_cuota_id)); const a = q && C2.acu.acs.find(x => String(x.id) === String(q.acuerdo_id)); return 'Acuerdos · ' + (a ? a.acreedor + ' · cuota ' + q.nro : '—'); }   // v3.9.138
     if (m.socio_gasto_id) { const g = C2.sg.items.find(x => String(x.id) === String(m.socio_gasto_id)); return 'Socios · ' + (g ? ({ gustavo: 'Gustavo', terce: 'Terce', oficina: 'Oficina' }[g.socio] || g.socio) + ' · ' + g.rubro : '—'); }   // v3.9.138
     if (m.gasto_cat_id) { const g = gcat(m.gasto_cat_id); return 'Gastos · ' + (g ? g.nombre : '—'); }
@@ -1391,7 +1393,7 @@
         <td${st}>${esc(c ? c.nombre : '—')}${m.tipo === 'transferencia' && cuenta(m.cuenta_destino_id) ? ' → ' + esc(cuenta(m.cuenta_destino_id).nombre) : ''}</td>
         <td${st}>${esc(descMov(m))}${m.anulado ? ' <span class="c2-b re" style="text-decoration:none">anulado</span>' : ''}</td>
         <td${st}>${esc(m.detalle || '')}${m.anulado ? `<div class="c2-f" style="font-size:var(--c2-fs-xs);text-decoration:none">Motivo: ${esc(m.motivo_anulacion || '—')}</div>` : ''}</td>
-        <td>${r ? `<a href="#" onclick="C2.ir('liquidacion','${esc(r.id)}');return false">${esc(r.nombrecliente || r.id)}</a>` : m.cba_tramite_id ? (() => { const t = cbaT(m.cba_tramite_id); return t ? `<a href="#" onclick="C2.verTramite(${t.id});return false" title="Trámite de Córdoba">📍 ${esc(t.dominio || '—')}</a>` : '📍 trámite'; })() : m.copia_id ? (() => { const c = C2.cop.copias.find(x => String(x.id) === String(m.copia_id)); return c ? `<a href="#" onclick="C2.verCopiaContab('${esc(c.id)}');return false" title="${copTipo(c) === 'empleado' ? 'Empleado de Banco' : 'Copia registral'}">${copTipo(c) === 'empleado' ? '🏦' : '📋'} ${esc(c.dominio || '—')}</a>` : '📋 copia'; })() : m.copia_factura_id ? (() => { const f = C2.cop.fac.find(x => String(x.id) === String(m.copia_factura_id)); const eb = f && f.tipo === 'empleado'; return `<a href="#" onclick="C2.copTab='facturas';C2.copFacId=${Number(m.copia_factura_id)};C2.ir('${eb ? 'empbanco' : 'copias'}');return false">${eb ? '🏦' : '📋'} factura</a>`; })() : m.soc_id ? (() => { const so = C2.soc.socs.find(x => String(x.id) === String(m.soc_id)); return `<a href="#" onclick="C2.verSocContab('${esc(m.soc_id)}');return false" title="Sociedad">🏛️ ${esc(so ? so.nombre_sociedad || '—' : 'sociedad')}</a>`; })() : ''}</td>
+        <td>${r ? `<a href="#" onclick="C2.ir('liquidacion','${esc(r.id)}');return false">${esc(r.nombrecliente || r.id)}</a>` : m.cba_tramite_id ? (() => { const t = cbaT(m.cba_tramite_id); return t ? `<a href="#" onclick="C2.verTramite(${t.id});return false" title="Trámite de Córdoba">📍 ${esc(t.dominio || '—')}</a>` : '📍 trámite'; })() : m.copia_id ? (() => { const c = C2.cop.copias.find(x => String(x.id) === String(m.copia_id)); return c ? `<a href="#" onclick="C2.verCopiaContab('${esc(c.id)}');return false" title="${copTipo(c) === 'copia' ? 'Copia registral' : COP_NOM[copTipo(c)]}">${({ empleado: '🏦', informe: '📑' })[copTipo(c)] || '📋'} ${esc(c.dominio || '—')}</a>` : '📋 copia'; })() : m.copia_factura_id ? (() => { const f = C2.cop.fac.find(x => String(x.id) === String(m.copia_factura_id)); const tp = facTipo(f); return `<a href="#" onclick="C2.copTab='facturas';C2.copFacId=${Number(m.copia_factura_id)};C2.ir('${COP_SEC[tp]}');return false">${({ empleado: '🏦', informe: '📑' })[tp] || '📋'} factura</a>`; })() : m.soc_id ? (() => { const so = C2.soc.socs.find(x => String(x.id) === String(m.soc_id)); return `<a href="#" onclick="C2.verSocContab('${esc(m.soc_id)}');return false" title="Sociedad">🏛️ ${esc(so ? so.nombre_sociedad || '—' : 'sociedad')}</a>`; })() : ''}</td>
         <td class="n pos"${st}>${colI}</td>
         <td class="n neg"${st}>${colE}</td>
         ${f.cuenta ? `<td class="n" style="font-weight:700">${m.anulado ? '' : $c(saldoTras[m.id])}</td>` : ''}
@@ -1552,7 +1554,7 @@
     const tabs = `<div class="c2-tabs">${[['todo', 'Todo el negocio'], ['comer', 'Comer (detalle)']].map(([t, n]) => `<button class="${C2.cpVista === t ? 'on' : ''}" onclick="C2.cpVista='${t}';C2.render()">${n}</button>`).join('')}</div>`;
     if (C2.cpVista === 'comer') return vistaCPComer().replace('<!--c2cp-tabs-->', tabs);
     return `${kicker()}<div class="c2-h1">Cobrar y pagar</div>
-      <div class="c2-sub">Todo lo que falta cobrar y pagar en el negocio: Comer, Córdoba, Copias, Empleado de Banco, Sociedades, John Deere, Sueldos, Acuerdos${C2.puedeSeccion('socios') ? ' y Socios y oficina' : ''}.</div>${tabs}${vistaCPTodo()}`;
+      <div class="c2-sub">Todo lo que falta cobrar y pagar en el negocio: Comer, Córdoba, Copias, Empleado de Banco, Informes Banco, Sociedades, John Deere, Sueldos, Acuerdos${C2.puedeSeccion('socios') ? ' y Socios y oficina' : ''}.</div>${tabs}${vistaCPTodo()}`;
   }
   function vistaCPComer() {
     const w = C2.puedeEscribir() && C2.caja.ok;
@@ -2082,12 +2084,13 @@
   const sTot = F => (F && F.sueldos ? F.sueldos.costo || 0 : 0);   // v3.9.99
   const cpTot = F => (F && F.copias ? F.copias.resultado || 0 : 0);   // v3.9.113 (fotos viejas: 0)
   const ebTot = F => (F && F.empbanco ? F.empbanco.resultado || 0 : 0);   // v3.9.123 (fotos viejas: 0)
+  const ibTot = F => (F && F.infbanco ? F.infbanco.resultado || 0 : 0);   // v3.9.141 (fotos viejas: 0)
   const soTot = F => (F && F.sociedades ? F.sociedades.resultado || 0 : 0);   // v3.9.120 (fotos viejas: 0)
   const jdTot = F => (F && F.johndeere ? F.johndeere.resultado || 0 : 0);   // v3.9.138 (fotos viejas: 0)
   const sg = v => `<span class="${v < 0 ? 'neg' : 'pos'}">${v > 0 ? '+' : ''}${$c(v)}</span>`;
   // v3.9.79: planilla del resultado: ganancia cobrada + gastos + trámites (fotos viejas: con lo que se guardó)
   function planillaResultado(F, C) {
-    const filas = [['Operaciones del mes', 'Ganancia cobrada', x => x.ops.gananciaCobrada], ['Gastos por categoría', 'Gastos netos (ingresos − egresos)', x => gTot(x)], ['Trámites de Córdoba', 'Resultado de trámites', x => x.tramites.resultado], ['Sueldos', 'Costo empresa del mes trabajado (haberes + cargas)', x => -sTot(x)], ['Copias Registrales', 'Facturado al banco − gastos de esas copias', x => cpTot(x)], ['Empleado de Banco', 'Facturado al banco − gastos de esas operaciones', x => ebTot(x)], ['Sociedades', 'Facturado a clientes − gastos de esas operaciones', x => soTot(x)], ['John Deere', 'Facturado a John Deere − gastos de esas operaciones', x => jdTot(x)]];
+    const filas = [['Operaciones del mes', 'Ganancia cobrada', x => x.ops.gananciaCobrada], ['Gastos por categoría', 'Gastos netos (ingresos − egresos)', x => gTot(x)], ['Trámites de Córdoba', 'Resultado de trámites', x => x.tramites.resultado], ['Sueldos', 'Costo empresa del mes trabajado (haberes + cargas)', x => -sTot(x)], ['Copias Registrales', 'Facturado al banco − gastos de esas copias', x => cpTot(x)], ['Empleado de Banco', 'Facturado al banco − gastos de esas operaciones', x => ebTot(x)], ['Informes Banco', 'Facturado al banco − gastos de esas operaciones', x => ibTot(x)], ['Sociedades', 'Facturado a clientes − gastos de esas operaciones', x => soTot(x)], ['John Deere', 'Facturado a John Deere − gastos de esas operaciones', x => jdTot(x)]];
     const dif = (a, b) => { const v = a - b; return Math.abs(v) < 1 ? '<span class="c2-f" style="font-size:var(--c2-fs-xs)">=</span>' : `<span class="c2-f" style="font-size:var(--c2-fs-xs);color:${v > 0 ? 'var(--c2-pos)' : 'var(--c2-neg)'}">${v > 0 ? '▲' : '▼'} ${$c(Math.abs(v))}</span>`; };
     const vieja = f => f && f.base !== 'cobrada';
     const tot = x => x && x.cero ? 0 : vieja(x) ? x.resultado : filas.reduce((a, r) => a + (r[2](x) || 0), 0);   // v3.9.131: cerrado en $0
@@ -2159,10 +2162,11 @@
     const SU = { n: SM.n, haberes: SM.haberes, descuentos: SM.descuentos, cargas: SM.cargas, costo: SM.costo, neto: SM.neto, pagado: SM.pagado, saldo: SM.saldo, revision: SM.revision, porCentro: SM.porCentro };
     const CP = copiasMes(ym);   // v3.9.113: copias registrales facturadas en el mes
     const EB = copiasMes(ym, 'empleado');   // v3.9.123: Empleado de Banco facturado en el mes
+    const IB = copiasMes(ym, 'informe');   // v3.9.141: Informes Banco facturado en el mes
     const SO = sociedadesMes(ym);   // v3.9.120: sociedades facturadas en el mes
     const JD = sociedadesMes(ym, 'johndeere');   // v3.9.138: John Deere facturado en el mes
-    const resultado = O.gananciaCobrada + G.total + T.resultado - SU.costo + CP.resultado + EB.resultado + SO.resultado + JD.resultado;   // v3.9.79: con la ganancia cobrada · v3.9.99: − sueldos · v3.9.113: + copias
-    return { mes: ym, generado: new Date().toISOString(), base: 'cobrada', ops: O, caja, gastos: G, tramites: T, sueldos: SU, copias: CP, empbanco: EB, sociedades: SO, johndeere: JD, cuentas, resultado };
+    const resultado = O.gananciaCobrada + G.total + T.resultado - SU.costo + CP.resultado + EB.resultado + IB.resultado + SO.resultado + JD.resultado;   // v3.9.79: con la ganancia cobrada · v3.9.99: − sueldos · v3.9.113: + copias
+    return { mes: ym, generado: new Date().toISOString(), base: 'cobrada', ops: O, caja, gastos: G, tramites: T, sueldos: SU, copias: CP, empbanco: EB, infbanco: IB, sociedades: SO, johndeere: JD, cuentas, resultado };
   };
 
   // ── checklist de pendientes del mes ──
@@ -2188,13 +2192,13 @@
       out.push({ txt: 'Sueldos del mes con saldo a pagar al personal', n: SM.conSaldo, monto: SM.saldo, bloquea: false, tab: 'sueldos' });
     }
     if (C2.cop.ok) {   // v3.9.113: copias registrales (informativo)
-      [['copia', 'copias'], ['empleado', 'empbanco']].forEach(([tp, tab]) => {   // v3.9.123: también Empleado de Banco
+      [['copia', 'copias'], ['empleado', 'empbanco'], ['informe', 'infbanco']].forEach(([tp, tab]) => {   // v3.9.141: + Informes Banco   // v3.9.123: también Empleado de Banco
         const xs = C2.cop.copias.filter(c => copTipo(c) === tp).map(C2.copCalc);
         const sf = xs.filter(x => x.estado === 'sin' && enMes(x.c.fecha_entregada));
         const fc = C2.cop.fac.filter(f => facTipo(f) === tp && !f.anulada && enMes(f.fecha)).map(copFacCalc).filter(x => x.saldo >= 0.5);
         const gp = xs.filter(x => x.factura && enMes(x.factura.fecha) && x.gPend >= 0.5);
-        const T = tp === 'empleado' ? ebT : (t => t);
-        if (tp === 'empleado' && !xs.length) return;
+        const T = tp === 'empleado' ? ebT : tp === 'informe' ? ibT : (t => t);
+        if (tp !== 'copia' && !xs.length) return;
         out.push({ txt: T('Copias registrales finalizadas en el mes sin facturar'), n: sf.length, monto: sf.reduce((a, x) => a + x.cobro, 0), bloquea: false, tab, est: 'sin' },
           { txt: T('Facturas de copias del mes sin cobrar'), n: fc.length, monto: fc.reduce((a, x) => a + x.saldo, 0), bloquea: false, tab, est: 'fac' },
           { txt: T('Gastos sin pagar de copias facturadas en el mes'), n: gp.length, monto: gp.reduce((a, x) => a + x.gPend, 0), bloquea: false, tab, est: 'gpend' });
@@ -2229,6 +2233,7 @@
         <div class="c2-kpi"><div class="l">Resultado trámites</div><div class="v ${F.tramites.resultado < 0 ? 'neg' : 'pos'}">${$c(F.tramites.resultado)}</div></div>
         <div class="c2-kpi"><div class="l">Resultado copias</div><div class="v ${cpTot(F) < 0 ? 'neg' : 'pos'}">${$c(cpTot(F))}</div>${F.copias ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${F.copias.n} copia${F.copias.n !== 1 ? 's' : ''} facturada${F.copias.n !== 1 ? 's' : ''}</div>` : ''}</div>
         <div class="c2-kpi"><div class="l">Resultado Empleado de Banco</div><div class="v ${ebTot(F) < 0 ? 'neg' : 'pos'}">${$c(ebTot(F))}</div>${F.empbanco ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${F.empbanco.n} facturada${F.empbanco.n !== 1 ? 's' : ''}</div>` : ''}</div>
+        <div class="c2-kpi"><div class="l">Resultado Informes Banco</div><div class="v ${ibTot(F) < 0 ? 'neg' : 'pos'}">${$c(ibTot(F))}</div>${F.infbanco ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${F.infbanco.n} facturada${F.infbanco.n !== 1 ? 's' : ''}</div>` : ''}</div>
         <div class="c2-kpi"><div class="l">Resultado sociedades</div><div class="v ${soTot(F) < 0 ? 'neg' : 'pos'}">${$c(soTot(F))}</div>${F.sociedades ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${F.sociedades.n} facturada${F.sociedades.n !== 1 ? 's' : ''}</div>` : ''}</div>
         <div class="c2-kpi"><div class="l">Resultado John Deere</div><div class="v ${jdTot(F) < 0 ? 'neg' : 'pos'}">${$c(jdTot(F))}</div>${F.johndeere ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${F.johndeere.n} facturada${F.johndeere.n !== 1 ? 's' : ''}</div>` : ''}</div>
         <div class="c2-kpi"><div class="l">Sueldos (costo empresa)</div><div class="v ${sTot(F) > 0 ? 'neg' : ''}">${$c(-sTot(F))}</div>${F.sueldos && F.sueldos.revision ? `<div class="c2-f" style="font-size:var(--c2-fs-xs);color:var(--c2-neg)">${F.sueldos.revision} para revisar</div>` : ''}</div>
@@ -2263,6 +2268,9 @@
           ${F.empbanco && F.empbanco.n ? `<div class="c2-card"><h3>Empleado de Banco</h3><div class="c2-sub">Operaciones con factura al banco del mes</div>
             <table class="c2-t" style="margin-top:8px"><tbody><tr><td>Facturado al banco${F.empbanco.iva ? ` <span class="c2-f" style="font-size:var(--c2-fs-xs)">(incluye IVA ${$c(F.empbanco.iva)})</span>` : ''}</td><td class="n pos">${$c(F.empbanco.cobro)}</td></tr><tr><td>Gastos de esas operaciones</td><td class="n neg">${$c(-F.empbanco.gastos)}</td></tr>
               <tr class="tot"><td>Resultado (${F.empbanco.n} operaci${F.empbanco.n !== 1 ? 'ones' : 'ón'})</td><td class="n">${$c(F.empbanco.resultado)}</td></tr></tbody></table></div>` : ''}
+          ${F.infbanco && F.infbanco.n ? `<div class="c2-card"><h3>Informes Banco</h3><div class="c2-sub">Operaciones con factura al banco del mes</div>
+            <table class="c2-t" style="margin-top:8px"><tbody><tr><td>Facturado al banco${F.infbanco.iva ? ` <span class="c2-f" style="font-size:var(--c2-fs-xs)">(incluye IVA ${$c(F.infbanco.iva)})</span>` : ''}</td><td class="n pos">${$c(F.infbanco.cobro)}</td></tr><tr><td>Gastos de esas operaciones</td><td class="n neg">${$c(-F.infbanco.gastos)}</td></tr>
+              <tr class="tot"><td>Resultado (${F.infbanco.n} operaci${F.infbanco.n !== 1 ? 'ones' : 'ón'})</td><td class="n">${$c(F.infbanco.resultado)}</td></tr></tbody></table></div>` : ''}
           ${F.sociedades ? `<div class="c2-card"><h3>Sociedades</h3><div class="c2-sub">Operaciones facturadas al cliente en el mes</div>
             <table class="c2-t" style="margin-top:8px"><tbody><tr><td>Facturado a clientes${F.sociedades.iva ? ` <span class="c2-f" style="font-size:var(--c2-fs-xs)">(incluye IVA ${$c(F.sociedades.iva)})</span>` : ''}</td><td class="n pos">${$c(F.sociedades.cobro)}</td></tr><tr><td>Gastos de esas operaciones</td><td class="n neg">${$c(-F.sociedades.gastos)}</td></tr>
               <tr class="tot"><td>Resultado (${F.sociedades.n} operaci${F.sociedades.n !== 1 ? 'ones' : 'ón'})</td><td class="n">${$c(F.sociedades.resultado)}</td></tr></tbody></table></div>` : ''}
@@ -3072,13 +3080,14 @@
     const O = F.ops, tr = (a, b) => `<tr><td>${a}</td><td class="n">${b}</td></tr>`;
     const html = `<html><head><title>${nomMes(ym)} — Contabilidad</title><style>${css}</style></head><body>
       <h1>LUKAYA! · ${nomMes(ym)}</h1><div class="sub">${cerrado ? `Cierre de mes · cerrado por ${esc(c.cerrado_por || '—')} el ${fD(String(c.cerrado_at).slice(0, 10))}` : 'Resumen del mes (abierto, valores al ' + fD(hoy()) + ')'}</div>
-      <div class="k"><div>Operaciones<b>${O.n}</b></div><div>Ganancia cobrada<b>${$c(O.gananciaCobrada)}</b></div><div>Gastos netos<b>${$c(gTot(F))}</b></div><div>Resultado trámites<b>${$c(F.tramites.resultado)}</b></div><div>Sueldos (costo empresa)<b>${$c(-sTot(F))}</b></div><div>Resultado copias<b>${$c(cpTot(F))}</b></div><div>Resultado Empleado de Banco<b>${$c(ebTot(F))}</b></div><div>Resultado sociedades<b>${$c(soTot(F))}</b></div><div>Resultado John Deere<b>${$c(jdTot(F))}</b></div><div>Resultado del mes<b>${$c(F.resultado)}</b></div></div>
+      <div class="k"><div>Operaciones<b>${O.n}</b></div><div>Ganancia cobrada<b>${$c(O.gananciaCobrada)}</b></div><div>Gastos netos<b>${$c(gTot(F))}</b></div><div>Resultado trámites<b>${$c(F.tramites.resultado)}</b></div><div>Sueldos (costo empresa)<b>${$c(-sTot(F))}</b></div><div>Resultado copias<b>${$c(cpTot(F))}</b></div><div>Resultado Empleado de Banco<b>${$c(ebTot(F))}</b></div><div>Resultado Informes Banco<b>${$c(ibTot(F))}</b></div><div>Resultado sociedades<b>${$c(soTot(F))}</b></div><div>Resultado John Deere<b>${$c(jdTot(F))}</b></div><div>Resultado del mes<b>${$c(F.resultado)}</b></div></div>
       <h3>Operaciones del mes</h3><table>${tr('Cantidad', O.n)}${tr('Volumen', $c(O.volumen))}${tr('Comisión bruta', $c(O.bruta))}${tr('Impuesto al crédito', $c(O.imp))}${tr('Comisión LUKAYA', $c(O.comLuk))}${tr('Retribución bancos', $c(O.retrib))}${tr('Comisión gestores', $c(O.gest))}${tr('Comisiones comerciales', $c(O.comCom))}${tr('Pagos extras', $c(O.extras))}<tr class="t"><td>Ganancia devengada</td><td class="n">${$c(O.ganancia)}</td></tr>${tr('Ganancia cobrada', $c(O.gananciaCobrada))}</table>
       <h3>Resultado del mes</h3><table>${tr('Operaciones del mes · Ganancia cobrada', $c(O.gananciaCobrada))}${tr('Gastos por categoría · Gastos netos', $c(gTot(F)))}${tr('Trámites de Córdoba · Resultado', $c(F.tramites.resultado))}${tr('Sueldos · Costo empresa del mes trabajado', $c(-sTot(F)))}${tr('Copias Registrales · Facturado − gastos', $c(cpTot(F)))}<tr class="t"><td>Resultado del mes (sin IIBB)${F.cero ? ' · cerrado en $0 por excepción (calculado ' + $c(F.cero.calculado) + ')' : ''}</td><td class="n">${$c(F.resultado)}</td></tr></table>
       <h3>Gastos por categoría</h3><table>${F.gastos.porCat.map(g => tr(esc(g.nombre), $c(gNet(g)))).join('')}<tr class="t"><td>Total gastos netos</td><td class="n">${$c(gTot(F))}</td></tr></table>
       <h3>Trámites de Córdoba</h3><table>${tr('Ingresos', $c(F.tramites.ingresos))}${tr('Egresos', $c(F.tramites.egresos))}<tr class="t"><td>Resultado</td><td class="n">${$c(F.tramites.resultado)}</td></tr></table>
       ${F.copias ? `<h3>Copias Registrales</h3><table>${tr('Copias facturadas', F.copias.n)}${tr('Facturado al banco', $c(F.copias.cobro))}${tr('Gastos de esas copias', $c(-F.copias.gastos))}<tr class="t"><td>Resultado</td><td class="n">${$c(F.copias.resultado)}</td></tr></table>` : ''}
       ${F.empbanco && F.empbanco.n ? `<h3>Empleado de Banco</h3><table>${tr('Operaciones facturadas', F.empbanco.n)}${tr('Facturado al banco', $c(F.empbanco.cobro))}${tr('Gastos de esas operaciones', $c(-F.empbanco.gastos))}<tr class="t"><td>Resultado</td><td class="n">${$c(F.empbanco.resultado)}</td></tr></table>` : ''}
+      ${F.infbanco && F.infbanco.n ? `<h3>Informes Banco</h3><table>${tr('Operaciones facturadas', F.infbanco.n)}${tr('Facturado al banco', $c(F.infbanco.cobro))}${tr('Gastos de esas operaciones', $c(-F.infbanco.gastos))}<tr class="t"><td>Resultado</td><td class="n">${$c(F.infbanco.resultado)}</td></tr></table>` : ''}
       ${F.sociedades ? `<h3>Sociedades</h3><table>${tr('Operaciones facturadas', F.sociedades.n)}${tr('Facturado a clientes', $c(F.sociedades.cobro))}${tr('Gastos de esas operaciones', $c(-F.sociedades.gastos))}<tr class="t"><td>Resultado</td><td class="n">${$c(F.sociedades.resultado)}</td></tr></table>` : ''}
       ${F.johndeere && F.johndeere.n ? `<h3>John Deere</h3><table>${tr('Operaciones facturadas', F.johndeere.n)}${tr('Facturado a John Deere', $c(F.johndeere.cobro))}${tr('Gastos de esas operaciones', $c(-F.johndeere.gastos))}<tr class="t"><td>Resultado</td><td class="n">${$c(F.johndeere.resultado)}</td></tr></table>` : ''}
       ${F.sueldos ? `<h3>Sueldos del mes trabajado</h3><table>${tr('Liquidaciones', F.sueldos.n + (F.sueldos.revision ? ' (' + F.sueldos.revision + ' para revisar)' : ''))}${tr('Haberes', $c(F.sueldos.haberes))}${tr('Cargas de la empresa', $c(F.sueldos.cargas))}<tr class="t"><td>Costo empresa</td><td class="n">${$c(F.sueldos.costo)}</td></tr>${tr('Neto al personal', $c(F.sueldos.neto))}${tr('Pagado', $c(F.sueldos.pagado))}${tr('Saldo a empleados', $c(F.sueldos.saldo))}</table>` : ''}
@@ -3096,7 +3105,7 @@
     const res = [['LUKAYA! — ' + nomMes(ym)], [c && c.estado === 'cerrado' ? 'Cerrado por ' + (c.cerrado_por || '—') + ' el ' + fD(String(c.cerrado_at).slice(0, 10)) : 'Abierto (valores al ' + fD(hoy()) + ')'], [],
       ['Concepto', 'Monto'], ['Operaciones liquidadas', O.n], ['Volumen', r(O.volumen)], ['Comisión bruta', r(O.bruta)], ['Impuesto al crédito', r(O.imp)], ['Comisión LUKAYA', r(O.comLuk)],
       ['Retribución bancos', r(O.retrib)], ['Comisión gestores', r(O.gest)], ['Comisiones comerciales', r(O.comCom)], ['Pagos extras', r(O.extras)], ['Ganancia devengada', r(O.ganancia)], ['Ganancia cobrada', r(O.gananciaCobrada)],
-      [], ['Resultado del mes'], ['Operaciones del mes · Ganancia cobrada', r(O.gananciaCobrada)], ['Gastos por categoría · Gastos netos (ingresos − egresos)', r(gTot(F))], ['Trámites de Córdoba · Resultado', r(F.tramites.resultado)], ['Sueldos · Costo empresa del mes trabajado', r(-sTot(F))], ['Copias Registrales · Facturado − gastos', r(cpTot(F))], ['Empleado de Banco · Facturado − gastos', r(ebTot(F))], ['Sociedades · Facturado − gastos', r(soTot(F))], ['John Deere · Facturado − gastos', r(jdTot(F))], ['Resultado del mes (sin IIBB)', r(F.resultado)]].concat(F.cero ? [['Cerrado en $0 por excepción · resultado calculado', r(F.cero.calculado)], ['Motivo', F.cero.motivo || '']] : []);
+      [], ['Resultado del mes'], ['Operaciones del mes · Ganancia cobrada', r(O.gananciaCobrada)], ['Gastos por categoría · Gastos netos (ingresos − egresos)', r(gTot(F))], ['Trámites de Córdoba · Resultado', r(F.tramites.resultado)], ['Sueldos · Costo empresa del mes trabajado', r(-sTot(F))], ['Copias Registrales · Facturado − gastos', r(cpTot(F))], ['Empleado de Banco · Facturado − gastos', r(ebTot(F))], ['Informes Banco · Facturado − gastos', r(ibTot(F))], ['Sociedades · Facturado − gastos', r(soTot(F))], ['John Deere · Facturado − gastos', r(jdTot(F))], ['Resultado del mes (sin IIBB)', r(F.resultado)]].concat(F.cero ? [['Cerrado en $0 por excepción · resultado calculado', r(F.cero.calculado)], ['Motivo', F.cero.motivo || '']] : []);
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(res), 'Resumen');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Categoría', 'Ingresos', 'Egresos', 'Neto (ingresos − egresos)']].concat(F.gastos.porCat.map(g => [g.nombre, r(g.ingreso), r(g.egreso), r(gNet(g))]), [['Total', r(F.gastos.ingresos), r(F.gastos.egresos), r(gTot(F))]])), 'Gastos');
     if (F.sueldos) {   // v3.9.99
@@ -3259,13 +3268,17 @@
   const COP_ZONA = { resto: 'Resto del país', sur: 'Sur' };
   const COP_SUR = ['NEUQUEN', 'RIO NEGRO', 'CHUBUT', 'SANTA CRUZ', 'TIERRA DEL FUEGO'];
   const copNorm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
-  C2.cop = { ok: false, err: null, copias: [], gest: [], liq: {}, fac: [], tarAll: { copia: { resto: 0, sur: 0, envio: 0, formulario: 0, legalizacion: 0, iva: 21 }, empleado: { resto: 0, sur: 0, envio: 0, formulario: 0, legalizacion: 0, iva: 21 } } };
+  C2.cop = { ok: false, err: null, copias: [], gest: [], liq: {}, fac: [], tarAll: { copia: { resto: 0, sur: 0, envio: 0, formulario: 0, legalizacion: 0, iva: 21 }, empleado: { resto: 0, sur: 0, envio: 0, formulario: 0, legalizacion: 0, iva: 21 }, informe: { resto: 0, sur: 0, envio: 0, formulario: 0, legalizacion: 0, iva: 21 } } };
   // v3.9.123: Copias Registrales y Empleado de Banco comparten todo esto; C2.copModo dice cuál se está viendo
   C2.copModo = 'copia';
-  const copTipo = c => c && c.tipo === 'empleado' ? 'empleado' : 'copia';
-  const facTipo = f => f && f.tipo === 'empleado' ? 'empleado' : 'copia';
-  const tarDe = tipo => C2.cop.tarAll[tipo === 'empleado' ? 'empleado' : 'copia'];
-  const TAR_PRE = tipo => tipo === 'empleado' ? 'eb_' : '';
+  // v3.9.141: + Informes Banco (tipo 'informe', tarifas ib_*, sección 'infbanco')
+  const COP_NOM = { copia: 'Copias Registrales', empleado: 'Empleado de Banco', informe: 'Informes Banco' };
+  const COP_SEC = { copia: 'copias', empleado: 'empbanco', informe: 'infbanco' };
+  const COP_MODO_DE = { copias: 'copia', empbanco: 'empleado', infbanco: 'informe' };
+  const copTipo = c => c && (c.tipo === 'empleado' || c.tipo === 'informe') ? c.tipo : 'copia';
+  const facTipo = f => f && (f.tipo === 'empleado' || f.tipo === 'informe') ? f.tipo : 'copia';
+  const tarDe = tipo => C2.cop.tarAll[tipo === 'empleado' || tipo === 'informe' ? tipo : 'copia'];
+  const TAR_PRE = tipo => tipo === 'empleado' ? 'eb_' : tipo === 'informe' ? 'ib_' : '';
   Object.defineProperty(C2.cop, 'tar', { get: () => tarDe(C2.copModo), enumerable: false });   // tarifas de la sección que se está viendo
   const copsM = () => C2.cop.copias.filter(c => copTipo(c) === C2.copModo);
   const facsM = () => C2.cop.fac.filter(f => facTipo(f) === C2.copModo);
@@ -3277,8 +3290,14 @@
     return String(html).split(/(<(?:[^>"']|"[^"]*"|'[^']*')*>)/).map(p => p.startsWith('<') ? p.replace(/(placeholder|title)="([^"]*)"/g, (m, a, v) => a + '="' + ebT(v) + '"') : ebT(p)).join('');
   }
   C2.ebTxt = ebTxt;
+  // v3.9.141: textos de Informes Banco (mismas pantallas, otras palabras)
+  const IB_REEMPL = EB_REEMPL.map(([r, n]) => [r, n.replace('Empleado de Banco', 'Informes Banco')]);
+  const ibT = t => IB_REEMPL.reduce((a, [r, n]) => a.replace(r, n), t);
+  function ibTxt(html) {
+    return String(html).split(/(<(?:[^>"']|"[^"]*"|'[^']*')*>)/).map(p => p.startsWith('<') ? p.replace(/(placeholder|title)="([^"]*)"/g, (m, a, v) => a + '="' + ibT(v) + '"') : ibT(p)).join('');
+  }
   // los carteles (modales) de Empleado de Banco también con sus palabras
-  C2._ebModal = function (t, b, f) { return C2.seccion === 'empbanco' ? [ebTxt(t), ebTxt(b), f] : [t, b, f]; };
+  C2._ebModal = function (t, b, f) { return C2.seccion === 'empbanco' ? [ebTxt(t), ebTxt(b), f] : C2.seccion === 'infbanco' ? [ibTxt(t), ibTxt(b), f] : [t, b, f]; };
   const COP_TAR = [['resto', 'Honorario · Resto del país', '$'], ['sur', 'Honorario · Sur', '$'], ['envio', 'Envío por copia (lo paga el banco)', '$'], ['formulario', 'Formulario (precio de cada uno · van 2 por copia)', '$'], ['legalizacion', 'Legalización por copia', '$'], ['iva', 'IVA sobre el honorario', '%']];
   const COP_N_FORM = 2;
   C2.copTab = 'copias'; C2.copId = null; C2.copSel = {}; C2.copFacId = null; C2.copVerAnul = false;
@@ -3299,8 +3318,8 @@
       if (C2.caja.movs.length && !('copia_id' in C2.caja.movs[0])) throw new Error('Could not find copia_id');
       k.copias = c.data || []; k.gest = g.error ? [] : (g.data || []);
       const base = () => ({ resto: 0, sur: 0, envio: 0, formulario: 0, legalizacion: 0, iva: 21 });
-      k.tarAll = { copia: base(), empleado: base() };
-      (t.data || []).forEach(x => { const eb = String(x.zona).startsWith('eb_'); k.tarAll[eb ? 'empleado' : 'copia'][eb ? x.zona.slice(3) : x.zona] = num(x.monto) || 0; });
+      k.tarAll = { copia: base(), empleado: base(), informe: base() };
+      (t.data || []).forEach(x => { const z = String(x.zona), tp = z.startsWith('eb_') ? 'empleado' : z.startsWith('ib_') ? 'informe' : 'copia'; k.tarAll[tp][tp === 'copia' ? z : z.slice(3)] = num(x.monto) || 0; });
       k.fac = f.data || [];
       k.liq = {}; (l.data || []).forEach(x => { k.liq[String(x.copia_id)] = x; });
       k.ok = true; k.err = null;
@@ -3372,7 +3391,7 @@
   const copBadge = x => x.estado === 'cobrada' ? '<span class="c2-b gr">Cobrada</span>' : x.estado === 'facturada' ? `<span class="c2-b bl">Factura ${esc(x.factura.numero)}</span>` : '<span class="c2-b am">Sin facturar</span>';
   C2.copFiltrar = function (k, v) { C2.copF[k] = v; C2.render(); };
   C2.copAbrir = function (id) { C2.copId = id; C2.render(); try { document.getElementById('v-contabilidad2').scrollIntoView({ block: 'start' }); } catch (e) {} };
-  C2.verCopiaContab = function (id) { C2.ir(copTipo(copDe(id)) === 'empleado' ? 'empbanco' : 'copias', id); };
+  C2.verCopiaContab = function (id) { C2.ir(COP_SEC[copTipo(copDe(id))], id); };
 
   function vistaCopias() {
     const k = C2.cop, w = C2.puedeEscribir();
@@ -3667,7 +3686,7 @@
     const xs = Object.keys(C2.copSel).filter(id => C2.copSel[id]).map(copDe).filter(c => c && c.fecha_entregada && copTipo(c) === C2.copModo).map(C2.copCalc).filter(x => x.estado === 'sin');
     if (!xs.length) return mErr('No hay copias sin facturar tildadas');
     bloquear(true); mErr('');
-    const rf = await SB.from('c2_copias_facturas').insert(Object.assign({ numero, fecha, obs, creado_por: quien() }, C2.copModo === 'empleado' ? { tipo: 'empleado' } : {})).select().single();
+    const rf = await SB.from('c2_copias_facturas').insert(Object.assign({ numero, fecha, obs, creado_por: quien() }, C2.copModo !== 'copia' ? { tipo: C2.copModo } : {})).select().single();
     if (rf.error) { bloquear(false); return mErr('Error: ' + errTxt(rf.error)); }
     const ahora = new Date().toISOString();
     const rows = xs.map(x => ({ copia_id: String(x.c.id), factura_id: rf.data.id, cobro: x.P.honorario, iva: x.P.iva, envio_cobro: x.P.envio, form_cobro: x.P.form, legal_cobro: x.P.legal, actualizado_por: quien(), updated_at: ahora }));
@@ -3787,12 +3806,12 @@
       if (v === null || v < 0 || (u === '%' && v > 100)) { toast(n + ': el valor no es válido', 'warn'); return; }
       rows.push({ zona: TAR_PRE(C2.copModo) + z, monto: v, actualizado_por: quien(), updated_at: new Date().toISOString() });
     }
-    const kz = r => r.zona.replace(/^eb_/, '');
+    const kz = r => r.zona.replace(/^(eb|ib)_/, '');
     const cambios = rows.filter(r => Math.abs((C2.cop.tar[kz(r)] || 0) - r.monto) > 0.004);
     if (!cambios.length) { toast('No hay cambios', 'ok'); return; }
     const res = await SB.from('c2_copias_tarifas').upsert(rows, { onConflict: 'zona' });
     if (res.error) { toast('Error: ' + errTxt(res.error), 'er'); return; }
-    if (typeof registrarHistorial === 'function') registrarHistorial('c2_copias_tarifas', 'tarifas', cambios.map(r => ({ campo: (C2.copModo === 'empleado' ? 'Empleado de Banco · ' : '') + (COP_TAR.find(x => x[0] === kz(r)) || [, r.zona])[1], ant: C2.cop.tar[kz(r)] || 0, nuevo: r.monto })));
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_copias_tarifas', 'tarifas', cambios.map(r => ({ campo: (C2.copModo !== 'copia' ? COP_NOM[C2.copModo] + ' · ' : '') + (COP_TAR.find(x => x[0] === kz(r)) || [, r.zona])[1], ant: C2.cop.tar[kz(r)] || 0, nuevo: r.monto })));
     toast('Tarifas guardadas ✓', 'ok');
     await cargarCopias(); C2.render();
   };
@@ -4836,10 +4855,10 @@
     // Copias Registrales y Empleado de Banco
     if (C2.cop.ok) {
       try {
-        C2.cop.fac.filter(f => !f.anulada).map(copFacCalc).filter(x => x.saldo >= 0.5).forEach(x => add(x.f.tipo === 'empleado' ? 'Empleado de Banco' : 'Copias Registrales', 'cobrar', 'Banco', 'Factura ' + (x.f.numero || '—') + ' sin cobrar', x.saldo, x.f.fecha,
-          `C2.copTab='facturas';C2.ir('${x.f.tipo === 'empleado' ? 'empbanco' : 'copias'}')`));
+        C2.cop.fac.filter(f => !f.anulada).map(copFacCalc).filter(x => x.saldo >= 0.5).forEach(x => add(COP_NOM[facTipo(x.f)], 'cobrar', 'Banco', 'Factura ' + (x.f.numero || '—') + ' sin cobrar', x.saldo, x.f.fecha,
+          `C2.copTab='facturas';C2.ir('${COP_SEC[facTipo(x.f)]}')`));
         C2.cop.copias.filter(copEnContab).map(C2.copCalc).forEach(x => {
-          const area = copTipo(x.c) === 'empleado' ? 'Empleado de Banco' : 'Copias Registrales', ir = `C2.verCopiaContab('${q(x.c.id)}')`;
+          const area = COP_NOM[copTipo(x.c)], ir = `C2.verCopiaContab('${q(x.c.id)}')`;
           if (x.estado === 'sin' && x.c.fecha_entregada) add(area, 'cobrar', 'Banco', 'Falta facturar · ' + (x.c.nombre || x.c.dominio || '—'), x.cobro, x.c.fecha_entregada, ir, { facturar: true });
           COP_GASTOS.forEach(([k, n]) => { if (x.g[k].pend >= 0.5) add(area, 'pagar', k === 'gestor' ? x.c.gestor_interviniente || 'Gestor' : n, 'Gasto ' + n.toLowerCase() + ' · ' + (x.c.nombre || x.c.dominio || '—'), x.g[k].pend, x.c.fecha_entregada, ir); });
         });
