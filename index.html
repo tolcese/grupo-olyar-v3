@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.185</title>
+<title>Grupo Olyar — Solicitudes v3.9.186</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.185';
+    var APP_VER='v3.9.186';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -1057,11 +1057,11 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
               <div class="cdd" id="dd-localidad"></div></div></div>
           <div class="fc"><label>MONTO VEHÍCULO ($)</label><div class="cur"><span class="cur-s">$</span><input type="text" inputmode="decimal" id="f-vehiculo" placeholder="0" oninput="onMontoVehiculoChange()" onblur="fmtCampoMoneda(this)"></div></div>
           <div class="fc"><label>MARCA VEHÍCULO</label>
-            <div class="combo"><input id="f-marca" placeholder="Ford, Toyota...">
-              <div class="combo-btns"><button class="cb" onclick="toggleDD('marca')" type="button">▾</button><button class="cb" onclick="addOpt('marca')" type="button">＋</button></div>
+            <div class="combo"><input id="f-marca" placeholder="Buscá la marca..." oninput="onMarcaArcaInput()" onfocus="onMarcaArcaInput()" autocomplete="off">
+              <div class="combo-btns"><button class="cb" onclick="toggleDD('marca')" type="button">▾</button></div>
               <div class="cdd" id="dd-marca"></div></div></div>
           <div class="fc"><label>MODELO</label>
-            <div class="combo"><input id="f-descripcion" placeholder="Modelo, año, versión...">
+            <div class="combo"><input id="f-descripcion" placeholder="Elegí la marca y buscá el modelo..." oninput="onModeloArcaInput()" onfocus="onModeloArcaInput()" autocomplete="off">
               <div class="combo-btns"><button class="cb" onclick="toggleDD('descripcion')" type="button">▾</button></div>
               <div class="cdd" id="dd-descripcion"></div></div></div>
           <div class="fc"><label>AÑO</label>
@@ -15902,6 +15902,78 @@ function renderConcesionariaDD(){
     el.addEventListener('mousedown',function(e){ e.preventDefault(); e.stopPropagation(); document.getElementById('f-concesionaria').value=this.dataset.val; if(typeof checkConcEstafadora==='function') checkConcEstafadora(); closeAllDD(); });
   });
 }
+// ── v3.9.186: Marca y Modelo de Nueva solicitud desde la tabla valuaciones_arca (solo se muestran marca y modelo) ──
+let ARCA_MARCAS = null, _arcaMarcasProm = null;
+const ARCA_MODELOS = {}, _arcaModelosProm = {};
+function arcaCargarMarcas(){
+  if (ARCA_MARCAS) return Promise.resolve(ARCA_MARCAS);
+  if (!_arcaMarcasProm) _arcaMarcasProm = (async () => {
+    try {
+      const { data, error } = await SB.from('valuaciones_arca_marcas').select('marca').order('marca');
+      if (error) throw error;
+      ARCA_MARCAS = (data || []).map(r => r.marca).filter(Boolean);
+    } catch (e) { console.warn('arca marcas:', e.message || e); }
+    _arcaMarcasProm = null;
+    return ARCA_MARCAS || [];
+  })();
+  return _arcaMarcasProm;
+}
+function arcaCargarModelos(marca){
+  if (ARCA_MODELOS[marca]) return Promise.resolve(ARCA_MODELOS[marca]);
+  if (!_arcaModelosProm[marca]) _arcaModelosProm[marca] = (async () => {
+    try {
+      const set = new Set(); const paso = 1000;
+      for (let desde = 0; ; desde += paso) {   // hay marcas con más de 1000 filas (Ford, VW, Renault)
+        const { data, error } = await SB.from('valuaciones_arca').select('modelo').eq('marca', marca).order('modelo').range(desde, desde + paso - 1);
+        if (error) throw error;
+        (data || []).forEach(r => { if (r.modelo) set.add(r.modelo); });
+        if (!data || data.length < paso) break;
+      }
+      ARCA_MODELOS[marca] = [...set].sort((a, b) => a.localeCompare(b, 'es'));
+    } catch (e) { console.warn('arca modelos:', e.message || e); }
+    delete _arcaModelosProm[marca];
+    return ARCA_MODELOS[marca] || [];
+  })();
+  return _arcaModelosProm[marca];
+}
+function _arcaFiltrar(opts, q){
+  q = (q || '').trim().toUpperCase();
+  if (!q || opts.includes(q)) return opts;   // si ya está elegido uno exacto, mostrar toda la lista
+  const pal = q.split(/\s+/);
+  return opts.filter(o => { const u = String(o).toUpperCase(); return pal.every(p => u.includes(p)); });
+}
+function _arcaPintarDD(ddId, inputId, opts, vacio, alElegir){
+  const dd = document.getElementById(ddId); if (!dd) return;
+  const shown = opts.slice(0, 80);
+  if (!shown.length) { dd.innerHTML = '<div class="copt" style="color:var(--muted);font-style:italic;font-size:12px;cursor:default">' + vacio + '</div>'; return; }
+  dd.innerHTML = shown.map(o => `<div class="copt"><span class="copt-sel" data-val="${String(o).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}">${String(o).replace(/&/g,'&amp;').replace(/</g,'&lt;')}</span></div>`).join('')
+    + (opts.length > shown.length ? `<div class="copt" style="color:var(--muted);font-size:11px;cursor:default">…y ${opts.length - shown.length} más — seguí escribiendo</div>` : '');
+  dd.querySelectorAll('.copt-sel').forEach(el => {
+    el.addEventListener('mousedown', function(e){ e.preventDefault(); e.stopPropagation(); document.getElementById(inputId).value = this.dataset.val; closeAllDD(); if (alElegir) alElegir(this.dataset.val); });
+  });
+}
+async function renderMarcaArcaDD(){
+  const dd = document.getElementById('dd-marca'); if (!dd) return;
+  if (!ARCA_MARCAS) dd.innerHTML = '<div class="copt" style="color:var(--muted);font-size:12px;cursor:default"><span class="spinner"></span> Cargando marcas...</div>';
+  const todas = await arcaCargarMarcas();
+  const q = document.getElementById('f-marca')?.value || '';
+  _arcaPintarDD('dd-marca', 'f-marca', _arcaFiltrar(todas, q),
+    todas.length ? 'Sin coincidencias — podés escribirla igual' : 'No se pudo cargar la lista de marcas — escribila a mano',
+    () => { arcaCargarModelos(document.getElementById('f-marca').value.trim().toUpperCase()); });
+}
+async function renderModeloArcaDD(){
+  const dd = document.getElementById('dd-descripcion'); if (!dd) return;
+  const marca = (document.getElementById('f-marca')?.value || '').trim().toUpperCase();
+  if (!marca) { dd.innerHTML = '<div class="copt" style="color:var(--muted);font-style:italic;font-size:12px;cursor:default">Elegí primero la marca</div>'; return; }
+  if (!ARCA_MODELOS[marca]) dd.innerHTML = '<div class="copt" style="color:var(--muted);font-size:12px;cursor:default"><span class="spinner"></span> Cargando modelos de ' + marca.replace(/</g,'&lt;') + '...</div>';
+  const todos = await arcaCargarModelos(marca);
+  if ((document.getElementById('f-marca')?.value || '').trim().toUpperCase() !== marca) return;   // cambiaron la marca mientras cargaba
+  const q = document.getElementById('f-descripcion')?.value || '';
+  _arcaPintarDD('dd-descripcion', 'f-descripcion', _arcaFiltrar(todos, q),
+    todos.length ? 'Sin coincidencias — podés escribirlo igual' : 'No hay modelos de esa marca en la lista — escribilo a mano');
+}
+function onMarcaArcaInput(){ const dd = document.getElementById('dd-marca'); if (!dd) return; dd.classList.add('open'); renderMarcaArcaDD(); }
+function onModeloArcaInput(){ const dd = document.getElementById('dd-descripcion'); if (!dd) return; dd.classList.add('open'); renderModeloArcaDD(); }
 function onConcesionariaInput(){
   if(typeof checkConcEstafadora==='function') checkConcEstafadora();
   const dd=document.getElementById('dd-concesionaria'); if(!dd) return;
@@ -15914,6 +15986,8 @@ function toggleDD(k) {
   if (!isOpen) {
     if (k === 'concesionaria') renderConcesionariaDD();
     else if (k === 'localidad') renderLocalidadDD();
+    else if (k === 'marca') renderMarcaArcaDD();          // v3.9.186
+    else if (k === 'descripcion') renderModeloArcaDD();   // v3.9.186
     else renderDD(k);
     dd.classList.add('open');
     // focus input so blur detection works
