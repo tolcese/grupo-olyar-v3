@@ -4838,9 +4838,10 @@
   const acuCuota = id => C2.acu.cuotas.find(q => String(q.id) === String(id));
   function acuCuotaCalc(q) {
     const pagos = C2.caja.movs.filter(m => !m.anulado && m.tipo === 'egreso' && m.acuerdo_cuota_id && String(m.acuerdo_cuota_id) === String(q.id)).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
-    const monto = num(q.monto) || 0, pagado = r2(pagos.reduce((s, m) => s + (num(m.monto) || 0), 0)), saldo = r2(monto - pagado);
+    const monto = num(q.monto) || 0, sinCaja = !!q.pagada_sin_caja;   // v3.9.158: pago viejo, marcado como pagado sin movimiento en Caja
+    const pagado = sinCaja ? monto : r2(pagos.reduce((s, m) => s + (num(m.monto) || 0), 0)), saldo = r2(monto - pagado);
     const pagada = saldo < 0.5, vencida = !pagada && String(q.vence) < hoy();
-    return { q, monto, pagos, pagado, saldo: Math.max(saldo, 0), pagada, vencida, estado: pagada ? 'pagada' : vencida ? 'vencida' : pagado > 0 ? 'parcial' : 'pendiente' };
+    return { q, monto, pagos, pagado, saldo: Math.max(saldo, 0), pagada, vencida, sinCaja, estado: pagada ? 'pagada' : vencida ? 'vencida' : pagado > 0 ? 'parcial' : 'pendiente' };
   }
   C2.acuCalc = function (a) {
     const cs = C2.acu.cuotas.filter(q => String(q.acuerdo_id) === String(a.id)).sort((x, y) => x.nro - y.nro).map(acuCuotaCalc);
@@ -4852,7 +4853,7 @@
   };
   const ACU_EST = { aldia: ['bl', 'Al día'], atrasado: ['re', 'Con cuotas vencidas'], pagado: ['gr', 'Pagado'], baja: ['gy', 'Dado de baja'] };
   const acuBadge = x => `<span class="c2-b ${ACU_EST[x.estado][0]}">${ACU_EST[x.estado][1]}</span>`;
-  const cuoBadge = c => c.pagada ? `<span class="c2-b gr">Pagada ${c.pagos.length ? fD(c.pagos[c.pagos.length - 1].fecha) : ''}</span>` : c.vencida ? `<span class="c2-b re">Vencida ${dias(c.q.vence)} d</span>` : c.pagado > 0 ? `<span class="c2-b am">Parcial · falta ${$c(c.saldo)}</span>` : '<span class="c2-b gy">Pendiente</span>';
+  const cuoBadge = c => c.sinCaja ? `<span class="c2-b gr" title="${esc(c.q.pagada_sin_caja_obs || 'Pago viejo, sin movimiento en Caja')}">Pagada · pago viejo (sin Caja)</span>` : c.pagada ? `<span class="c2-b gr">Pagada ${c.pagos.length ? fD(c.pagos[c.pagos.length - 1].fecha) : ''}</span>` : c.vencida ? `<span class="c2-b re">Vencida ${dias(c.q.vence)} d</span>` : c.pagado > 0 ? `<span class="c2-b am">Parcial · falta ${$c(c.saldo)}</span>` : '<span class="c2-b gy">Pendiente</span>';
   C2.acuAbrir = function (id) { C2.acuId = id; C2.render(); try { document.getElementById('v-contabilidad2').scrollIntoView({ block: 'start' }); } catch (e) {} };
 
   function vistaAcuerdos() {
@@ -4918,7 +4919,7 @@
         <td class="n">${$c(c.monto)}</td>
         <td class="n pos">${c.pagado ? $c(c.pagado) : ''}</td>
         <td>${cuoBadge(c)}</td>
-        <td style="text-align:right;white-space:nowrap">${w && !c.pagada && x.estado !== 'baja' ? `<button class="c2-ed" title="Cambiar vencimiento o monto" onclick="C2.acuEditarCuota(${c.q.id})">✏️</button> <button class="c2-btn pri" style="padding:3px 10px;font-size:var(--c2-fs-sm)" onclick="C2.acuPagar(${c.q.id})">💸 Pagar</button>` : ''}</td>
+        <td style="text-align:right;white-space:nowrap">${w && !c.pagada && x.estado !== 'baja' ? `<button class="c2-ed" title="Cambiar vencimiento o monto" onclick="C2.acuEditarCuota(${c.q.id})">✏️</button> <button class="c2-btn pri" style="padding:3px 10px;font-size:var(--c2-fs-sm)" onclick="C2.acuPagar(${c.q.id})">💸 Pagar</button> <button class="c2-btn" style="padding:3px 10px;font-size:var(--c2-fs-sm)" title="Ya se pagó antes: queda pagada sin movimiento en Caja" onclick="C2.acuPagoViejo(${c.q.id},true)">Pago viejo</button>` : w && c.sinCaja ? `<button class="c2-ed" title="Deshacer: volver a dejarla sin pagar" onclick="C2.acuPagoViejo(${c.q.id},false)">↩</button>` : ''}</td>
       </tr>`).join('');
     const movs = x.cs.flatMap(c => c.pagos.map(m => ({ m, c }))).sort((p, q) => String(p.m.fecha).localeCompare(String(q.m.fecha)));
     const filasM = movs.map(({ m, c }) => { const ct = cuenta(m.cuenta_id); return `<tr><td style="white-space:nowrap">${fD(m.fecha)}</td><td>Cuota ${c.q.nro}${m.detalle ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(m.detalle)}</div>` : ''}</td><td>${esc(ct ? ct.nombre : '—')}</td><td class="n neg">−${$c(num(m.monto))}</td>
@@ -5045,6 +5046,18 @@
     if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
     if (typeof registrarHistorial === 'function') registrarHistorial('c2_acuerdos', q.acuerdo_id, [{ campo: 'cuota ' + q.nro, ant: String(q.vence).slice(0, 10) + ' · ' + num(q.monto), nuevo: v + ' · ' + m }]);
     C2.cerrarModal(); toast('Cuota modificada ✓', 'ok'); await cargarAcuerdos(); C2.render();
+  };
+  // v3.9.158: marcar una cuota como PAGO VIEJO (pagada antes, no genera movimiento en Caja) o deshacerlo
+  C2.acuPagoViejo = async function (qid, si) {
+    if (!C2.puedeEscribir()) return;
+    const q = acuCuota(qid); if (!q) return;
+    const c = acuCuotaCalc(q);
+    if (si && c.pagos.length) { toast('Esa cuota ya tiene pagos en Caja', 'warn'); return; }
+    if (!confirm(si ? `¿Marcar la cuota ${q.nro} (${$c(c.monto)}) como pagada? Es un pago viejo: NO se crea movimiento en Caja.` : `¿Volver a dejar la cuota ${q.nro} sin pagar?`)) return;
+    const upd = si ? { pagada_sin_caja: hoy(), pagada_sin_caja_obs: 'Pago viejo · marcado por ' + quien() } : { pagada_sin_caja: null, pagada_sin_caja_obs: null };
+    const { error } = await SB.from('c2_acuerdo_cuotas').update(upd).eq('id', qid);
+    if (error) { toast('No se guardó: ' + errTxt(error), 'er'); return; }
+    Object.assign(q, upd); toast(si ? 'Cuota marcada como pagada (sin Caja) ✓' : 'Listo ✓', 'ok'); C2.render();
   };
   C2.acuPagar = function (qid) {
     if (!C2.puedeEscribir()) return;
