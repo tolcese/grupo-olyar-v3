@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.154</title>
+<title>Grupo Olyar — Solicitudes v3.9.155</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.154';
+    var APP_VER='v3.9.155';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -1875,12 +1875,70 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
       </div>
     </div>
 
+    <style>/* v3.9.155: tablero comercial */
+    #v-reportes .tb{display:flex;flex-direction:column;gap:14px}
+    #v-reportes .tb-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+    #v-reportes .tb-per{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+    #v-reportes .tb-per select{font-size:14px;font-weight:700;padding:7px 10px;border:1.5px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);text-transform:none}
+    #v-reportes .tb-nota{font-size:13px;color:var(--muted)}
+    #v-reportes .tb-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+    #v-reportes .tb-kpi{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:14px 16px}
+    #v-reportes .tb-kl{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+    #v-reportes .tb-kv{font-size:26px;font-weight:800;color:var(--ink);margin:4px 0 2px;font-variant-numeric:tabular-nums}
+    #v-reportes .tb-ks{font-size:12px;color:var(--muted)}
+    #v-reportes .tb-var{font-weight:700;color:var(--muted)}
+    #v-reportes .tb-var.up{color:#059669}#v-reportes .tb-var.dn{color:#dc2626}
+    #v-reportes .tb-q{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;background:var(--line);color:var(--muted);font-size:10px;cursor:help;text-transform:none;vertical-align:1px}
+    #v-reportes .tb-dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px}
+    #v-reportes .tb-card{margin:0}
+    #v-reportes .tb-card h3{font-size:15px;font-weight:800;margin:0 0 4px;color:var(--ink)}
+    #v-reportes .tb-sub{font-size:12px;color:var(--muted);margin-bottom:12px}
+    #v-reportes .tb-fr{display:grid;grid-template-columns:150px 1fr 120px;align-items:center;gap:10px;padding:6px 0}
+    #v-reportes .tb-fl{font-size:13px;font-weight:600;color:var(--ink)}
+    #v-reportes .tb-fb{height:14px;background:#f1f5f9;border-radius:4px;overflow:hidden}
+    #v-reportes .tb-fb i{display:block;height:100%;border-radius:0 4px 4px 0}
+    #v-reportes .tb-fn{font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+    #v-reportes .tb-fn small{display:block;font-size:11px;color:var(--muted)}
+    #v-reportes .tb-concl{margin-top:10px;padding:10px 12px;background:#f8fafc;border-radius:10px;font-size:13px;color:var(--ink)}
+    #v-reportes .tb-t{width:100%;border-collapse:collapse;font-size:13px}
+    #v-reportes .tb-t th{text-align:left;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;padding:7px 8px;border-bottom:1.5px solid var(--line);white-space:nowrap}
+    #v-reportes .tb-t td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+    #v-reportes .tb-t .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+    #v-reportes .tb-t tr.on td{background:#eff6ff;font-weight:700}
+    #v-reportes .tb-t tbody tr:hover td{background:#f8fafc}
+    #v-reportes .tb-t tr.tot td{font-weight:800;background:#f8fafc;border-top:1.5px solid var(--line)}
+    #v-reportes .tb-gr{color:var(--muted);font-size:11px}
+    #v-reportes .tb-mini{display:flex;align-items:center;gap:8px}
+    #v-reportes .tb-mini i{display:block;height:8px;background:#94a3b8;border-radius:0 4px 4px 0;min-width:2px;max-width:110px}
+    #v-reportes .tb-pbar{display:flex;align-items:center;gap:8px;min-width:120px}
+    #v-reportes .tb-pbar i{display:block;height:8px;border-radius:0 4px 4px 0;max-width:80px;flex:none}
+    #v-reportes .tb-pbar span{font-weight:700;font-size:12px}
+    #v-reportes .tb-acc{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+    #v-reportes .tb-fil input{width:100%;max-width:360px;padding:8px 12px;border:1.5px solid var(--line);border-radius:9px;font-size:13px;margin-bottom:8px}
+    #v-reportes .tb-alerta{border-left:4px solid #dc2626}
+    #v-reportes .tb-chips{display:flex;flex-wrap:wrap;gap:6px}
+    #v-reportes .tb-chips span{background:#fef2f2;border:1px solid #fecaca;border-radius:999px;padding:4px 10px;font-size:12px}
+    #v-reportes .tb-sems{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+    #v-reportes .tb-sem{display:flex;align-items:center;gap:12px;text-align:left;background:#fff;border:1.5px solid var(--line);border-left:5px solid var(--c);border-radius:12px;padding:12px 14px;cursor:pointer}
+    #v-reportes .tb-sem.on{background:var(--b)}
+    #v-reportes .tb-sem b{font-size:24px;color:var(--c)}#v-reportes .tb-sem span{font-size:12px;color:var(--ink)}
+    #v-reportes .tb-dot{display:inline-block;width:10px;height:10px;border-radius:50%}
+    #v-reportes .tb-rech{font-size:10px;background:#fee2e2;color:#dc2626;padding:2px 6px;border-radius:4px;font-weight:700}
+    #v-reportes .tb-como{font-size:12px;color:var(--muted)}#v-reportes .tb-como summary{cursor:pointer;font-weight:700}
+    @media (max-width:700px){#v-reportes .tb-dos{grid-template-columns:1fr}#v-reportes .tb-fr{grid-template-columns:110px 1fr 90px}#v-reportes .tb-card{overflow-x:auto}}
+    </style>
     <div id="v-reportes" style="display:none">
       <div class="ph">
         <div><div class="ph-t">Reportes</div><div class="ph-s">Estadísticas visuales</div></div>
       </div>
-      <!-- TABS DE REPORTES -->
-      <div style="display:flex;gap:10px;margin-bottom:24px;border-bottom:2px solid var(--line);padding-bottom:0">
+      <!-- TABS DE REPORTES (v3.9.155: tablero arriba, los de siempre en "Más reportes") -->
+      <div style="display:flex;gap:6px;margin-bottom:18px;border-bottom:2px solid var(--line);padding-bottom:0;overflow-x:auto">
+        <button id="tab-tablero" onclick="showRepTab('tablero')" style="padding:10px 18px;border:none;border-bottom:3px solid transparent;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:-2px;white-space:nowrap">🧭 Resumen</button>
+        <button id="tab-bancosconc" onclick="showRepTab('bancosconc')" style="padding:10px 18px;border:none;border-bottom:3px solid transparent;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:-2px;white-space:nowrap">🏦 Bancos y concesionarias</button>
+        <button id="tab-trabadas" onclick="showRepTab('trabadas')" style="padding:10px 18px;border:none;border-bottom:3px solid transparent;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:-2px;white-space:nowrap">📌 Prendas</button>
+        <button id="tab-mas" onclick="_repMasToggle()" style="padding:10px 18px;border:none;border-bottom:3px solid transparent;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:-2px;white-space:nowrap;margin-left:auto">➕ Más reportes</button>
+      </div>
+      <div id="rep-mas-row" style="display:none;flex-wrap:wrap;gap:4px;margin:-8px 0 18px;padding:6px;background:var(--surface,#f8fafc);border-radius:10px">
         <button id="tab-torta" onclick="showRepTab('torta')" style="padding:10px 20px;border:none;border-bottom:3px solid var(--blue);background:none;cursor:pointer;font-size:13px;font-weight:700;color:var(--blue);margin-bottom:-2px">🥧 Estados totales</button>
         <button id="tab-barras" onclick="showRepTab('barras')" style="padding:10px 20px;border:none;border-bottom:3px solid transparent;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:-2px">📊 Registros por mes</button>
         <button id="tab-comisiones" onclick="showRepTab('comisiones')" style="padding:10px 20px;border:none;border-bottom:3px solid transparent;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:-2px">💰 Comisiones por mes</button>
@@ -1892,6 +1950,10 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
         <button id="tab-financiamiento" onclick="showRepTab('financiamiento')" style="padding:10px 20px;border:none;border-bottom:3px solid transparent;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:-2px;display:none">💰 % Financiamiento</button>
         <button id="tab-brecha" onclick="showRepTab('brecha')" style="padding:10px 20px;border:none;border-bottom:3px solid transparent;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:-2px;display:none">📉 Brecha financiamiento</button>
       </div>
+
+      <div id="rep-tablero" style="display:none"></div>
+      <div id="rep-bancosconc" style="display:none"></div>
+      <div id="rep-trabadas" style="display:none"></div>
 
       <!-- TAB 1: ESTADOS TOTALES -->
       <div id="rep-torta" class="card">
@@ -14891,6 +14953,7 @@ function showV(v) {
     if (tabHoy) tabHoy.style.display = !isAdmin ? '' : 'none';
     // Para usuario: ir directo a solicitudes del día
     if (!isAdmin) {
+      { const _mr = document.getElementById('rep-mas-row'); if (_mr) _mr.style.display = 'flex'; }   // v3.9.155
       showRepTab('solicitudes-hoy');
       if (tabAyer) tabAyer.style.display = '';
     } else {
@@ -14901,7 +14964,8 @@ function showV(v) {
       if (tabFin) tabFin.style.display = '';
       const tabBrecha = document.getElementById('tab-brecha');
       if (tabBrecha) tabBrecha.style.display = '';
-      setTimeout(renderReportes, 50);
+      _repMasToggle(_repMasAb);   // v3.9.155: arranca en el tablero
+      showRepTab(_TB.tab || 'tablero');
     }
   }
   ['sol','gestores','concesionarias','prendas','prenda-edit','nueva','usuarios','config','micuenta','reportes','backup','contabilidad','contabilidad2','cordoba','creditos','bancos','datero','calendario','presupuestos','historico-presup','calculadores','codigopostal','genpdf','envios-gestor','administracion','calc-galicia-mail','sociedades','soc-nueva','soc-seguimiento','soc-seguimiento-lista','soc-presupuestos','soc-presupuesto-form','panel-principal','seguros','seguros-nueva','central-deudores','copas','copa-form','mails','permisos','prendas-finalizadas','prendas-entregadas','prendas-canceladas'].forEach(id => {
@@ -15059,6 +15123,7 @@ async function loadRecords() {
       renderStats();
       const tab = document.getElementById('rep-prendas-pend');
       if (tab && tab.style.display !== 'none') renderPrendasPendientes();
+      _tabRefrescar();   // v3.9.155
     }
 
     setTimeout(() => autoCalcContabilidad(), 800);
@@ -15103,6 +15168,7 @@ async function autoCalcContabilidad() {
   if (vCont && vCont.style.display !== 'none') renderContabilidad();
   const tabRep = document.getElementById('rep-comisiones');
   if (tabRep && tabRep.style.display !== 'none') _renderReportesInterno();
+  _tabRefrescar();   // v3.9.155: comisiones del tablero
 }
 
 async function loadLists() {
@@ -18391,7 +18457,8 @@ let chartTorta = null;
 let chartBarras = null;
 
 function showRepTab(tab) {
-  ['torta','barras','comisiones','prendas-pend','solicitudes-hoy','solicitudes-ayer','conversion-conc','listado-prendas','financiamiento','brecha'].forEach(t => {
+  if (!['solicitudes-hoy', 'solicitudes-ayer'].includes(tab)) _TB.tab = tab;   // v3.9.155
+  ['tablero','bancosconc','trabadas','torta','barras','comisiones','prendas-pend','solicitudes-hoy','solicitudes-ayer','conversion-conc','listado-prendas','financiamiento','brecha'].forEach(t => {
     document.getElementById('rep-'+t).style.display = t===tab ? '' : 'none';
     const btn = document.getElementById('tab-'+t);
     if (btn) {
@@ -18400,7 +18467,10 @@ function showRepTab(tab) {
       btn.style.fontWeight = t===tab ? '700' : '600';
     }
   });
-  if (tab === 'prendas-pend') renderPrendasPendientes();
+  if (tab === 'tablero') renderTablero();
+  else if (tab === 'bancosconc') renderBancosConc();
+  else if (tab === 'trabadas') renderPrendasTrabadas();
+  else if (tab === 'prendas-pend') renderPrendasPendientes();
   else if (tab === 'solicitudes-hoy') renderSolicitudesHoy();
   else if (tab === 'solicitudes-ayer') renderSolicitudesAyer();
   else if (tab === 'conversion-conc') renderConversionConc();
@@ -19604,6 +19674,7 @@ async function _cargarFechasAvanza() {
   } catch (e) { console.error('Historial AVANZA:', e); _avanzaFechas = {}; }
   _avanzaFechasCargando = false;
   try { renderReportes(); } catch (e) {}
+  _tabRefrescar();   // v3.9.155
 }
 // Mes (yyyy-mm, hora Argentina) en que la solicitud pasó a AVANZA; si no hay dato, mes de la solicitud
 function _mesAvanza(r) {
@@ -19614,6 +19685,232 @@ function _mesAvanza(r) {
   }
   return (r.fecha || '').slice(0, 7);
 }
+
+// ══════════════════════════════════════════════════════════════
+// v3.9.155: TABLERO COMERCIAL (Reportes → 🧭 Resumen · 🏦 Bancos y concesionarias · 📌 Prendas)
+// Todo sale de RECORDS (solicitudes), CONT_DATA (comisión) y _avanzaFechas (cuándo pasó a AVANZA).
+// ══════════════════════════════════════════════════════════════
+const _TB = { ym: null, concTodas: false, concQ: '', prQ: '', prColor: '' };
+const _TB_MES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+const _TB_MESL = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const _tbEsc = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const _tbMes = ym => { const [y, m] = ym.split('-'); return _TB_MES[+m - 1] + ' ' + y; };
+const _tbMesL = ym => { const [y, m] = ym.split('-'); return _TB_MESL[+m - 1] + ' ' + y; };
+const _tbPrev = ym => { let [y, m] = ym.split('-').map(Number); m--; if (!m) { m = 12; y--; } return y + '-' + String(m).padStart(2, '0'); };
+const _tbN = n => Number(n || 0).toLocaleString('es-AR');
+const _tbPesos = n => '$' + Math.round(n || 0).toLocaleString('es-AR');
+const _tbPct = (a, b) => b ? Math.round(a * 100 / b) : null;
+const _tbEst = r => String(r.estado || '').toUpperCase().trim();
+function _tbISO(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function _tbFechaAvanza(r) {
+  const iso = _avanzaFechas && _avanzaFechas[String(r.id)];
+  if (iso) { const d = new Date(iso); if (!isNaN(d)) return _tbISO(d); }
+  return String(r.fecha || '').slice(0, 10);
+}
+function _tbFechaLiq(r) {
+  if (r.creditoEstado === 'Cancelado' || r.creditoEstado === 'Reversado') return '';
+  let m = {}; try { m = r.creditoEstadoFechas ? JSON.parse(r.creditoEstadoFechas) : {}; } catch (e) {}
+  let f = m['Liquidado'] || '';
+  if (!f && (r.creditoEstado === 'Liquidado' || r.creditoEstado === 'Pagado')) f = m['Pagado'] || r.creditoEstadoFecha || '';
+  return String(f || '').slice(0, 10);
+}
+function _tbCom(r) { const c = (typeof CONT_DATA !== 'undefined' && CONT_DATA[r.id]) || {}; return parseFloat(String(c.comLukaya || '0').replace(/[$,]/g, '')) || 0; }
+// ¿la fecha f (yyyy-mm-dd) cae en el mes ym (y hasta el día hd, si se pide)?
+const _tbEn = (f, ym, hd) => !!f && f.slice(0, 7) === ym && (!hd || +f.slice(8, 10) <= hd);
+
+function _tbStats(ym, hd) {
+  const s = { entraron: 0, aprob: 0, rech: 0, avanza: 0, liq: 0, com: 0 };
+  RECORDS.forEach(r => {
+    const e = _tbEst(r);
+    if (_tbEn(String(r.fecha || ''), ym, hd)) {
+      s.entraron++;
+      if (e === 'APROBADO' || e === 'AVANZA') s.aprob++; else if (e === 'RECHAZADO') s.rech++;
+    }
+    if (e === 'AVANZA' && _tbEn(_tbFechaAvanza(r), ym, hd)) { s.avanza++; s.com += _tbCom(r); }
+    if (_tbEn(_tbFechaLiq(r), ym, hd)) s.liq++;
+  });
+  s.pctAprob = _tbPct(s.aprob, s.aprob + s.rech);
+  return s;
+}
+function _tbMeses() {
+  const set = new Set([hoyLocal().slice(0, 7)]);
+  RECORDS.forEach(r => { const f = String(r.fecha || ''); if (/^\d{4}-\d{2}/.test(f)) set.add(f.slice(0, 7)); });
+  return [...set].sort().reverse();
+}
+function _tbSelector() {
+  const ms = _tbMeses(); if (!_TB.ym || !ms.includes(_TB.ym)) _TB.ym = ms[0];
+  return `<div class="tb-per"><span>Período</span><select onchange="_TB.ym=this.value;_tabRefrescar()">${ms.map(m => `<option value="${m}"${m === _TB.ym ? ' selected' : ''}>${_tbMes(m)}${m === hoyLocal().slice(0, 7) ? ' (en curso)' : ''}</option>`).join('')}</select></div>`;
+}
+// comparación justa: si el mes está en curso, se compara contra el mes anterior hasta el mismo día
+function _tbComparacion(ym) {
+  const hoy = hoyLocal(), enCurso = ym === hoy.slice(0, 7), hd = enCurso ? +hoy.slice(8, 10) : 0;
+  return { hd, prev: _tbPrev(ym), txt: enCurso ? `vs. ${_tbMesL(_tbPrev(ym))} al día ${hd}` : `vs. ${_tbMesL(_tbPrev(ym))}` };
+}
+function _tbVar(a, b, pts) {
+  if (b === null || b === undefined || a === null) return '<span class="tb-var">—</span>';
+  if (pts) { const d = a - b; return `<span class="tb-var ${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${d > 0 ? '▲ +' : d < 0 ? '▼ ' : '= '}${d} pts</span>`; }
+  if (!b) return a ? '<span class="tb-var up">▲ nuevo</span>' : '<span class="tb-var">—</span>';
+  const p = Math.round((a - b) * 100 / b);
+  return `<span class="tb-var ${p > 0 ? 'up' : p < 0 ? 'dn' : ''}">${p > 0 ? '▲ +' : p < 0 ? '▼ ' : '= '}${p}%</span>`;
+}
+const _tbAyuda = t => `<span class="tb-q" title="${_tbEsc(t)}">?</span>`;
+
+function renderTablero() {
+  const el = document.getElementById('rep-tablero'); if (!el) return;
+  if (!RECORDS.length) { el.innerHTML = '<div class="card" style="color:var(--muted)">Cargando solicitudes…</div>'; return; }
+  if (_avanzaFechas === null) _cargarFechasAvanza();
+  const sel = _tbSelector(), ym = _TB.ym, cmp = _tbComparacion(ym);
+  const A = _tbStats(ym), B = _tbStats(cmp.prev, cmp.hd);
+  const kpi = (lbl, val, v, ayuda, sub) => `<div class="tb-kpi"><div class="tb-kl">${lbl} ${_tbAyuda(ayuda)}</div><div class="tb-kv">${val}</div><div class="tb-ks">${v} ${sub ? '· ' + sub : ''}</div></div>`;
+  // embudo: las solicitudes que ENTRARON en el mes, ¿hasta dónde llegaron?
+  const coh = RECORDS.filter(r => _tbEn(String(r.fecha || ''), ym));
+  const f1 = coh.length, f2 = coh.filter(r => ['APROBADO', 'AVANZA'].includes(_tbEst(r))).length;
+  const f3 = coh.filter(r => _tbEst(r) === 'AVANZA').length, f4 = coh.filter(r => _tbEst(r) === 'AVANZA' && _tbFechaLiq(r)).length;
+  const paso = (lbl, n, base, ayuda, col) => `<div class="tb-fr"><div class="tb-fl">${lbl} ${_tbAyuda(ayuda)}</div><div class="tb-fb"><i style="width:${f1 ? Math.max(1.5, n * 100 / f1) : 0}%;background:${col}"></i></div><div class="tb-fn"><b>${_tbN(n)}</b>${base !== null ? `<small>${_tbPct(n, base) ?? 0}% del paso anterior</small>` : ''}</div></div>`;
+  // tendencia 12 meses
+  const ms = _tbMeses().slice(0, 12).reverse(), T = ms.map(m => ({ m, s: _tbStats(m) }));
+  const maxE = Math.max(1, ...T.map(x => x.s.entraron));
+  const enCurso = ym === hoyLocal().slice(0, 7);
+  el.innerHTML = `<div class="tb">
+    <div class="tb-top">${sel}<div class="tb-nota">Números de <b>${_tbMesL(ym)}</b>${enCurso ? ' (mes en curso)' : ''}, comparados ${cmp.txt}.</div></div>
+    <div class="tb-kpis">
+      ${kpi('Solicitudes que entraron', _tbN(A.entraron), _tbVar(A.entraron, B.entraron), 'Solicitudes con fecha de solicitud en el mes.')}
+      ${kpi('Aprobación', A.pctAprob === null ? '—' : A.pctAprob + '%', _tbVar(A.pctAprob, B.pctAprob, true), 'De las solicitudes del mes que ya tienen respuesta: aprobadas (incluye las que avanzaron) sobre aprobadas + rechazadas.', `${_tbN(A.aprob)} aprob. / ${_tbN(A.rech)} rech.`)}
+      ${kpi('Pasaron a Avanza', _tbN(A.avanza), _tbVar(A.avanza, B.avanza), 'Operaciones que pasaron a AVANZA en el mes (por la fecha en que cambiaron a Avanza).')}
+      ${kpi('Créditos liquidados', _tbN(A.liq), _tbVar(A.liq, B.liq), 'Créditos que el banco liquidó en el mes (fecha de Liquidado en Prendas → Crédito). No cuenta cancelados ni reversados.')}
+      ${kpi('Comisión LUKAYA', _tbPesos(A.com), _tbVar(A.com, B.com), 'Suma de la comisión LUKAYA de las operaciones que pasaron a Avanza en el mes.')}
+    </div>
+    <div class="tb-dos">
+      <div class="card tb-card"><h3>Embudo de ${_tbMesL(ym)}</h3>
+        <div class="tb-sub">Las solicitudes que <b>entraron</b> en el mes, ¿hasta dónde llegaron?${enCurso ? ' Las de este mes todavía se están procesando: el embudo se completa con los días.' : ''}</div>
+        ${paso('Entraron', f1, null, 'Solicitudes con fecha en el mes.', '#94a3b8')}
+        ${paso('Aprobadas', f2, f1, 'Aprobadas por al menos un banco (incluye las que avanzaron).', '#059669')}
+        ${paso('Avanzaron', f3, f2, 'El cliente siguió adelante con el crédito (estado AVANZA).', '#7c3aed')}
+        ${paso('Liquidadas', f4, f3, 'El banco ya liquidó el crédito.', '#0891b2')}
+        ${f1 && f2 ? `<div class="tb-concl">De cada 100 solicitudes, <b>${_tbPct(f2, f1)}</b> se aprueban y <b>${Math.round(f3 * 100 / f1 * 10) / 10}</b> terminan en una operación.</div>` : ''}
+      </div>
+      <div class="card tb-card"><h3>Últimos 12 meses</h3><div class="tb-sub">Tocá un mes para verlo arriba.</div>
+        <table class="tb-t"><thead><tr><th>Mes</th><th>Entraron</th><th class="n">Aprob.</th><th class="n">Avanza</th><th class="n">Liquid.</th><th class="n">Comisión</th></tr></thead><tbody>
+        ${T.map(x => `<tr class="${x.m === ym ? 'on' : ''}" onclick="_TB.ym='${x.m}';_tabRefrescar()" style="cursor:pointer"><td>${_tbMes(x.m)}</td><td><div class="tb-mini"><i style="width:${x.s.entraron * 100 / maxE}%"></i><span>${_tbN(x.s.entraron)}</span></div></td><td class="n">${x.s.pctAprob === null ? '—' : x.s.pctAprob + '%'}</td><td class="n">${_tbN(x.s.avanza)}</td><td class="n">${_tbN(x.s.liq)}</td><td class="n">${_tbPesos(x.s.com)}</td></tr>`).join('')}
+        </tbody></table>
+        <div class="tb-acc"><button class="btn btn-s" onclick="_tbExcel(this.closest('.tb-card').querySelector('table'),'Tablero_12_meses')">📊 Excel</button></div>
+      </div>
+    </div>
+    <details class="tb-como"><summary>¿Cómo se calcula cada número?</summary>
+      <ul><li><b>Entraron / Aprobación / Embudo:</b> por la fecha de la solicitud.</li>
+      <li><b>Pasaron a Avanza y Comisión:</b> por la fecha en que la operación cambió a AVANZA (si no hay registro del cambio, la fecha de la solicitud).</li>
+      <li><b>Liquidados:</b> por la fecha de “Liquidado” del crédito.</li>
+      <li>En el mes en curso, la comparación es contra el mes anterior <b>hasta el mismo día</b>, para que sea pareja.</li></ul></details>
+  </div>`;
+}
+
+function renderBancosConc() {
+  const el = document.getElementById('rep-bancosconc'); if (!el) return;
+  if (!RECORDS.length) { el.innerHTML = '<div class="card" style="color:var(--muted)">Cargando solicitudes…</div>'; return; }
+  const sel = _tbSelector(), ym = _TB.ym, cmp = _tbComparacion(ym);
+  const del = RECORDS.filter(r => _tbEn(String(r.fecha || ''), ym));
+  // bancos: cada banco al que se mandó la solicitud
+  const B = {};
+  del.forEach(r => getBancos(r).forEach(b => {
+    const bn = String(b.banco || '').toUpperCase().trim(); if (!bn) return;
+    const e = String(b.estado || '').toUpperCase().trim();
+    const x = B[bn] || (B[bn] = { env: 0, ap: 0, re: 0, av: 0, liq: 0 });
+    x.env++; if (e === 'APROBADO' || e === 'AVANZA') x.ap++; if (e === 'RECHAZADO') x.re++;
+    if (e === 'AVANZA') { x.av++; if (_tbFechaLiq(r)) x.liq++; }
+  }));
+  const orden = bancosMatrizCols().map(x => x.toUpperCase());
+  const bks = Object.keys(B).sort((a, b) => (orden.indexOf(a) + 1 || 99) - (orden.indexOf(b) + 1 || 99) || B[b].env - B[a].env);
+  const tot = bks.reduce((t, k) => { Object.keys(B[k]).forEach(c => t[c] = (t[c] || 0) + B[k][c]); return t; }, {});
+  const barra = p => p === null ? '—' : `<div class="tb-pbar"><i style="width:${p}%;background:${p >= 60 ? '#059669' : p >= 35 ? '#d97706' : '#dc2626'}"></i><span>${p}%</span></div>`;
+  // concesionarias: este período vs el anterior
+  const agr = (lista) => { const m = {}; lista.forEach(r => { const k = String(r.concesionaria || '').trim().toUpperCase() || '(SIN CONCESIONARIA)'; const x = m[k] || (m[k] = { nom: String(r.concesionaria || '').trim() || 'Sin concesionaria', n: 0, ap: 0, re: 0, av: 0 }); x.n++; const e = _tbEst(r); if (e === 'APROBADO' || e === 'AVANZA') x.ap++; if (e === 'RECHAZADO') x.re++; if (e === 'AVANZA') x.av++; }); return m; };
+  const C = agr(del), P = agr(RECORDS.filter(r => _tbEn(String(r.fecha || ''), cmp.prev, cmp.hd)));
+  const bajaron = Object.keys(P).filter(k => P[k].n >= 4 && (!C[k] || C[k].n <= P[k].n / 2)).sort((a, b) => P[b].n - P[a].n);
+  let filas = Object.keys(C).sort((a, b) => C[b].n - C[a].n || C[b].av - C[a].av);
+  const q = _TB.concQ.trim().toUpperCase(); if (q) filas = filas.filter(k => k.includes(q));
+  const totalF = filas.length; if (!_TB.concTodas && !q) filas = filas.slice(0, 20);
+  el.innerHTML = `<div class="tb">
+    <div class="tb-top">${sel}<div class="tb-nota">Solicitudes de <b>${_tbMesL(ym)}</b> (por fecha de solicitud).</div></div>
+    <div class="card tb-card"><h3>🏦 Por banco</h3><div class="tb-sub">Cada solicitud se cuenta en cada banco al que se mandó. “Aprobación” = aprobadas sobre respondidas.</div>
+      <table class="tb-t"><thead><tr><th>Banco</th><th class="n">Enviadas</th><th class="n">Aprobadas</th><th class="n">Rechazadas</th><th>Aprobación</th><th class="n">Avanzaron</th><th class="n">Liquidadas</th></tr></thead><tbody>
+      ${bks.map(k => { const x = B[k]; return `<tr><td>${colorBanco(k)}</td><td class="n">${_tbN(x.env)}</td><td class="n">${_tbN(x.ap)}</td><td class="n">${_tbN(x.re)}</td><td>${barra(_tbPct(x.ap, x.ap + x.re))}</td><td class="n"><b>${_tbN(x.av)}</b></td><td class="n">${_tbN(x.liq)}</td></tr>`; }).join('') || '<tr><td colspan="7" style="color:var(--muted)">Sin solicitudes en el período</td></tr>'}
+      ${bks.length ? `<tr class="tot"><td>Total</td><td class="n">${_tbN(tot.env)}</td><td class="n">${_tbN(tot.ap)}</td><td class="n">${_tbN(tot.re)}</td><td>${barra(_tbPct(tot.ap, tot.ap + tot.re))}</td><td class="n">${_tbN(tot.av)}</td><td class="n">${_tbN(tot.liq)}</td></tr>` : ''}
+      </tbody></table>
+      <div class="tb-acc"><button class="btn btn-s" onclick="_tbExcel(this.closest('.tb-card').querySelector('table'),'Bancos_${ym}')">📊 Excel</button></div>
+    </div>
+    ${bajaron.length ? `<div class="card tb-card tb-alerta"><h3>🔻 Concesionarias que bajaron mucho</h3><div class="tb-sub">Mandaban 4 o más y ahora mandan la mitad o menos (${cmp.txt}). Puede valer un llamado.</div>
+      <div class="tb-chips">${bajaron.slice(0, 12).map(k => `<span><b>${_tbEsc(P[k].nom)}</b> ${P[k].n} → ${C[k] ? C[k].n : 0}</span>`).join('')}</div></div>` : ''}
+    <div class="card tb-card"><h3>🏢 Por concesionaria</h3><div class="tb-sub">Quién manda más y quién convierte mejor. “Conversión” = de lo que mandó, cuánto terminó en operación (Avanza).</div>
+      <div class="tb-fil"><input placeholder="🔍 Buscar concesionaria…" value="${_tbEsc(_TB.concQ)}" oninput="_TB.concQ=this.value;clearTimeout(window._tbT);window._tbT=setTimeout(()=>{renderBancosConc();const i=document.querySelector('#rep-bancosconc .tb-fil input');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}},250)"></div>
+      <table class="tb-t"><thead><tr><th>#</th><th>Concesionaria</th><th class="n">Solicitudes</th><th class="n">vs. antes</th><th>Aprobación</th><th class="n">Avanzaron</th><th class="n">Conversión</th></tr></thead><tbody>
+      ${filas.map((k, i) => { const x = C[k], p = P[k] ? P[k].n : 0; return `<tr><td class="tb-gr">${i + 1}</td><td><b>${_tbEsc(x.nom)}</b></td><td class="n">${_tbN(x.n)}</td><td class="n">${_tbVar(x.n, p)}</td><td>${barra(_tbPct(x.ap, x.ap + x.re))}</td><td class="n"><b>${_tbN(x.av)}</b></td><td class="n">${x.n ? _tbPct(x.av, x.n) + '%' : '—'}</td></tr>`; }).join('') || '<tr><td colspan="7" style="color:var(--muted)">Sin resultados</td></tr>'}
+      </tbody></table>
+      <div class="tb-acc">${!q && totalF > 20 ? `<button class="btn btn-s" onclick="_TB.concTodas=!_TB.concTodas;renderBancosConc()">${_TB.concTodas ? 'Ver solo las 20 primeras' : 'Ver las ' + totalF}</button>` : ''}<button class="btn btn-s" onclick="_tbExcel(this.closest('.tb-card').querySelector('table'),'Concesionarias_${ym}')">📊 Excel</button></div>
+    </div>
+  </div>`;
+}
+
+function renderPrendasTrabadas() {
+  const el = document.getElementById('rep-trabadas'); if (!el) return;
+  if (!RECORDS.length) { el.innerHTML = '<div class="card" style="color:var(--muted)">Cargando solicitudes…</div>'; return; }
+  if (_avanzaFechas === null) _cargarFechasAvanza();
+  const hoy = new Date(hoyLocal() + 'T00:00:00');
+  const dias = f => { if (!f) return null; const d = new Date(String(f).slice(0, 10) + 'T00:00:00'); return isNaN(d) ? null : Math.max(0, Math.round((hoy - d) / 86400000)); };
+  const L = RECORDS.filter(r => _tbEst(r) === 'AVANZA' && r.creditoEstado !== 'Cancelado' && r.creditoEstado !== 'Reversado' && prendaEstadoNuevo(r) !== 'entregada').map(r => {
+    const i = etUltimoPaso(r), fp = i >= 0 ? etFechaPaso(r, ET_PASOS[i][0]) : '', fa = _tbFechaAvanza(r);
+    const quieta = dias(fp || fa), total = dias(fa);
+    const color = r.prendaRechazada || quieta > 20 ? 'rojo' : quieta >= 8 ? 'amarillo' : 'verde';
+    return { r, paso: i >= 0 ? ET_PASOS[i][1] : 'Sin iniciar', fp: fp || fa, quieta, total, color };
+  }).sort((a, b) => (b.quieta ?? -1) - (a.quieta ?? -1));
+  const cnt = { rojo: 0, amarillo: 0, verde: 0 }; L.forEach(x => cnt[x.color]++);
+  const porPaso = {}; L.forEach(x => porPaso[x.paso] = (porPaso[x.paso] || 0) + 1);
+  const pasosOrd = ['Sin iniciar'].concat(ET_PASOS.map(p => p[1])).filter(p => porPaso[p]);
+  const maxP = Math.max(1, ...Object.values(porPaso));
+  const porGest = {}; L.filter(x => x.color === 'rojo').forEach(x => { const g = String(x.r.gestorAsignado || '').trim() || 'Sin gestor'; porGest[g] = (porGest[g] || 0) + 1; });
+  let ver = L; if (_TB.prColor) ver = ver.filter(x => x.color === _TB.prColor);
+  const q = _TB.prQ.trim().toLowerCase(); if (q) ver = ver.filter(x => [x.r.nombrecliente, x.r.banco, x.r.concesionaria, x.r.gestorAsignado, x.paso].some(v => String(v || '').toLowerCase().includes(q)));
+  const fd = f => f ? f.slice(8, 10) + '/' + f.slice(5, 7) + '/' + f.slice(0, 4) : '—';
+  const sem = { rojo: ['#dc2626', '#fee2e2', 'Más de 20 días sin movimiento (o rechazada)'], amarillo: ['#d97706', '#fef3c7', 'Entre 8 y 20 días sin movimiento'], verde: ['#059669', '#dcfce7', 'Se movió en la última semana'] };
+  const chip = c => `<button class="tb-sem ${_TB.prColor === c ? 'on' : ''}" style="--c:${sem[c][0]};--b:${sem[c][1]}" onclick="_TB.prColor=_TB.prColor==='${c}'?'':'${c}';renderPrendasTrabadas()"><b>${cnt[c]}</b><span>${sem[c][2]}</span></button>`;
+  el.innerHTML = `<div class="tb">
+    <div class="tb-top"><div class="tb-nota">Operaciones en <b>Avanza</b> cuya prenda todavía no figura entregada (sin canceladas ni reversadas): <b>${_tbN(L.length)}</b>. “Sin movimiento” = días desde el último paso cargado en Estado de trámite.</div></div>
+    <div class="tb-sems">${chip('rojo')}${chip('amarillo')}${chip('verde')}</div>
+    <div class="tb-dos">
+      <div class="card tb-card"><h3>¿En qué paso están?</h3>
+        ${pasosOrd.map(p => `<div class="tb-fr"><div class="tb-fl">${_tbEsc(p)}</div><div class="tb-fb"><i style="width:${porPaso[p] * 100 / maxP}%;background:#2563eb"></i></div><div class="tb-fn"><b>${porPaso[p]}</b></div></div>`).join('') || '<div style="color:var(--muted)">No hay prendas pendientes 🎉</div>'}
+      </div>
+      <div class="card tb-card"><h3>🔴 Trabadas por gestor</h3><div class="tb-sub">Cuántas en rojo tiene cada uno.</div>
+        ${Object.keys(porGest).sort((a, b) => porGest[b] - porGest[a]).map(g => `<div class="tb-fr"><div class="tb-fl">${_tbEsc(g)}</div><div class="tb-fb"><i style="width:${porGest[g] * 100 / Math.max(...Object.values(porGest))}%;background:#dc2626"></i></div><div class="tb-fn"><b>${porGest[g]}</b></div></div>`).join('') || '<div style="color:var(--muted)">Ninguna en rojo 👌</div>'}
+      </div>
+    </div>
+    <div class="card tb-card"><h3>Lista${_TB.prColor ? ' · ' + sem[_TB.prColor][2].toLowerCase() : ''}</h3><div class="tb-sub">Ordenadas de la más quieta a la más reciente. Tocá una para abrirla.</div>
+      <div class="tb-fil"><input placeholder="🔍 Cliente, banco, concesionaria, gestor o paso…" value="${_tbEsc(_TB.prQ)}" oninput="_TB.prQ=this.value;clearTimeout(window._tbT);window._tbT=setTimeout(()=>{renderPrendasTrabadas();const i=document.querySelector('#rep-trabadas .tb-fil input');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}},250)"></div>
+      <table class="tb-t"><thead><tr><th></th><th>Cliente</th><th>Banco</th><th>Concesionaria</th><th>Gestor</th><th>Último paso</th><th>Desde</th><th class="n">Sin movimiento</th><th class="n">Desde Avanza</th></tr></thead><tbody>
+      ${ver.map(x => `<tr style="cursor:pointer" onclick="openPanel('${_tbEsc(x.r.id)}')"><td><span class="tb-dot" style="background:${sem[x.color][0]}"></span></td><td><b>${_tbEsc(x.r.nombrecliente || '—')}</b>${x.r.prendaRechazada ? ' <span class="tb-rech">RECHAZADA</span>' : ''}</td><td>${colorBanco(x.r.banco)}</td><td>${_tbEsc(x.r.concesionaria || '—')}</td><td>${_tbEsc(x.r.gestorAsignado || 'Sin gestor')}</td><td>${_tbEsc(x.paso)}</td><td>${fd(x.fp)}${x.fp > hoyLocal() ? ' <span class="tb-rech" title="La fecha cargada es posterior a hoy: revisala">FECHA FUTURA</span>' : ''}</td><td class="n"><b style="color:${sem[x.color][0]}">${x.quieta === null ? '—' : x.quieta + (x.quieta === 1 ? ' día' : ' días')}</b></td><td class="n">${x.total === null ? '—' : x.total + (x.total === 1 ? ' día' : ' días')}</td></tr>`).join('') || '<tr><td colspan="9" style="color:var(--muted)">Sin resultados</td></tr>'}
+      </tbody></table>
+      <div class="tb-acc"><button class="btn btn-s" onclick="_tbExcel(this.closest('.tb-card').querySelector('table'),'Prendas_pendientes')">📊 Excel</button></div>
+    </div>
+  </div>`;
+}
+
+async function _tbExcel(t, nombre) {
+  try {
+    if (!window.XLSX) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+    const tx = c => String(c.textContent || '').replace(/\s+/g, ' ').trim();
+    const num = v => { if (/^\$?-?[\d.]+(,\d+)?%?$/.test(v) && /\d/.test(v)) { const n = Number(v.replace(/[$%.]/g, '').replace(',', '.')); return isNaN(n) ? v : n; } return v; };
+    const aoa = [...t.rows].map(r => [...r.cells].map(c => num(tx(c))));
+    const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = aoa[0].map((h, i) => ({ wch: Math.min(40, Math.max(10, ...aoa.map(f => String(f[i] ?? '').length + 2))) }));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Datos'); XLSX.writeFile(wb, 'LUKAYA_' + nombre + '_' + hoyLocal() + '.xlsx');
+  } catch (e) { toast('No se pudo armar el Excel: ' + (e.message || e), 'er'); }
+}
+// vuelve a dibujar la pestaña nueva que esté a la vista
+function _tabRefrescar() {
+  const vis = id => { const e = document.getElementById(id); return e && e.style.display !== 'none'; };
+  if (!vis('v-reportes')) return;
+  try { if (vis('rep-tablero')) renderTablero(); else if (vis('rep-bancosconc')) renderBancosConc(); else if (vis('rep-trabadas')) renderPrendasTrabadas(); } catch (e) { console.warn('tablero:', e); }
+}
+let _repMasAb = false;
+function _repMasToggle(v) { _repMasAb = v === undefined ? !_repMasAb : v; const r = document.getElementById('rep-mas-row'); if (r) r.style.display = _repMasAb ? 'flex' : 'none'; const b = document.getElementById('tab-mas'); if (b) b.textContent = _repMasAb ? '➖ Menos' : '➕ Más reportes'; }
 
 function renderReportes() {
   if (!RECORDS.length) return;
