@@ -475,7 +475,7 @@
 #c2-modal .c2-btn.pri{background:var(--c2-acc);border-color:var(--c2-acc);color:#fff}
 #c2-modal .c2-btn[disabled]{opacity:.45;cursor:not-allowed}
 #c2-modal .c2-sub{font-size:var(--c2-fs);color:var(--c2-gris)}
-#c2-modal .c2-f{font-family:inherit;font-size:var(--c2-fs-sm);color:#78716c}
+#c2-modal table.c2m-tg{width:100%;border-collapse:collapse;font-size:var(--c2-fs-sm)}#c2-modal table.c2m-tg th{text-align:left;font-size:var(--c2-fs-xs);text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding:6px;border-bottom:1.5px solid var(--line)}#c2-modal table.c2m-tg td{padding:6px;border-bottom:1px solid #f1f5f9;vertical-align:top}#c2-modal table.c2m-tg input[type=text]{width:100%;min-width:90px;box-sizing:border-box}#c2-modal table.c2m-tg .c2m-l{font-size:var(--c2-fs-xs)}#c2-modal .c2-f{font-family:inherit;font-size:var(--c2-fs-sm);color:#78716c}
 #c2-modal .c2-note{background:#f5f5f4;border-radius:10px;padding:10px 12px;font-size:var(--c2-fs-sm);color:#44403c}
 @media (max-width:600px){#c2-modal .c2m-g{grid-template-columns:1fr}}
 @media (max-width:1100px){#v-contabilidad2 .c2{grid-template-columns:1fr}#v-contabilidad2 .c2-nav{position:static;display:flex;gap:6px;overflow-x:auto;padding:10px}#v-contabilidad2 .c2-brand{display:none}#v-contabilidad2 .c2-ng{display:flex;gap:4px;margin:0;padding-right:6px;border-right:1px solid var(--line)}#v-contabilidad2 .c2-ngt{display:none}#v-contabilidad2 .c2-nav button{width:auto;white-space:nowrap}#v-contabilidad2 .c2-nav>div:last-child{border:none}#v-contabilidad2 .c2-grid2{grid-template-columns:1fr}#v-contabilidad2 .c2-kpis{grid-template-columns:repeat(2,1fr)}#v-contabilidad2 table.c2-t{font-size:var(--c2-fs-sm)}#v-contabilidad2 table.c2-t td,#v-contabilidad2 table.c2-t th{padding:8px 7px}}
@@ -1577,6 +1577,7 @@
   // ── Movimiento manual (ingreso / egreso / transferencia) ──
   C2.abrirMov = function (tipo) {
     if (!C2.puedeEscribir()) return;
+    if (tipo === 'ingreso' || tipo === 'egreso') return C2.abrirGasto(null, tipo);   // v3.9.198: con categoría, así cuenta en la ganancia
     if (!C2.caja.cuentas.some(c => c.activa)) { toast('Primero cargá una cuenta', 'warn'); C2.cajaTab = 'config'; C2.render(); return; }
     const conOpts = C2.caja.conceptos.filter(c => c.activo && !c.vinculo && c.tipo === tipo).map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('');
     const tit = tipo === 'ingreso' ? '💰 Nuevo ingreso' : tipo === 'egreso' ? '💸 Nuevo egreso' : '⇄ Transferencia entre cuentas';
@@ -1789,6 +1790,44 @@
     return head + tabs + (C2.cajaTab === 'config' ? vistaCajaConfig(w) : vistaCajaMovs(w));
   }
 
+  // v3.9.198: ingresos/egresos cargados a mano en Caja sin categoría → no cuentan en la ganancia. Se revisan uno por uno.
+  const sinCatRev = () => C2.caja.movs.filter(m => !m.anulado && !m.ajuste_caja && (m.tipo === 'ingreso' || m.tipo === 'egreso') && !m.gasto_cat_id && m.concepto_id
+    && (() => { const c = C2.caja.conceptos.find(x => String(x.id) === String(m.concepto_id)); return c && !c.vinculo && !/impuesto/i.test(c.nombre || ''); })()
+    && !m.solicitud_id && !m.cba_tramite_id && !m.copia_id && !m.soc_id && !m.sueldo_liq_id && !m.copia_factura_id && !m.pago_id)
+    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.id - a.id);
+  function cajaRevisar(w) {
+    const xs = sinCatRev(); if (!xs.length) return '';
+    const cats = C2.caja.gcat.filter(g => g.activo);
+    const abiertos = xs.filter(m => !C2.mesCerrado(m.fecha));
+    const fila = m => { const c = cuenta(m.cuenta_id), cer = C2.mesCerrado(m.fecha);
+      return `<tr><td style="white-space:nowrap">${fD(m.fecha)}</td><td><div style="font-weight:700">${esc(m.detalle || descMov(m))}</div><div class="c2-l2">${esc(descMov(m))} · ${esc(c ? c.nombre : '—')}</div></td>
+        <td class="n ${m.tipo === 'ingreso' ? 'pos' : 'neg'}" style="font-weight:800">${m.tipo === 'ingreso' ? '+' : '−'}${$c(num(m.monto))}</td>
+        <td style="white-space:nowrap;text-align:right">${cer ? '<span class="c2-f">mes cerrado</span>' : !w ? '' : `<select id="c2rv-${m.id}" style="max-width:170px"><option value="">— categoría —</option>${cats.map(g => `<option value="${g.id}">${esc(g.nombre)}</option>`).join('')}</select>
+          <button class="c2-btn pri" style="padding:3px 10px;font-size:var(--c2-fs-sm)" onclick="C2.revCat(${m.id})">Guardar</button>
+          <button class="c2-btn" style="padding:3px 10px;font-size:var(--c2-fs-sm)" title="Es un ajuste para nivelar la caja: no es ganancia ni gasto" onclick="C2.revAjuste(${m.id})">Es ajuste</button>`}</td></tr>`; };
+    return `<details class="c2-mas" style="border-color:var(--c2-pend)"${C2._revOpen ? ' open' : ''} ontoggle="C2._revOpen=this.open"><summary>⚠️ Cargados sin categoría: no cuentan en la ganancia <span class="c2-b am" style="margin-left:auto;margin-right:8px">${abiertos.length} para revisar</span></summary>
+      <div style="padding:0 20px 16px"><div class="c2-sub" style="margin-bottom:8px">Ponele categoría a los que son una ganancia o un gasto real. Si fue un ajuste para nivelar la caja, tocá "Es ajuste" y sale de la lista. Los de meses cerrados no se pueden cambiar.</div>
+      <div style="overflow-x:auto"><table class="c2-t"><tbody>${xs.map(fila).join('')}</tbody></table></div></div></details>`;
+  }
+  C2.revCat = async function (id) {
+    if (!C2.puedeEscribir()) return;
+    const m = C2.caja.movs.find(x => String(x.id) === String(id)); if (!m) return;
+    if (C2.mesCerrado(m.fecha)) { toast(msgCerrado(m.fecha), 'warn'); return; }
+    const cat = val('c2rv-' + id); if (!cat) { toast('Elegí la categoría', 'warn'); return; }
+    const r = await SB.from('c2_movimientos').update({ gasto_cat_id: Number(cat) }).eq('id', m.id).eq('anulado', false);
+    if (r.error) { toast('Error: ' + errTxt(r.error), 'er'); return; }
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_movimientos', m.id, [{ campo: 'gasto_cat_id', ant: null, nuevo: cat }]);
+    m.gasto_cat_id = Number(cat); toast('Categoría guardada ✓ Ya cuenta en la ganancia', 'ok'); C2.render();
+  };
+  C2.revAjuste = async function (id) {
+    if (!C2.puedeEscribir()) return;
+    const m = C2.caja.movs.find(x => String(x.id) === String(id)); if (!m) return;
+    if (C2.mesCerrado(m.fecha)) { toast(msgCerrado(m.fecha), 'warn'); return; }
+    const r = await SB.from('c2_movimientos').update({ ajuste_caja: true }).eq('id', m.id).eq('anulado', false);
+    if (r.error) { toast(/ajuste_caja/.test(r.error.message || '') ? 'Falta correr caja_ajuste.sql en Supabase' : 'Error: ' + errTxt(r.error), 'er'); return; }
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_movimientos', m.id, [{ campo: 'ajuste_caja', ant: false, nuevo: true }]);
+    m.ajuste_caja = true; toast('Marcado como ajuste de caja ✓', 'ok'); C2.render();
+  };
   function vistaCajaMovs(w) {
     const k = C2.caja, f = C2.cajaF;
     if (!k.cuentas.length) return `<div class="c2-card c2-empty">Todavía no hay cuentas cargadas.${w ? `<br><br><button class="c2-btn pri" onclick="C2.cajaTab='config';C2.render();C2.abrirCuenta()">+ Cargar la primera cuenta</button>` : ''}</div>`;
@@ -1895,6 +1934,7 @@
       + (k.gcat.length ? '<optgroup label="Gastos">' + k.gcat.map(g => `<option value="g:${g.id}"${f.concepto === 'g:' + g.id ? ' selected' : ''}>${esc(g.nombre)}</option>`).join('') + '</optgroup>' : '');
     return `
       <div class="c2-ctas">${tarjetas}<div class="c2-cta tot"><div class="l">Total en cuentas</div><div class="v ${total < 0 ? 'neg' : ''}">${$c(total)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${activas.length} cuenta${activas.length !== 1 ? 's' : ''}</div></div></div>
+      ${cajaRevisar(w)}
       ${w ? `<div style="display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 14px">
         <button class="c2-btn pri" onclick="C2.abrirMov('ingreso')">💰 Ingreso</button>
         <button class="c2-btn pri" onclick="C2.abrirMov('egreso')">💸 Egreso</button>
@@ -2143,7 +2183,7 @@
     .map(g => `<option value="${g.id}"${String(g.id) === String(sel) ? ' selected' : ''}>${esc(g.nombre)}${g.activo ? '' : ' (inactiva)'}</option>`).join('');
 
   // ── alta / edición de un gasto ──
-  C2.abrirGasto = function (id) {
+  C2.abrirGasto = function (id, tipoIni) {
     if (!C2.puedeEscribir()) { toast('Solo admin, claudionieva y malvarez cargan gastos', 'warn'); return; }
     if (!C2.caja.ok) { toast('Caja y bancos no está disponible', 'er'); return; }
     if (!C2.caja.gcatOk) { toast('Falta correr c2_gastos.sql en Supabase', 'warn'); return; }
@@ -2151,9 +2191,9 @@
     const m = id ? C2.caja.movs.find(x => String(x.id) === String(id)) : null;
     if (id && (!m || m.anulado)) { toast('Ese gasto ya no se puede editar', 'warn'); return; }
     if (m && C2.mesCerrado(m.fecha)) { toast(msgCerrado(m.fecha), 'warn'); return; }   // v3.9.74
-    const tipo = m ? m.tipo : 'egreso';
+    const tipo = m ? m.tipo : (tipoIni === 'ingreso' ? 'ingreso' : 'egreso');
     const catSel = m ? m.gasto_cat_id : (_gCats().length === 1 ? _gCats()[0] : '');
-    C2.modal(m ? '✏️ Editar gasto' : '➕ Nuevo gasto', `<div class="c2m-g">
+    C2.modal(m ? '✏️ Editar gasto' : tipoIni === 'ingreso' ? '💰 Nuevo ingreso' : tipoIni === 'egreso' ? '💸 Nuevo egreso' : '➕ Nuevo gasto', `<div class="c2m-g">
         <label>Tipo<select id="c2g-tipo"><option value="egreso"${tipo === 'egreso' ? ' selected' : ''}>💸 Egreso (sale plata)</option><option value="ingreso"${tipo === 'ingreso' ? ' selected' : ''}>💰 Ingreso (entra plata)</option></select></label>
         <label>Categoría<select id="c2g-cat" onchange="document.getElementById('c2g-nuevawrap').style.display=this.value==='__nueva'?'':'none';if(this.value==='__nueva')setTimeout(()=>document.getElementById('c2g-nueva').focus(),20)"><option value="">— elegí —</option>${optCats(catSel)}<option value="__nueva">➕ Nueva categoría…</option></select></label>
         <label id="c2g-nuevawrap" style="grid-column:1/-1;display:none">Nombre de la nueva categoría<input type="text" id="c2g-nueva" placeholder="Ej.: Publicidad" autocomplete="off"></label>
@@ -4363,7 +4403,12 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
           ${Object.entries(COP_ZONA).map(([v, t]) => `<option value="${v}"${x.zonaManual && x.l.zona === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
         <label class="c2m-l">Honorario${x.factura ? ' (ya facturada)' : ''}<input type="text" inputmode="decimal" id="c2cp-cobro" value="${x.l.cobro !== null && x.l.cobro !== undefined ? fmtIn(num(x.l.cobro)) : ''}" placeholder="vacío = tarifa (${$c(x.tarifa)})"${x.factura ? ' disabled' : ''}></label>
         ${C2.feCampo(x.l, copTipo(c), c.fecha_pedido || c.fecha_entregada, !!x.factura)}
-        ${COP_GASTOS.map(([k, n]) => k === 'otros' ? otrosFila(inp(k, 'Gasto otros (monto)'), 'c2cp', x.l) : inp(k, 'Gasto ' + n.toLowerCase())).join('')}
+        <div style="grid-column:1/-1;overflow-x:auto"><table class="c2m-tg"><thead><tr><th>Gasto</th><th>Pagamos</th><th style="text-align:center">¿Se le cobra al banco?</th><th>Le cobramos</th></tr></thead><tbody>
+          ${COP_GASTOS.map(([k, n]) => `<tr><td><b>${k === 'otros' ? 'Otros' : n}</b>${x.g[k].pagado ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">ya pagado ${$c(x.g[k].pagado)}</div>` : ''}${k === 'otros' ? `<div style="margin-top:4px">${otrosCampo('c2cp', x.l)}</div>` : ''}</td>
+            <td><input type="text" inputmode="decimal" id="c2cp-${k}" value="${cDef(k) ? fmtIn(cDef(k)) : fmtIn(x.g[k].monto)}" placeholder="$ 0"></td>
+            <td style="text-align:center"><input type="checkbox" id="c2cp-cb-${k}"${x.P.cobra[k] ? ' checked' : ''}${x.factura ? ' disabled' : ''} onchange="C2.copCbPrev()" style="width:18px;height:18px"></td>
+            <td><span id="c2cp-cmw-${k}"${x.P.cobra[k] ? '' : ' style="display:none"'}><input type="text" inputmode="decimal" id="c2cp-cm-${k}" value="${gc0[k] !== undefined && gc0[k] !== null ? fmtIn(num(gc0[k])) : ''}" placeholder="${k === 'registro' && tarDe(copTipo(c)).informe ? 'vacío = precio del informe (' + $c(tarDe(copTipo(c)).informe) + ')' : '= pagamos'}" title="Vacío = le cobramos lo mismo que pagamos"${x.factura ? ' disabled' : ''}></span></td></tr>`).join('')}
+        </tbody></table></div>
         <div id="c2cp-cbprev" class="c2-note" style="grid-column:1/-1;margin:0;font-size:var(--c2-fs-sm)"></div>
         <label class="c2m-l" style="grid-column:1/-1">Observaciones<textarea id="c2cp-obs" rows="2">${esc(x.l.obs || '')}</textarea></label>
       </div>
@@ -4500,6 +4545,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       <div style="overflow-x:auto"><table class="c2-t" style="margin-top:12px"><thead><tr><th>Dominio</th><th>Nombre</th><th class="n">Honorario</th><th class="n">IVA</th><th class="n">Envío</th><th class="n">Formularios</th><th class="n">Legalización</th><th class="n">Gastos</th><th class="n">Total</th></tr></thead><tbody>${xs.map(x => `<tr><td style="font-weight:800">${esc(x.c.dominio || '—')}</td><td>${esc(x.c.nombre || '')}</td><td class="n">${$c(x.P.honorario)}</td><td class="n">${$c(x.P.iva)}</td><td class="n">${$c(x.P.envio)}</td><td class="n">${$c(x.P.form)}${x.P.hayForm ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(x.P.formTxt)}</div>` : ''}</td><td class="n">${$c(x.P.legal)}</td><td class="n">${x.P.reint ? $c(x.P.reint) + `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${COP_GASTOS.filter(([k]) => x.g[k].cobra && x.g[k].cobroM).map(([k, n]) => gNomL(x.l, k, n)).join(', ')}</div>` : ''}</td><td class="n" style="font-weight:700">${$c(x.cobro)}</td></tr>`).join('')}
         <tr class="tot"><td colspan="2">Total (${xs.length} copia${xs.length !== 1 ? 's' : ''})</td><td class="n">${$c(sumP('honorario'))}</td><td class="n">${$c(sumP('iva'))}</td><td class="n">${$c(sumP('envio'))}</td><td class="n">${$c(sumP('form'))}</td><td class="n">${$c(sumP('legal'))}</td><td class="n">${sumP('reint') ? $c(sumP('reint')) : ''}</td><td class="n">${$c(tot)}</td></tr></tbody></table></div>
       ${sinCobro ? `<div class="c2-note" style="margin-top:10px;background:var(--c2-pend-bg)">${sinCobro} copia${sinCobro !== 1 ? 's tienen' : ' tiene'} honorario $0: revisá las Tarifas antes de facturar.</div>` : ''}
+      ${(() => { const sg0 = xs.filter(x => !COP_GASTOS.some(([k]) => x.g[k].monto)); return sg0.length ? `<div class="c2-note" style="margin-top:10px;background:var(--c2-pend-bg)">⚠️ ${sg0.length === 1 ? 'Esta operación no tiene' : sg0.length + ' operaciones no tienen'} ningún gasto cargado: <b>${sg0.map(x => esc(x.c.dominio || x.c.nombre || '—')).join(', ')}</b>. Si hay gastos que se le cobran al banco, cargalos antes con ✏️ Cargar montos: al facturar quedan fijos.</div>` : ''; })()}
       <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Al facturar quedan fijos honorario, IVA, envío, formularios, legalización y gastos que se le cobran de cada una. La ganancia cuenta en el mes en que el banco paga la factura.</div>`,
       `<button class="c2-btn pri" onclick="C2.copConfirmarFactura()">Facturar</button>`);
   };
@@ -6189,6 +6235,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   // v3.9.138 — GASTOS: pestaña Resumen (mes elegido vs. el anterior, por categoría y últimos 6 meses)
   // ══════════════════════════════════════════════════════════════
   C2.gastMes = hoy().slice(0, 7);
+  C2.gastComp = false;   // v3.9.198: comparar con el mes anterior (se elige)
   const mesCorto = ym => { const t = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1).toLocaleDateString('es-AR', { month: 'short' }).replace('.', ''); return t.charAt(0).toUpperCase() + t.slice(1) + ' ' + ym.slice(2, 4); };
   C2.gastIrMes = function (d) { const [y, m] = C2.gastMes.split('-').map(Number); const x = new Date(y, m - 1 + d, 1); C2.gastMes = x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0'); C2.render(); };
   C2.gastVerCat = function (id, ym) { C2.gastF = { desde: ym ? ym + '-01' : '', hasta: ym ? finMes(ym) : '', cuenta: '', cat: id ? [String(id)] : [], tipo: '', q: '', anulados: false }; C2.gastTab = 'movimientos'; C2.render(); };
@@ -6204,12 +6251,12 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const cats = k.gcat.map(g => ({ g, m: neto(ym, g.id), a: neto(ant, g.id), hist: meses.map(x => neto(x, g.id)) })).filter(o => o.hist.some(v => Math.abs(v) >= 0.5) || o.a)
       .sort((x, y) => y.m - x.m || y.a - x.a);
     const max = Math.max(1, ...cats.map(o => Math.max(o.m, o.a)));
-    const barras = cats.filter(o => o.m > 0 || o.a > 0).map(o => {
+    const barras = cats.filter(o => o.m > 0 || (C2.gastComp && o.a > 0)).map(o => {
       const dif = o.m - o.a;
       return `<div class="c2-gbar" onclick="C2.gastVerCat('${o.g.id}','${ym}')" title="Ver los movimientos de ${esc(o.g.nombre)} en ${esc(nomMes(ym))}">
-        <div class="c2-gbar-l"><b>${esc(o.g.nombre)}</b><span class="c2-f">${$c(o.m)}${o.a ? ` <span class="${dif > 0.5 ? 'neg' : dif < -0.5 ? 'pos' : ''}" style="font-size:var(--c2-fs-xs)">${dif > 0.5 ? '▲' : dif < -0.5 ? '▼' : '='} ${$c(Math.abs(dif))}</span>` : ''}</span></div>
+        <div class="c2-gbar-l"><b>${esc(o.g.nombre)}</b><span class="c2-f">${$c(o.m)}${o.a && C2.gastComp ? ` <span class="${dif > 0.5 ? 'neg' : dif < -0.5 ? 'pos' : ''}" style="font-size:var(--c2-fs-xs)">${dif > 0.5 ? '▲' : dif < -0.5 ? '▼' : '='} ${$c(Math.abs(dif))}</span>` : ''}</span></div>
         <div class="c2-gbar-t"><i style="width:${Math.max(0, o.m) / max * 100}%"></i></div>
-        <div class="c2-gbar-t ant"><i style="width:${Math.max(0, o.a) / max * 100}%"></i></div></div>`;
+        ${C2.gastComp ? `<div class="c2-gbar-t ant"><i style="width:${Math.max(0, o.a) / max * 100}%"></i></div>` : ''}</div>`;
     }).join('');
     const tabla = `<table class="c2-t ancha"><thead><tr><th>Categoría</th>${meses.map(x => `<th class="n">${esc(mesCorto(x))}</th>`).join('')}<th class="n">Promedio</th></tr></thead><tbody>
       ${cats.map(o => `<tr class="click" onclick="C2.gastVerCat('${o.g.id}','')"><td style="font-weight:700">${esc(o.g.nombre)}${o.g.activo ? '' : ' <span class="c2-f">(inactiva)</span>'}</td>${o.hist.map((v, i) => `<td class="n${i === 5 ? '" style="font-weight:700' : ''}">${Math.abs(v) >= 0.5 ? $c(v) : '<span class="c2-f">—</span>'}</td>`).join('')}<td class="n c2-f">${$c(o.hist.reduce((s, v) => s + v, 0) / 6)}</td></tr>`).join('')}
@@ -6219,16 +6266,17 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 12px">
         <button class="c2-btn" onclick="C2.gastIrMes(-1)">‹</button><b style="font-size:var(--c2-fs-lg);min-width:150px;text-align:center">${esc(nombreMes(ym))}</b><button class="c2-btn" onclick="C2.gastIrMes(1)">›</button>
         ${ym !== hoy().slice(0, 7) ? `<button class="c2-btn" onclick="C2.gastMes='${hoy().slice(0, 7)}';C2.render()">Este mes</button>` : ''}
+        <label class="c2m-chk" style="cursor:pointer;margin-left:6px;font-size:var(--c2-fs-sm);font-weight:700"><input type="checkbox"${C2.gastComp ? ' checked' : ''} onchange="C2.gastComp=this.checked;C2.render()"> Comparar con ${esc(nombreMes(ant))}</label>
         <span style="flex:1"></span>${w ? '<button class="c2-btn pri" onclick="C2.abrirGasto()">➕ Nuevo gasto</button>' : ''}
       </div>
       <div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
         <div class="c2-kpi c2-kpi-click" onclick="C2.gastVerCat('','${ym}')" title="Ver los movimientos del mes"><div class="l">Gastado en ${esc(nombreMes(ym))}</div><div class="v neg">${$c(eM)}</div>${ing(ym) ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">ingresos ${$c(ing(ym))} · neto ${$c(eM - ing(ym))}</div>` : ''}</div>
-        <div class="c2-kpi"><div class="l">${esc(nombreMes(ant))}</div><div class="v">${$c(eA)}</div>${varP !== null ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)"><span class="${varP > 0 ? 'neg' : 'pos'}">${varP > 0 ? '▲ +' : '▼ '}${varP} %</span> este mes</div>` : ''}</div>
+        ${!C2.gastComp ? '' : `<div class="c2-kpi"><div class="l">${esc(nombreMes(ant))}</div><div class="v">${$c(eA)}</div>${varP !== null ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)"><span class="${varP > 0 ? 'neg' : 'pos'}">${varP > 0 ? '▲ +' : '▼ '}${varP} %</span> este mes</div>` : ''}</div>`}
         <div class="c2-kpi"><div class="l">Promedio 5 meses anteriores</div><div class="v">${$c(prom)}</div>${prom ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">este mes ${eM > prom ? 'arriba' : 'abajo'} ${$c(Math.abs(eM - prom))}</div>` : ''}</div>
         <div class="c2-kpi"><div class="l">Categoría más alta</div><div class="v" style="font-size:var(--c2-fs-lg)">${cats[0] && cats[0].m > 0 ? esc(cats[0].g.nombre) : '—'}</div>${cats[0] && cats[0].m > 0 ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${$c(cats[0].m)} · ${eM ? Math.round(cats[0].m / eM * 100) : 0} % del mes</div>` : ''}</div>
       </div>
       <div class="c2-grid2">
-        <div class="c2-card"><h3>Por categoría</h3><div class="c2-sub">Barra oscura = ${esc(nombreMes(ym))} · barra clara = ${esc(nombreMes(ant))}. Tocá una para ver sus movimientos.</div>
+        <div class="c2-card"><h3>Por categoría</h3><div class="c2-sub">${C2.gastComp ? `Barra oscura = ${esc(nombreMes(ym))} · barra clara = ${esc(nombreMes(ant))}. ` : ''}Tocá una para ver sus movimientos.</div>
           <div style="margin-top:10px">${barras || '<div class="c2-empty">Sin gastos en estos dos meses.</div>'}</div></div>
         <div class="c2-card"><h3>Los más grandes del mes</h3>
           ${ult.length ? `<table class="c2-t" style="margin-top:8px"><tbody>${ult.map(m => { const g = gcat(m.gasto_cat_id); return `<tr><td style="white-space:nowrap">${fD(m.fecha)}</td><td><b>${esc(g ? g.nombre : '—')}</b>${m.detalle ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(m.detalle)}</div>` : ''}</td><td class="n ${m.tipo === 'ingreso' ? 'pos' : 'neg'}">${m.tipo === 'ingreso' ? '+' : ''}${$c(num(m.monto))}</td></tr>`; }).join('')}</tbody></table>` : '<div class="c2-empty">Sin gastos este mes.</div>'}
