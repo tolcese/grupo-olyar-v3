@@ -1,4 +1,4 @@
-const CACHE_NAME = 'grupo-olyar-v3.9.165';
+const CACHE_NAME = 'grupo-olyar-v3.9.166';
 
 // Solo cacheamos iconos y manifest — el index.html siempre va a la red
 const STATIC_ASSETS = [
@@ -44,8 +44,9 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Páginas .html (index, datero): siempre network-first para versión actualizada
-  if (url.pathname.endsWith('/') || url.pathname.endsWith('.html')) {
+  // Páginas .html y los .js de la app (formularios, córdoba, contabilidad): siempre network-first para versión actualizada
+  // v3.9.166: antes los .js iban cache-first y se podía quedar pegada una versión vieja
+  if (url.pathname.endsWith('/') || url.pathname.endsWith('.html') || url.pathname.endsWith('.js')) {
     event.respondWith(
       fetch(event.request).catch(() => caches.match(event.request))
     );
