@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.150</title>
+<title>Grupo Olyar — Solicitudes v3.9.151</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.150';
+    var APP_VER='v3.9.151';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -4620,18 +4620,24 @@ function loading(show, msg) {
 // LOGIN
 // ══════════════════════════════════════════════
 // ── Persistencia de sesión (dura hasta apretar "Salir") ──
-function guardarSesion(me){ try{ localStorage.setItem('olyar_session', JSON.stringify({ usr: me.usr })); }catch(e){} }
+function guardarSesion(me){ try{ localStorage.setItem('olyar_session', JSON.stringify({ usr: me.usr, token: me.token })); }catch(e){} }
+// v3.9.151: la sesión es un código secreto (token) que valida la base; ya no alcanza con el nombre de usuario
+function _tok(){ try{ const s = JSON.parse(localStorage.getItem('olyar_session') || sessionStorage.getItem('olyar_session') || '{}'); return (s && s.token) || (typeof ME !== 'undefined' && ME && ME.token) || null; }catch(e){ return (typeof ME !== 'undefined' && ME && ME.token) || null; } }
+async function _rpc(fn, args){ const { data, error } = await SB.rpc(fn, Object.assign({ p_token: _tok() }, args || {})); if (error) throw new Error(error.message || String(error)); return data; }
+function _meDe(d, token){ return { usr: d.usr, nom: d.nom, rol: d.rol, perfil_id: d.perfil_id || null, permisos: d.permisos || null, token: token }; }
+function _heartbeat(){ if (_tok()) SB.rpc('sesion_validar', { p_token: _tok() }).then(r => { if (r && !r.error && r.data === null && ME) { toast('Tu sesión se cerró. Volvé a entrar.', 'warn'); setTimeout(() => { try { doLogout(); } catch(e){} }, 1500); } }).catch(()=>{}); }
 function limpiarSesion(){ try{ localStorage.removeItem('olyar_session'); sessionStorage.removeItem('olyar_session'); }catch(e){} }
 async function restaurarSesion(){
   let raw=null;
   try{ raw = localStorage.getItem('olyar_session') || sessionStorage.getItem('olyar_session'); }catch(e){}
   if(!raw) return;
   let s; try{ s=JSON.parse(raw); }catch(e){ limpiarSesion(); return; }
-  if(!s || !s.usr){ limpiarSesion(); return; }
+  if(!s || !s.usr || !s.token){ limpiarSesion(); return; }   // v3.9.151: sesiones viejas sin token -> volver a entrar una vez
   try{
-    const { data, error } = await SB.from('usuarios').select('usr,nom,rol').eq('usr', s.usr).eq('activo', true).single();
-    if(error || !data){ limpiarSesion(); return; }   // usuario dado de baja o inexistente -> login
-    ME = { usr: data.usr, nom: data.nom, rol: data.rol };
+    const { data, error } = await SB.rpc('sesion_validar', { p_token: s.token });
+    if(error){ if (/function|schema cache/i.test(error.message||'')) { limpiarSesion(); } return; }
+    if(!data){ limpiarSesion(); return; }   // sesión vencida, cerrada o usuario dado de baja -> login
+    ME = _meDe(data, s.token);
     await permCargar();   // v3.9.96
     enterApp();
   }catch(e){ /* sin conexión: no forzamos logout, dejamos el login visible */ }
@@ -4648,14 +4654,13 @@ async function doLogin() {
   document.getElementById('login-loading').style.display = 'block';
   document.getElementById('login-err').style.display = 'none';
   try {
-    const { data, error } = await SB.from('usuarios').select('usr,nom,rol,pwd_hash').eq('usr', u).eq('activo', true).single();
-    if (error || !data) { showErr('Usuario o contraseña incorrectos'); }
-    else if (data.pwd_hash !== p) { showErr('Usuario o contraseña incorrectos'); }
+    const { data, error } = await SB.rpc('login', { p_usr: u, p_pwd: p, p_agente: (navigator.userAgent || '').slice(0, 200) });   // v3.9.151: la clave se controla en la base
+    if (error || !data) { showErr(/intentos/i.test(error?.message || '') ? error.message : 'Usuario o contraseña incorrectos'); }
     else {
       // Limpiar cualquier dato del usuario anterior antes de entrar
       localStorage.removeItem('last_auto_backup_date');
       localStorage.removeItem('datero_last_seen');
-      ME = { usr: data.usr, nom: data.nom, rol: data.rol };
+      ME = _meDe(data, data.token);
       guardarSesion(ME);
       await permCargar();   // v3.9.96
       enterApp();
@@ -4730,7 +4735,7 @@ async function enterApp() {
   const enMant = await checkMantenimiento();
   if (enMant) { loading(false); return; }
   // Heartbeat via Supabase
-  SB.from('usuarios').update({ last_seen: new Date().toISOString() }).eq('usr', ME.usr).then(()=>{}).catch(()=>{});
+  _heartbeat();
 
   // Mostrar app y cargar datos
   CONT_DATA = {};
@@ -4769,7 +4774,7 @@ async function enterApp() {
     if (data) COEFICIENTES = { impCredito: data.imp_credito, comLukaya: data.com_lukaya, comGestor: data.com_gestor, retribBanco: data.retrib_banco };
   }).catch(()=>{});
   // Heartbeat
-  SB.from('usuarios').update({ last_seen: new Date().toISOString() }).eq('usr', ME.usr).then(()=>{}).catch(()=>{});
+  _heartbeat();
   checkDateroNuevos();
   // Badge prendas rechazadas
   setTimeout(() => { const badge = document.getElementById('prend-rech-badge'); if (badge) badge.style.display = RECORDS.filter(r => r.prendaRechazada && !r.fechaReingresoPrend).length ? '' : 'none'; }, 1500);
@@ -4983,6 +4988,7 @@ function doLogout() {
   keysToRemove.forEach(k => localStorage.removeItem(k));
   // Limpiar notas del usuario
   if (ME?.usr) localStorage.removeItem('notas_' + ME.usr);
+  try { const t = _tok(); if (t) SB.rpc('logout', { p_token: t }).then(()=>{}).catch(()=>{}); } catch(e) {}   // v3.9.151
 
   limpiarSesion();
   ME = null; RECORDS = []; editId = null;
@@ -8905,7 +8911,7 @@ async function permCargar() {
   if (!ME) return;
   try {
     const [u, p] = await Promise.all([
-      SB.from('usuarios').select('perfil_id,permisos').eq('usr', ME.usr).single(),
+      SB.rpc('sesion_validar', { p_token: _tok() }),
       SB.from('perfiles').select('*').order('nombre')
     ]);
     if (!u.error && u.data) { ME.perfil_id = u.data.perfil_id || null; ME.permisos = u.data.permisos || null; }
@@ -9033,7 +9039,7 @@ function _permFaltaSQL(e) { return /perfil|permisos|perfiles/i.test(String(e?.me
 
 async function _permCargarListas() {
   const [u, p] = await Promise.all([
-    SB.from('usuarios').select('usr,nom,rol,activo,perfil_id,permisos').order('nom'),
+    SB.rpc('usuarios_listar', { p_token: _tok() }),
     SB.from('perfiles').select('*').order('nombre')
   ]);
   if (u.error) throw u.error; if (p.error) throw p.error;
@@ -9184,8 +9190,7 @@ async function guardarPermisos() {
     if (ed.usr === ME?.usr && ME?.usr !== 'admin' && mapa['sistema.usuarios'] !== 'editar') {
       if (btn) btn.disabled = false; toast('No podés sacarte a vos mismo el permiso de editar Usuarios y permisos', 'er'); return;
     }
-    const r = await SB.from('usuarios').update({ perfil_id: ed.perfil_id || null, permisos, permisos_at: ahora, permisos_por: quien }).eq('usr', ed.usr);
-    if (r.error) throw r.error;
+    await _rpc('usuario_permisos', { p_usr: ed.usr, p_perfil_id: ed.perfil_id || null, p_permisos: permisos });   // v3.9.151
     if (typeof registrarHistorial === 'function') registrarHistorial('usuarios', ed.usr, [{ campo: 'permisos', ant: ed.conf ? 'configurado' : 'reglas de siempre', nuevo: (ed.perfil_id ? 'perfil ' + ed.perfil_id + ' + ' : '') + Object.keys(permisos).length + ' secciones' }]);
     permAvisar({ usr: ed.usr });
     toast('Permisos de ' + (ed.nom || ed.usr) + ' guardados ✓ (si está conectado, le cambian al instante)', 'ok');
@@ -9200,8 +9205,7 @@ async function permQuitarConfig() {
   const ed = PERM_ED; if (!ed || ed.tipo !== 'usuario') return;
   if (ed.usr === ME?.usr) { toast('No podés quitarte la configuración a vos mismo', 'er'); return; }
   if (!confirm(`¿Quitar la configuración de permisos de ${ed.nom || ed.usr}? Vuelve a las reglas de siempre (por rol y nombre).`)) return;
-  const r = await SB.from('usuarios').update({ perfil_id: null, permisos: null, permisos_at: new Date().toISOString(), permisos_por: ME?.nom || ME?.usr || null }).eq('usr', ed.usr);
-  if (r.error) { toast('Error: ' + r.error.message, 'er'); return; }
+  try { await _rpc('usuario_permisos', { p_usr: ed.usr, p_perfil_id: null, p_permisos: null }); } catch (e) { toast('Error: ' + e.message, 'er'); return; }   // v3.9.151
   permAvisar({ usr: ed.usr });
   toast('Listo: ' + (ed.nom || ed.usr) + ' vuelve a las reglas de siempre', 'ok');
   showV('usuarios');
@@ -15869,9 +15873,7 @@ async function delRec(id) {
 async function loadUsers() {
   document.getElementById('user-list').innerHTML='<span class="spinner"></span> Cargando...';
   try {
-    let { data, error } = await SB.from('usuarios').select('usr,nom,rol,activo,last_seen,perfil_id,permisos').order('nom');
-    if (error) ({ data, error } = await SB.from('usuarios').select('usr,nom,rol,activo,last_seen').order('nom'));   // sin permisos.sql
-    if (error) throw error;
+    const data = await _rpc('usuarios_listar');   // v3.9.151: sin claves
     const users = data || [];
     try { if (!PERM_PERFILES_OK) { const pr = await SB.from('perfiles').select('*').order('nombre'); if (!pr.error) { PERM_PERFILES = pr.data || []; PERM_PERFILES_OK = true; } } } catch(e) {}
     const ahora = new Date();
@@ -15930,8 +15932,7 @@ async function saveUser() {
   const r=document.getElementById('u-rol').value;
   if (!n||!u||!p) { toast('Completá todos los campos','er'); return; }
   try {
-    const { error } = await SB.from('usuarios').insert({ usr: u, nom: n, pwd_hash: p, rol: r });
-    if (error) throw error;
+    await _rpc('usuario_crear', { p_usr: u, p_nom: n, p_pwd: p, p_rol: r });   // v3.9.151
     document.getElementById('user-modal').classList.remove('open');
     ['u-nom','u-usr','u-pwd'].forEach(id=>document.getElementById(id).value='');
     await loadUsers();
@@ -15941,15 +15942,13 @@ async function saveUser() {
 
 async function delUser(usr) {
   if (!confirm(`¿Eliminar al usuario @${usr}?`)) return;
-  const { error } = await SB.from('usuarios').delete().eq('usr', usr);
-  if (!error) { await loadUsers(); toast('Usuario eliminado','in'); }
-  else toast('Error: '+error.message,'er');
+  try { await _rpc('usuario_borrar', { p_usr: usr }); await loadUsers(); toast('Usuario eliminado','in'); }   // v3.9.151
+  catch (e) { toast('Error: '+e.message,'er'); }
 }
 
 async function cambiarRol(usr, nuevoRol) {
   try {
-    const { error } = await SB.from('usuarios').update({ rol: nuevoRol }).eq('usr', usr);
-    if (error) throw error;
+    await _rpc('usuario_rol', { p_usr: usr, p_rol: nuevoRol });   // v3.9.151
     toast('Rol actualizado ✓', 'ok');
     await loadUsers();
   } catch(e) { toast('Error: ' + e.message, 'er'); }
@@ -15999,10 +15998,7 @@ async function cambiarPassword() {
   if (nueva.length < 4) { toast('La contraseña debe tener al menos 4 caracteres','er'); return; }
 
   try {
-    const { data } = await SB.from('usuarios').select('pwd_hash').eq('usr', ME.usr).single();
-    if (!data || data.pwd_hash !== actual) { toast('La contraseña actual es incorrecta','er'); return; }
-    const { error } = await SB.from('usuarios').update({ pwd_hash: nueva }).eq('usr', ME.usr);
-    if (error) throw error;
+    await _rpc('cambiar_pwd', { p_actual: actual, p_nueva: nueva });   // v3.9.151: se controla y se cifra en la base
     document.getElementById('pwd-actual').value = '';
     document.getElementById('pwd-nueva').value  = '';
     document.getElementById('pwd-rep').value    = '';
@@ -18207,7 +18203,7 @@ setInterval(() => {
   // Heartbeat last_seen cada 2 min (umbral "en línea" = 5 min)
   if (Date.now() - _lastHeartbeat >= 120000) {
     _lastHeartbeat = Date.now();
-    SB.from('usuarios').update({ last_seen: new Date().toISOString() }).eq('usr', ME.usr).then(()=>{}).catch(()=>{});
+    _heartbeat();
   }
   checkMantenimiento();
   checkDateroNuevos();
