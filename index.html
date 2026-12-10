@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.143</title>
+<title>Grupo Olyar — Solicitudes v3.9.144</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.143';
+    var APP_VER='v3.9.144';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -480,6 +480,28 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
 
 /* SLIDE PANEL */
 /* v3.9.55: tarjeta Seguros oculta para todos (para volver a mostrarla, borrar esta línea) */
+/* v3.9.144: buscador general */
+#pp-buscar{display:flex;align-items:center;gap:10px;max-width:560px;margin:-18px auto 30px;background:#fff;border-radius:14px;padding:13px 16px;cursor:text;box-shadow:0 6px 22px rgba(0,0,0,.18);color:#64748b;font-size:14.5px}
+#pp-buscar:hover{box-shadow:0 8px 28px rgba(0,0,0,.26)}
+#pp-buscar kbd{margin-left:auto;font:600 11px/1 -apple-system,system-ui,sans-serif;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:6px;padding:4px 6px;color:#64748b}
+#bg-ov{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:99990;display:none;align-items:flex-start;justify-content:center;padding:8vh 14px 14px}
+#bg-ov.open{display:flex}
+#bg-ov .bg-box{background:#fff;border-radius:16px;width:100%;max-width:680px;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.35);overflow:hidden}
+#bg-ov .bg-top{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid #e2e8f0}
+#bg-ov #bg-q{flex:1;border:0;outline:0;font-size:17px;color:#0f172a;background:transparent;min-width:0}
+#bg-ov .bg-x{border:0;background:#f1f5f9;border-radius:8px;width:30px;height:30px;cursor:pointer;color:#64748b;font-size:14px}
+#bg-ov #bg-res{overflow-y:auto;padding:6px 8px 10px}
+#bg-ov .bg-sec{font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#64748b;padding:12px 10px 5px}
+#bg-ov .bg-sec span{background:#f1f5f9;border-radius:10px;padding:1px 7px;margin-left:4px;font-weight:700}
+#bg-ov .bg-it{padding:9px 12px;border-radius:10px;cursor:pointer}
+#bg-ov .bg-it.on{background:#eff6ff;box-shadow:inset 3px 0 0 #2563eb}
+#bg-ov .bg-it-t{display:flex;align-items:center;gap:8px;font-size:14.5px;color:#0f172a}
+#bg-ov .bg-est{margin-left:auto;font-size:11px;font-weight:700;background:#f1f5f9;color:#475569;border-radius:10px;padding:2px 8px;white-space:nowrap}
+#bg-ov .bg-it-s{font-size:12.5px;color:#64748b;margin-top:2px}
+#bg-ov .bg-mas{border:0;background:none;color:#2563eb;font-weight:600;font-size:13px;padding:6px 12px;cursor:pointer}
+#bg-ov .bg-vacio{padding:26px 14px;text-align:center;color:#64748b;font-size:14px}
+#bg-ov .bg-pie{border-top:1px solid #e2e8f0;padding:8px 14px;font-size:11.5px;color:#94a3b8}
+@media (max-width:700px){#bg-ov{padding:10px}#bg-ov .bg-box{max-height:90vh}#bg-ov .bg-pie{display:none}#pp-buscar kbd{display:none}}
 /* v3.9.143: panel principal agrupado */
 #pp-grid .pp-grupo{margin-bottom:26px}
 #pp-grid .pp-grupo-t{font-size:12.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.9);margin:0 0 10px 4px;display:flex;align-items:center;gap:10px}
@@ -757,6 +779,7 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
           <div style="font-size:26px;font-weight:800;color:#fff;margin-bottom:6px">¿A dónde querés ir?</div>
           <div style="font-size:14px;color:rgba(255,255,255,.82)">Elegí una sección para continuar</div>
         </div>
+        <div id="pp-buscar" onclick="bgAbrir()" role="button" title="Buscador general">🔍 <span>Buscá por dominio, nombre, DNI o N° de trámite…</span><kbd id="pp-buscar-kbd">Ctrl K</kbd></div>
         <div id="pp-grid">   <!-- v3.9.143: tarjetas agrupadas por tema; un grupo sin tarjetas visibles se oculta solo (ppGrupos) -->
           <div class="pp-grupo">
           <div class="pp-grupo-t">🏦 Banco</div>
@@ -4673,6 +4696,142 @@ function showErr(msg) {
 
 // v3.9.138: decoración navideña del 1/12 al 6/1
 (function () { try { const d = new Date(), m = d.getMonth(), dd = d.getDate(); if (m === 11 || (m === 0 && dd <= 6)) { const on = () => document.body && document.body.classList.add('navidad'); if (document.body) on(); else document.addEventListener('DOMContentLoaded', on); } } catch (e) {} })();
+// ══ v3.9.144: BUSCADOR GENERAL ══
+// Un solo buscador para Comer, Presupuestos, Sociedades, John Deere, Copias, Empleado de Banco, Informes Banco y Córdoba.
+// Cada usuario busca solo en las secciones cuya tarjeta del panel principal ve (mismos permisos).
+// Se abre desde el panel principal o con Ctrl/⌘ + K desde cualquier pantalla. Solo lee datos: no cambia nada.
+const BG = window.BG = { datos: null, t: 0, cargando: null, sel: 0, res: [], abiertos: {} };
+const _bgVis = sel => { const c = document.querySelector(sel); return !!c && getComputedStyle(c).display !== 'none'; };
+const _bgNorm = v => String(v ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const _bgComp = v => _bgNorm(v).replace(/[^a-z0-9]/g, '');
+const _bgEsc = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const _bgFecha = v => { if (!v) return ''; const p = String(v).slice(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : ''; };
+const BG_SEC = [
+  ['comer', '🚗', 'Comercializadora', ".pp-card[onclick*=\"'comercializadora'\"]"],
+  ['presup', '📄', 'Presupuestos', ".pp-card[onclick*=\"'presupuestos'\"]"],
+  ['soc', '🏛️', 'Sociedades', ".pp-card[onclick*=\"'sociedades'\"]"],
+  ['jd', '🚜', 'John Deere', '#pp-card-jd'],
+  ['copia', '📋', 'Copias Registrales', '#pp-card-copas'],
+  ['empleado', '🏦', 'Empleado de Banco', '#pp-card-eb'],
+  ['informe', '📑', 'Informes Banco', '#pp-card-ib'],
+  ['cba', '📍', 'Córdoba', '#pp-card-cordoba']
+];
+function _bgItem(sec, id, titulo, sub, estado, campos, extra) {
+  const txt = [titulo].concat(campos).filter(v => v !== null && v !== undefined && v !== '').join(' ');
+  return Object.assign({ sec, id, titulo: titulo || '—', sub: sub.filter(Boolean).join(' · '), estado: estado || '', n: _bgNorm(txt), c: _bgComp(txt) }, extra || {});
+}
+async function _bgCargar() {
+  const ve = Object.fromEntries(BG_SEC.map(([k, , , sel]) => [k, _bgVis(sel)]));
+  const out = [], q = async (nombre, fn) => { try { await fn(); } catch (e) { console.warn('Buscador · ' + nombre + ':', e); } };
+  const tareas = [];
+  if (ve.comer) tareas.push(q('comer', async () => {
+    let rs = (typeof RECORDS !== 'undefined' && RECORDS && RECORDS.length) ? RECORDS : null;
+    if (!rs) { const r = await _sbAll(() => SB.from('solicitudes').select('id,fecha,nombrecliente,dni,dominio,banco,estado,entregada,finalizada,concesionaria').order('id')); if (r.error) throw r.error; rs = (r.data || []).map(x => ({ id: x.id, fecha: x.fecha, nombrecliente: x.nombrecliente, dni: x.dni, dominio: x.dominio, banco: x.banco, estado: x.estado, entregada: x.entregada, finalizada: x.finalizada, concesionaria: x.concesionaria })); }
+    rs.forEach(r => out.push(_bgItem('comer', r.id, r.nombrecliente, [r.dominio ? String(r.dominio).toUpperCase() : '', r.dni ? 'DNI ' + r.dni : '', r.banco, r.concesionaria, _bgFecha(r.fecha)], r.entregada ? 'Entregada' : r.finalizada ? 'Finalizada' : (r.estado || ''), [r.dominio, r.dni, r.banco, r.concesionaria, r.id])));
+  }));
+  if (ve.presup) tareas.push(q('presupuestos', async () => {
+    const r = await _sbAll(() => SB.from('presupuestos').select('id,numero,fecha,cliente,dni,dominio,agencia,estado').order('id')); if (r.error) throw r.error;
+    (r.data || []).forEach(p => out.push(_bgItem('presup', p.id, p.cliente, [p.numero ? 'N° ' + p.numero : '', p.dominio ? String(p.dominio).toUpperCase() : '', p.dni ? 'DNI ' + p.dni : '', p.agencia, _bgFecha(p.fecha)], p.estado || '', [p.numero, p.dominio, p.dni, p.agencia])));
+  }));
+  if (ve.soc || ve.jd) tareas.push(q('sociedades', async () => {
+    const r = await _sbAll(() => SB.from('sociedades').select('*').order('id')); if (r.error) throw r.error;
+    (r.data || []).forEach(s => { const jd = s.tipo === 'johndeere'; if (jd ? !ve.jd : !ve.soc) return;
+      out.push(_bgItem(jd ? 'jd' : 'soc', s.id, s.nombre_sociedad, [s.cuit ? 'CUIT ' + s.cuit : '', s.localidad, s.concesionario, s.descripcion_bien, _bgFecha(s.fecha)], s.prenda_fecha_entrega ? 'Finalizada' : 'En curso', [s.cuit, s.localidad, s.concesionario, s.descripcion_bien, s.comercial, s.gestor])); });
+  }));
+  if (ve.copia || ve.empleado || ve.informe) tareas.push(q('copias', async () => {
+    const r = await _sbAll(() => SB.from('copas_registrales').select('id,nro_tramite,nombre,dni,dominio,sucursal,tipo,fecha_pedido,fecha_entregada,cancelado,estado').order('id')); if (r.error) throw r.error;
+    (r.data || []).forEach(c => { const tp = c.tipo === 'empleado' || c.tipo === 'informe' ? c.tipo : 'copia'; if (!ve[tp]) return;
+      out.push(_bgItem(tp, c.id, c.nombre, [c.nro_tramite, c.dominio ? String(c.dominio).toUpperCase() : '', c.dni ? 'DNI ' + c.dni : '', c.sucursal, _bgFecha(c.fecha_pedido)], c.cancelado ? 'Cancelada' : c.fecha_entregada ? 'Finalizada' : (c.estado || 'En curso'), [c.nro_tramite, c.dominio, c.dni, c.sucursal], { fin: !!c.fecha_entregada })); });
+  }));
+  if (ve.cba) tareas.push(q('cordoba', async () => {
+    const r = await _sbAll(() => SB.from('cba_tramites').select('id,dominio,comprador,dni,agencia,tramite,registro,ingreso_oficina,terminado,cancelado').order('id')); if (r.error) throw r.error;
+    (r.data || []).forEach(t => out.push(_bgItem('cba', t.id, t.comprador, [t.dominio ? String(t.dominio).toUpperCase() : '', t.dni ? 'DNI ' + t.dni : '', t.agencia, t.tramite, _bgFecha(t.ingreso_oficina)], t.cancelado ? 'Cancelado' : t.terminado ? 'Terminado' : 'En curso', [t.dominio, t.dni, t.agencia, t.tramite, t.registro])));
+  }));
+  await Promise.all(tareas);
+  BG.datos = out; BG.t = Date.now();
+}
+function _bgBuscar(texto) {
+  const n = _bgNorm(texto).trim(); if (n.length < 2 || !BG.datos) return [];
+  const palabras = n.split(/\s+/).filter(Boolean), comp = _bgComp(texto);
+  const hit = it => palabras.every(p => it.n.includes(p) || it.c.includes(_bgComp(p))) || (comp.length >= 3 && it.c.includes(comp));
+  const puntos = it => (_bgComp(it.titulo).startsWith(comp) ? 3 : 0) + (it.c.includes(comp) ? 1 : 0) + (/^(en curso|pedida)$/i.test(it.estado) ? 1 : 0);
+  return BG.datos.filter(hit).sort((a, b) => puntos(b) - puntos(a));
+}
+function bgAbrir(desde) {
+  if (typeof ME === 'undefined' || !ME) return;
+  let ov = document.getElementById('bg-ov');
+  if (!ov) {
+    ov = document.createElement('div'); ov.id = 'bg-ov';
+    ov.innerHTML = `<div class="bg-box" onclick="event.stopPropagation()">
+      <div class="bg-top"><span style="font-size:18px">🔍</span><input id="bg-q" type="search" autocomplete="off" placeholder="Buscá por dominio, nombre, DNI, CUIT o N° de trámite…" oninput="bgPintar()" onkeydown="bgTecla(event)"><button class="bg-x" onclick="bgCerrar()" title="Cerrar (Esc)">✕</button></div>
+      <div id="bg-res"></div>
+      <div class="bg-pie">Busca en: <span id="bg-donde"></span> · ↑ ↓ para moverte · Enter para abrir · Esc para cerrar</div></div>`;
+    ov.onclick = bgCerrar; document.body.appendChild(ov);
+  }
+  ov.classList.add('open');
+  const inp = document.getElementById('bg-q'); inp.value = desde || ''; BG.abiertos = {};
+  document.getElementById('bg-donde').textContent = BG_SEC.filter(s => _bgVis(s[3])).map(s => s[2]).join(', ') || 'ninguna sección';
+  setTimeout(() => inp.focus(), 30);
+  if (!BG.datos || Date.now() - BG.t > 3 * 60 * 1000) {
+    document.getElementById('bg-res').innerHTML = '<div class="bg-vacio">⏳ Preparando el buscador…</div>';
+    BG.cargando = BG.cargando || _bgCargar().finally(() => { BG.cargando = null; bgPintar(); });
+  } else bgPintar();
+}
+function bgCerrar() { const ov = document.getElementById('bg-ov'); if (ov) ov.classList.remove('open'); }
+function bgPintar() {
+  const box = document.getElementById('bg-res'); if (!box) return;
+  const q = (document.getElementById('bg-q') || {}).value || '';
+  if (!BG.datos) { box.innerHTML = '<div class="bg-vacio">⏳ Preparando el buscador…</div>'; return; }
+  if (_bgNorm(q).trim().length < 2) { box.innerHTML = '<div class="bg-vacio">Escribí al menos 2 letras o números. Ej.: <b>AB123CD</b>, <b>Pérez</b>, <b>30123456</b>.</div>'; BG.res = []; return; }
+  const todos = _bgBuscar(q);
+  if (!todos.length) { box.innerHTML = `<div class="bg-vacio">No se encontró nada con “${_bgEsc(q)}”.</div>`; BG.res = []; return; }
+  BG.res = []; let html = '';
+  BG_SEC.forEach(([k, ic, nom]) => {
+    const l = todos.filter(x => x.sec === k); if (!l.length) return;
+    const max = BG.abiertos[k] ? 60 : 5, ver = l.slice(0, max);
+    html += `<div class="bg-sec">${ic} ${nom} <span>${l.length}</span></div>`;
+    ver.forEach(it => { const i = BG.res.push(it) - 1;
+      html += `<div class="bg-it${i === 0 ? ' on' : ''}" data-i="${i}" onclick="bgIr(${i})" onmouseenter="bgMarcar(${i})"><div class="bg-it-t"><b>${_bgEsc(it.titulo)}</b>${it.estado ? `<span class="bg-est">${_bgEsc(it.estado)}</span>` : ''}</div><div class="bg-it-s">${_bgEsc(it.sub)}</div></div>`; });
+    if (l.length > max) html += `<button class="bg-mas" onclick="BG.abiertos['${k}']=true;bgPintar()">Ver ${Math.min(l.length, 60) - max} más de ${nom}${l.length > 60 ? ' (afiná la búsqueda para ver el resto)' : ''}</button>`;
+  });
+  box.innerHTML = html; BG.sel = 0;
+}
+function bgMarcar(i) { BG.sel = i; document.querySelectorAll('#bg-res .bg-it').forEach(e => e.classList.toggle('on', +e.dataset.i === i)); }
+function bgTecla(e) {
+  if (e.key === 'Escape') { bgCerrar(); return; }
+  if (!BG.res.length) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); bgMarcar((BG.sel + (e.key === 'ArrowDown' ? 1 : -1) + BG.res.length) % BG.res.length); const el = document.querySelector('#bg-res .bg-it.on'); if (el) el.scrollIntoView({ block: 'nearest' }); }
+  else if (e.key === 'Enter') { e.preventDefault(); bgIr(BG.sel); }
+}
+async function bgIr(i) {
+  const it = BG.res[i]; if (!it) return;
+  bgCerrar();
+  try {
+    if (it.sec === 'comer') {
+      await irAModoPrincipal('comercializadora');
+      if (!RECORDS.some(x => x.id === it.id)) await loadRecords();
+      openPanel(it.id);
+    } else if (it.sec === 'presup') {
+      await irAModoPrincipal('presupuestos');
+      verDetallePresupuesto(it.id);
+    } else if (it.sec === 'soc' || it.sec === 'jd') {
+      await irAModoPrincipal(it.sec === 'jd' ? 'johndeere' : 'sociedades');
+      openSociedadPanel(it.id);
+    } else if (it.sec === 'copia' || it.sec === 'empleado' || it.sec === 'informe') {
+      abrirCopas(it.fin ? 'fin' : 'curso', it.sec);
+      if (!COPAS_CACHE.some(x => x.id === it.id)) await loadCopas();
+      editCopa(it.id);
+    } else if (it.sec === 'cba') {
+      abrirCordoba();
+      for (let k = 0; k < 75 && !(window.CBA && CBA.ok && CBA.rows && CBA.rows.length); k++) await new Promise(r => setTimeout(r, 200));
+      if (window.CBA && CBA.ok) CBA.abrir(it.id); else toast('Córdoba todavía está cargando: probá de nuevo en un momento', 'warn');
+    }
+  } catch (e) { console.error('Buscador:', e); toast('No se pudo abrir: ' + (e.message || e), 'er'); }
+}
+(function () { const k = document.getElementById('pp-buscar-kbd'); if (k && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) k.textContent = '⌘ K'; })();
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && String(e.key).toLowerCase() === 'k') { if (typeof ME === 'undefined' || !ME) return; e.preventDefault(); bgAbrir(); }
+});
 // v3.9.143: panel principal en grupos — oculta el título de un grupo cuando ninguna de sus tarjetas se ve
 function ppGrupos() {
   document.querySelectorAll('#pp-grid .pp-grupo').forEach(g => {
