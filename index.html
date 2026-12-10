@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.151</title>
+<title>Grupo Olyar — Solicitudes v3.9.152</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.151';
+    var APP_VER='v3.9.152';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -4053,7 +4053,21 @@ const SUPABASE_URL  = 'https://zohniclbfhvqmurtrhka.supabase.co';
 const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpvaG5pY2xiZmh2cW11cnRyaGthIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ4MjIzNjIsImV4cCI6MjA5MDM5ODM2Mn0.1RTJAiwftxFFGrOFr3hV9W8DIjkESHBdV_PZnwKxOjQ';
 // v3.8.98: toda escritura OK en solicitudes/presupuestos dispara un aviso Broadcast
 // a los demás usuarios (reemplaza Realtime postgres_changes, que consumía Disk IO).
+// v3.9.152: cada pedido a las tablas lleva el código de sesión (x-sesion) y la versión (x-app-ver);
+// la base usa x-sesion para dejar leer/escribir solo a quien entró con usuario y clave.
+function _olyarHdr(input, init) {
+  try {
+    const u = String(typeof input === 'string' ? input : (input && input.url) || '');
+    if (u.indexOf(SUPABASE_URL + '/rest/v1/') !== 0) return init;
+    const t = typeof _tok === 'function' ? _tok() : null;
+    const h = new Headers((init && init.headers) || (typeof Request !== 'undefined' && input instanceof Request ? input.headers : undefined));
+    if (t) h.set('x-sesion', t);
+    if (typeof APP_VER !== 'undefined') h.set('x-app-ver', APP_VER);
+    return Object.assign({}, init || {}, { headers: h });
+  } catch (e) { return init; }
+}
 async function _olyarFetch(input, init) {
+  init = _olyarHdr(input, init);
   const res = await fetch(input, init);
   try {
     const m = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
