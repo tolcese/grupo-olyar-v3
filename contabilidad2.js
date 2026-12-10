@@ -394,7 +394,7 @@
     ['sociedades', 'Sociedades', 4],   // v3.9.120
     ['johndeere', 'John Deere', 4],   // v3.9.138
     ['acuerdos', 'Acuerdos de deudas', 4],   // v3.9.138
-    ['socios', 'Socios y oficina', 5],   // v3.9.138
+    ['socios', 'Socios', 5],   // v3.9.138 · v3.9.142: la Oficina pasó a Gastos → Oficina
     ['cierres', 'Cierres de mes', 5],
     ['parametros', 'Parámetros', 1],
     ['controles', 'Controles', 1]
@@ -432,7 +432,7 @@
     prueba('cobrarpagar', () => C2.caja.ok ? { n: C2.pendTodo().length, t: 'cosas pendientes de cobrar o pagar en todo el negocio', c: 'gy' } : null);   // v3.9.138: todo el negocio
     prueba('johndeere', () => C2.soc.ok ? { n: C2.soc.socs.filter(s => socTipo(s) === 'johndeere').filter(socEnContab).map(C2.socCalc).filter(x => x.estado === 'sin' && x.fin).length, t: 'operaciones de John Deere finalizadas sin facturar', c: 'am' } : null);
     prueba('acuerdos', () => C2.acu.ok ? { n: C2.acu.acs.filter(a => !a.cancelado).map(C2.acuCalc).reduce((s, x) => s + x.venc.length, 0), t: 'cuotas de acuerdos vencidas sin pagar', c: 'rj' } : null);
-    prueba('socios', () => C2.sg.ok ? { n: C2.sg.items.filter(g => !g.anulado && g.periodo <= hoy().slice(0, 7)).map(C2.sgCalc).filter(x => !x.ok).length, t: 'gastos de socios u oficina sin pagar', c: 'am' } : null);
+    prueba('socios', () => C2.sg.ok && C2.puedeSeccion('socios') ? { n: C2.sg.items.filter(g => !g.anulado && g.socio !== 'oficina' && g.periodo <= hoy().slice(0, 7)).map(C2.sgCalc).filter(x => !x.ok).length, t: 'retiros o pagos de socios sin pagar', c: 'am' } : null);
     prueba('infbanco', () => C2.cop.ok ? { n: C2.cop.copias.filter(c => copTipo(c) === 'informe').filter(copEnContab).map(C2.copCalc).filter(x => x.estado === 'sin' && x.c.fecha_entregada).length, t: 'operaciones de Informes Banco finalizadas sin facturar', c: 'am' } : null);   // v3.9.141
     prueba('empbanco', () => C2.cop.ok ? { n: C2.cop.copias.filter(c => copTipo(c) === 'empleado').filter(copEnContab).map(C2.copCalc).filter(x => x.estado === 'sin' && x.c.fecha_entregada).length, t: 'operaciones de Empleado de Banco finalizadas sin facturar', c: 'am' } : null);
     prueba('copias', () => C2.cop.ok ? { n: C2.cop.copias.filter(c => copTipo(c) === 'copia').filter(copEnContab).map(C2.copCalc).filter(x => x.estado === 'sin' && x.c.fecha_entregada).length, t: 'copias finalizadas sin facturar', c: 'am' } : null);
@@ -1282,7 +1282,7 @@
     if (m.soc_id) { const so = C2.soc.socs.find(x => String(x.id) === String(m.soc_id)); return (so && so.tipo === 'johndeere' ? 'John Deere' : 'Sociedades') + ' · ' + (m.soc_gasto ? ({ gestor: 'Gestor', registro: 'Registro', escribania: 'Escribanía', envio: 'Envío', legalizacion: 'Legalización', presupuesto: 'Transferencia del cliente', arancel: 'Arancel de registro', sellado_base: 'Sellado de base imponible', sellado_prenda: 'Sellado de prenda', otro: 'Otro gasto' }[m.soc_gasto] || 'Gasto') : 'Cobro factura ' + ((so && C2.soc.liq[String(so.id)] || {}).fac_numero || '')) + (so ? ' · ' + (so.nombre_sociedad || '') : ''); }   // v3.9.120
     if (m.copia_id) { const tp = copTipo(C2.cop.copias.find(x => String(x.id) === String(m.copia_id))); return (tp === 'copia' ? 'Copias' : COP_NOM[tp]) + ' · ' + ({ gestor: 'Gestor', registro: 'Registro', escribania: 'Escribanía', envio: 'Envío' }[m.copia_gasto] || 'Gasto'); }
     if (m.acuerdo_cuota_id) { const q = C2.acu.cuotas.find(x => String(x.id) === String(m.acuerdo_cuota_id)); const a = q && C2.acu.acs.find(x => String(x.id) === String(q.acuerdo_id)); return 'Acuerdos · ' + (a ? a.acreedor + ' · cuota ' + q.nro : '—'); }   // v3.9.138
-    if (m.socio_gasto_id) { const g = C2.sg.items.find(x => String(x.id) === String(m.socio_gasto_id)); return 'Socios · ' + (g ? ({ gustavo: 'Gustavo', terce: 'Terce', oficina: 'Oficina' }[g.socio] || g.socio) + ' · ' + g.rubro : '—'); }   // v3.9.138
+    if (m.socio_gasto_id) { const g = C2.sg.items.find(x => String(x.id) === String(m.socio_gasto_id)); return g && g.socio === 'oficina' ? 'Oficina · ' + g.rubro : 'Socios · ' + (g ? ({ gustavo: 'Gustavo', terce: 'Terce' }[g.socio] || g.socio) + ' · ' + g.rubro : '—'); }   // v3.9.142   // v3.9.138
     if (m.gasto_cat_id) { const g = gcat(m.gasto_cat_id); return 'Gastos · ' + (g ? g.nombre : '—'); }
     if (m.tipo === 'transferencia') { const d = cuenta(m.cuenta_destino_id); const o = cuenta(m.cuenta_id); return 'Transferencia ' + (o ? o.nombre : '—') + ' → ' + (d ? d.nombre : '—'); }
     const k = concepto(m.concepto_id);
@@ -1554,7 +1554,7 @@
     const tabs = `<div class="c2-tabs">${[['todo', 'Todo el negocio'], ['comer', 'Comer (detalle)']].map(([t, n]) => `<button class="${C2.cpVista === t ? 'on' : ''}" onclick="C2.cpVista='${t}';C2.render()">${n}</button>`).join('')}</div>`;
     if (C2.cpVista === 'comer') return vistaCPComer().replace('<!--c2cp-tabs-->', tabs);
     return `${kicker()}<div class="c2-h1">Cobrar y pagar</div>
-      <div class="c2-sub">Todo lo que falta cobrar y pagar en el negocio: Comer, Córdoba, Copias, Empleado de Banco, Informes Banco, Sociedades, John Deere, Sueldos, Acuerdos${C2.puedeSeccion('socios') ? ' y Socios y oficina' : ''}.</div>${tabs}${vistaCPTodo()}`;
+      <div class="c2-sub">Todo lo que falta cobrar y pagar en el negocio: Comer, Córdoba, Copias, Empleado de Banco, Informes Banco, Sociedades, John Deere, Sueldos, Acuerdos, Oficina${C2.puedeSeccion('socios') ? ' y Socios' : ''}.</div>${tabs}${vistaCPTodo()}`;
   }
   function vistaCPComer() {
     const w = C2.puedeEscribir() && C2.caja.ok;
@@ -1781,8 +1781,8 @@
     if (k.err === 'faltaSQL') return head + avisoSQL('Caja y bancos', 'c2_etapa2.sql');
     if (k.err) return head + avisoCarga('Caja y bancos', k.err);
     if (!k.gcatOk) return head + avisoSQL('las categorías de Gastos', 'c2_gastos.sql');
-    const tabs = `<div class="c2-tabs"><button class="${C2.gastTab === 'resumen' ? 'on' : ''}" onclick="C2.gastTab='resumen';C2.render()">Resumen</button><button class="${C2.gastTab === 'movimientos' ? 'on' : ''}" onclick="C2.gastTab='movimientos';C2.render()">Movimientos</button><button class="${C2.gastTab === 'categorias' ? 'on' : ''}" onclick="C2.gastTab='categorias';C2.render()">Categorías</button></div>`;
-    return head + tabs + (C2.gastTab === 'categorias' ? vistaGastosCat(w) : C2.gastTab === 'resumen' ? vistaGastosResumen(w) : vistaGastosMovs(w));
+    const tabs = `<div class="c2-tabs"><button class="${C2.gastTab === 'resumen' ? 'on' : ''}" onclick="C2.gastTab='resumen';C2.render()">Resumen</button><button class="${C2.gastTab === 'movimientos' ? 'on' : ''}" onclick="C2.gastTab='movimientos';C2.render()">Movimientos</button><button class="${C2.gastTab === 'oficina' ? 'on' : ''}" onclick="C2.gastTab='oficina';C2.render()">🏢 Oficina</button><button class="${C2.gastTab === 'categorias' ? 'on' : ''}" onclick="C2.gastTab='categorias';C2.render()">Categorías</button></div>`;
+    return head + tabs + (C2.gastTab === 'oficina' ? vistaGastosOficina(w) : C2.gastTab === 'categorias' ? vistaGastosCat(w) : C2.gastTab === 'resumen' ? vistaGastosResumen(w) : vistaGastosMovs(w));   // v3.9.142: + Oficina
   }
 
   function vistaGastosCat(w) {
@@ -4612,26 +4612,31 @@
   };
 
   // ══════════════════════════════════════════════════════════════
-  // v3.9.138 — SOCIOS Y OFICINA
+  // v3.9.138 — SOCIOS Y OFICINA · v3.9.142: separados. La OFICINA se lleva en Gastos → 🏢 Oficina; en SOCIOS queda la
+  // ganancia del mes y lo que retira o se le paga personalmente a cada socio. Misma tabla c2_socios_gastos (socio 'oficina' | 'gustavo' | 'terce').
   // Gastos de Gustavo, de Terce y de la Oficina por mes (alquiler, expensas, servicios, autos, rentas, municipalidad…).
   // Se marcan pagados: pagando desde Caja (egreso con socio_gasto_id) o "pagado por fuera" (pagado_fecha).
   // Reparto del mes: 50 % de la ganancia a cada socio − la mitad de los gastos de la Oficina − sus propios gastos.
   // No cuentan como gasto de la empresa (no entran en el Resultado del mes): se descuentan de lo que le toca a cada socio.
   // ══════════════════════════════════════════════════════════════
-  const SOCIOS = [['gustavo', 'Gustavo'], ['terce', 'Terce'], ['oficina', 'Oficina']];
-  const SOCIO_NOM = Object.fromEntries(SOCIOS);
+  const SOCIOS = [['gustavo', 'Gustavo'], ['terce', 'Terce']];
+  const SOCIO_NOM = { gustavo: 'Gustavo', terce: 'Terce', oficina: 'Oficina' };
+  const SG_RUBROS_SOC = ['Retiro de dinero', 'Pago personal', 'Alquiler', 'Expensas', 'Luz', 'Gas', 'Agua', 'Internet y teléfono', 'Autos', 'Rentas', 'Municipalidad', 'Deudas', 'Otros'];   // v3.9.142
+  const sgGrupo = of => of ? [['oficina', 'Oficina']] : SOCIOS;   // v3.9.142: qué se ve en cada pantalla
+  const sgEnOf = () => C2.seccion === 'gastos';
   const SOCIO_PCT = 50;
   const SG_RUBROS = ['Alquiler', 'Expensas', 'Luz', 'Gas', 'Agua', 'Internet y teléfono', 'Autos', 'Rentas', 'Municipalidad', 'Deudas', 'Otros'];
   C2.sg = { ok: false, err: null, items: [] };
-  C2.sgMes = hoy().slice(0, 7); C2.sgTab = 'gastos';
+  C2.sgMes = hoy().slice(0, 7); C2.sgTab = 'reparto';
   async function cargarSocios() {
     const k = C2.sg;
-    if (!C2.puedeSeccion('socios')) { k.ok = false; k.err = null; k.items = []; return; }
+    const verSoc = C2.puedeSeccion('socios'), verOf = C2.puedeSeccion('gastos');   // v3.9.142: la Oficina la ve quien ve Gastos
+    if (!verSoc && !verOf) { k.ok = false; k.err = null; k.items = []; return; }
     try {
       const r = await _sbAll(() => SB.from('c2_socios_gastos').select('*').order('periodo').order('id'));
       if (r.error) throw r.error;
       if (C2.caja.movs.length && !('socio_gasto_id' in C2.caja.movs[0])) throw new Error('Could not find socio_gasto_id');
-      k.items = r.data || []; k.ok = true; k.err = null;
+      k.items = (r.data || []).filter(g => verSoc || g.socio === 'oficina'); k.ok = true; k.err = null;
     } catch (e) {
       const m = String(e.message || e);
       k.ok = false; k.err = /does not exist|relation|schema cache|Could not find/i.test(m) ? 'faltaSQL' : m;
@@ -4661,23 +4666,34 @@
   function vistaSocios() {
     const k = C2.sg, w = C2.puedeEscribir() && C2.caja.ok;
     const ym = C2.sgMes;
-    const head = `${kicker()}<div class="c2-h1">Socios y oficina</div>
-      <div class="c2-sub">Gastos de Gustavo, de Terce y de la Oficina: qué hay que pagar y qué ya se pagó. A fin de mes, a cada socio le toca el ${SOCIO_PCT} % de la ganancia menos la mitad de los gastos de la Oficina y menos sus propios gastos.${C2.puedeEscribir() ? '' : SOLO_LECT}</div>`;
+    const head = `${kicker()}<div class="c2-h1">Socios</div>
+      <div class="c2-sub">La ganancia del mes y lo que retira o se le paga personalmente a cada socio. A cada uno le toca el ${SOCIO_PCT} % de la ganancia (después de los gastos de la Oficina, que se llevan en Gastos → 🏢 Oficina) menos lo que retiró o se le pagó.${C2.puedeEscribir() ? '' : SOLO_LECT}</div>`;
     if (C2.caja.err) return head + avisoCarga('Caja y bancos', C2.caja.err);
-    if (k.err === 'faltaSQL') return head + avisoSQL('Socios y oficina', 'contab_138.sql');
-    if (k.err) return head + avisoCarga('Socios y oficina', k.err);
+    if (k.err === 'faltaSQL') return head + avisoSQL('Socios', 'contab_138.sql');
+    if (k.err) return head + avisoCarga('Socios', k.err);
     if (!k.ok) return head + '<div class="c2-card c2-empty" style="margin-top:16px">⏳ Cargando…</div>';
-    const nav = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 12px">
+    const tabs = `<div class="c2-tabs">${[['reparto', 'Ganancia y reparto'], ['gastos', 'Retiros y pagos']].map(([t, n]) => `<button class="${C2.sgTab === t ? 'on' : ''}" onclick="C2.sgTab='${t}';C2.render()">${n}</button>`).join('')}</div>`;
+    return head + tabs + sgNav(ym) + (C2.sgTab === 'reparto' ? vistaSgReparto(ym) : vistaSgGastos(ym, w, false));
+  }
+  function sgNav(ym) {
+    return `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 12px">
         <button class="c2-btn" onclick="C2.sgIrMes(-1)">‹</button><b style="font-size:var(--c2-fs-lg);min-width:150px;text-align:center">${esc(nomMes(ym))}</b><button class="c2-btn" onclick="C2.sgIrMes(1)">›</button>
         ${ym !== hoy().slice(0, 7) ? `<button class="c2-btn" onclick="C2.sgMes='${hoy().slice(0, 7)}';C2.render()">Este mes</button>` : ''}
         ${C2.mesCerrado(ym + '-01') ? '<span class="c2-b gy">mes cerrado</span>' : ''}</div>`;
-    const tabs = `<div class="c2-tabs">${[['gastos', 'Gastos del mes'], ['reparto', 'Reparto del mes']].map(([t, n]) => `<button class="${C2.sgTab === t ? 'on' : ''}" onclick="C2.sgTab='${t}';C2.render()">${n}</button>`).join('')}</div>`;
-    return head + tabs + nav + (C2.sgTab === 'reparto' ? vistaSgReparto(ym) : vistaSgGastos(ym, w));
+  }
+  // v3.9.142: Gastos → 🏢 Oficina (los gastos de la oficina, mes a mes, con pagar desde Caja)
+  function vistaGastosOficina(w) {
+    const k = C2.sg, ym = C2.sgMes;
+    if (k.err === 'faltaSQL') return avisoSQL('los gastos de la Oficina', 'contab_138.sql');
+    if (k.err) return avisoCarga('Oficina', k.err);
+    if (!k.ok) return '<div class="c2-card c2-empty" style="margin-top:16px">⏳ Cargando…</div>';
+    return `<div class="c2-sub" style="margin:2px 0 6px">Alquiler, expensas, servicios y demás gastos de la oficina, mes a mes. Se descuentan de la ganancia antes de repartir: la mitad a cada socio (se ve en Fin de mes → Socios).</div>` + sgNav(ym) + vistaSgGastos(ym, w && C2.caja.ok, true);
   }
 
-  function vistaSgGastos(ym, w) {
-    const xs = sgDelMes(ym);
-    const ant = mesAnterior(ym), hayAnt = C2.sg.items.some(g => !g.anulado && g.periodo === ant);
+  function vistaSgGastos(ym, w, of) {
+    const grupo = sgGrupo(of), ids = grupo.map(x => x[0]);
+    const xs = sgDelMes(ym).filter(x => ids.includes(x.g.socio));
+    const ant = mesAnterior(ym), hayAnt = C2.sg.items.some(g => !g.anulado && g.periodo === ant && ids.includes(g.socio));
     const tot = arr => arr.reduce((a, x) => a + x.monto, 0), falta = arr => arr.reduce((a, x) => a + x.falta, 0);
     const card = ([s, n]) => {
       const l = xs.filter(x => x.g.socio === s).sort((a, b) => (a.ok - b.ok) || String(a.g.vence || '9').localeCompare(String(b.g.vence || '9')) || a.g.rubro.localeCompare(b.g.rubro));
@@ -4692,7 +4708,7 @@
             + ` <button class="c2-ed" title="Editar" onclick="C2.sgEditar(${x.g.id})">✏️</button>` : ''}</td>
         </tr>`).join('');
       return `<div class="c2-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3>${n}</h3>${w ? `<button class="c2-btn" style="padding:3px 10px;font-size:var(--c2-fs-sm)" onclick="C2.sgNuevo('${s}')">＋ Gasto</button>` : ''}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3>${n}</h3>${w ? `<button class="c2-btn" style="padding:3px 10px;font-size:var(--c2-fs-sm)" onclick="C2.sgNuevo('${s}')">＋ ${of ? 'Gasto' : 'Cargar'}</button>` : ''}</div>
           <div class="c2-sub">Total <b>${$c(tot(l))}</b> · falta pagar <b class="${falta(l) >= 0.5 ? 'neg' : ''}">${$c(falta(l))}</b>${s === 'oficina' ? ` · a cada socio ${$c(tot(l) / 2)}` : ''}</div>
           ${l.length ? `<div style="overflow-x:auto"><table class="c2-t" style="margin-top:8px"><thead><tr><th>Gasto</th><th>Vence</th><th class="n">Monto</th><th>Estado</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>` : `<div class="c2-empty" style="padding:14px">Sin gastos cargados en ${esc(nomMes(ym))}.</div>`}
         </div>`;
@@ -4700,14 +4716,14 @@
     const venc = xs.filter(x => x.vencido);
     return `
       <div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
-        <div class="c2-kpi"><div class="l">Total del mes</div><div class="v">${$c(tot(xs))}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${xs.length} gasto${xs.length !== 1 ? 's' : ''}</div></div>
+        <div class="c2-kpi"><div class="l">Total del mes</div><div class="v">${$c(tot(xs))}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${xs.length} ${of ? 'gasto' + (xs.length !== 1 ? 's' : '') : 'movimiento' + (xs.length !== 1 ? 's' : '')}</div></div>
         <div class="c2-kpi"><div class="l">Ya pagado</div><div class="v pos">${$c(tot(xs) - falta(xs))}</div></div>
         <div class="c2-kpi"><div class="l">Falta pagar</div><div class="v ${falta(xs) >= 0.5 ? 'neg' : ''}">${$c(falta(xs))}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${xs.filter(x => !x.ok).length} sin pagar</div></div>
-        <div class="c2-kpi"><div class="l">Vencidos</div><div class="v ${venc.length ? 'neg' : ''}">${$c(falta(venc))}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${venc.length} gasto${venc.length !== 1 ? 's' : ''}</div></div>
+        <div class="c2-kpi"><div class="l">Vencidos</div><div class="v ${venc.length ? 'neg' : ''}">${$c(falta(venc))}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${venc.length} ${of ? 'gasto' : 'movimiento'}${venc.length !== 1 ? 's' : ''}</div></div>
       </div>
-      ${w ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px"><button class="c2-btn pri" onclick="C2.sgNuevo('')">➕ Nuevo gasto</button>${hayAnt ? `<button class="c2-btn" onclick="C2.sgCopiar()">📋 Copiar los de ${esc(nomMes(ant))}</button>` : ''}</div>` : ''}
-      <div class="c2-sub" style="margin:0 0 10px">💸 Pagar = sale de una cuenta de Caja y bancos. ✓ = lo pagó el socio por fuera (no toca Caja). En los dos casos cuenta para el reparto del mes.</div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px">${SOCIOS.map(card).join('')}</div>`;
+      ${w ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px"><button class="c2-btn pri" onclick="C2.sgNuevo('${of ? 'oficina' : ''}')">➕ ${of ? 'Nuevo gasto de oficina' : 'Nuevo retiro o pago'}</button>${hayAnt ? `<button class="c2-btn" onclick="C2.sgCopiar()">📋 Copiar los de ${esc(nomMes(ant))}</button>` : ''}</div>` : ''}
+      <div class="c2-sub" style="margin:0 0 10px">${of ? '💸 Pagar = sale de una cuenta de Caja y bancos. ✓ = se pagó por fuera (no toca Caja). En los dos casos se descuenta de la ganancia antes del reparto.' : '💸 Pagar = sale de una cuenta de Caja y bancos (el retiro o el pago al socio). ✓ = se pagó por fuera (no toca Caja). En los dos casos se descuenta de lo que le toca a ese socio en el reparto.'}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px">${grupo.map(card).join('')}</div>`;
   }
 
   function vistaSgReparto(ym) {
@@ -4718,7 +4734,7 @@
     return `
       <div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
         <div class="c2-kpi"><div class="l">Ganancia del mes</div><div class="v ${R.G.v < 0 ? 'neg' : 'pos'}">${$c(R.G.v)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${R.G.cerrado ? 'del cierre del mes' : 'calculada hoy · el mes no está cerrado'}</div></div>
-        <div class="c2-kpi"><div class="l">Gastos de la Oficina</div><div class="v neg">${$c(R.oficina)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${$c(R.oficina / 2)} a cada socio</div></div>
+        <div class="c2-kpi"><div class="l">Gastos de la Oficina</div><div class="v neg">${$c(R.oficina)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${$c(R.oficina / 2)} a cada socio · <a href="#" onclick="C2.gastTab='oficina';C2.ir('gastos');return false">ver en Gastos</a></div></div>
         <div class="c2-kpi" style="border-color:var(--c2-acc)"><div class="l">Le queda a Gustavo</div><div class="v ${R.gustavo.queda < 0 ? 'neg' : 'pos'}">${$c(R.gustavo.queda)}</div></div>
         <div class="c2-kpi" style="border-color:var(--c2-acc)"><div class="l">Le queda a Terce</div><div class="v ${R.terce.queda < 0 ? 'neg' : 'pos'}">${$c(R.terce.queda)}</div></div>
       </div>
@@ -4726,14 +4742,14 @@
         <h3>Reparto de ${esc(nomMes(ym))}</h3>
         <table class="c2-t" style="margin-top:8px"><thead><tr><th></th><th class="n">Gustavo</th><th class="n">Terce</th></tr></thead><tbody>
           ${fila(SOCIO_PCT + ' % de la ganancia del mes', 'parte', 'pos', 'Resultado del mes de Contabilidad (Resumen del mes)')}
-          ${fila('Mitad de los gastos de la Oficina', 'mitadOf', 'neg')}
-          ${fila('Sus gastos', 'propios', 'neg', 'Lo cargado a cada socio en Gastos del mes')}
+          ${fila('Mitad de los gastos de la Oficina', 'mitadOf', 'neg', 'Gastos → 🏢 Oficina')}
+          ${fila('Lo que retiró o se le pagó', 'propios', 'neg', 'Lo cargado a cada socio en Retiros y pagos')}
           <tr class="tot"><td>Le queda</td><td class="n">${$c(R.gustavo.queda)}</td><td class="n">${$c(R.terce.queda)}</td></tr>
         </tbody></table>
         <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Cuentan todos los gastos del mes, pagados o no. ${R.G.cerrado ? '' : 'La ganancia puede cambiar hasta que se cierre el mes en Cierres de mes.'}</div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px">
-        ${SOCIOS.map(([s, n]) => `<div class="c2-card"><h3>${n}</h3><table class="c2-t" style="margin-top:8px"><tbody>${det(s)}</tbody></table></div>`).join('')}
+        ${SOCIOS.map(([s, n]) => `<div class="c2-card"><h3>${n} · retiros y pagos</h3><table class="c2-t" style="margin-top:8px"><tbody>${det(s)}</tbody></table></div>`).join('')}
       </div>`;
   }
 
@@ -4742,11 +4758,13 @@
     if (C2.sg.err === 'faltaSQL') { toast('Falta correr contab_138.sql en Supabase', 'warn'); return; }
     const g = id ? sgDe(id) : null, s = g ? g.socio : socio;
     const x = g ? C2.sgCalc(g) : null;
-    C2.modal(g ? '✏️ Editar gasto' : '➕ Gasto de ' + (s ? SOCIO_NOM[s] : 'socio u oficina'), `
+    const of = g ? g.socio === 'oficina' : (s === 'oficina' || sgEnOf());   // v3.9.142
+    const RUB = of ? SG_RUBROS : SG_RUBROS_SOC;
+    C2.modal(g ? (of ? '✏️ Editar gasto de oficina' : '✏️ Editar retiro o pago') : (of ? '➕ Gasto de la Oficina' : '➕ Retiro o pago de ' + (s ? SOCIO_NOM[s] : 'un socio')), `
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
-        <label class="c2m-l">De quién<select id="c2sg-s">${SOCIOS.map(([k, n]) => `<option value="${k}"${s === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+        ${of ? '<input type="hidden" id="c2sg-s" value="oficina">' : `<label class="c2m-l">Socio<select id="c2sg-s">${SOCIOS.map(([k, n]) => `<option value="${k}"${s === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`}
         <label class="c2m-l">Mes<input type="month" id="c2sg-p" value="${esc(g ? g.periodo : C2.sgMes)}"></label>
-        <label class="c2m-l">Rubro<select id="c2sg-r">${SG_RUBROS.concat(g && !SG_RUBROS.includes(g.rubro) ? [g.rubro] : []).map(r => `<option${g && g.rubro === r ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select></label>
+        <label class="c2m-l">${of ? 'Rubro' : 'Qué es'}<select id="c2sg-r">${RUB.concat(g && !RUB.includes(g.rubro) ? [g.rubro] : []).map(r => `<option${g && g.rubro === r ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select></label>
         <label class="c2m-l">Detalle (opcional)<input type="text" id="c2sg-d" value="${esc(g ? g.detalle || '' : '')}" placeholder="Ej.: auto Hilux, depto, cuota 3/12…"></label>
         <label class="c2m-l">Monto<input type="text" inputmode="decimal" id="c2sg-m" value="${g ? fmtIn(num(g.monto)) : ''}" placeholder="$ 0"></label>
         <label class="c2m-l">Vence (opcional)<input type="date" id="c2sg-v" value="${esc(g && g.vence ? String(g.vence).slice(0, 10) : '')}"></label>
@@ -4758,7 +4776,7 @@
   C2.sgGuardar = async function (id) {
     if (!C2.puedeEscribir()) return;
     const row = { socio: val('c2sg-s'), periodo: val('c2sg-p'), rubro: val('c2sg-r'), detalle: String(val('c2sg-d') || '').trim() || null, monto: numIn(val('c2sg-m')), vence: val('c2sg-v') || null };
-    if (!SOCIO_NOM[row.socio]) return mErr('Elegí de quién es el gasto');
+    if (!SOCIO_NOM[row.socio]) return mErr('Elegí de qué socio es');
     if (!/^\d{4}-\d{2}$/.test(row.periodo || '')) return mErr('Elegí el mes');
     if (!row.monto || row.monto <= 0) return mErr('El monto tiene que ser mayor a cero');
     const g = id ? sgDe(id) : null;
@@ -4769,7 +4787,7 @@
       : await SB.from('c2_socios_gastos').insert({ ...row, creado_por: quien() });
     if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
     if (g && typeof registrarHistorial === 'function') registrarHistorial('c2_socios_gastos', id, Object.keys(row).filter(k => String(g[k] ?? '') !== String(row[k] ?? '') && !(num(g[k]) !== null && num(g[k]) === num(row[k]))).map(k => ({ campo: 'socios · ' + k, ant: g[k] ?? null, nuevo: row[k] })));
-    C2.cerrarModal(); toast(g ? 'Gasto modificado ✓' : 'Gasto cargado ✓', 'ok');
+    C2.cerrarModal(); toast(g ? 'Modificado ✓' : 'Cargado ✓', 'ok');
     if (!g) C2.sgMes = row.periodo;
     await cargarSocios(); C2.render();
   };
@@ -4801,7 +4819,7 @@
         <label class="c2m-l">Cuenta<select id="c2sgp-c">${optCuentas(C2._ultCuenta || '')}</select></label>
         <label class="c2m-l">Detalle<input type="text" id="c2sgp-d" value="${esc(SOCIO_NOM[g.socio] + ' · ' + g.rubro + (g.detalle ? ' · ' + g.detalle : ''))}"></label>
       </div>
-      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Sale de Caja y bancos. No suma como gasto de la empresa: se descuenta en el reparto del mes.</div>`,
+      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">${g.socio === 'oficina' ? 'Sale de Caja y bancos. Se descuenta de la ganancia antes del reparto (mitad cada socio).' : 'Sale de Caja y bancos. Se descuenta de lo que le toca a ' + SOCIO_NOM[g.socio] + ' en el reparto del mes.'}</div>`,
       `<button class="c2-btn pri" onclick="C2.sgConfirmarPago(${g.id})">Registrar pago</button>`);
   };
   C2.sgConfirmarPago = async function (id) {
@@ -4819,12 +4837,12 @@
   };
   C2.sgCopiar = function () {
     if (!C2.puedeEscribir()) return;
-    const ym = C2.sgMes, ant = mesAnterior(ym);
+    const ym = C2.sgMes, ant = mesAnterior(ym), ids = sgGrupo(sgEnOf()).map(x => x[0]);   // v3.9.142: solo los de esta pantalla
     const yaHay = new Set(sgDelMes(ym).map(x => [x.g.socio, x.g.rubro, (x.g.detalle || '').toLowerCase()].join('|')));
-    const nuevos = C2.sg.items.filter(g => !g.anulado && g.periodo === ant && !yaHay.has([g.socio, g.rubro, (g.detalle || '').toLowerCase()].join('|')));
+    const nuevos = C2.sg.items.filter(g => !g.anulado && g.periodo === ant && ids.includes(g.socio) && !yaHay.has([g.socio, g.rubro, (g.detalle || '').toLowerCase()].join('|')));
     if (!nuevos.length) { toast('Los gastos de ' + nomMes(ant) + ' ya están en ' + nomMes(ym), 'ok'); return; }
     C2._sgCopia = nuevos.map(g => ({ periodo: ym, socio: g.socio, rubro: g.rubro, detalle: g.detalle, monto: num(g.monto), vence: g.vence ? sumarMes(g.vence, 1) : null, creado_por: quien() }));
-    C2.modal('📋 Copiar gastos de ' + esc(nomMes(ant)), `<div style="font-size:var(--c2-fs);margin-bottom:8px">Se cargan en <b>${esc(nomMes(ym))}</b> ${nuevos.length} gasto${nuevos.length !== 1 ? 's' : ''}, sin pagar, con el vencimiento un mes después. Después podés corregir los montos.</div>
+    C2.modal('📋 Copiar ' + (sgEnOf() ? 'gastos de oficina' : 'retiros y pagos') + ' de ' + esc(nomMes(ant)), `<div style="font-size:var(--c2-fs);margin-bottom:8px">Se cargan en <b>${esc(nomMes(ym))}</b> ${nuevos.length} gasto${nuevos.length !== 1 ? 's' : ''}, sin pagar, con el vencimiento un mes después. Después podés corregir los montos.</div>
       <table class="c2-t"><tbody>${C2._sgCopia.map(g => `<tr><td>${SOCIO_NOM[g.socio]}</td><td>${esc(g.rubro)}${g.detalle ? ' · ' + esc(g.detalle) : ''}</td><td class="n">${$c(g.monto)}</td></tr>`).join('')}</tbody></table>`,
       `<button class="c2-btn pri" onclick="C2.sgConfirmarCopia()">Copiar</button>`);
   };
@@ -4893,9 +4911,9 @@
     if (C2.acu.ok) {
       C2.acu.acs.filter(a => !a.cancelado).map(C2.acuCalc).forEach(x => x.cs.filter(c => !c.pagada).forEach(c => add('Acuerdos', 'pagar', x.a.acreedor, 'Cuota ' + c.q.nro + '/' + x.cs.length + (x.a.concepto ? ' · ' + x.a.concepto : ''), c.saldo, c.q.vence, `C2.acuId=${x.a.id};C2.ir('acuerdos')`, { vence: true })));
     }
-    // Socios y oficina
-    if (C2.sg.ok && C2.puedeSeccion('socios')) {
-      C2.sg.items.filter(g => !g.anulado).map(C2.sgCalc).filter(x => !x.ok).forEach(x => add('Socios y oficina', 'pagar', SOCIO_NOM[x.g.socio], x.g.rubro + (x.g.detalle ? ' · ' + x.g.detalle : '') + ' · ' + nomMes(x.g.periodo), x.falta, x.g.vence || (x.g.periodo + '-01'), `C2.sgMes='${x.g.periodo}';C2.sgTab='gastos';C2.ir('socios')`, { vence: !!x.g.vence }));
+    // Oficina (Gastos → Oficina) y Socios · v3.9.142: separados
+    if (C2.sg.ok) {
+      C2.sg.items.filter(g => !g.anulado && (g.socio === 'oficina' ? C2.puedeSeccion('gastos') : C2.puedeSeccion('socios'))).map(C2.sgCalc).filter(x => !x.ok).forEach(x => add(x.g.socio === 'oficina' ? 'Oficina' : 'Socios', 'pagar', SOCIO_NOM[x.g.socio], x.g.rubro + (x.g.detalle ? ' · ' + x.g.detalle : '') + ' · ' + nomMes(x.g.periodo), x.falta, x.g.vence || (x.g.periodo + '-01'), (x.g.socio === 'oficina' ? `C2.sgMes='${x.g.periodo}';C2.gastTab='oficina';C2.ir('gastos')` : `C2.sgMes='${x.g.periodo}';C2.sgTab='gastos';C2.ir('socios')`), { vence: !!x.g.vence }));
     }
     out.forEach(p => { p.vencido = p.tipo === 'pagar' && p.vence && p.fecha && p.fecha < hoy(); });
     return out;

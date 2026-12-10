@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.141</title>
+<title>Grupo Olyar — Solicitudes v3.9.142</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.141';
+    var APP_VER='v3.9.142';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -8727,7 +8727,7 @@ const PERM_SECCIONES = [
   ['presup.presupuestos', 'Presupuestos'], ['presup.historico', 'Histórico de presupuestos'], ['presup.precios', 'Lista de precios'],
   ['soc.sociedades', 'Sociedades'], ['soc.finalizadas', 'Prendas Sociedades finalizadas'], ['soc.seguimiento', 'Seguimiento Sociedades'], ['soc.johndeere', 'John Deere'],
   ['contab.resumen', 'Resumen del mes'], ['contab.liquidacion', 'Liquidación por operación'], ['contab.cobrarpagar', 'Cobrar y pagar'], ['contab.caja', 'Caja y bancos'],
-  ['contab.gastos', 'Gastos'], ['contab.sueldos', 'Sueldos'], ['contab.tramites', 'Trámites'], ['contab.copias', 'Copias Registrales (cobro al banco)'], ['contab.empbanco', 'Empleado de Banco (cobro al banco)'], ['contab.infbanco', 'Informes Banco (cobro al banco)'], ['contab.sociedades', 'Sociedades (cobro al cliente)'], ['contab.johndeere', 'John Deere (cobro a John Deere)'], ['contab.acuerdos', 'Acuerdos de deudas'], ['contab.socios', 'Socios y oficina'], ['contab.cierres', 'Cierres de mes (cerrar y reabrir)'], ['contab.parametros', 'Parámetros'], ['contab.controles', 'Controles'],
+  ['contab.gastos', 'Gastos'], ['contab.sueldos', 'Sueldos'], ['contab.tramites', 'Trámites'], ['contab.copias', 'Copias Registrales (cobro al banco)'], ['contab.empbanco', 'Empleado de Banco (cobro al banco)'], ['contab.infbanco', 'Informes Banco (cobro al banco)'], ['contab.sociedades', 'Sociedades (cobro al cliente)'], ['contab.johndeere', 'John Deere (cobro a John Deere)'], ['contab.acuerdos', 'Acuerdos de deudas'], ['contab.socios', 'Socios (ganancias y retiros)'], ['contab.cierres', 'Cierres de mes (cerrar y reabrir)'], ['contab.parametros', 'Parámetros'], ['contab.controles', 'Controles'],
   ['cordoba.tramites', 'Trámites de registro'], ['cordoba.plata', 'Plata del trámite (va a Caja)'],
   ['copias.curso', 'Copias en curso'], ['copias.finalizadas', 'Copias finalizadas'],
   ['empbanco.curso', 'Empleado de Banco en curso'], ['empbanco.finalizadas', 'Empleado de Banco finalizadas'],
