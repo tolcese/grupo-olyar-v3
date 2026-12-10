@@ -657,7 +657,7 @@
           <button class="btn2" onclick="CBA.verPresupuesto(${r.id})">📄 ${r.presupuesto_id ? 'Ver presupuesto' : 'Buscar presupuesto'}</button>
           ${r.presupuesto_id ? `<a href="#" class="cba-mini" style="text-align:center" onclick="CBA.verPresupuesto(${r.id},true);return false">cambiar el presupuesto vinculado</a>` : ''}
           <button class="btn2 wa" onclick="CBA.whatsapp(${r.id})">📲 Avisar por WhatsApp</button>
-          ${typeof abrirFormEscOp === 'function' && typeof _puedeFormularios === 'function' && _puedeFormularios() ? `<button class="btn2" onclick="CBA.formEsc(${r.id})">📄 Formularios y escribanía</button>` : ''}
+          ${typeof abrirFormEscOp === 'function' && typeof _puedeFormularios === 'function' && (_puedeFormularios() || (typeof _puedeEscribania === 'function' && _puedeEscribania())) ? `<button class="btn2" onclick="CBA.formEsc(${r.id})">📄 Formularios y escribanía</button>` : ''}
           ${puedeEd('tramites') ? (canc(r) ? `<button class="btn2" onclick="CBA.reactivar(${r.id})">↩ Reactivar trámite</button>` : (r.terminado ? `<button class="btn2" onclick="CBA.setTerminado(${r.id},false)">↩ Reabrir trámite</button>` : !r.entrega_doc_cliente ? `<button class="btn2" onclick="CBA.setTerminado(${r.id},true)">✔ Marcar como terminado</button>` : '') + (!finDe(r) ? `<button class="btn2 canc" onclick="CBA.cancelar(${r.id})">🚫 Cancelado / No avanzado</button>` : '')) : ''}
         </div>
       </aside>`;

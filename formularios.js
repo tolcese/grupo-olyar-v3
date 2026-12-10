@@ -80,18 +80,19 @@
   // ── vistas ──
   FRM.ir = function (t) { FRM.tab = t; FRM.render(); };
   FRM.render = function () {
-    const root = document.getElementById('v-formularios'); if (!root) return;
+    FRM.renderEsc();   // v3.9.160: Escribanía es su propia pantalla
+    const root = document.getElementById('v-formularios'); if (!root) { FRM.renderModal(); return; }
     const ed = FRM.puedeEditar();
     let body;
     if (FRM.err) body = `<div class="frm-card frm-err">⚠️ ${esc(FRM.err)}</div>`;
     else if (!FRM.ok) body = `<div class="frm-card" style="text-align:center;color:var(--muted);padding:50px">⏳ Cargando formularios…</div>`;
-    else body = FRM.tab === 'pedidos' ? vPedidos(ed) : FRM.tab === 'hist' ? vHist(ed) : FRM.tab === 'esc' ? vEsc(ed) : vStock(ed);
+    else body = FRM.tab === 'pedidos' ? vPedidos(ed) : FRM.tab === 'hist' ? vHist(ed) : vStock(ed);
     const tab = (k, t) => `<button class="${FRM.tab === k ? 'on' : ''}" onclick="FRM.ir('${k}')">${t}</button>`;
     if (!document.getElementById('frm-css')) { const st = document.createElement('style'); st.id = 'frm-css'; st.textContent = CSS; document.head.appendChild(st); }
     root.innerHTML = `<div class="frm frmS">
       <div class="frm-head"><div><button class="frm-b chico" style="margin:0 0 8px" onclick="volverAlPanelPrincipal()">← Panel</button><div class="frm-tt">📄 Formularios</div><div class="frm-s">Stock, pedidos y para qué se usa cada número</div></div>
         <div class="frm-acc">${ed && FRM.ok ? `<button class="frm-b pri" onclick="FRM.abrirUsar()">✍️ Usar formularios</button><button class="frm-b" onclick="FRM.abrirPedido()">📦 Nuevo pedido</button>` : ''}<button class="frm-b" onclick="FRM.cargar()">🔄</button></div></div>
-      <div class="frm-tabs">${tab('stock', '📊 Stock')}${tab('pedidos', '📦 Pedidos y llegadas')}${tab('hist', '🗂 Uso e historial')}${tab('esc', '✍️ Escribanía')}</div>
+      <div class="frm-tabs">${tab('stock', '📊 Stock')}${tab('pedidos', '📦 Pedidos y llegadas')}${tab('hist', '🗂 Uso e historial')}</div>
       ${body}</div>`;
     FRM.renderModal();
   };
@@ -332,11 +333,30 @@
   };
 
 
+  // ══ v3.9.160: pantalla propia de ESCRIBANÍA (tarjeta ✍️ Escribanía del Panel) ══
+  FRM.puedeEditarEsc = () => {
+    if (!ME) return false;
+    const n = typeof permNivel === 'function' ? permNivel('esc.escribania') : null;
+    return n === null ? (typeof canEdit !== 'function' || canEdit()) : n === 'editar';
+  };
+  FRM.initEsc = function () { FRM.renderEsc(); FRM.cargar(); };
+  FRM.renderEsc = function () {
+    const root = document.getElementById('v-escribania'); if (!root) return;
+    if (!document.getElementById('frm-css')) { const st = document.createElement('style'); st.id = 'frm-css'; st.textContent = CSS; document.head.appendChild(st); }
+    const ed = FRM.puedeEditarEsc();
+    const body = FRM.err ? `<div class="frm-card frm-err">⚠️ ${esc(FRM.err)}</div>` : !FRM.ok ? `<div class="frm-card" style="text-align:center;color:var(--muted);padding:50px">⏳ Cargando escribanía…</div>` : vEsc(ed);
+    root.innerHTML = `<div class="frm frmS">
+      <div class="frm-head"><div><button class="frm-b chico" style="margin:0 0 8px" onclick="volverAlPanelPrincipal()">← Panel</button><div class="frm-tt">✍️ Escribanía</div><div class="frm-s">Envíos a Carnero y a Gonzalo, y los actos de cada una</div></div>
+        <div class="frm-acc">${ed && FRM.ok && !(FRM.esc || {}).err ? `<button class="frm-b pri" onclick="FRM.abrirEnvio()">＋ Nuevo envío</button>` : ''}<button class="frm-b" onclick="FRM.cargar()">🔄</button></div></div>
+      ${body}</div>`;
+  };
+
   // ══ v3.9.157: ESCRIBANÍA — envíos a Carnero / Gonzalo, cargados desde la operación (los precios están en Contabilidad) ══
   const actoDe = id => ((FRM.esc && FRM.esc.actos) || []).find(a => String(a.id) === String(id));
   function vEsc(ed) {
     const E = FRM.esc || {};
     if (E.err) return `<div class="frm-card frm-err">⚠️ ${esc(E.err)}</div>`;
+    if (!E.escs) return `<div class="frm-card" style="text-align:center;color:var(--muted);padding:50px">⏳ Cargando escribanía…</div>`;
     const f = FRM.ef = FRM.ef || { esc: '', mes: '' };
     let L = E.env || [];
     if (f.esc) L = L.filter(x => (actoDe(x.acto_id) || {}).escribania === f.esc);
@@ -345,10 +365,10 @@
     const porEsc = {}; L.forEach(x => { const a = actoDe(x.acto_id) || {}; porEsc[a.escribania] = (porEsc[a.escribania] || 0) + (x.cantidad || 1); });
     const actos = E.escs.map(e => `<div class="frm-escb"><b>${esc(e.nombre)}</b><div class="frm-rangos" style="margin-top:6px">${E.actos.filter(a => a.escribania === e.nombre && a.activo !== false).map(a => `<span>${esc(a.acto)}${ed ? ` <a href="#" title="Sacar de la lista" onclick="FRM.actoBaja(${a.id});return false">✕</a>` : ''}</span>`).join('') || '<span class="frm-gr">Sin actos cargados</span>'}</div>
       ${ed ? `<div class="frm-fil" style="margin:8px 0 0"><input id="fa-${esc(e.nombre)}" placeholder="Nuevo acto (ej: Certificación de firma)"><button class="frm-b chico" onclick="FRM.actoAlta('${esc(e.nombre)}')">＋ Agregar</button></div>` : ''}</div>`).join('');
-    return `<div class="frm-card"><div class="frm-ct">Envíos a escribanía</div><div class="frm-sub">Se cargan desde cada operación (trámite de Córdoba, copia, sociedad, solicitud) con el botón <b>📄 Formularios y escribanía</b>, o acá con “Nuevo envío”. Costos y cobros: en Contabilidad.</div>
+    return `<div class="frm-card"><div class="frm-ct">Envíos a escribanía</div><div class="frm-sub">Se cargan desde cada operación (trámite de Córdoba, copia, sociedad, solicitud) con el botón <b>📄 Formularios y escribanía</b>, o acá con “＋ Nuevo envío”. Costos y cobros: en Contabilidad → Escribanía.</div>
       <div class="frm-fil"><select onchange="FRM.ef.esc=this.value;FRM.render()"><option value="">Todas las escribanías</option>${E.escs.map(e => `<option${f.esc === e.nombre ? ' selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select>
         <select onchange="FRM.ef.mes=this.value;FRM.render()"><option value="">Todos los meses</option>${meses.map(m => `<option value="${m}"${f.mes === m ? ' selected' : ''}>${fD(m + '-01').slice(3)}</option>`).join('')}</select>
-        ${ed ? '<button class="frm-b pri" onclick="FRM.abrirEnvio()">＋ Nuevo envío</button>' : ''}</div>
+</div>
       ${Object.keys(porEsc).length ? `<div class="frm-rangos" style="margin-bottom:10px">${Object.keys(porEsc).map(k => `<span>✍️ ${esc(k)}: <b>${porEsc[k]}</b></span>`).join('')}</div>` : ''}
       <div style="overflow-x:auto"><table class="frm-t"><thead><tr><th>Fecha</th><th>Escribanía</th><th>Acto</th><th class="n">Cant.</th><th>Para</th><th>Detalle</th><th>Nota</th><th>Cargó</th><th></th></tr></thead><tbody>
       ${L.slice(0, 300).map(x => { const a = actoDe(x.acto_id) || {}; return `<tr><td>${fD(x.fecha)}</td><td><b>${esc(a.escribania || '')}</b></td><td>${esc(a.acto || '')}</td><td class="n">${x.cantidad || 1}</td><td>${tipoIc(x.op_tipo)} ${esc(tipoNom(x.op_tipo))}</td><td>${esc(x.op_desc || '')}</td><td>${esc(x.obs || '')}</td><td>${esc(x.creado_por || '')}</td><td class="n">${ed ? `<button class="frm-b chico" title="Borrar el envío" onclick="FRM.envioBorrar(${x.id})">✕</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="9" class="frm-vacio">No hay envíos</td></tr>'}
@@ -377,7 +397,7 @@
   FRM.abrirEnvio = function (pre) {
     const E = FRM.esc || {};
     if (E.err) { toast(E.err, 'warn'); return; }
-    if (!E.actos || !E.actos.some(a => a.activo !== false)) { toast('Primero cargá los actos de cada escribanía (Formularios → ✍️ Escribanía)', 'warn'); FRM.modal = null; FRM.tab = 'esc'; if (typeof abrirFormularios === 'function') abrirFormularios(); return; }
+    if (!E.actos || !E.actos.some(a => a.activo !== false)) { toast('Primero cargá los actos de cada escribanía (tarjeta ✍️ Escribanía)', 'warn'); FRM.modal = null; FRM.renderModal(); if (typeof abrirEscribania === 'function') abrirEscribania(); return; }
     FRM.u = { modo: 'esc', esc: (E.escs[0] || {}).nombre, acto: '', cant: 1, fecha: hoy(), tipo: 'cordoba', ref: null, desc: '', q: '', res: [] };
     if (pre) Object.assign(FRM.u, { tipo: pre.tipo, ref: pre.ref, desc: pre.desc, fijo: true, volverOp: pre.volver });
     envioModal();
@@ -388,7 +408,7 @@
     FRM.modal = `<div class="frm-mt">✍️ Envío a escribanía</div>
       <div class="frm-tipos">${E.escs.map(e => `<button class="${u.esc === e.nombre ? 'on' : ''}" onclick="FRM.u.esc='${esc(e.nombre)}';FRM.uRender()">${esc(e.nombre)}</button>`).join('')}</div>
       <div class="frm-grid">
-        <label>Acto<select onchange="FRM.u.acto=this.value">${acts.map(a => `<option value="${a.id}"${String(a.id) === String(u.acto) ? ' selected' : ''}>${esc(a.acto)}</option>`).join('') || '<option value="">(sin actos: cargalos en Formularios → Escribanía)</option>'}</select></label>
+        <label>Acto<select onchange="FRM.u.acto=this.value">${acts.map(a => `<option value="${a.id}"${String(a.id) === String(u.acto) ? ' selected' : ''}>${esc(a.acto)}</option>`).join('') || '<option value="">(sin actos: cargalos en la tarjeta ✍️ Escribanía)</option>'}</select></label>
         <label>Cantidad<input type="number" min="1" value="${u.cant}" onchange="FRM.u.cant=Math.max(1,parseInt(this.value,10)||1)"></label>
         <label>Fecha<input type="date" value="${u.fecha}" onchange="FRM.u.fecha=this.value"></label>
       </div>
@@ -414,7 +434,7 @@
   };
   // Ventana de UNA operación: sus formularios y sus envíos a escribanía (se abre con abrirFormEscOp desde index)
   FRM.abrirOp = function (tipo, ref, desc) {
-    ref = String(ref); const vo = { tipo, ref, desc }, ed = FRM.puedeEditar(), E = FRM.esc || {};
+    ref = String(ref); const vo = { tipo, ref, desc }, ed = FRM.puedeEditar(), edE = FRM.puedeEditarEsc(), E = FRM.esc || {};
     const us = FRM.uni.filter(u => u.uso_tipo === tipo && String(u.uso_ref) === ref && u.estado !== 'disponible').sort((a, b) => a.producto.localeCompare(b.producto) || a.numero - b.numero);
     const en = (E.env || []).filter(x => x.op_tipo === tipo && String(x.op_ref) === ref);
     FRM._vo = vo;
@@ -423,8 +443,8 @@
       ${us.length ? `<table class="frm-t"><tbody>${us.map(u => `<tr><td><b>${esc(u.producto)}</b></td><td class="n">N° ${nF(u.numero)}</td><td>${fD(u.uso_fecha)}</td><td>${u.estado === 'anulado' ? '<span class="frm-chip rojo">Anulado</span>' : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="frm-gr">Ninguno todavía.</div>'}
       ${ed ? '<div style="margin-top:8px"><button class="frm-b chico" style="margin:0" onclick="FRM.abrirUsar(null,{tipo:FRM._vo.tipo,ref:FRM._vo.ref,desc:FRM._vo.desc,volver:FRM._vo})">✍️ Usar formularios</button></div>' : ''}
       <div class="frm-ct" style="margin-top:16px">Envíos a escribanía</div>
-      ${E.err ? `<div class="frm-gr">${esc(E.err)}</div>` : en.length ? `<table class="frm-t"><tbody>${en.map(x => { const a = actoDe(x.acto_id) || {}; return `<tr><td><b>${esc(a.escribania || '')}</b></td><td>${esc(a.acto || '')}${x.cantidad > 1 ? ' × ' + x.cantidad : ''}</td><td>${fD(x.fecha)}</td><td>${esc(x.obs || '')}</td><td class="n">${ed ? `<button class="frm-b chico" onclick="FRM.envioBorrar(${x.id},FRM._vo)">✕</button>` : ''}</td></tr>`; }).join('')}</tbody></table>` : '<div class="frm-gr">Ninguno todavía.</div>'}
-      ${ed && !E.err ? '<div style="margin-top:8px"><button class="frm-b chico" style="margin:0" onclick="FRM.abrirEnvio({tipo:FRM._vo.tipo,ref:FRM._vo.ref,desc:FRM._vo.desc,volver:FRM._vo})">✍️ Cargar envío a escribanía</button></div>' : ''}
+      ${E.err ? `<div class="frm-gr">${esc(E.err)}</div>` : en.length ? `<table class="frm-t"><tbody>${en.map(x => { const a = actoDe(x.acto_id) || {}; return `<tr><td><b>${esc(a.escribania || '')}</b></td><td>${esc(a.acto || '')}${x.cantidad > 1 ? ' × ' + x.cantidad : ''}</td><td>${fD(x.fecha)}</td><td>${esc(x.obs || '')}</td><td class="n">${edE ? `<button class="frm-b chico" onclick="FRM.envioBorrar(${x.id},FRM._vo)">✕</button>` : ''}</td></tr>`; }).join('')}</tbody></table>` : '<div class="frm-gr">Ninguno todavía.</div>'}
+      ${edE && !E.err ? '<div style="margin-top:8px"><button class="frm-b chico" style="margin:0" onclick="FRM.abrirEnvio({tipo:FRM._vo.tipo,ref:FRM._vo.ref,desc:FRM._vo.desc,volver:FRM._vo})">✍️ Cargar envío a escribanía</button></div>' : ''}
       <div class="frm-pie"><button class="frm-b" onclick="FRM.cerrar()">Cerrar</button></div>`;
     FRM.renderModal();
   };

@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.159</title>
+<title>Grupo Olyar — Solicitudes v3.9.160</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.159';
+    var APP_VER='v3.9.160';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -801,6 +801,11 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
             <div style="font-size:46px;margin-bottom:14px">📄</div>
             <div style="font-size:16px;font-weight:800;color:var(--ink)">Formularios</div>
             <div style="font-size:12px;color:var(--muted);margin-top:4px">Stock, pedidos y uso de formularios</div>
+          </div>
+          <div class="pp-card" id="pp-card-escribania" onclick="abrirEscribania()" style="display:none;cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:34px 22px;text-align:center;transition:all .15s;background:#fff" onmouseenter="this.style.borderColor='var(--blue)';this.style.boxShadow='0 8px 24px rgba(29,111,204,.15)'" onmouseleave="this.style.borderColor='var(--line)';this.style.boxShadow='none'">
+            <div style="font-size:46px;margin-bottom:14px">✍️</div>
+            <div style="font-size:16px;font-weight:800;color:var(--ink)">Escribanía</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px">Envíos a Carnero y Gonzalo</div>
           </div>
           </div>
           </div>
@@ -3611,6 +3616,8 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
     <div id="v-cordoba" style="display:none"></div>
     <!-- FORMULARIOS (v3.9.156): contenido en formularios.js (carga diferida) -->
     <div id="v-formularios" style="display:none"></div>
+    <!-- ESCRIBANÍA (v3.9.160): también en formularios.js -->
+    <div id="v-escribania" style="display:none"></div>
 
     <!-- CONTABILIDAD -->
     <!-- v3.9.121: DOCUMENTACIÓN RECIBIDA (CAT) -->
@@ -8856,7 +8863,7 @@ async function saveNuevoCredito() {
 // ══════════════════════════════════════════════════════════════
 const PERM_MODULOS = [
   ['comercial', 'Comercializadora'], ['presup', 'Presupuestos'], ['soc', 'Sociedades'], ['contab', 'Contabilidad'],
-  ['cordoba', 'Córdoba'], ['copias', 'Copias Registrales'], ['empbanco', 'Empleado de Banco'], ['infbanco', 'Informes Banco'], ['form', 'Formularios'], ['admin', 'Administración'], ['seguros', 'Seguros'], ['sistema', 'Sistema']
+  ['cordoba', 'Córdoba'], ['copias', 'Copias Registrales'], ['empbanco', 'Empleado de Banco'], ['infbanco', 'Informes Banco'], ['form', 'Formularios'], ['esc', 'Escribanía'], ['admin', 'Administración'], ['seguros', 'Seguros'], ['sistema', 'Sistema']
 ];
 const PERM_SECCIONES = [
   ['comercial.solicitudes', 'Solicitudes (Inicio)'], ['comercial.nueva', 'Nueva solicitud'], ['comercial.datero', 'Datero y link de Datero'],
@@ -8869,12 +8876,13 @@ const PERM_SECCIONES = [
   ['presup.presupuestos', 'Presupuestos'], ['presup.historico', 'Histórico de presupuestos'], ['presup.precios', 'Lista de precios'],
   ['soc.sociedades', 'Sociedades'], ['soc.finalizadas', 'Prendas Sociedades finalizadas'], ['soc.seguimiento', 'Seguimiento Sociedades'], ['soc.johndeere', 'John Deere'],
   ['contab.resumen', 'Resumen del mes'], ['contab.liquidacion', 'Liquidación por operación'], ['contab.cobrarpagar', 'Cobrar y pagar'], ['contab.caja', 'Caja y bancos'],
-  ['contab.gastos', 'Gastos'], ['contab.sueldos', 'Sueldos'], ['contab.formularios', 'Formularios (costos)'], ['contab.tramites', 'Trámites'], ['contab.copias', 'Copias Registrales (cobro al banco)'], ['contab.empbanco', 'Empleado de Banco (cobro al banco)'], ['contab.infbanco', 'Informes Banco (cobro al banco)'], ['contab.sociedades', 'Sociedades (cobro al cliente)'], ['contab.johndeere', 'John Deere (cobro a John Deere)'], ['contab.acuerdos', 'Acuerdos de deudas'], ['contab.socios', 'Socios (ganancias y retiros)'], ['contab.cierres', 'Cierres de mes (cerrar y reabrir)'], ['contab.parametros', 'Parámetros'], ['contab.controles', 'Controles'],
+  ['contab.gastos', 'Gastos'], ['contab.sueldos', 'Sueldos'], ['contab.formularios', 'Formularios (costos)'], ['contab.escribania', 'Escribanía (costos)'], ['contab.tramites', 'Trámites'], ['contab.copias', 'Copias Registrales (cobro al banco)'], ['contab.empbanco', 'Empleado de Banco (cobro al banco)'], ['contab.infbanco', 'Informes Banco (cobro al banco)'], ['contab.sociedades', 'Sociedades (cobro al cliente)'], ['contab.johndeere', 'John Deere (cobro a John Deere)'], ['contab.acuerdos', 'Acuerdos de deudas'], ['contab.socios', 'Socios (ganancias y retiros)'], ['contab.cierres', 'Cierres de mes (cerrar y reabrir)'], ['contab.parametros', 'Parámetros'], ['contab.controles', 'Controles'],
   ['cordoba.tramites', 'Trámites de registro'], ['cordoba.plata', 'Plata del trámite (va a Caja)'],
   ['copias.curso', 'Copias en curso'], ['copias.finalizadas', 'Copias finalizadas'],
   ['empbanco.curso', 'Empleado de Banco en curso'], ['empbanco.finalizadas', 'Empleado de Banco finalizadas'],
   ['infbanco.curso', 'Informes Banco en curso'], ['infbanco.finalizadas', 'Informes Banco finalizados'],
   ['form.formularios', 'Formularios (stock y uso; los costos están en Contabilidad)'],
+  ['esc.escribania', 'Escribanía (envíos y actos; los precios están en Contabilidad)'],
   ['admin.administracion', 'Administración'], ['seguros.seguros', 'Seguros (hoy oculto)'],
   ['sistema.micuenta', 'Mi cuenta'], ['sistema.config', 'Configuración'], ['sistema.usuarios', 'Usuarios y permisos'], ['sistema.backup', 'Backup']
 ];
@@ -8951,7 +8959,7 @@ function permLegacy(u, key) {
     n = esAdmin || ['claudionieva', 'yohanavarro', 'abarco'].includes(usr) ? 'editar' : 'no';
   } else if (m === 'copias' || m === 'empbanco' || m === 'infbanco') {
     n = esAdmin || ['rrodriguez', 'abarco'].includes(usr) ? 'editar' : 'no';
-  } else if (m === 'form') {   // v3.9.156: todos cargan formularios
+  } else if (m === 'form' || m === 'esc') {   // v3.9.156: todos cargan formularios · v3.9.160: y escribanía
     n = 'editar';
   } else if (m === 'admin') {
     n = ['admin', 'administracion', 'usuario_administracion'].includes(rol) && !['abarco', 'yohanavarro', 'rrodriguez'].includes(usr) ? 'editar' : 'no';
@@ -8985,7 +8993,7 @@ function permEfectivos(u) {
   if (e['contab.infbanco'] === undefined) e['contab.infbanco'] = e['contab.copias'];   // v3.9.141   // v3.9.123   // v3.9.120   // v3.9.113: sección nueva sin valor guardado = regla de siempre
   return e;
 }
-const PERM_HEREDA = { 'contab.formularios': 'contab.gastos', 'contab.johndeere': 'contab.sociedades', 'soc.johndeere': 'soc.sociedades', 'contab.acuerdos': 'contab.gastos', 'contab.socios': 'contab.resumen',   // v3.9.138
+const PERM_HEREDA = { 'contab.formularios': 'contab.gastos', 'contab.escribania': 'contab.gastos', 'contab.johndeere': 'contab.sociedades', 'soc.johndeere': 'soc.sociedades', 'contab.acuerdos': 'contab.gastos', 'contab.socios': 'contab.resumen',   // v3.9.138
   'contab.sueldos': 'contab.gastos', 'empbanco.curso': 'copias.curso', 'empbanco.finalizadas': 'copias.finalizadas', 'infbanco.curso': 'copias.curso', 'infbanco.finalizadas': 'copias.finalizadas' };   // v3.9.123: Empleado de Banco arranca con los mismos permisos que Copias
 // 'editar' | 'ver' | 'no'  — o null si el usuario no está configurado (usar reglas viejas)
 function permNivel(key, u) {
@@ -9054,6 +9062,7 @@ function permAplicarMenus() {
   card('#pp-card-ib', 'infbanco');   // v3.9.141
   card('#pp-card-cordoba', 'cordoba');
   card('#pp-card-formularios', 'form');   // v3.9.156
+  card('#pp-card-escribania', 'esc');   // v3.9.160
   card('#pp-card-contabilidad2', 'contab');
   card('#pp-card-administracion', 'admin');
   card('#pp-card-seguros', 'seguros');
@@ -9085,12 +9094,13 @@ function permRefrescarPantalla() {
   if ((v === 'copas' || v === 'copa-form') && !_copaPuede()) fuera = true;
   if (v === 'cordoba' && typeof _puedeCordoba === 'function' && !_puedeCordoba()) fuera = true;
   if (v === 'formularios' && typeof _puedeFormularios === 'function' && !_puedeFormularios()) fuera = true;
+  if (v === 'escribania' && typeof _puedeEscribania === 'function' && !_puedeEscribania()) fuera = true;
   if (v === 'contabilidad2' && typeof _puedeContabilidad2 === 'function' && !_puedeContabilidad2()) fuera = true;
   if (fuera) { try { volverAlPanelPrincipal(); } catch (e) { showV('panel-principal'); } return; }
   // la pantalla sigue permitida: se redibuja con los permisos nuevos (botones de cargar, secciones de Contabilidad…)
   try { if (v === 'contabilidad2' && window.C2 && typeof C2.render === 'function') C2.render(); } catch (e) {}
   try { if (v === 'cordoba' && window.CBA && typeof CBA.render === 'function') CBA.render(); } catch (e) {}
-  try { if (v === 'formularios' && window.FRM && typeof FRM.render === 'function') FRM.render(); } catch (e) {}
+  try { if ((v === 'formularios' || v === 'escribania') && window.FRM && typeof FRM.render === 'function') FRM.render(); } catch (e) {}
   try { if (v === 'copas' && typeof renderCopas === 'function') { if (permVe(_copaK(COPAS_TAB === 'fin' ? 'finalizadas' : 'curso')) === false) abrirCopas(COPAS_TAB === 'fin' ? 'curso' : 'fin', COPAS_MODO); else renderCopas(); } } catch (e) {}
 }
 const _permNo = () => { toast('No tenés permisos para acceder a esta sección', 'warn'); return false; };
@@ -9122,6 +9132,7 @@ function permInstalar() {
   envolver('abrirContabilidad2', function () { if (permVeModulo('contab') === false) return _permNo(); });
   envolver('abrirCordoba', function () { if (permVeModulo('cordoba') === false) return _permNo(); _permSec = 'cordoba.tramites'; });
   envolver('abrirFormularios', function () { if (permVeModulo('form') === false) return _permNo(); _permSec = 'form.formularios'; });
+  envolver('abrirEscribania', function () { if (permVeModulo('esc') === false) return _permNo(); _permSec = 'esc.escribania'; });
   // Ver / Editar: los guardados que pasan por requireEdit() quedan en solo lectura si la sección está en "Ver"
   const re = window.requireEdit;
   if (typeof re === 'function') window.requireEdit = function () {
@@ -9555,7 +9566,7 @@ function editCopa(id) {
   const c = COPAS_CACHE.find(x => x.id === id);
   if (!c) return;
   document.getElementById('copa-id').value = c.id;
-  { const b = document.getElementById('copa-btn-fe'); if (b) b.style.display = _puedeFormularios() ? '' : 'none'; }   // v3.9.157
+  { const b = document.getElementById('copa-btn-fe'); if (b) b.style.display = _puedeFormularios() || _puedeEscribania() ? '' : 'none'; }   // v3.9.157
   document.getElementById('copa-form-title').textContent = (COPAS_MODO === 'empleado' ? '🏦 ' : COPAS_MODO === 'informe' ? '📑 ' : '📋 ') + (c.nombre || _copaTxt('Copia registral')) + (c.dominio ? ' · ' + String(c.dominio).toUpperCase() : '');
   document.getElementById('copa-form-sub').textContent = _copaTxt(c.fechaEntregada ? 'Copia registral finalizada' : 'Copia registral en curso · completá el estado');
   const badge = document.getElementById('copa-nro-badge');
@@ -14854,6 +14865,25 @@ function abrirCordoba() {
 }
 // v3.9.156: FORMULARIOS (stock, pedidos, uso) — todos los usuarios, salvo que en Permisos se lo saquen
 function _puedeFormularios() { return !!ME && _permOLegacy('form', () => true); }
+function _puedeEscribania() { return !!ME && _permOLegacy('esc', () => true); }   // v3.9.160
+// v3.9.160: carga formularios.js (también tiene Escribanía) y después llama a fn
+function _frmCargarJs(fn, cont) {
+  if (window.FRM) { fn(); return; }
+  if (document.getElementById('frm-script')) { document.getElementById('frm-script').addEventListener('load', fn); return; }
+  const s = document.createElement('script');
+  s.id = 'frm-script';
+  s.src = 'formularios.js?v=' + encodeURIComponent(window.OLYAR_VER || Date.now());
+  s.onload = fn;
+  s.onerror = () => { s.remove(); if (cont) cont.innerHTML = '<div style="text-align:center;color:#b91c1c;padding:60px">No se pudo cargar formularios.js. Verificá que esté subido junto al index.</div>'; toast('No se pudo cargar la sección', 'er'); };
+  document.head.appendChild(s);
+}
+function abrirEscribania() {
+  if (!_puedeEscribania()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
+  showV('escribania');
+  const cont = document.getElementById('v-escribania');
+  if (!window.FRM && cont) cont.innerHTML = '<div style="text-align:center;color:var(--muted);padding:60px">⏳ Cargando Escribanía…</div>';
+  _frmCargarJs(() => { if (window.FRM && typeof FRM.initEsc === 'function') FRM.initEsc(); }, cont);
+}
 function abrirFormularios() {
   if (!_puedeFormularios()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
   showV('formularios');
@@ -14871,7 +14901,7 @@ function abrirFormularios() {
 // v3.9.157: ventana "Formularios y escribanía" de UNA operación (desde Córdoba, Copias, Sociedades o una solicitud)
 async function abrirFormEscOp(tipo, ref, desc) {
   if (!ref) { toast('Guardá primero la operación', 'warn'); return; }
-  if (!_puedeFormularios()) { toast('No tenés permisos para Formularios', 'warn'); return; }
+  if (!_puedeFormularios() && !_puedeEscribania()) { toast('No tenés permisos para Formularios ni Escribanía', 'warn'); return; }
   if (!window.FRM) {
     await new Promise((ok, mal) => { let s = document.getElementById('frm-script'); if (s) { s.addEventListener('load', ok); s.addEventListener('error', mal); return; }
       s = document.createElement('script'); s.id = 'frm-script'; s.src = 'formularios.js?v=' + encodeURIComponent(window.OLYAR_VER || Date.now()); s.onload = ok; s.onerror = mal; document.head.appendChild(s); })
@@ -14983,7 +15013,7 @@ function showV(v) {
   const hb = document.getElementById('hamburger-btn');
   if (hb) hb.style.display = v === 'panel-principal' ? 'none' : '';
   const tbNav = document.querySelector('.tb-nav');
-  if (tbNav) tbNav.style.display = (v === 'panel-principal' || v === 'cordoba' || v === 'formularios') ? 'none' : ''; // v3.9.61: Córdoba sin la barra de accesos de arriba
+  if (tbNav) tbNav.style.display = (v === 'panel-principal' || v === 'cordoba' || v === 'formularios' || v === 'escribania') ? 'none' : ''; // v3.9.61: Córdoba sin la barra de accesos de arriba
   if (v === 'panel-principal') closeSidebar();
   document.body.classList.toggle('pp-bg', v === 'panel-principal');
 
@@ -15028,7 +15058,7 @@ function showV(v) {
       showRepTab(_TB.tab || 'tablero');
     }
   }
-  ['sol','gestores','concesionarias','prendas','prenda-edit','nueva','usuarios','config','micuenta','reportes','backup','contabilidad','contabilidad2','cordoba','formularios','creditos','bancos','datero','calendario','presupuestos','historico-presup','calculadores','codigopostal','genpdf','envios-gestor','administracion','calc-galicia-mail','sociedades','soc-nueva','soc-seguimiento','soc-seguimiento-lista','soc-presupuestos','soc-presupuesto-form','panel-principal','seguros','seguros-nueva','central-deudores','copas','copa-form','mails','permisos','prendas-finalizadas','prendas-entregadas','prendas-canceladas'].forEach(id => {
+  ['sol','gestores','concesionarias','prendas','prenda-edit','nueva','usuarios','config','micuenta','reportes','backup','contabilidad','contabilidad2','cordoba','formularios','escribania','creditos','bancos','datero','calendario','presupuestos','historico-presup','calculadores','codigopostal','genpdf','envios-gestor','administracion','calc-galicia-mail','sociedades','soc-nueva','soc-seguimiento','soc-seguimiento-lista','soc-presupuestos','soc-presupuesto-form','panel-principal','seguros','seguros-nueva','central-deudores','copas','copa-form','mails','permisos','prendas-finalizadas','prendas-entregadas','prendas-canceladas'].forEach(id => {
     const el = document.getElementById('v-'+id);
     if (el) el.style.display = id===v ? '' : 'none';
 
@@ -15055,6 +15085,7 @@ function showV(v) {
     const _pib=document.getElementById('pp-card-ib'); if(_pib) _pib.style.display=_puedeInfBanco()?'':'none';   // v3.9.141
     const _pc=document.getElementById('pp-card-cordoba'); if(_pc) _pc.style.display=_puedeCordoba()?'':'none';
     const _pfo=document.getElementById('pp-card-formularios'); if(_pfo) _pfo.style.display=_puedeFormularios()?'':'none';   // v3.9.156
+    const _pes=document.getElementById('pp-card-escribania'); if(_pes) _pes.style.display=_puedeEscribania()?'':'none';   // v3.9.160
     if (ME?.usr==='rrodriguez') aplicarMenuRrodriguez();
   }
   if (v==='seguros')  loadSeguros();
@@ -18203,7 +18234,7 @@ function closeStatModal() {
 function openPanel(id) {
   const r = RECORDS.find(x=>x.id===id);
   if (!r) return;
-  window._panelSolId = id; { const b = document.getElementById('panel-fe'); if (b) b.style.display = _puedeFormularios() ? '' : 'none'; }   // v3.9.157
+  window._panelSolId = id; { const b = document.getElementById('panel-fe'); if (b) b.style.display = _puedeFormularios() || _puedeEscribania() ? '' : 'none'; }   // v3.9.157
   document.getElementById('panel-name').textContent = r.nombrecliente || '—';
   { const _bs=getBancos(r); document.getElementById('panel-sub').textContent = _bs.length ? (_bs.length+' banco'+(_bs.length>1?'s':'')+' · '+_bs.map(b=>b.banco).filter(Boolean).join(', ')) : 'Sin bancos'; }
 
