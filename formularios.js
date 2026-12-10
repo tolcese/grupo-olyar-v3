@@ -19,10 +19,11 @@
   const nF = n => n === null || n === undefined || n === '' ? '—' : Number(n).toLocaleString('es-AR');
   const quien = () => ME?.nom || ME?.usr || '—';
   const TIPOS = [
-    ['solicitud', '🚗', 'Solicitud'], ['sociedad', '🏢', 'Sociedad'], ['copia', '📄', 'Copia registral'],
+    ['solicitud', '🚗', 'Solicitud'], ['sociedad', '🏢', 'Sociedad'], ['johndeere', '🚜', 'John Deere'], ['copia', '📄', 'Copia registral'],
     ['empleado', '🏦', 'Empleado de banco'], ['informe', '🧾', 'Informe banco'], ['cancelacion', '🔓', 'Cancelación de prenda'], ['cordoba', '📍', 'Trámite Córdoba'], ['otro', '✏️', 'Otro']
   ];
   const tipoNom = t => (TIPOS.find(x => x[0] === t) || [, '', t || '—'])[2];
+  const tipoMin = t => t === 'johndeere' ? 'John Deere' : tipoNom(t).toLowerCase();   // v3.9.180
   const tipoIc = t => (TIPOS.find(x => x[0] === t) || [, '•'])[1];
   FRM.puedeEditar = () => {
     if (!ME) return false;
@@ -420,7 +421,7 @@
       ${u.fijo ? '' : u.tipo === 'otro' ? `<label class="frm-full">Detalle<input id="fu-desc" value="${esc(u.desc)}" placeholder="Ej: dominio y nombre, o para qué se usó" oninput="FRM.u.desc=this.value"></label>`
         : u.ref ? `<div class="frm-elegido">${tipoIc(u.tipo)} <b>${esc(u.desc)}</b> <button class="frm-b chico" onclick="FRM.u.ref=null;FRM.u.desc='';FRM.uRender()">Cambiar</button></div>`
         : OPS_NRO.includes(u.tipo) ? opsSel(u)
-        : `<label class="frm-full">Buscar ${esc(tipoNom(u.tipo).toLowerCase())}<input id="fu-q" value="${esc(u.q)}" placeholder="Dominio, nombre${u.tipo === 'sociedad' ? ', CUIT' : ''}${['copia', 'empleado', 'informe', 'cancelacion'].includes(u.tipo) ? ', N° de trámite' : ''}…" oninput="FRM.u.q=this.value;clearTimeout(FRM._t);FRM._t=setTimeout(FRM.buscar,300)"></label>
+        : `<label class="frm-full">Buscar ${esc(tipoMin(u.tipo))}<input id="fu-q" value="${esc(u.q)}" placeholder="Dominio, nombre${u.tipo === 'sociedad' ? ', CUIT' : ''}${['copia', 'empleado', 'informe', 'cancelacion'].includes(u.tipo) ? ', N° de trámite' : ''}…" oninput="FRM.u.q=this.value;clearTimeout(FRM._t);FRM._t=setTimeout(FRM.buscar,300)"></label>
            <div class="frm-res">${u.res.map((x, i) => `<button onclick="FRM.elegir(${i})">${esc(x.txt)}</button>`).join('') || (u.q.trim().length >= 2 ? '<div class="frm-gr">Sin resultados</div>' : '<div class="frm-gr">Escribí al menos 2 letras</div>')}</div>`}
       <label class="frm-full">Nota (opcional)<input id="fu-obs" placeholder="Ej: va con el 08 del mismo trámite"></label>
       <div class="frm-pie"><button class="frm-b" onclick="FRM.cerrar()">Cancelar</button><button class="frm-b pri" onclick="FRM.guardarUso()">Guardar</button></div>`;
@@ -440,16 +441,16 @@
     FRM.uRender();
   };
   // v3.9.173: para Sociedad, Copia, Empleado, Informe, Cancelación y Córdoba se elige un trámite existente por su número (desplegable)
-  const OPS_NRO = ['sociedad', 'copia', 'empleado', 'informe', 'cancelacion', 'cordoba'];
+  const OPS_NRO = ['sociedad', 'johndeere', 'copia', 'empleado', 'informe', 'cancelacion', 'cordoba'];
   FRM.opsC = {}; FRM.opsQ = '';
   FRM.cargarOps = async function (tipo) {
     if (FRM.opsC[tipo] && FRM.opsC[tipo].cargando) return;
     FRM.opsC[tipo] = { cargando: true, L: [] };
     let r, L = [];
     try {
-      if (tipo === 'sociedad') {
-        r = await _sbAll(() => SB.from('sociedades').select('id,nro_tramite,nombre_sociedad,cuit,tipo').order('id', { ascending: false }));
-        L = (r.data || []).map(x => ({ id: x.id, txt: [x.nro_tramite || 'sin N°', x.nombre_sociedad, x.cuit, x.tipo === 'johndeere' ? 'John Deere' : ''].filter(Boolean).join(' · ') }));
+      if (tipo === 'sociedad' || tipo === 'johndeere') {   // v3.9.180: John Deere aparte (están en la misma tabla)
+        r = await _sbAll(() => SB.from('sociedades').select('id,nro_tramite,nombre_sociedad,cuit,tipo,cancelado').order('id', { ascending: false }));
+        L = (r.data || []).filter(x => !x.cancelado && (tipo === 'johndeere') === (x.tipo === 'johndeere')).map(x => ({ id: x.id, txt: [x.nro_tramite || 'sin N°', x.nombre_sociedad, x.cuit].filter(Boolean).join(' · ') }));
       } else if (tipo === 'cordoba') {
         r = await _sbAll(() => SB.from('cba_tramites').select('id,nro_tramite,dominio,comprador,tramite,cancelado').order('id', { ascending: false }));
         L = (r.data || []).filter(x => !x.cancelado).map(x => ({ id: x.id, txt: [x.nro_tramite || 'sin N°', x.dominio, x.comprador, x.tramite].filter(Boolean).join(' · ') }));
@@ -470,8 +471,8 @@
     const q = FRM.opsQ.trim().toLowerCase(), L = C.L.filter(x => !q || x.txt.toLowerCase().includes(q));
     return `<div class="frm-grid" style="grid-template-columns:1fr 2fr">
         <label>Filtrar<input id="fu-oq" value="${esc(FRM.opsQ)}" placeholder="N°, dominio, nombre…" oninput="FRM.opsQ=this.value;clearTimeout(FRM._t);FRM._t=setTimeout(()=>{FRM.uRender();const i=document.getElementById('fu-oq');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)"></label>
-        <label>N° de trámite de ${esc(tipoNom(u.tipo).toLowerCase())} *<select id="fu-op" onchange="FRM.elegirOp(this.value)"><option value="">— elegí el trámite (${L.length}) —</option>${L.map(x => `<option value="${esc(x.id)}">${esc(x.txt)}</option>`).join('')}</select></label>
-      </div>${!C.L.length ? `<div class="frm-gr">No hay trámites de ${esc(tipoNom(u.tipo).toLowerCase())} cargados.</div>` : ''}`;
+        <label>N° de trámite de ${esc(tipoMin(u.tipo))} *<select id="fu-op" onchange="FRM.elegirOp(this.value)"><option value="">— elegí el trámite (${L.length}) —</option>${L.map(x => `<option value="${esc(x.id)}">${esc(x.txt)}</option>`).join('')}</select></label>
+      </div>${!C.L.length ? `<div class="frm-gr">No hay trámites de ${esc(tipoMin(u.tipo))} cargados.</div>` : ''}`;
   }
   FRM.elegirOp = function (id) {
     const u = FRM.u; if (!u || !id) return;
@@ -623,7 +624,7 @@
       ${u.fijo ? '' : u.tipo === 'otro' ? `<label class="frm-full">Detalle<input id="fu-desc" value="${esc(u.desc)}" placeholder="Para qué fue" oninput="FRM.u.desc=this.value"></label>`
         : u.ref ? `<div class="frm-elegido">${tipoIc(u.tipo)} <b>${esc(u.desc)}</b> <button class="frm-b chico" onclick="FRM.u.ref=null;FRM.u.desc='';FRM.uRender()">Cambiar</button></div>`
         : OPS_NRO.includes(u.tipo) ? opsSel(u)
-        : `<label class="frm-full">Buscar ${esc(tipoNom(u.tipo).toLowerCase())}<input id="fu-q" value="${esc(u.q)}" placeholder="Dominio, nombre…" oninput="FRM.u.q=this.value;clearTimeout(FRM._t);FRM._t=setTimeout(FRM.buscar,300)"></label>
+        : `<label class="frm-full">Buscar ${esc(tipoMin(u.tipo))}<input id="fu-q" value="${esc(u.q)}" placeholder="Dominio, nombre…" oninput="FRM.u.q=this.value;clearTimeout(FRM._t);FRM._t=setTimeout(FRM.buscar,300)"></label>
            <div class="frm-res">${u.res.map((x, i) => `<button onclick="FRM.elegir(${i})">${esc(x.txt)}</button>`).join('') || (u.q.trim().length >= 2 ? '<div class="frm-gr">Sin resultados</div>' : '<div class="frm-gr">Escribí al menos 2 letras</div>')}</div>`}
       <label class="frm-full">Nota (opcional)<input id="fu-obs" placeholder="Ej: firma del comprador"></label>
       <div class="frm-pie"><button class="frm-b" onclick="FRM.cerrar()">Cancelar</button><button class="frm-b pri" onclick="FRM.guardarEnvio()">Guardar</button></div>`;

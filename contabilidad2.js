@@ -1137,27 +1137,33 @@
   const feActo = id => C2.fe.actos.find(a => String(a.id) === String(id)) || {};
   // v3.9.170: los formularios usados en estas operaciones pasan su COSTO como gasto "Formularios" de la operación
   // (lo cobrado ya está en la tarifa); no se cuentan en la línea "Formularios y escribanía" para no contarlos dos veces.
-  const FE_EN_OP = ['copia', 'empleado', 'informe', 'cancelacion', 'sociedad'];
+  const FE_EN_OP = ['copia', 'empleado', 'informe', 'cancelacion', 'sociedad', 'johndeere'];
   C2.feCostoOp = function (tipo, ref) {
     if (!C2.fe.ok || ref === null || ref === undefined) return { monto: 0, items: [] };
-    const xs = C2.feItems().filter(x => x.clase === 'form' && x.enOp && x.tipo === tipo && String(x.ref) === String(ref));
+    const ts = [].concat(tipo), xs = C2.feItems().filter(x => x.clase === 'form' && x.enOp && ts.includes(x.tipo) && String(x.ref) === String(ref));
     return { monto: Math.round(xs.reduce((a, x) => a + x.costo, 0) * 100) / 100, items: xs, sinCosto: xs.filter(x => x.sinCosto).length };
   };
   // todo lo usado, con costo y cobro: [{ clase, fecha, tipo, ref, desc, txt, esc, cant, costo, cobro, sinCosto, sinCobro }]
-  // v3.9.179: formularios cargados A MANO en el punto 2 de la operación: producto + cantidad × precio del formulario
-  // para ese trámite (tabla "Cuánto cobramos cada formulario" de Contabilidad → Formularios). Se guarda en *_liq.form_prod / form_cant.
+  // v3.9.179: formularios cargados A MANO en el punto 2 de la operación: producto + cantidad × costo por unidad
+  // (v3.9.180: lo que PAGAMOS, costo del último pedido recibido). Se guarda en *_liq.form_prod / form_cant.
+  // costo por unidad de un producto: el del último pedido recibido hasta esa fecha que tenga costo (si no hay, el último con costo)
+  const feCostoProd = (prod, f) => {
+    const P = C2.fe.ped.filter(p => p.producto === prod && num((C2.fe.cos[p.id] || {}).costo_unit) !== null).sort((a, b) => String(b.fecha_recibido || '').localeCompare(String(a.fecha_recibido || '')));
+    const x = P.find(p => !p.fecha_recibido || String(p.fecha_recibido).slice(0, 10) <= String(f).slice(0, 10)) || P[0];
+    return x ? num(C2.fe.cos[x.id].costo_unit) : null;
+  };
   C2.feManual = function (l, tipo, fecha) {
     const prod = l && l.form_prod, cant = Math.max(Math.round(num(l && l.form_cant) || 0), 0);
     if (!prod || !cant) return { prod: prod || null, cant: 0, unit: null, monto: 0, tipo };
-    const p = C2.fe.ok ? fePrecioForm(prod, tipo, fecha || hoy()) : null, unit = p ? num(p.cobro) : null;
+    const unit = C2.fe.ok ? feCostoProd(prod, fecha || hoy()) : null;   // v3.9.180: lo que PAGAMOS (costo del pedido), no lo que cobramos
     return { prod, cant, unit, monto: unit === null ? 0 : Math.round(unit * cant * 100) / 100, sinPrecio: unit === null, tipo };
   };
   C2.feFilaManual = function (FM, edita, kind, id) {
     const ed = edita ? `<button class="c2-ed" title="Producto y cantidad" onclick="C2.feManEditar('${kind}','${esc(id)}')">✏️</button>` : '';
-    if (!FM || !FM.cant) return `<tr><td>Formularios <span class="c2-f" style="font-size:var(--c2-fs-xs)">(cantidad × precio)</span></td><td class="n"><span class="c2-f">sin cargar</span></td><td></td><td style="text-align:right">${ed}</td></tr>`;
+    if (!FM || !FM.cant) return `<tr><td>Formularios <span class="c2-f" style="font-size:var(--c2-fs-xs)">(cantidad × costo)</span></td><td class="n"><span class="c2-f">sin cargar</span></td><td></td><td style="text-align:right">${ed}</td></tr>`;
     return `<tr><td>Formularios <div class="c2-f" style="font-size:var(--c2-fs-xs)">${FM.cant} × ${esc(FM.prod)}${FM.unit !== null ? ' × ' + $c(FM.unit) : ''}</div></td>
-      <td class="n ${FM.monto ? 'neg' : ''}">${FM.sinPrecio ? '<span class="c2-f">sin precio</span>' : $c(-FM.monto)}</td>
-      <td>${FM.sinPrecio ? `<span class="c2-b am" title="Cargá el precio de ${esc(FM.prod)} para ${esc(feTipoNom(FM.tipo))} en Contabilidad → Formularios">falta precio</span>` : '<span class="c2-b gy" title="Sale del stock: se pagó al comprar el pedido">del stock</span>'}</td><td style="text-align:right">${ed}</td></tr>`;
+      <td class="n ${FM.monto ? 'neg' : ''}">${FM.sinPrecio ? '<span class="c2-f">sin costo</span>' : $c(-FM.monto)}</td>
+      <td>${FM.sinPrecio ? `<span class="c2-b am" title="Cargá el costo del pedido de ${esc(FM.prod)} en Contabilidad → Formularios → Lo que nos cuesta">falta costo</span>` : '<span class="c2-b gy" title="Sale del stock: se pagó al comprar el pedido">del stock</span>'}</td><td style="text-align:right">${ed}</td></tr>`;
   };
   C2.feManEditar = function (kind, id) {
     if (!C2.puedeEscribir()) return;
@@ -1165,7 +1171,7 @@
     const l = (esCop ? C2.cop.liq : C2.soc.liq)[String(id)] || {}, tipo = esCop ? copTipo(o) : socTipo(o), fecha = esCop ? (o.fecha_pedido || o.fecha_entregada) : o.fecha;
     const prods = (C2.fe.prods || []).filter(p => p.activo !== false);
     C2._fmCtx = { tipo, fecha };
-    C2.modal('📄 Formularios de la operación', `<div class="c2-sub" style="margin-bottom:10px">Elegí el formulario y cuántos lleva. El gasto es cantidad × el precio de ${esc(feTipoNom(tipo))} que está en Contabilidad → Formularios.</div>
+    C2.modal('📄 Formularios de la operación', `<div class="c2-sub" style="margin-bottom:10px">Elegí el formulario y cuántos lleva. El gasto es cantidad × lo que nos costó cada uno (costo del último pedido recibido, en Contabilidad → Formularios → Lo que nos cuesta).</div>
       <div style="display:grid;grid-template-columns:2fr 1fr;gap:10px 12px">
         <label class="c2m-l">Formulario<select id="c2fm-p" onchange="C2.feManPrev()"><option value="">— elegí —</option>${prods.map(p => `<option value="${esc(p.codigo)}"${l.form_prod === p.codigo ? ' selected' : ''}>${esc(p.codigo)}</option>`).join('')}</select></label>
         <label class="c2m-l">Cantidad<input type="number" min="0" step="1" id="c2fm-c" value="${num(l.form_cant) || ''}" placeholder="0" oninput="C2.feManPrev()"></label>
@@ -1178,7 +1184,7 @@
     const prod = val('c2fm-p'), cant = Math.round(Number(val('c2fm-c')) || 0);
     if (!prod) { el.textContent = 'Elegí el formulario.'; return; }
     const FM = C2.feManual({ form_prod: prod, form_cant: cant || 1 }, C2._fmCtx.tipo, C2._fmCtx.fecha);
-    el.innerHTML = FM.sinPrecio ? `⚠️ ${esc(prod)} no tiene precio para ${esc(feTipoNom(C2._fmCtx.tipo))}. Cargalo en Contabilidad → Formularios.` : `${cant || 0} × ${$c(FM.unit)} = <b>${$c(Math.round(FM.unit * (cant || 0) * 100) / 100)}</b> de gasto`;
+    el.innerHTML = FM.sinPrecio ? `⚠️ ${esc(prod)} no tiene el costo cargado. Cargalo en Contabilidad → Formularios → Lo que nos cuesta (costo del pedido).` : `${cant || 0} × ${$c(FM.unit)} (lo que nos cuesta cada uno) = <b>${$c(Math.round(FM.unit * (cant || 0) * 100) / 100)}</b> de gasto`;
   };
   C2.feManGuardar = async function (kind, id, quitar) {
     if (!C2.puedeEscribir()) return;
@@ -1227,7 +1233,7 @@
   // bloque informativo dentro de cada operación (copia, sociedad, solicitud)
   C2.feBloque = function (tipo, ref, gEscManual) {
     if (!C2.fe.ok) return '';
-    const it = C2.feItems().filter(x => x.tipo === tipo && String(x.ref) === String(ref));
+    const ts = [].concat(tipo), it = C2.feItems().filter(x => ts.includes(x.tipo) && String(x.ref) === String(ref));
     if (!it.length) return '';
     const t = it.reduce((a, x) => ({ costo: a.costo + x.costo, cobro: a.cobro + x.cobro }), { costo: 0, cobro: 0 });
     const doble = gEscManual > 0 && it.some(x => x.clase === 'esc');
@@ -1235,7 +1241,7 @@
       <table class="c2-t" style="margin-top:8px"><thead><tr><th></th><th class="n">Costo</th><th class="n">Cobro</th><th class="n">Ganancia</th></tr></thead><tbody>
       ${it.map(x => `<tr><td>${x.clase === 'esc' ? '✍️ ' + esc(x.esc || '') + ' · ' : '📄 '}${esc(x.txt)}<div class="c2-f" style="font-size:var(--c2-fs-xs)">${fD(x.fecha)}${x.sinCosto || x.sinCobro ? ' · <span style="color:var(--c2-neg)">falta precio</span>' : ''}</div></td><td class="n">${$c(x.costo)}</td><td class="n">${$c(x.cobro)}</td><td class="n">${$c(x.cobro - x.costo)}</td></tr>`).join('')}
       <tr class="tot"><td>Total</td><td class="n">${$c(t.costo)}</td><td class="n">${$c(t.cobro)}</td><td class="n">${$c(t.cobro - t.costo)}</td></tr></tbody></table>
-      <div class="c2-f" style="font-size:var(--c2-fs-xs);margin-top:6px">${FE_EN_OP.includes(tipo) ? 'El costo de los formularios ya está sumado como gasto <b>Formularios</b> de esta operación. Los envíos a escribanía se suman en la línea <b>Formularios y escribanía</b> del Resumen.' : 'Informativo: esta ganancia se suma en la línea <b>Formularios y escribanía</b> del Resumen, no en la de esta operación.'}</div>
+      <div class="c2-f" style="font-size:var(--c2-fs-xs);margin-top:6px">${ts.some(t => FE_EN_OP.includes(t)) ? 'El costo de los formularios ya está sumado como gasto <b>Formularios</b> de esta operación. Los envíos a escribanía se suman en la línea <b>Formularios y escribanía</b> del Resumen.' : 'Informativo: esta ganancia se suma en la línea <b>Formularios y escribanía</b> del Resumen, no en la de esta operación.'}</div>
       ${doble ? '<div class="c2-note" style="margin-top:8px;background:var(--c2-pend-bg)">⚠️ Esta operación tiene un envío a escribanía y además el gasto “Escribanía” cargado a mano: puede estar contado dos veces.</div>' : ''}</div>`;
   };
 
@@ -4572,7 +4578,7 @@
       g[k] = { monto, pagos, pagado, pend };
       gastos += monto || 0; if (pend >= 0.5) gPend += pend;
     });
-    const FO = C2.feCostoOp('sociedad', s.id);   // v3.9.170: formularios usados → gasto automático
+    const FO = C2.feCostoOp(socTipo(s) === 'johndeere' ? ['johndeere', 'sociedad'] : 'sociedad', s.id);   // v3.9.170: formularios usados → gasto automático · v3.9.180: John Deere propio
     if (FO.monto) gastos += FO.monto;
     const FM = C2.feManual(l, socTipo(s), s.fecha);   // v3.9.179: formularios a mano (cantidad × precio de Sociedad o John Deere)
     if (FM.monto) gastos += FM.monto;
@@ -4733,7 +4739,7 @@
           </div>
         </div>
         <div>
-          ${C2.feBloque('sociedad', x.s.id, (x.g.escribania || {}).monto || 0)}
+          ${C2.feBloque(socTipo(x.s) === 'johndeere' ? ['johndeere', 'sociedad'] : 'sociedad', x.s.id, (x.g.escribania || {}).monto || 0)}
           <div class="c2-card"><h3>Recorrido del dinero</h3><ul class="c2-tl">${pasos}</ul></div>
           <div class="c2-card"><h3>Movimientos en Caja</h3>
             ${movs.length ? `<table class="c2-t" style="margin-top:8px"><tbody>${filasM}</tbody></table>` : '<div class="c2-sub" style="margin-top:6px">Todavía no hay movimientos de esta operación.</div>'}
