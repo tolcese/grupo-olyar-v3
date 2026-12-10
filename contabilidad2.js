@@ -1106,7 +1106,7 @@
   // Escribanía (Carnero / Gonzalo): cada envío (esc_envios, cargado desde la operación) × costo y cobro del acto (esc_precios, desde el mes).
   // La ganancia se suma UNA vez, en la línea "Formularios y escribanía" del Resumen; en cada operación se muestra el detalle (informativo).
   C2.fe = { ok: false, err: null, cargando: false, uni: [], ped: [], cos: {}, fp: [], escs: [], actos: [], ep: [], env: [], prods: [] };
-  const FE_TIPOS = [['solicitud', 'Solicitud'], ['sociedad', 'Sociedad'], ['copia', 'Copia registral'], ['empleado', 'Empleado de banco'], ['informe', 'Informe banco'], ['cancelacion', 'Cancelación de prenda'], ['cordoba', 'Córdoba'], ['otro', 'Otro']];
+  const FE_TIPOS = [['solicitud', 'Solicitud'], ['sociedad', 'Sociedad'], ['johndeere', 'John Deere'], ['copia', 'Copia registral'], ['empleado', 'Empleado de banco'], ['informe', 'Informe banco'], ['cancelacion', 'Cancelación de prenda'], ['cordoba', 'Córdoba'], ['otro', 'Otro']];
   const feTipoNom = t => (FE_TIPOS.find(x => x[0] === t) || [, t || '—'])[1];
   async function cargarFE() {
     const F = C2.fe; if (F.cargando) return; F.cargando = true;
@@ -1144,6 +1144,55 @@
     return { monto: Math.round(xs.reduce((a, x) => a + x.costo, 0) * 100) / 100, items: xs, sinCosto: xs.filter(x => x.sinCosto).length };
   };
   // todo lo usado, con costo y cobro: [{ clase, fecha, tipo, ref, desc, txt, esc, cant, costo, cobro, sinCosto, sinCobro }]
+  // v3.9.179: formularios cargados A MANO en el punto 2 de la operación: producto + cantidad × precio del formulario
+  // para ese trámite (tabla "Cuánto cobramos cada formulario" de Contabilidad → Formularios). Se guarda en *_liq.form_prod / form_cant.
+  C2.feManual = function (l, tipo, fecha) {
+    const prod = l && l.form_prod, cant = Math.max(Math.round(num(l && l.form_cant) || 0), 0);
+    if (!prod || !cant) return { prod: prod || null, cant: 0, unit: null, monto: 0, tipo };
+    const p = C2.fe.ok ? fePrecioForm(prod, tipo, fecha || hoy()) : null, unit = p ? num(p.cobro) : null;
+    return { prod, cant, unit, monto: unit === null ? 0 : Math.round(unit * cant * 100) / 100, sinPrecio: unit === null, tipo };
+  };
+  C2.feFilaManual = function (FM, edita, kind, id) {
+    const ed = edita ? `<button class="c2-ed" title="Producto y cantidad" onclick="C2.feManEditar('${kind}','${esc(id)}')">✏️</button>` : '';
+    if (!FM || !FM.cant) return `<tr><td>Formularios <span class="c2-f" style="font-size:var(--c2-fs-xs)">(cantidad × precio)</span></td><td class="n"><span class="c2-f">sin cargar</span></td><td></td><td style="text-align:right">${ed}</td></tr>`;
+    return `<tr><td>Formularios <div class="c2-f" style="font-size:var(--c2-fs-xs)">${FM.cant} × ${esc(FM.prod)}${FM.unit !== null ? ' × ' + $c(FM.unit) : ''}</div></td>
+      <td class="n ${FM.monto ? 'neg' : ''}">${FM.sinPrecio ? '<span class="c2-f">sin precio</span>' : $c(-FM.monto)}</td>
+      <td>${FM.sinPrecio ? `<span class="c2-b am" title="Cargá el precio de ${esc(FM.prod)} para ${esc(feTipoNom(FM.tipo))} en Contabilidad → Formularios">falta precio</span>` : '<span class="c2-b gy" title="Sale del stock: se pagó al comprar el pedido">del stock</span>'}</td><td style="text-align:right">${ed}</td></tr>`;
+  };
+  C2.feManEditar = function (kind, id) {
+    if (!C2.puedeEscribir()) return;
+    const esCop = kind === 'cop', o = esCop ? copDe(id) : (C2.soc.socs || []).find(s => String(s.id) === String(id)); if (!o) return;
+    const l = (esCop ? C2.cop.liq : C2.soc.liq)[String(id)] || {}, tipo = esCop ? copTipo(o) : socTipo(o), fecha = esCop ? (o.fecha_pedido || o.fecha_entregada) : o.fecha;
+    const prods = (C2.fe.prods || []).filter(p => p.activo !== false);
+    C2._fmCtx = { tipo, fecha };
+    C2.modal('📄 Formularios de la operación', `<div class="c2-sub" style="margin-bottom:10px">Elegí el formulario y cuántos lleva. El gasto es cantidad × el precio de ${esc(feTipoNom(tipo))} que está en Contabilidad → Formularios.</div>
+      <div style="display:grid;grid-template-columns:2fr 1fr;gap:10px 12px">
+        <label class="c2m-l">Formulario<select id="c2fm-p" onchange="C2.feManPrev()"><option value="">— elegí —</option>${prods.map(p => `<option value="${esc(p.codigo)}"${l.form_prod === p.codigo ? ' selected' : ''}>${esc(p.codigo)}</option>`).join('')}</select></label>
+        <label class="c2m-l">Cantidad<input type="number" min="0" step="1" id="c2fm-c" value="${num(l.form_cant) || ''}" placeholder="0" oninput="C2.feManPrev()"></label>
+      </div><div id="c2fm-prev" class="c2-note" style="margin-top:10px"></div>`,
+      `${l.form_cant ? `<button class="c2-btn" onclick="C2.feManGuardar('${kind}','${esc(id)}',true)">Quitar</button>` : ''}<button class="c2-btn pri" onclick="C2.feManGuardar('${kind}','${esc(id)}')">Guardar</button>`);
+    C2.feManPrev();
+  };
+  C2.feManPrev = function () {
+    const el = document.getElementById('c2fm-prev'); if (!el || !C2._fmCtx) return;
+    const prod = val('c2fm-p'), cant = Math.round(Number(val('c2fm-c')) || 0);
+    if (!prod) { el.textContent = 'Elegí el formulario.'; return; }
+    const FM = C2.feManual({ form_prod: prod, form_cant: cant || 1 }, C2._fmCtx.tipo, C2._fmCtx.fecha);
+    el.innerHTML = FM.sinPrecio ? `⚠️ ${esc(prod)} no tiene precio para ${esc(feTipoNom(C2._fmCtx.tipo))}. Cargalo en Contabilidad → Formularios.` : `${cant || 0} × ${$c(FM.unit)} = <b>${$c(Math.round(FM.unit * (cant || 0) * 100) / 100)}</b> de gasto`;
+  };
+  C2.feManGuardar = async function (kind, id, quitar) {
+    if (!C2.puedeEscribir()) return;
+    const prod = quitar ? null : val('c2fm-p') || null, cant = quitar ? null : Math.round(Number(val('c2fm-c')) || 0) || null;
+    if (!quitar && cant && !prod) return mErr('Elegí el formulario');
+    if (!quitar && cant !== null && cant < 0) return mErr('La cantidad no es válida');
+    bloquear(true); mErr('');
+    const esCop = kind === 'cop', tabla = esCop ? 'c2_copias_liq' : 'c2_soc_liq', key = esCop ? 'copia_id' : 'sociedad_id';
+    const res = await SB.from(tabla).upsert({ [key]: String(id), form_prod: cant ? prod : null, form_cant: cant, actualizado_por: quien(), updated_at: new Date().toISOString() }, { onConflict: key });
+    if (res.error) { bloquear(false); return mErr(/form_prod|form_cant/.test(errTxt(res.error)) ? 'Falta correr formularios_jd.sql en Supabase' : 'Error: ' + errTxt(res.error)); }
+    if (typeof registrarHistorial === 'function') registrarHistorial(esCop ? 'copas_registrales' : 'sociedades', id, [{ campo: 'contabilidad · formularios', ant: null, nuevo: cant ? cant + ' × ' + prod : 'quitado' }]);
+    C2.cerrarModal(); toast('Formularios guardados ✓', 'ok');
+    if (esCop) await cargarCopias(); else await cargarSociedades(); C2.render();
+  };
   C2.feFilaGasto = function (FO) {   // v3.9.170: fila "Formularios" en el punto 2 de la operación (sale sola de Formularios)
     if (!FO || !FO.items || !FO.items.length) return '';
     return `<tr><td>Formularios <div class="c2-f" style="font-size:var(--c2-fs-xs)">${FO.items.map(i => esc(i.txt)).join(' · ')}</div></td><td class="n neg">${$c(-FO.monto)}</td>
@@ -3994,12 +4043,14 @@
     });
     const FO = C2.feCostoOp(copTipo(c), c.id);   // v3.9.170: formularios usados → gasto automático
     if (FO.monto) gastos += FO.monto;
+    const FM = C2.feManual(l, copTipo(c), c.fecha_pedido || c.fecha_entregada);   // v3.9.179: formularios a mano (cantidad × precio)
+    if (FM.monto) gastos += FM.monto;
     const f = l.factura_id ? copFac(l.factura_id) : null;
     const factura = f && !f.anulada ? f : null;
     const fc = factura ? copFacCalc(factura) : null;
     const estado = !factura ? 'sin' : fc.cobrada ? 'cobrada' : 'facturada';
     return { c, l, zona, zAuto, zonaManual: !!l.zona, tarifa, P, cobro, cobroAj: l.cobro !== null && l.cobro !== undefined && Math.abs(P.honorario - tarifa) > 0.5,
-      g, gastos, gPend, ganancia: cobro - gastos, factura, fc, estado, movs: ms, form: FO };
+      g, gastos, gPend, ganancia: cobro - gastos, factura, fc, estado, movs: ms, form: FO, fm: FM };
   };
   const copBadge = x => x.estado === 'cobrada' ? '<span class="c2-b gr">Cobrada</span>' : x.estado === 'facturada' ? `<span class="c2-b bl">Factura ${esc(x.factura.numero)}</span>` : '<span class="c2-b am">Sin facturar</span>';
   C2.copFiltrar = function (k, v) { C2.copF[k] = v; C2.render(); };
@@ -4138,7 +4189,7 @@
             <h3>2 · Gastos de la copia</h3>
             <div class="c2-sub">Se cargan a mano con ✏️ Cargar montos y se pagan uno por uno: cada pago queda en Caja y bancos</div>
             <table class="c2-t" style="margin-top:10px"><thead><tr><th>Gasto</th><th class="n">Monto</th><th>Pago</th><th></th></tr></thead><tbody>
-              ${COP_GASTOS.map(filaG).join('')}${C2.feFilaGasto(x.form)}
+              ${COP_GASTOS.map(filaG).join('')}${C2.feFilaGasto(x.form)}${C2.feFilaManual(x.fm, w && !bloq, 'cop', c.id)}
               <tr class="tot"><td>Total gastos</td><td class="n">${$c(-x.gastos)}</td><td colspan="2"></td></tr>
             </tbody></table>
           </div>
@@ -4523,8 +4574,10 @@
     });
     const FO = C2.feCostoOp('sociedad', s.id);   // v3.9.170: formularios usados → gasto automático
     if (FO.monto) gastos += FO.monto;
+    const FM = C2.feManual(l, socTipo(s), s.fecha);   // v3.9.179: formularios a mano (cantidad × precio de Sociedad o John Deere)
+    if (FM.monto) gastos += FM.monto;
     const estado = !facturada ? 'sin' : cobros.length && saldo < 0.5 ? 'cobrada' : 'facturada';
-    return { form: FO, s, l, honorario, honAuto, honTar, iva, ivaFijo, total, facturada, fac: facturada ? { numero: l.fac_numero, fecha: l.fac_fecha } : null, cobros, cobrado, saldo,
+    return { form: FO, fm: FM, s, l, honorario, honAuto, honTar, iva, ivaFijo, total, facturada, fac: facturada ? { numero: l.fac_numero, fecha: l.fac_fecha } : null, cobros, cobrado, saldo,
       g, gastos, gPend, ganancia: total - gastos, estado, fin: socFin(s), movs: ms };
   };
   const socBadge = x => x.estado === 'cobrada' ? '<span class="c2-b gr">Cobrada</span>' : x.estado === 'facturada' ? (x.cobrado ? `<span class="c2-b am">Cobro parcial · ${esc(x.fac.numero)}</span>` : `<span class="c2-b bl">Factura ${esc(x.fac.numero)}</span>`) : '<span class="c2-b am">Sin facturar</span>';
@@ -4619,7 +4672,7 @@
         <td style="text-align:right;white-space:nowrap">${w && !bloq ? `<button class="c2-ed" title="Corregir el monto" onclick="C2.socEditarGasto('${esc(s.id)}','${k}')">✏️</button> ` : ''}${w && g.monto && g.pend >= 0.5 && C2.caja.ok ? `<button class="c2-btn" style="padding:3px 9px;font-size:var(--c2-fs-sm)" onclick="C2.socPagar('${esc(s.id)}','${k}')">Pagar</button>` : ''}</td></tr>`;
     };
     const gastosOk = SOC_GASTOS.every(([k]) => x.g[k].pend < 0.5);
-    const algunGasto = SOC_GASTOS.some(([k]) => x.g[k].monto) || !!(x.form && x.form.monto);
+    const algunGasto = SOC_GASTOS.some(([k]) => x.g[k].monto) || !!(x.form && x.form.monto) || !!(x.fm && x.fm.monto);
     const pasos = [
       paso(true, 'Operación cargada', fD(s.fecha) + (s.comercial ? ' · comercial ' + esc(s.comercial) : ''), false),
       paso(x.fin, 'Prenda finalizada', x.fin ? 'Enviada ' + fD(s.prenda_fecha_envio) + ' · entregada ' + fD(s.prenda_fecha_entrega) : socEstOp(s), false),
@@ -4664,7 +4717,7 @@
             <h3>2 · Gastos de la operación</h3>
             <div class="c2-sub">Se cargan a mano y se pagan uno por uno: cada pago queda en Caja y bancos</div>
             <table class="c2-t" style="margin-top:10px"><thead><tr><th>Gasto</th><th class="n">Monto</th><th>Pago</th><th></th></tr></thead><tbody>
-              ${SOC_GASTOS.map(filaG).join('')}${C2.feFilaGasto(x.form)}
+              ${SOC_GASTOS.map(filaG).join('')}${C2.feFilaGasto(x.form)}${C2.feFilaManual(x.fm, w && !bloq, 'soc', s.id)}
               <tr class="tot"><td>Total gastos</td><td class="n">${$c(-x.gastos)}</td><td colspan="2"></td></tr>
             </tbody></table>
           </div>
