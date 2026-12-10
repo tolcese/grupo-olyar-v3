@@ -2627,7 +2627,7 @@
   const sg = v => `<span class="${v < 0 ? 'neg' : 'pos'}">${v > 0 ? '+' : ''}${$c(v)}</span>`;
   // v3.9.79: planilla del resultado: ganancia cobrada + gastos + trámites (fotos viejas: con lo que se guardó)
   function planillaResultado(F, C) {
-    const filas = [['Operaciones del mes', 'Ganancia cobrada', x => x.ops.gananciaCobrada], ['Gastos por categoría', 'Gastos netos (ingresos − egresos)', x => gTot(x)], ['Trámites de Córdoba', 'Resultado de trámites', x => x.tramites.resultado], ['Sueldos', 'Costo empresa del mes trabajado (haberes + cargas)', x => -sTot(x)], ['Copias Registrales', 'Facturado al banco − gastos de esas copias', x => cpTot(x)], ['Empleado de Banco', 'Facturado al banco − gastos de esas operaciones', x => ebTot(x)], ['Informes Banco', 'Facturado al banco − gastos de esas operaciones', x => ibTot(x)], ['Cancelación de Prendas', 'Facturado al banco − gastos de esas cancelaciones', x => cnTot(x)], ['Resto del País', 'Facturado al banco − gastos de esas operaciones', x => rpTot(x)], ['Sociedades', 'Facturado a clientes − gastos de esas operaciones', x => soTot(x)], ['John Deere', 'Facturado a John Deere − gastos de esas operaciones', x => jdTot(x)], ['Formularios', 'Cobro − costo de los formularios usados en el mes', x => fmTot(x)], ['Escribanía', 'Cobro − costo de los envíos a Carnero y Gonzalo del mes', x => esTot(x)]];
+    const filas = [['Operaciones del mes', 'Ganancia cobrada', x => x.ops.gananciaCobrada], ['Gastos por categoría', 'Gastos netos (ingresos − egresos)', x => gTot(x)], ['Trámites de Córdoba', 'Resultado de trámites', x => x.tramites.resultado], ['Sueldos', 'Costo empresa del mes trabajado (haberes + cargas)', x => -sTot(x)], ['Copias Registrales', 'Facturado al banco − gastos de esas copias', x => cpTot(x)], ['Empleado de Banco', 'Facturado al banco − gastos de esas operaciones', x => ebTot(x)], ['Informes Banco', 'Facturado al banco − gastos de esas operaciones', x => ibTot(x)], ['Cancelación de Prendas', 'Facturado al banco − gastos de esas cancelaciones', x => cnTot(x)], ['Resto del País', 'Facturado al banco − gastos de esas operaciones', x => rpTot(x)], ['Sociedades', 'Cobrado a clientes − gastos de esas operaciones', x => soTot(x)], ['John Deere', 'Cobrado a John Deere − gastos de esas operaciones', x => jdTot(x)], ['Formularios', 'Cobro − costo de los formularios usados en el mes', x => fmTot(x)], ['Escribanía', 'Cobro − costo de los envíos a Carnero y Gonzalo del mes', x => esTot(x)]];
     const dif = (a, b) => { const v = a - b; return Math.abs(v) < 1 ? '<span class="c2-f" style="font-size:var(--c2-fs-xs)">=</span>' : `<span class="c2-f" style="font-size:var(--c2-fs-xs);color:${v > 0 ? 'var(--c2-pos)' : 'var(--c2-neg)'}">${v > 0 ? '▲' : '▼'} ${$c(Math.abs(v))}</span>`; };
     const vieja = f => f && f.base !== 'cobrada';
     const tot = x => x && x.cero ? 0 : vieja(x) ? x.resultado : filas.reduce((a, r) => a + (r[2](x) || 0), 0);   // v3.9.131: cerrado en $0
@@ -2819,7 +2819,7 @@
           ${F.restopais && F.restopais.n ? `<div class="c2-card"><h3>Resto del País</h3><div class="c2-sub">Operaciones que el banco pagó en el mes</div>
             <table class="c2-t" style="margin-top:8px"><tbody><tr><td>Facturado al banco${F.restopais.iva ? ` <span class="c2-f" style="font-size:var(--c2-fs-xs)">(incluye IVA ${$c(F.restopais.iva)})</span>` : ''}</td><td class="n pos">${$c(F.restopais.cobro)}</td></tr><tr><td>Gastos de esas operaciones</td><td class="n neg">${$c(-F.restopais.gastos)}</td></tr>${F.restopais.iva && Math.abs(F.restopais.cobro - F.restopais.iva - F.restopais.gastos - F.restopais.resultado) < 1 ? `<tr><td>IVA <span class="c2-f" style="font-size:var(--c2-fs-xs)">(se le paga a AFIP, no es ganancia)</span></td><td class="n neg">${$c(-F.restopais.iva)}</td></tr>` : ''}
               <tr class="tot"><td>Resultado (${F.restopais.n} operaci${F.restopais.n !== 1 ? 'ones' : 'ón'})</td><td class="n">${$c(F.restopais.resultado)}</td></tr></tbody></table></div>` : ''}
-          ${F.sociedades ? `<div class="c2-card"><h3>Sociedades</h3><div class="c2-sub">Operaciones facturadas al cliente en el mes</div>
+          ${F.sociedades ? `<div class="c2-card"><h3>Sociedades</h3><div class="c2-sub">Operaciones que el cliente pagó en el mes</div>
             <table class="c2-t" style="margin-top:8px"><tbody><tr><td>Facturado a clientes${F.sociedades.iva ? ` <span class="c2-f" style="font-size:var(--c2-fs-xs)">(incluye IVA ${$c(F.sociedades.iva)})</span>` : ''}</td><td class="n pos">${$c(F.sociedades.cobro)}</td></tr><tr><td>Gastos de esas operaciones</td><td class="n neg">${$c(-F.sociedades.gastos)}</td></tr>${F.sociedades.iva && Math.abs(F.sociedades.cobro - F.sociedades.iva - F.sociedades.gastos - F.sociedades.resultado) < 1 ? `<tr><td>IVA <span class="c2-f" style="font-size:var(--c2-fs-xs)">(se le paga a AFIP, no es ganancia)</span></td><td class="n neg">${$c(-F.sociedades.iva)}</td></tr>` : ''}
               <tr class="tot"><td>Resultado (${F.sociedades.n} operaci${F.sociedades.n !== 1 ? 'ones' : 'ón'})</td><td class="n">${$c(F.sociedades.resultado)}</td></tr></tbody></table></div>` : ''}
           ${F.johndeere && F.johndeere.n ? `<div class="c2-card"><h3>John Deere</h3><div class="c2-sub">Operaciones facturadas a John Deere en el mes</div>
@@ -3632,8 +3632,51 @@
       <div class="c2-sub">Números del mes ${ci && ci.estado === 'cerrado' ? 'tal como quedaron al cerrarlo' : 'actualizados al momento'}, comparados con el mes anterior.</div>
       <div class="c2-fil"><select onchange="C2.resMes=this.value;C2.render()">${meses.map(m => `<option value="${m}"${m === ym ? ' selected' : ''}>${nomMes(m)}${cierreDe(m) && cierreDe(m).estado === 'cerrado' ? ' 🔒' : ''}</option>`).join('')}</select>${estado}
         <button class="c2-btn" onclick="C2.imprimirFoto('${ym}')">🖨️ Imprimir / PDF</button><button class="c2-btn" onclick="C2.excelFoto('${ym}')">📊 Excel</button></div>
+      ${resumenSimple(F)}
+      <details class="c2-mas" style="margin-top:6px"><summary>Ver detalle completo y comparación con ${esc(nomMes(ant))}</summary><div style="padding:0 16px 16px">
       ${(() => { try { return graficosResumen(ym, meses); } catch (e) { console.warn('gráficos:', e); return ''; } })()}
-      ${fotoHTML(F, Cmp)}`;
+      ${fotoHTML(F, Cmp)}</div></details>`;
+  }
+  // v3.9.197: Resumen simple → la ganancia del mes en grande y de dónde viene, una fila por origen con "ver ›".
+  // Mismos números que la planilla "Resultado del mes" (todo cuenta cuando se cobra); solo cambia cómo se muestra.
+  function resumenSimple(F) {
+    if (F.base !== 'cobrada') return '';   // fotos viejas: se ven como siempre, en el detalle
+    const porCat = (F.gastos && F.gastos.porCat) || [];
+    const gIng = F.gastos.ingresos !== undefined ? F.gastos.ingresos : porCat.reduce((a, g) => a + (g.ingreso || 0), 0);
+    const gEgr = F.gastos.egresos !== undefined ? F.gastos.egresos : porCat.reduce((a, g) => a + (g.egreso || 0), 0);
+    const nn = (o, t1, tn) => o && o.n ? o.n + ' ' + (o.n === 1 ? t1 : tn) : '';
+    const banco = (sec) => `C2.ir('${sec}');C2.copId=null;C2.copF.estado='cobrada';C2.render()`;
+    const soc = (sec) => `C2.ir('${sec}');C2.socId=null;C2.socTab='operaciones';C2.socF.estado='cobrada';C2.render()`;
+    const filas = [
+      ['Comercializadora', 'créditos liquidados en el mes · ganancia cobrada', F.ops.gananciaCobrada, `C2.ir('liquidacion')`, nn(F.ops, 'crédito', 'créditos')],
+      ['Trámites de Córdoba', 'cobrado − pagado de los trámites', F.tramites.resultado, `C2.ir('tramites')`, nn(F.tramites, 'trámite', 'trámites')],
+      ['Copias Registrales', 'lo que el banco pagó − gastos (sin IVA)', cpTot(F), banco('copias'), nn(F.copias, 'cobrada', 'cobradas')],
+      ['Empleado de Banco', 'lo que el banco pagó − gastos (sin IVA)', ebTot(F), banco('empbanco'), nn(F.empbanco, 'cobrada', 'cobradas')],
+      ['Informes Banco', 'lo que el banco pagó − gastos (sin IVA)', ibTot(F), banco('infbanco'), nn(F.infbanco, 'cobrado', 'cobrados')],
+      ['Cancelación de Prendas', 'lo que el banco pagó − gastos (sin IVA)', cnTot(F), banco('cancel'), nn(F.cancel, 'cobrada', 'cobradas')],
+      ['Resto del País', 'lo que el banco pagó − gastos (sin IVA)', rpTot(F), banco('restopais'), nn(F.restopais, 'cobrada', 'cobradas')],
+      ['Sociedades', 'lo que pagó el cliente − gastos (sin IVA)', soTot(F), soc('sociedades'), nn(F.sociedades, 'cobrada', 'cobradas')],
+      ['John Deere', 'lo que pagó John Deere − gastos (sin IVA)', jdTot(F), soc('johndeere'), nn(F.johndeere, 'cobrada', 'cobradas')],
+      ['Formularios', 'cobro − costo de los usados en el mes', fmTot(F), `C2.ir('formularios')`, ''],
+      ['Escribanía', 'cobro − costo de los envíos del mes', esTot(F), `C2.ir('escribania')`, ''],
+      ['Otros ingresos en Caja', 'entradas cargadas en Caja con categoría', gIng, `C2.gastTab='resumen';C2.ir('gastos')`, ''],
+      ['Gastos', 'salidas cargadas en Caja con categoría', -gEgr, `C2.gastTab='resumen';C2.ir('gastos')`, ''],
+      ['Sueldos', 'costo empresa del mes (haberes + cargas)', -sTot(F), `C2.ir('sueldos')`, '']
+    ].filter(r => Math.abs(r[2] || 0) >= 0.5);
+    const tot = F.cero ? 0 : r2(filas.reduce((a, r) => a + (r[2] || 0), 0));
+    const ver = js => C2.puedeSeccion((js.match(/C2\.ir\('([a-z0-9]+)'\)/) || [])[1] || '') ? `<a href="#" onclick="${js};return false" style="white-space:nowrap">ver ›</a>` : '';
+    return `
+      <div class="c2-franja" style="grid-template-columns:1fr">
+        <div style="padding:18px 20px"><div class="l">Ganancia del mes${F.cero ? ' · cerrado en $0 por excepción' : ''}</div><div class="v" style="font-size:34px;color:${tot < 0 ? 'var(--c2-neg)' : 'var(--c2-pos)'}">${$c(tot)}</div>
+          <div class="c2-f" style="font-size:var(--c2-fs-sm)">Todo cuenta en el mes en que se cobra o se paga · sin IVA ni IIBB</div></div>
+      </div>
+      <div class="c2-card" style="margin-top:14px"><h3>De dónde viene</h3><div class="c2-sub">Lo verde suma, lo rojo resta. Tocá "ver ›" para ir a cada sección.</div>
+        <table class="c2-t" style="margin-top:8px"><tbody>
+          ${filas.map(r => `<tr><td><div style="font-weight:700">${r[0]}</div><div class="c2-l2">${r[1]}${r[4] ? ' · ' + r[4] : ''}</div></td><td class="n" style="font-weight:800;font-size:var(--c2-fs-lg)">${sg(r2(r[2]))}</td><td style="text-align:right;width:60px">${ver(r[3])}</td></tr>`).join('') || '<tr><td colspan="3" class="c2-f" style="padding:14px 10px">Todavía no hay nada cobrado ni pagado en el mes.</td></tr>'}
+          <tr class="tot"><td>Ganancia del mes</td><td class="n" style="font-size:var(--c2-fs-lg)">${sg(tot)}</td><td></td></tr>
+        </tbody></table>
+        ${F.cero ? `<div class="c2-note" style="background:var(--c2-pend-bg);margin-top:8px">🔒 Mes cerrado en $0 por excepción: ${esc(F.cero.motivo || '')}</div>` : ''}
+      </div>`;
   }
 
   // ── CIERRES DE MES ──
@@ -4763,7 +4806,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const porCobrar = xs.filter(x => x.facturada).reduce((a, x) => a + Math.max(x.saldo, 0), 0);
     const gPend = xs.reduce((a, x) => a + x.gPend, 0);
     const mes = hoy().slice(0, 7);
-    const delMes = xs.filter(x => x.facturada && String(x.fac.fecha).slice(0, 7) === mes);
+    const delMes = xs.filter(x => String(socFechaCobro(x) || '').slice(0, 7) === mes);   // v3.9.197: cobradas este mes
     const sinHon = xs.filter(x => !x.honorario).length;
     const lista = xs.filter(x => {
       if (f.estado === 'gpend' ? !(x.gPend >= 0.5) : f.estado === 'sinhon' ? !!x.honorario : f.estado === 'fin' ? !(x.estado === 'sin' && x.fin) : (f.estado && x.estado !== f.estado)) return false;
@@ -4791,7 +4834,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         <div class="c2-kpi c2-kpi-click${f.estado === 'fin' ? ' on' : ''}" onclick="C2.socFiltrar('estado','${f.estado === 'fin' ? '' : 'fin'}')" title="Ver solo estas"><div class="l">Finalizadas sin facturar</div><div class="v">${sinFac.length}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${$c(sinFac.reduce((a, x) => a + x.total, 0))} a facturar</div></div>
         <div class="c2-kpi c2-kpi-click${f.estado === 'facturada' ? ' on' : ''}" onclick="C2.socFiltrar('estado','${f.estado === 'facturada' ? '' : 'facturada'}')" title="Ver solo estas"><div class="l">Facturado sin cobrar</div><div class="v">${$c(porCobrar)}</div></div>
         <div class="c2-kpi c2-kpi-click${f.estado === 'gpend' ? ' on' : ''}" onclick="C2.socFiltrar('estado','${f.estado === 'gpend' ? '' : 'gpend'}')" title="Ver solo estas"><div class="l">Gastos a pagar</div><div class="v" style="${gPend ? 'color:var(--c2-pend)' : ''}">${$c(gPend)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">cargados y sin pagar</div></div>
-        <div class="c2-kpi"><div class="l">Ganancia del mes</div><div class="v pos">${$c(delMes.reduce((a, x) => a + x.ganancia, 0))}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${delMes.length} facturada${delMes.length !== 1 ? 's' : ''} este mes</div></div>
+        <div class="c2-kpi"><div class="l">Ganancia del mes</div><div class="v pos">${$c(delMes.reduce((a, x) => a + x.ganancia, 0))}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${delMes.length} cobrada${delMes.length !== 1 ? 's' : ''} este mes</div></div>
       </div>
       ${sinHon && w ? `<div class="c2-note" style="background:var(--c2-pend-bg);margin:0 0 12px">${sinHon} operaci${sinHon !== 1 ? 'ones no tienen' : 'ón no tiene'} el honorario cargado. <a href="#" onclick="C2.socFiltrar('estado','sinhon');return false">Ver cuáles ›</a></div>` : ''}
       <div class="c2-card">
@@ -5114,7 +5157,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const sinFac = xs.filter(x => x.estado === 'sin' && x.fin);
     const porCobrar = xs.filter(x => x.facturada).reduce((a, x) => a + Math.max(x.saldo, 0), 0);
     const gPend = xs.reduce((a, x) => a + x.gPend, 0);
-    const mes = hoy().slice(0, 7), delMes = xs.filter(x => x.facturada && String(x.fac.fecha).slice(0, 7) === mes);
+    const mes = hoy().slice(0, 7), delMes = xs.filter(x => String(socFechaCobro(x) || '').slice(0, 7) === mes);   // v3.9.197: cobradas este mes
     const lista = xs.filter(x => {
       if (f.estado === 'gpend' ? !(x.gPend >= 0.5) : f.estado === 'sinhon' ? !!x.honorario : (f.estado && x.estado !== f.estado)) return false;
       if (f.q && ![x.s.nro_tramite, x.s.nombre_sociedad, x.s.cuit, x.s.gestor, jdTrNom(x.s.tipo_tramite), x.fac && x.fac.numero].join(' ').toLowerCase().includes(f.q.toLowerCase())) return false;
@@ -5142,7 +5185,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         <div class="c2-kpi c2-kpi-click${f.estado === 'sin' ? ' on' : ''}" onclick="C2.socFiltrar('estado','${f.estado === 'sin' ? '' : 'sin'}')" title="Ver solo estas"><div class="l">Finalizadas sin facturar</div><div class="v">${sinFac.length}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${$c(sinFac.reduce((a, x) => a + x.total, 0))} a facturar</div></div>
         <div class="c2-kpi c2-kpi-click" onclick="C2.socTab='facturas';C2.render()" title="Ver facturas a John Deere"><div class="l">John Deere te debe</div><div class="v">${$c(r2(porCobrar + xs.filter(x => x.estado === 'sin').reduce((a, x) => a + x.total, 0)))}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${$c(xs.filter(x => x.estado === 'sin').reduce((a, x) => a + x.total, 0))} sin facturar · ${$c(porCobrar)} facturado</div></div>
         <div class="c2-kpi c2-kpi-click${f.estado === 'gpend' ? ' on' : ''}" onclick="C2.socFiltrar('estado','${f.estado === 'gpend' ? '' : 'gpend'}')" title="Ver solo estas"><div class="l">Gastos a pagar</div><div class="v" style="${gPend ? 'color:var(--c2-pend)' : ''}">${$c(gPend)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">cargados y sin pagar</div></div>
-        <div class="c2-kpi"><div class="l">Ganancia del mes</div><div class="v pos">${$c(delMes.reduce((a, x) => a + x.ganancia, 0))}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${delMes.length} operaci${delMes.length !== 1 ? 'ones facturadas' : 'ón facturada'} este mes</div></div>
+        <div class="c2-kpi"><div class="l">Ganancia del mes</div><div class="v pos">${$c(delMes.reduce((a, x) => a + x.ganancia, 0))}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${delMes.length} operaci${delMes.length !== 1 ? 'ones cobradas' : 'ón cobrada'} este mes</div></div>
       </div>
       <div class="c2-card">
         <div class="c2-fil" style="margin-top:0">
@@ -5401,10 +5444,12 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   };
 
   // ── para el Resumen del mes: operaciones facturadas en el mes ──
+  // v3.9.197: una operación es ganancia cuando está COBRADA (fecha del último cobro de la factura), igual que Banco
+  const socFechaCobro = x => x.estado === 'cobrada' && x.cobros.length ? String(x.cobros[x.cobros.length - 1].fecha) : null;
   function sociedadesMes(ym, tipo) {
     const SO = { n: 0, cobro: 0, iva: 0, gastos: 0, resultado: 0 };
     if (!C2.soc.ok) return SO;
-    C2.soc.socs.filter(s => socTipo(s) === (tipo || 'sociedad')).map(C2.socCalc).filter(x => x.facturada && String(x.fac.fecha).slice(0, 7) === ym).forEach(x => { SO.n++; SO.cobro += x.total; SO.iva += x.iva; SO.gastos += x.gastos; });
+    C2.soc.socs.filter(s => socTipo(s) === (tipo || 'sociedad')).map(C2.socCalc).filter(x => String(socFechaCobro(x) || '').slice(0, 7) === ym).forEach(x => { SO.n++; SO.cobro += x.total; SO.iva += x.iva; SO.gastos += x.gastos; });
     SO.resultado = SO.cobro - SO.iva - SO.gastos;   // v3.9.183/184: sin IVA
     return SO;
   }
