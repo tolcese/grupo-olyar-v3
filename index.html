@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.175</title>
+<title>Grupo Olyar — Solicitudes v3.9.176</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.175';
+    var APP_VER='v3.9.176';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -4742,7 +4742,7 @@ function guardarSesion(me){ try{ localStorage.setItem('olyar_session', JSON.stri
 function _tok(){ try{ const s = JSON.parse(localStorage.getItem('olyar_session') || sessionStorage.getItem('olyar_session') || '{}'); return (s && s.token) || (typeof ME !== 'undefined' && ME && ME.token) || null; }catch(e){ return (typeof ME !== 'undefined' && ME && ME.token) || null; } }
 async function _rpc(fn, args){ const { data, error } = await SB.rpc(fn, Object.assign({ p_token: _tok() }, args || {})); if (error) throw new Error(error.message || String(error)); return data; }
 function _meDe(d, token){ return { usr: d.usr, nom: d.nom, rol: d.rol, perfil_id: d.perfil_id || null, permisos: d.permisos || null, token: token }; }
-function _heartbeat(){ if (_tok()) SB.rpc('sesion_validar', { p_token: _tok() }).then(r => { if (r && !r.error && r.data === null && ME) { toast('Tu sesión se cerró. Volvé a entrar.', 'warn'); setTimeout(() => { try { doLogout(); } catch(e){} }, 1500); } }).catch(()=>{}); }
+function _heartbeat(){ if (_tok()) SB.rpc('sesion_validar', { p_token: _tok() }).then(r => { const _bq = r && r.error ? _bloqueoMsg(r.error) : null; if (_bq && ME) { toast(_bq, 'warn'); setTimeout(() => { try { doLogout(); showErr(_bq); } catch(e){} }, 2500); return; } if (r && !r.error && r.data === null && ME) { toast('Tu sesión se cerró. Volvé a entrar.', 'warn'); setTimeout(() => { try { doLogout(); } catch(e){} }, 1500); } }).catch(()=>{}); }
 function limpiarSesion(){ try{ localStorage.removeItem('olyar_session'); sessionStorage.removeItem('olyar_session'); }catch(e){} }
 async function restaurarSesion(){
   let raw=null;
@@ -4752,7 +4752,7 @@ async function restaurarSesion(){
   if(!s || !s.usr || !s.token){ limpiarSesion(); return; }   // v3.9.151: sesiones viejas sin token -> volver a entrar una vez
   try{
     const { data, error } = await SB.rpc('sesion_validar', { p_token: s.token });
-    if(error){ if (/function|schema cache/i.test(error.message||'')) { limpiarSesion(); } return; }
+    if(error){ const _bq = _bloqueoMsg(error); if (_bq) { limpiarSesion(); showErr(_bq); return; } if (/function|schema cache/i.test(error.message||'')) { limpiarSesion(); } return; }
     if(!data){ limpiarSesion(); return; }   // sesión vencida, cerrada o usuario dado de baja -> login
     ME = _meDe(data, s.token);
     await permCargar();   // v3.9.96
@@ -4772,7 +4772,7 @@ async function doLogin() {
   document.getElementById('login-err').style.display = 'none';
   try {
     const { data, error } = await SB.rpc('login', { p_usr: u, p_pwd: p, p_agente: (navigator.userAgent || '').slice(0, 200) });   // v3.9.151: la clave se controla en la base
-    if (error || !data) { showErr(/intentos/i.test(error?.message || '') ? error.message : 'Usuario o contraseña incorrectos'); }
+    if (error || !data) { const _bq = _bloqueoMsg(error); showErr(_bq ? _bq : /intentos/i.test(error?.message || '') ? error.message : 'Usuario o contraseña incorrectos'); }
     else {
       // Limpiar cualquier dato del usuario anterior antes de entrar
       localStorage.removeItem('last_auto_backup_date');
@@ -4898,6 +4898,7 @@ async function enterApp() {
   if (ME.rol === 'admin') setTimeout(() => checkAutoBackup(), 2000);
   setTimeout(() => { try { mailsIniciar(); } catch (e) {} }, 2500);   // v3.9.121: aviso de documentación recibida (CAT)
   setTimeout(() => { try { cumpleIniciar(); } catch (e) {} }, 1200);   // v3.9.175: modo cumpleaños
+  setTimeout(() => { try { semaforoIniciar(); } catch (e) {} }, 1800);   // v3.9.176: semáforo de usuarios (administrador)
   loading(false);
   if (['rrodriguez','abarco','yohanavarro'].includes(ME.usr)) {
     // Acceso restringido: solo Comercializadora, Presupuestos y Sociedades
@@ -5109,6 +5110,7 @@ function doLogout() {
   try { const t = _tok(); if (t) SB.rpc('logout', { p_token: t }).then(()=>{}).catch(()=>{}); } catch(e) {}   // v3.9.151
 
   limpiarSesion();
+  { const _sb = document.getElementById('sem-box'); if (_sb) _sb.remove(); }   // v3.9.176
   ME = null; RECORDS = []; editId = null;
   const _lw = document.getElementById('login-wrap');
   _lw.style.display = 'flex';
@@ -15176,6 +15178,59 @@ function _puedeContabilidad2() {
 }
 // v3.9.168: 👥 EMPLEADOS (solo Administración): es una pantalla de Contabilidad (contabilidad2.js) que se abre sola, sin el resto
 function _puedeEmpleados() { if (!ME) return false; const n = permNivel('admin.empleados'); return (n === null ? permLegacy(ME, 'admin.empleados') : n) !== 'no'; }
+// ── v3.9.176: 🚦 SEMÁFORO de usuarios (solo administrador), siempre a la derecha.
+//    Verde: activo ahora o en los últimos 5 minutos · Amarillo: entre 5 y 15 minutos · Rojo: más de 15 minutos (o nunca).
+//    Usa usuarios.last_seen, que se actualiza cada 2 minutos mientras la persona tiene el sistema abierto y a la vista.
+function _semPuede() { return !!ME && (ME.usr === 'admin' || ME.rol === 'admin'); }
+function _semColor(ls) { if (!ls) return 'rojo'; const min = (Date.now() - new Date(ls).getTime()) / 60000; return min <= 5 ? 'verde' : min <= 15 ? 'amarillo' : 'rojo'; }
+function _semHace(ls) { if (!ls) return 'nunca entró'; const min = Math.floor((Date.now() - new Date(ls).getTime()) / 60000); if (min < 1) return 'ahora'; if (min < 60) return 'hace ' + min + ' min'; const h = Math.floor(min / 60); if (h < 24) return 'hace ' + h + ' h'; const d = Math.floor(h / 24); return 'hace ' + d + ' día' + (d === 1 ? '' : 's'); }
+async function semaforoActualizar() {
+  const box = document.getElementById('sem-box');
+  if (!_semPuede()) { if (box) box.remove(); return; }
+  let L = [];
+  try { L = (await _rpc('usuarios_listar')) || []; } catch (e) { return; }
+  L = L.filter(u => u.activo !== false && u.usr !== ME.usr && u.usr !== 'Invitado');
+  const ord = { verde: 0, amarillo: 1, rojo: 2 };
+  L.forEach(u => { u._c = _semColor(u.last_seen); });
+  L.sort((a, b) => ord[a._c] - ord[b._c] || String(b.last_seen || '').localeCompare(String(a.last_seen || '')) || String(a.nom).localeCompare(String(b.nom), 'es'));
+  const n = c => L.filter(u => u._c === c).length;
+  let b = box;
+  if (!b) {
+    b = document.createElement('div'); b.id = 'sem-box';
+    if (!document.getElementById('sem-css')) {
+      const st = document.createElement('style'); st.id = 'sem-css';
+      st.textContent = `#sem-box{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:9000;font-family:inherit}
+        #sem-box .sem-tab{background:#fff;border:1.5px solid var(--line);border-right:0;border-radius:12px 0 0 12px;box-shadow:0 6px 20px rgba(15,23,42,.10);padding:8px 7px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:800;color:var(--ink2)}
+        #sem-box .sem-pan{background:#fff;border:1.5px solid var(--line);border-right:0;border-radius:14px 0 0 14px;box-shadow:0 10px 30px rgba(15,23,42,.14);width:236px;max-height:70vh;overflow:auto;padding:10px 12px}
+        #sem-box .sem-h{display:flex;justify-content:space-between;align-items:center;font-weight:900;font-size:13px;margin-bottom:6px;color:var(--ink)}
+        #sem-box .sem-h button{border:0;background:none;cursor:pointer;font-size:15px;color:var(--muted)}
+        #sem-box .sem-u{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:13px}
+        #sem-box .sem-u .nm{font-weight:700;color:var(--ink);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        #sem-box .sem-u .t{font-size:11px;color:var(--muted);white-space:nowrap}
+        #sem-box .dot{width:11px;height:11px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 0 2px #fff,0 0 0 3px rgba(15,23,42,.12)}
+        #sem-box .dot.verde{background:#16a34a}#sem-box .dot.amarillo{background:#eab308}#sem-box .dot.rojo{background:#dc2626}
+        #sem-box .sem-ley{font-size:10.5px;color:var(--muted);margin-top:8px;line-height:1.4}
+        @media (max-width:768px){#sem-box{top:auto;bottom:80px;transform:none}}`;
+      document.head.appendChild(st);
+    }
+    document.body.appendChild(b);
+  }
+  let abierto = true; try { abierto = localStorage.getItem('olyar_sem_cerrado') !== '1'; } catch (e) {}
+  const esc2 = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  b.innerHTML = abierto
+    ? `<div class="sem-pan"><div class="sem-h"><span>🚦 Usuarios</span><button title="Achicar" onclick="semaforoToggle(false)">›</button></div>
+        ${L.map(u => `<div class="sem-u" title="${esc2(u.usr)} · último movimiento ${esc2(u.last_seen ? new Date(u.last_seen).toLocaleString('es-AR') : '—')}"><span class="dot ${u._c}"></span><span class="nm">${esc2(u.nom || u.usr)}</span><span class="t">${_semHace(u.last_seen)}</span></div>`).join('') || '<div class="sem-ley">No hay otros usuarios.</div>'}
+        <div class="sem-ley">🟢 activo (últimos 5 min) · 🟡 5 a 15 min · 🔴 más de 15 min</div></div>`
+    : `<div class="sem-tab" title="Ver usuarios activos" onclick="semaforoToggle(true)"><span>‹</span><span class="dot verde"></span>${n('verde')}<span class="dot amarillo"></span>${n('amarillo')}<span class="dot rojo"></span>${n('rojo')}</div>`;
+}
+function semaforoToggle(abrir) { try { localStorage.setItem('olyar_sem_cerrado', abrir ? '0' : '1'); } catch (e) {} semaforoActualizar(); }
+function semaforoIniciar() {
+  if (!_semPuede()) return;
+  semaforoActualizar();
+  if (!window._semInt) window._semInt = setInterval(() => { if (ME && _semPuede()) semaforoActualizar(); else { const x = document.getElementById('sem-box'); if (x) x.remove(); } }, 60000);
+}
+// v3.9.176: si la base dice que el usuario no puede entrar (vacaciones u horario), muestra el motivo en la pantalla de ingreso
+function _bloqueoMsg(err) { const m = String((err && err.message) || err || ''); const i = m.indexOf('BLOQUEO:'); return i < 0 ? null : m.slice(i + 8).trim(); }
 // ── v3.9.175: 🎂 MODO CUMPLEAÑOS. Si hoy cumple el usuario que entró (c2_empleados.usr + fecha_nacimiento), el sistema se pone de fiesta:
 //    colores, papelitos y un saludo la primera vez del día, y un cartelito abajo. A los demás les avisa quién cumple hoy.
 async function cumpleIniciar() {

@@ -327,6 +327,8 @@
 #v-contabilidad2 .c2cal-i.pend{background:var(--c2-pend-bg);color:var(--c2-pend)}
 #v-contabilidad2 .c2cal-i.ok{background:var(--c2-pos-bg);color:var(--c2-pos)}
 #v-contabilidad2 .c2cal-i.mal{background:var(--c2-neg-bg);color:var(--c2-neg)}
+#v-contabilidad2 .c2cal-i.prog{background:#fff;color:var(--ink2);border:1.5px dashed var(--line)}
+#v-contabilidad2 .c2cal-v{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
 @media (max-width:700px){#v-contabilidad2 .c2cal-d{min-height:60px}#v-contabilidad2 .c2cal-i{font-size:10px}}
 #v-contabilidad2 .c2-tl{list-style:none;margin:12px 0 0;padding:0}
 #v-contabilidad2 .c2-tl li{display:flex;gap:12px;margin-bottom:16px}
@@ -5967,7 +5969,7 @@
     const ms = pgMovs(p.id), pagadoCaja = ms.reduce((a, m) => a + (num(m.monto) || 0), 0);
     const terce = num(p.pagado_terce) || 0, monto = num(p.monto) || 0;
     const transf = ms.filter(m => (cuenta(m.cuenta_id) || {}).tipo !== 'efectivo').reduce((a, m) => a + (num(m.monto) || 0), 0);
-    const falta = Math.max(Math.round((monto - pagadoCaja - terce) * 100) / 100, 0);
+    const falta = p.estado === 'pagado' ? 0 : Math.max(Math.round((monto - pagadoCaja - terce) * 100) / 100, 0);   // v3.9.176: 'pagado' = histórico cargado ya pagado
     const estado = p.estado === 'descartado' ? 'descartado' : falta < 0.5 ? 'pagado' : (pagadoCaja + terce) > 0 ? 'parcial' : 'pendiente';
     return { p, monto, ms, pagadoCaja, transf, efectivo: pagadoCaja - transf, terce, falta, estado, vencido: estado !== 'pagado' && estado !== 'descartado' && String(p.fecha) < hoy() };
   };
@@ -6073,7 +6075,7 @@
 
   // ── alta / edición de un pago ──
   C2.pgNuevo = function (fecha) { C2.pgEditar(null, fecha); };
-  C2.pgEditar = function (id, fecha) {
+  C2.pgEditar = function (id, fecha, fijo) {
     if (!pgPuede()) return;
     const p = id ? pgDe(id) : null, x = p ? C2.pgCalc(p) : null;
     C2.modal(p ? '✏️ ' + esc(p.detalle) : '＋ Gasto a pagar', `
@@ -6083,9 +6085,10 @@
         <label class="c2m-l">A abonar *<input type="text" inputmode="decimal" id="c2pg-m" value="${p ? fmtIn(num(p.monto)) : ''}" placeholder="$ 0"></label>
         <label class="c2m-l">A quién<input type="text" id="c2pg-q" value="${esc(p ? p.a_quien || '' : '')}" placeholder="Ej.: Ecogas"></label>
         <label class="c2m-l">Cuenta / CBU / alias<input type="text" id="c2pg-c" value="${esc(p ? p.cuenta_ref || '' : '')}"></label>
-        <label class="c2m-l">Se repite<select id="c2pg-r"><option value="no">No, es una sola vez</option><option value="mensual"${p && p.repite === 'mensual' ? ' selected' : ''}>Todos los meses (al pagarlo se agenda el del mes que viene)</option></select></label>
+        <label class="c2m-l">Se repite<select id="c2pg-r"><option value="no">No, es una sola vez</option><option value="mensual"${(p && p.repite === 'mensual') || (!p && fijo) ? ' selected' : ''}>Todos los meses (al pagarlo se agenda el del mes que viene)</option></select></label>
         <label class="c2m-l">Lo paga Terce de su bolsillo<input type="text" inputmode="decimal" id="c2pg-t" value="${p && num(p.pagado_terce) ? fmtIn(num(p.pagado_terce)) : ''}" placeholder="$ 0"></label>
         <label class="c2m-l" style="grid-column:1/-1">Observación<input type="text" id="c2pg-o" value="${esc(p ? p.obs || '' : '')}" placeholder="Ej.: ver con Gustavo"></label>
+        ${!x || !x.pagadoCaja ? `<label style="grid-column:1/-1;display:flex;gap:6px;align-items:center;font-size:var(--c2-fs-sm)"><input type="checkbox" id="c2pg-h"${p && p.estado === 'pagado' ? ' checked' : ''}> Ya está pagado (histórico: queda registrado y no mueve Caja)</label>` : ''}
       </div>
       ${x && x.pagadoCaja ? `<div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Ya tiene ${$c(x.pagadoCaja)} pagados en Caja.</div>` : ''}`,
       `${p && x && !x.pagadoCaja ? `<button class="c2-btn" style="color:var(--c2-neg);border-color:var(--c2-neg-line)" onclick="C2.pgDescartar(${p.id})">Descartar</button>` : ''}<button class="c2-btn pri" onclick="C2.pgGuardar(${p ? p.id : 'null'})">Guardar</button>`);
@@ -6095,6 +6098,7 @@
     const p = id ? pgDe(id) : null;
     const row = { detalle: String(val('c2pg-d') || '').trim(), fecha: val('c2pg-f'), monto: numIn(val('c2pg-m')), a_quien: String(val('c2pg-q') || '').trim() || null, cuenta_ref: String(val('c2pg-c') || '').trim() || null,
       repite: val('c2pg-r') === 'mensual' ? 'mensual' : 'no', pagado_terce: numIn(val('c2pg-t')) || 0, obs: String(val('c2pg-o') || '').trim() || null };
+    if (document.getElementById('c2pg-h')) row.estado = val('c2pg-h') ? 'pagado' : 'pendiente';   // v3.9.176
     if (!row.detalle) return mErr('Poné qué es');
     if (!row.fecha) return mErr('Poné la fecha de pago');
     if (row.monto === null || row.monto < 0) return mErr('El monto no es válido');
@@ -6163,24 +6167,50 @@
     const delMes = C2.pg.items.filter(p => String(p.fecha).slice(0, 7) === ym && p.estado !== 'descartado').map(C2.pgCalc);
     const porDia = {}; delMes.forEach(x => { (porDia[String(x.p.fecha).slice(8, 10)] = porDia[String(x.p.fecha).slice(8, 10)] || []).push(x); });
     const tot = delMes.reduce((a, x) => ({ m: a.m + x.monto, f: a.f + x.falta }), { m: 0, f: 0 });
+    // v3.9.176: los pagos fijos (todos los meses) se ven programados en los meses que todavía no están agendados
+    const fijos = pgFijos(), prog = {};
+    fijos.forEach(p => { let f = String(p.fecha).slice(0, 10), g = 0; while (f.slice(0, 7) < ym && g++ < 120) f = masUnMes(f); if (f.slice(0, 7) === ym && f > String(p.fecha).slice(0, 10)) (prog[f.slice(8, 10)] = prog[f.slice(8, 10)] || []).push({ p, f }); });
+    const totProg = Object.values(prog).flat().reduce((a, x) => a + (num(x.p.monto) || 0), 0);
+    // vacaciones (secundario): quién no está cada día
+    const vacDia = f => (C2.vac && C2.vac.ok ? C2.vac.items : []).filter(v => String(v.desde) <= f && String(v.hasta) >= f).map(v => sEmpl(v.empleado_id)).filter(Boolean);
     const prox = C2.pg.items.filter(p => p.estado !== 'descartado' && String(p.fecha) <= enDias(7)).map(C2.pgCalc).filter(x => x.falta >= 0.5).sort((a, b) => String(a.p.fecha).localeCompare(String(b.p.fecha)));
     let celdas = ''; for (let i = 0; i < off; i++) celdas += '<div class="c2cal-d vacio"></div>';
     for (let d = 1; d <= dias; d++) {
       const dd = String(d).padStart(2, '0'), f = ym + '-' + dd, xs = porDia[dd] || [];
       celdas += `<div class="c2cal-d${f === hoy() ? ' hoy' : ''}"${w ? ` ondblclick="C2.pgNuevo('${f}')"` : ''}><div class="c2cal-n"><span>${d}</span>${w ? `<a href="#" title="Agregar un pago este día" onclick="C2.pgNuevo('${f}');return false">＋</a>` : ''}</div>
-        ${xs.map(x => `<div class="c2cal-i ${x.estado === 'pagado' ? 'ok' : x.vencido ? 'mal' : 'pend'}" title="${esc(x.p.detalle)} · ${$c(x.monto)}" onclick="${x.falta >= 0.5 && w ? `C2.pgPagar(${x.p.id})` : w ? `C2.pgEditar(${x.p.id})` : ''}">${x.estado === 'pagado' ? '✓ ' : ''}${esc(x.p.detalle)}<b>${$c(x.monto)}</b></div>`).join('')}</div>`;
+        ${xs.map(x => `<div class="c2cal-i ${x.estado === 'pagado' ? 'ok' : x.vencido ? 'mal' : 'pend'}" title="${esc(x.p.detalle)} · ${$c(x.monto)}" onclick="${x.falta >= 0.5 && w ? `C2.pgPagar(${x.p.id})` : w ? `C2.pgEditar(${x.p.id})` : ''}">${x.estado === 'pagado' ? '✓ ' : ''}${x.p.repite === 'mensual' ? '🔁 ' : ''}${esc(x.p.detalle)}<b>${$c(x.monto)}</b></div>`).join('')}
+        ${(prog[dd] || []).map(x => `<div class="c2cal-i prog" title="Pago fijo programado: ${esc(x.p.detalle)} · ${$c(num(x.p.monto))}${w ? ' · tocá para agendarlo' : ''}"${w ? ` onclick="C2.pgProgramar(${x.p.id},'${x.f}')"` : ''}>🔁 ${esc(x.p.detalle)}<b>${$c(num(x.p.monto))}</b></div>`).join('')}
+        ${vacDia(f).map(e => `<div class="c2cal-v" title="${esc(e.nombre)} de vacaciones">🏖️ ${esc(String(e.nombre).split(' ')[0])}</div>`).join('')}</div>`;
     }
     return `${kicker()}<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
         <div><div class="c2-h1">Calendario de pagos</div><div class="c2-sub">Vencimientos y gastos con su fecha. Tocá uno para pagarlo (queda en Caja y bancos). Verde: pagado · amarillo: a pagar · rojo: vencido.</div></div>
         <div style="display:flex;gap:8px;align-items:center"><button class="c2-btn" onclick="C2.pgMes('cal',-1)">◀</button><b style="min-width:150px;text-align:center">${esc(nomMes(ym))}</b><button class="c2-btn" onclick="C2.pgMes('cal',1)">▶</button>${w ? `<button class="c2-btn pri" onclick="C2.pgNuevo()">＋ Vencimiento</button>` : ''}</div></div>
       <div class="c2-kpis" style="grid-template-columns:repeat(3,1fr)">
-        <div class="c2-kpi"><div class="l">A pagar en ${esc(nomMes(ym))}</div><div class="v">${$c(tot.m)}</div></div>
+        <div class="c2-kpi"><div class="l">A pagar en ${esc(nomMes(ym))}</div><div class="v">${$c(tot.m)}</div>${totProg ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">+ ${$c(totProg)} de pagos fijos sin agendar</div>` : ''}</div>
         <div class="c2-kpi"><div class="l">Falta pagar</div><div class="v" style="color:var(--c2-pend)">${$c(tot.f)}</div></div>
         <div class="c2-kpi"><div class="l">Próximos 7 días (y vencidos)</div><div class="v" style="color:${prox.some(x => x.vencido) ? 'var(--c2-neg)' : 'inherit'}">${$c(prox.reduce((a, x) => a + x.falta, 0))}</div></div>
       </div>
-      <div class="c2-card"><div class="c2cal">${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(d => `<div class="c2cal-h">${d}</div>`).join('')}${celdas}</div></div>
+      <div class="c2-card"><div class="c2cal">${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(d => `<div class="c2cal-h">${d}</div>`).join('')}${celdas}</div>
+        <div class="c2-f" style="font-size:var(--c2-fs-xs);margin-top:8px">🔁 pago fijo de todos los meses (punteado = programado, tocalo para agendarlo) · 🏖️ quién está de vacaciones ese día</div></div>
+      <div class="c2-card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">🔁 Pagos fijos de todos los meses</h3>${w ? '<button class="c2-btn pri" onclick="C2.pgEditar(null,null,true)">＋ Pago fijo (luz, agua, alquiler…)</button>' : ''}</div>
+        <div class="c2-sub" style="margin-top:4px">Se ven en el calendario todos los meses. Para cargar los meses que ya pagaste, agregalos con “Ya está pagado (histórico)”.</div>
+        ${fijos.length ? `<table class="c2-t" style="margin-top:8px"><thead><tr><th>Qué es</th><th>A quién</th><th>Día</th><th class="n">Monto</th><th>Último agendado</th><th></th></tr></thead><tbody>${fijos.map(p => { const x = C2.pgCalc(p); return `<tr><td><b>${esc(p.detalle)}</b></td><td>${esc(p.a_quien || '—')}</td><td>${Number(String(p.fecha).slice(8, 10))} de cada mes</td><td class="n">${$c(num(p.monto))}</td><td style="white-space:nowrap">${fD(p.fecha)} ${pgBadge(x)}</td><td class="n">${w ? `<button class="c2-btn" style="padding:3px 9px" onclick="C2.pgEditar(${p.id})">✏️</button>` : ''}</td></tr>`; }).join('')}</tbody></table>` : '<div class="c2-empty" style="margin-top:8px">Todavía no hay pagos fijos. Cargá luz, agua, alquiler, internet… con “＋ Pago fijo”.</div>'}</div>
       ${prox.length ? `<div class="c2-card" style="margin-top:12px"><h3>Próximos 7 días y vencidos</h3><table class="c2-t" style="margin-top:8px"><tbody>${prox.map(x => `<tr${x.vencido ? ' style="background:var(--c2-neg-bg)"' : ''}><td style="white-space:nowrap">${fD(x.p.fecha)}</td><td><b>${esc(x.p.detalle)}</b>${x.p.a_quien ? ' · ' + esc(x.p.a_quien) : ''}</td><td>${pgBadge(x)}</td><td class="n" style="font-weight:800">${$c(x.falta)}</td><td class="n">${w ? `<button class="c2-btn pri" style="padding:4px 10px" onclick="C2.pgPagar(${x.p.id})">💸 Pagar</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
   }
+  // el último agendado de cada pago fijo (por nombre)
+  function pgFijos() {
+    const m = {}; C2.pg.items.filter(p => p.repite === 'mensual' && p.estado !== 'descartado').forEach(p => { const k = String(p.detalle).trim().toLowerCase(); if (!m[k] || String(p.fecha) > String(m[k].fecha)) m[k] = p; });
+    return Object.values(m).sort((a, b) => String(a.fecha).slice(8, 10).localeCompare(String(b.fecha).slice(8, 10)) || String(a.detalle).localeCompare(String(b.detalle), 'es'));
+  }
+  C2.pgProgramar = async function (id, fecha) {
+    if (!pgPuede()) return;
+    const p = pgDe(id); if (!p) return;
+    if (!confirm('¿Agendar “' + p.detalle + '” para el ' + fD(fecha) + ' por ' + $c(num(p.monto)) + '?')) return;
+    const r = await SB.from('c2_pagos').insert({ fecha, detalle: p.detalle, a_quien: p.a_quien, monto: p.monto, cuenta_ref: p.cuenta_ref, repite: 'mensual', obs: p.obs, creado_por: quien() }).select().single();
+    if (r.error) { toast('Error: ' + errTxt(r.error), 'er'); return; }
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_pagos', r.data && r.data.id, [{ campo: 'pago · agendado (fijo)', ant: null, nuevo: fecha + ' · ' + p.detalle + ' · ' + p.monto }]);
+    toast('Agendado ✓ (podés cambiar el monto con ✏️)', 'ok'); await cargarPagos(); C2.render();
+  };
   C2.pgMes = function (k, n) { const [y, m] = (C2.pg[k] || hoy().slice(0, 7)).split('-').map(Number); const d = new Date(y, m - 1 + n, 1); C2.pg[k] = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); C2.render(); };
 
   // ── 🧾 IVA DEL MES ──
@@ -6262,7 +6292,7 @@
   const antTxt = (desde, hasta) => { const n = anios(desde, hasta); return n === null ? '—' : n < 1 ? 'menos de 1 año' : n + ' año' + (n === 1 ? '' : 's'); };
   // días por ley (LCT art. 150): hasta 5 años 14 · hasta 10 años 21 · hasta 20 años 28 · más 35. Se calcula a fin del año del período.
   const diasLey = (ingreso, periodo) => { if (!ingreso) return 14; const n = anios(ingreso, periodo + '-12-31'); return n === null || n < 5 ? 14 : n < 10 ? 21 : n < 20 ? 28 : 35; };
-  const diasCorr = (e, periodo) => num(e.dias_vacaciones) || diasLey(e.fecha_ingreso, periodo);
+  const diasCorr = (e, periodo) => num(e.vac_desde) && Number(periodo) < num(e.vac_desde) ? 0 : num(e.dias_vacaciones) || diasLey(e.fecha_ingreso, periodo);   // v3.9.176: antes de vac_desde no corresponden
   C2.empCalc = function (e) {
     const per = new Date().getFullYear();
     const vacs = C2.vac.items.filter(v => String(v.empleado_id) === String(e.id));
@@ -6282,7 +6312,7 @@
     if (!C2.vac.ok && C2.vac.err) return head + (/c2_vacaciones/.test(errTxt(C2.vac.err)) ? avisoSQL('Empleados', 'cancelacion_empleados.sql') : avisoCarga('las vacaciones', C2.vac.err));
     if (C2.empId) return vistaEmpleado(C2.empId);
     const tabs = solo ? '' : `<div class="c2-tabs" style="margin:4px 0 12px">${[['lista', '👥 Empleados'], ['cal', '📅 Calendario']].map(([k, t]) => `<button class="${(C2.empTab || 'lista') === k ? 'on' : ''}" onclick="C2.empTab='${k}';C2.render()">${t}</button>`).join('')}</div>`;
-    if (C2.empTab === 'cal') return head + tabs + vistaCalendario();
+    if (C2.empTab === 'cal') return head + tabs + vistaCalEmpleados();
     const f = C2.empF;
     const L = C2.sue.empl.filter(e => f.inact || e.activo !== false).filter(e => !f.q || [e.nombre, e.dni, e.cuil, e.puesto].join(' ').toLowerCase().includes(f.q.toLowerCase())).map(C2.empCalc)
       .sort((a, b) => (b.e.activo !== false) - (a.e.activo !== false) || String(a.e.nombre).localeCompare(String(b.e.nombre), 'es'));
@@ -6317,7 +6347,7 @@
     const yIni = Math.max(e.fecha_ingreso ? Number(String(e.fecha_ingreso).slice(0, 4)) : x.per, x.per - 4);
     const pers = []; for (let p = x.per; p >= yIni; p--) pers.push(p);
     const filasVac = x.vacs.map(v => `<tr><td style="white-space:nowrap">${fD(v.desde)} → ${fD(v.hasta)}</td><td class="n">${v.dias}</td><td>${v.periodo || String(v.desde).slice(0, 4)}</td><td>${esc(v.obs || '')}</td>
-      <td class="n">${w ? `<button class="c2-btn" style="padding:2px 8px" onclick="C2.vacBorrar(${v.id})">✕</button>` : ''}</td></tr>`).join('');
+      <td class="n" style="white-space:nowrap">${w ? `<button class="c2-btn" style="padding:2px 8px" title="Cambiar fechas" onclick="C2.vacNueva(${e.id},null,${v.id})">✏️</button> <button class="c2-btn" style="padding:2px 8px" onclick="C2.vacBorrar(${v.id})">✕</button>` : ''}</td></tr>`).join('');
     const porAnio = {}; x.pagos.forEach(m => { const y = String(m.fecha).slice(0, 4); porAnio[y] = (porAnio[y] || 0) + (num(m.monto) || 0); });
     const liqDe = m => x.liqs.find(l => String(l.id) === String(m.sueldo_liq_id));
     return volver + `<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-end">
@@ -6334,12 +6364,13 @@
       <div class="c2-grid2" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
         <div class="c2-card"><h3>Datos personales</h3>${grid(dato('DNI', esc(e.dni)) + dato('CUIL', esc(e.cuil)) + dato('Nacimiento', e.fecha_nacimiento ? fD(e.fecha_nacimiento) + (edad !== null ? ' · ' + edad + ' años' : '') : '') + dato('Teléfono', esc(e.telefono)) + dato('Email', esc(e.email)) + dato('Domicilio', esc(e.domicilio)) + dato('Contacto de emergencia', esc(e.contacto_emergencia)) + dato('Obra social', esc(e.obra_social)))}</div>
         <div class="c2-card"><h3>Usuario del sistema</h3>${usrFicha(e)}</div>
+        <div class="c2-card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3 style="margin:0">🕘 Horario de trabajo</h3>${w ? `<button class="c2-btn" onclick="C2.horEditar(${e.id})">✏️ Horario</button>` : ''}</div>${horFicha(e)}</div>
         <div class="c2-card"><h3>Trabajo</h3>${grid(dato('Puesto', esc(e.puesto)) + dato('Empresa', esc(emp ? emp.nombre : '')) + dato('Centro de costo', esc(cen ? cen.nombre : '')) + dato('Ingreso', fD(e.fecha_ingreso)) + (e.fecha_egreso ? dato('Egreso', fD(e.fecha_egreso)) : '') + dato('Sueldo', num(e.sueldo) ? $c(num(e.sueldo)) : '') + dato('CBU / alias', esc(e.cbu)) + dato('Días de vacaciones por año', num(e.dias_vacaciones) ? e.dias_vacaciones + ' (a mano)' : diasLey(e.fecha_ingreso, x.per) + ' (por ley)'))}
           ${e.observaciones ? `<div class="c2-sub" style="margin-top:10px">${esc(e.observaciones)}</div>` : ''}</div>
       </div>
       <div class="c2-card" style="margin-top:12px"><h3>🏖️ Vacaciones</h3>
         <table class="c2-t" style="margin-top:8px"><thead><tr><th>Año</th><th class="n">Le corresponden</th><th class="n">Tomados</th><th class="n">Quedan</th></tr></thead><tbody>
-          ${pers.map(p => { const c = diasCorr(e, p), t = x.tomados(p); return `<tr><td><b>${p}</b></td><td class="n">${c}</td><td class="n">${t}</td><td class="n" style="font-weight:800;color:${c - t > 0 ? 'var(--c2-pos)' : 'inherit'}">${c - t}</td></tr>`; }).join('')}</tbody></table>
+          ${pers.map(p => { const c = diasCorr(e, p), t = num(e.vac_desde) && p < num(e.vac_desde) ? 0 : x.tomados(p); return `<tr><td><b>${p}</b></td><td class="n">${c}</td><td class="n">${t}</td><td class="n" style="font-weight:800;color:${c - t > 0 ? 'var(--c2-pos)' : 'inherit'}">${c - t}</td></tr>`; }).join('')}</tbody></table>
         <div style="overflow-x:auto;margin-top:12px">${x.vacs.length ? `<table class="c2-t"><thead><tr><th>Fechas</th><th class="n">Días</th><th>Año</th><th>Observación</th><th></th></tr></thead><tbody>${filasVac}</tbody></table>` : '<div class="c2-sub">Todavía no tiene vacaciones cargadas.</div>'}</div></div>
       <div class="c2-card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><h3>💸 Pagos históricos</h3>${C2.puedeSeccion('sueldos') && !C2.solo ? `<a href="#" onclick="C2.sueEmpl=${e.id};C2.ir('sueldos');return false">Ver sus liquidaciones en Sueldos ›</a>` : ''}</div>
         ${Object.keys(porAnio).length ? `<div class="c2-sub" style="margin-top:4px">${Object.keys(porAnio).sort().reverse().map(y => `${y}: <b>${$c(porAnio[y])}</b>`).join(' · ')}</div>` : ''}
@@ -6383,23 +6414,25 @@
     C2.cerrarModal(); toast('Ficha guardada ✓', 'ok');
     await cargarSueldos(); if (!e && r.data) C2.empId = r.data.id; C2.render();
   };
-  C2.vacNueva = function (id, desde) {
+  C2.vacNueva = function (id, desde, vid) {
     if (!empEdita()) return;
     const e = id ? sEmpl(id) : null; if (id && !e) return;
+    const vx = vid ? C2.vac.items.find(x => String(x.id) === String(vid)) : null;   // v3.9.176: editar
+    if (vx) desde = vx.desde;
     const acts = C2.sue.empl.filter(x => x.activo !== false).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
-    C2.modal('🏖️ Vacaciones' + (e ? ' · ' + esc(e.nombre) : ''), `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+    C2.modal((vx ? '✏️ Cambiar vacaciones' : '🏖️ Vacaciones') + (e ? ' · ' + esc(e.nombre) : ''), `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
       ${e ? '' : `<label class="c2m-l" style="grid-column:1/-1">Empleado *<select id="c2va-e" onchange="C2.vacEmp()"><option value="">— elegí quién se va —</option>${acts.map(x => `<option value="${x.id}">${esc(x.nombre)} · le quedan ${C2.empCalc(x).quedan}</option>`).join('')}</select></label>`}
       <label class="c2m-l">Desde *<input type="date" id="c2va-d" value="${esc(desde || '')}" onchange="C2.vacDias()"></label>
-      <label class="c2m-l">Hasta *<input type="date" id="c2va-h" onchange="C2.vacDias()"></label>
-      <label class="c2m-l">Días *<input type="text" inputmode="numeric" id="c2va-n" placeholder="se calcula (corridos)"></label>
-      <label class="c2m-l">De las vacaciones del año<input type="text" inputmode="numeric" id="c2va-p" value="${new Date().getFullYear()}"></label>
-      <label class="c2m-l" style="grid-column:1/-1">Observación<input type="text" id="c2va-o" placeholder="Ej.: adelanto de las del año que viene"></label></div>
+      <label class="c2m-l">Hasta *<input type="date" id="c2va-h" value="${esc(vx ? vx.hasta : '')}" onchange="C2.vacDias()"></label>
+      <label class="c2m-l">Días *<input type="text" inputmode="numeric" id="c2va-n" value="${vx ? vx.dias : ''}" placeholder="se calcula (corridos)"></label>
+      <label class="c2m-l">De las vacaciones del año<input type="text" inputmode="numeric" id="c2va-p" value="${vx ? (vx.periodo || String(vx.desde).slice(0, 4)) : new Date().getFullYear()}"></label>
+      <label class="c2m-l" style="grid-column:1/-1">Observación<input type="text" id="c2va-o" value="${esc(vx ? vx.obs || '' : '')}" placeholder="Ej.: adelanto de las del año que viene"></label></div>
       <div class="c2-f" id="c2va-q" style="font-size:var(--c2-fs-sm);margin-top:8px">${e ? `Le quedan ${C2.empCalc(e).quedan} días de ${new Date().getFullYear()}. ` : ''}Las vacaciones son días corridos.</div>`,
-      `<button class="c2-btn pri" onclick="C2.vacGuardar(${e ? e.id : 'null'})">Guardar</button>`);
+      `<button class="c2-btn pri" onclick="C2.vacGuardar(${e ? e.id : 'null'}${vx ? ',' + vx.id : ''})">Guardar</button>`);
   };
   C2.vacEmp = function () { const e = sEmpl(val('c2va-e')), q = document.getElementById('c2va-q'); if (q) q.textContent = (e ? `Le quedan ${C2.empCalc(e).quedan} días de ${new Date().getFullYear()}. ` : '') + 'Las vacaciones son días corridos.'; };
   C2.vacDias = function () { const d = val('c2va-d'), h = val('c2va-h'), n = document.getElementById('c2va-n'); if (d && h && h >= d && n) n.value = Math.round((new Date(h + 'T12:00:00') - new Date(d + 'T12:00:00')) / 86400000) + 1; };
-  C2.vacGuardar = async function (id) {
+  C2.vacGuardar = async function (id, vid) {
     if (!empEdita()) return;
     if (!id) { id = Number(val('c2va-e')) || null; if (!id) return mErr('Elegí el empleado'); }
     const desde = val('c2va-d'), hasta = val('c2va-h'), dias = Math.round(Number(val('c2va-n'))), periodo = Math.round(Number(val('c2va-p'))) || Number(String(desde).slice(0, 4));
@@ -6407,10 +6440,12 @@
     if (hasta < desde) return mErr('"Hasta" no puede ser antes que "Desde"');
     if (!dias || dias <= 0) return mErr('Poné la cantidad de días');
     bloquear(true); mErr('');
-    const r = await SB.from('c2_vacaciones').insert({ empleado_id: id, desde, hasta, dias, periodo, obs: String(val('c2va-o') || '').trim() || null, creado_por: quien() });
+    const vx = vid ? C2.vac.items.find(x => String(x.id) === String(vid)) : null;
+    const fila = { desde, hasta, dias, periodo, obs: String(val('c2va-o') || '').trim() || null };
+    const r = vx ? await SB.from('c2_vacaciones').update(fila).eq('id', vx.id) : await SB.from('c2_vacaciones').insert({ empleado_id: id, ...fila, creado_por: quien() });
     if (r.error) { bloquear(false); return mErr(/c2_vacaciones/.test(errTxt(r.error)) ? 'Falta correr cancelacion_empleados.sql en Supabase' : 'Error: ' + errTxt(r.error)); }
-    if (typeof registrarHistorial === 'function') registrarHistorial('c2_vacaciones', id, [{ campo: 'Vacaciones · nuevas', ant: null, nuevo: desde + ' → ' + hasta + ' · ' + dias + ' días' }]);
-    C2.cerrarModal(); toast('Vacaciones cargadas ✓', 'ok'); C2.calMes = String(desde).slice(0, 7); await cargarVacaciones(); C2.render();
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_vacaciones', id, [{ campo: vx ? 'Vacaciones · cambiadas' : 'Vacaciones · nuevas', ant: vx ? vx.desde + ' → ' + vx.hasta + ' · ' + vx.dias + ' días' : null, nuevo: desde + ' → ' + hasta + ' · ' + dias + ' días' }]);
+    C2.cerrarModal(); toast(vx ? 'Vacaciones cambiadas ✓' : 'Vacaciones cargadas ✓', 'ok'); C2.calMes = String(desde).slice(0, 7); await cargarVacaciones(); C2.render();
   };
   C2.vacBorrar = async function (vid) {
     if (!empEdita()) return;
@@ -6452,7 +6487,7 @@
     const [y, m] = (C2.calMes || hoy().slice(0, 7)).split('-').map(Number); const d = new Date(y, m - 1 + n, 1);
     C2.calMes = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); C2.render();
   };
-  function vistaCalendario() {
+  function vistaCalEmpleados() {
     const ym = C2.calMes || hoy().slice(0, 7), [y, m] = ym.split('-').map(Number), w = empEdita(), h = hoy();
     const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
     const primero = new Date(y, m - 1, 1), ini = new Date(primero); ini.setDate(1 - ((primero.getDay() + 6) % 7));   // arranca el lunes
@@ -6516,6 +6551,52 @@
     catch (e) { bloquear(false); return mErr(/usuario_clave/.test(String(e.message || e)) ? 'Falta correr empleados_calendario.sql en Supabase' : 'Error: ' + (e.message || e)); }
     if (typeof registrarHistorial === 'function') registrarHistorial('usuarios', usr, [{ campo: 'Contraseña', ant: null, nuevo: 'cambiada por ' + quien() }]);
     C2.cerrarModal(); toast('Contraseña nueva guardada ✓', 'ok');
+  };
+
+
+  // ══════════════════════════════════════════════════════════════
+  // v3.9.176 — 🕘 HORARIO DE TRABAJO por día (c2_empleados.horarios = {"1":["08:30","17:30"], … "7":…}; 1 = lunes).
+  // Sin horario cargado = puede entrar a cualquier hora. Con horario: fuera de esas horas, o de vacaciones, la base no lo deja entrar
+  // (función _acceso_bloqueo en login / sesion_validar / sesion_ok). SQL: empleados_acceso.sql
+  // ══════════════════════════════════════════════════════════════
+  const DIAS_SEM = [['1', 'Lunes'], ['2', 'Martes'], ['3', 'Miércoles'], ['4', 'Jueves'], ['5', 'Viernes'], ['6', 'Sábado'], ['7', 'Domingo']];
+  const horDe = e => { const h = e && e.horarios; return h && typeof h === 'object' && Object.keys(h).length ? h : null; };
+  function horFicha(e) {
+    const h = horDe(e);
+    if (!h) return `<div class="c2-sub" style="margin-top:8px">Sin horario: puede entrar al sistema a cualquier hora.${e.usr ? '' : ' (Además no tiene usuario asignado.)'}</div>`;
+    return `<table class="c2-t" style="margin-top:8px"><tbody>${DIAS_SEM.map(([k, n]) => { const r = h[k]; return `<tr><td>${n}</td><td class="n" style="font-weight:700">${r && r[0] && r[1] ? esc(r[0]) + ' a ' + esc(r[1]) : '<span style="color:var(--muted);font-weight:400">no trabaja</span>'}</td></tr>`; }).join('')}</tbody></table>
+      <div class="c2-f" style="font-size:var(--c2-fs-xs);margin-top:6px">${e.usr ? 'Fuera de este horario, y cuando está de vacaciones, no puede entrar al sistema.' : 'Asignale un usuario para que el horario limite su ingreso.'}</div>`;
+  }
+  C2.horEditar = function (id) {
+    if (!empEdita()) return;
+    const e = sEmpl(id); if (!e) return;
+    const h = horDe(e) || { 1: ['08:30', '17:30'], 2: ['08:30', '17:30'], 3: ['08:30', '17:30'], 4: ['08:30', '17:30'], 5: ['08:30', '17:30'] };
+    const inp = 'style="border:1.5px solid var(--line);border-radius:8px;padding:6px 8px"';
+    C2.modal('🕘 Horario · ' + esc(e.nombre), `<div class="c2-sub" style="margin-bottom:10px">Marcá los días que trabaja y de qué hora a qué hora. Fuera de ese horario el sistema no lo deja entrar (y si está adentro, lo saca).</div>
+      <table class="c2-t"><tbody>${DIAS_SEM.map(([k, n]) => { const r = h[k]; return `<tr><td><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="c2ho-on-${k}"${r ? ' checked' : ''}> ${n}</label></td>
+        <td><input type="time" id="c2ho-d-${k}" value="${esc(r ? r[0] : '08:30')}" ${inp}></td><td>a</td><td><input type="time" id="c2ho-h-${k}" value="${esc(r ? r[1] : '17:30')}" ${inp}></td></tr>`; }).join('')}</tbody></table>`,
+      `${horDe(e) ? `<button class="c2-btn" onclick="C2.horGuardar(${e.id},true)">Quitar horario (entra siempre)</button>` : ''}<button class="c2-btn pri" onclick="C2.horGuardar(${e.id})">Guardar</button>`);
+  };
+  C2.horGuardar = async function (id, quitar) {
+    if (!empEdita()) return;
+    const e = sEmpl(id); if (!e) return;
+    let h = null;
+    if (!quitar) {
+      h = {};
+      for (const [k, n] of DIAS_SEM) {
+        if (!val('c2ho-on-' + k)) continue;
+        const d = val('c2ho-d-' + k), a = val('c2ho-h-' + k);
+        if (!d || !a) return mErr('Poné las dos horas del ' + n.toLowerCase());
+        if (a <= d) return mErr('El ' + n.toLowerCase() + ' la hora de salida tiene que ser después de la de entrada');
+        h[k] = [d, a];
+      }
+      if (!Object.keys(h).length) return mErr('Marcá al menos un día, o usá “Quitar horario”');
+    }
+    bloquear(true); mErr('');
+    const r = await SB.from('c2_empleados').update({ horarios: h }).eq('id', id);
+    if (r.error) { bloquear(false); return mErr(/horarios/.test(errTxt(r.error)) ? 'Falta correr empleados_acceso.sql en Supabase' : 'Error: ' + errTxt(r.error)); }
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_empleados', id, [{ campo: 'Empleado · horario', ant: JSON.stringify(horDe(e)), nuevo: JSON.stringify(h) }]);
+    C2.cerrarModal(); toast(quitar ? 'Horario quitado ✓' : 'Horario guardado ✓', 'ok'); await cargarSueldos(); C2.render();
   };
 
 })();
