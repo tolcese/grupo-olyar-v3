@@ -258,20 +258,27 @@
     const R = resumen(), conStock = FRM.prod.filter(p => p.activo !== false && R[p.codigo].disp);
     if (!conStock.length) { toast('No hay formularios disponibles: primero cargá una llegada', 'warn'); return; }
     if (!prod || !R[prod]?.disp) prod = conStock[0].codigo;
-    FRM.u = { modo: 'form', prod, cant: 1, desde: '', tipo: 'solicitud', ref: null, desc: '', q: '', res: [] };
+    FRM.u = { modo: 'form', prod, cant: 1, desde: '', sel: null, nq: '', tipo: 'solicitud', ref: null, desc: '', q: '', res: [] };
     if (pre) Object.assign(FRM.u, { tipo: pre.tipo, ref: pre.ref, desc: pre.desc, fijo: true, volverOp: pre.volver });
     usarModal();
   };
   function usarModal() {
     const u = FRM.u, R = resumen(), r = R[u.prod];
-    const disp = FRM.uni.filter(x => x.producto === u.prod && x.estado === 'disponible' && (!u.desde || Number(x.numero) >= Number(u.desde))).map(x => Number(x.numero)).sort((a, b) => a - b).slice(0, u.cant);
+    // v3.9.170: se eligen los números que hay en stock (tocando cada uno); "Cantidad" marca los primeros N
+    const libres = FRM.uni.filter(x => x.producto === u.prod && x.estado === 'disponible').map(x => Number(x.numero)).sort((a, b) => a - b);
+    if (!u.sel) u.sel = libres.slice(0, u.cant);
+    u.sel = u.sel.filter(n => libres.includes(n)).sort((a, b) => a - b); u.cant = u.sel.length;
+    const disp = u.sel;
+    const vis = libres.filter(n => !u.nq || String(n).includes(u.nq)), MAXV = 120;
     FRM.modal = `<div class="frm-mt">✍️ Usar formularios</div>
       <div class="frm-grid">
-        <label>Producto<select onchange="FRM.u.prod=this.value;FRM.u.desde='';FRM.uRender()">${FRM.prod.filter(p => p.activo !== false && R[p.codigo].disp).map(p => `<option${p.codigo === u.prod ? ' selected' : ''}>${esc(p.codigo)}</option>`).join('')}</select><small>${nF(r.disp)} disponibles</small></label>
-        <label>Cantidad<input type="number" min="1" max="${r.disp}" value="${u.cant}" onchange="FRM.u.cant=Math.max(1,Math.min(${r.disp},parseInt(this.value,10)||1));FRM.uRender()"></label>
-        <label>Desde el número (opcional)<input inputmode="numeric" placeholder="próximo: ${nF(r.prox)}" value="${esc(u.desde)}" onchange="FRM.u.desde=this.value.replace(/\\D/g,'');FRM.uRender()"></label>
+        <label>Producto<select onchange="FRM.u.prod=this.value;FRM.u.desde='';FRM.u.sel=null;FRM.u.cant=1;FRM.u.nq='';FRM.uRender()">${FRM.prod.filter(p => p.activo !== false && R[p.codigo].disp).map(p => `<option${p.codigo === u.prod ? ' selected' : ''}>${esc(p.codigo)}</option>`).join('')}</select><small>${nF(r.disp)} disponibles</small></label>
+        <label>Cantidad<input type="number" min="1" max="${r.disp}" value="${u.cant || ''}" onchange="FRM.uCant(this.value)"></label>
+        <label>Buscar número<input inputmode="numeric" placeholder="Ej: 3412" value="${esc(u.nq)}" oninput="FRM.u.nq=this.value.replace(/\\D/g,'');clearTimeout(FRM._nt);FRM._nt=setTimeout(()=>{FRM.uRender();const i=document.getElementById('fu-nq');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)" id="fu-nq"></label>
       </div>
-      <div class="frm-prev">${disp.length === u.cant ? `Se usan: <b>${disp.map(nF).join(', ')}</b>` : `<span style="color:#b91c1c">No hay ${u.cant} disponibles desde ese número</span>`}</div>
+      <div class="frm-ct" style="margin-top:10px">Números en stock de ${esc(u.prod)} <span class="frm-gr" style="font-weight:400">· tocá los que vas a usar (${libres.length} disponibles)</span></div>
+      <div class="frm-nums">${vis.slice(0, MAXV).map(n => `<button class="${u.sel.includes(n) ? 'on' : ''}" onclick="FRM.uTog(${n})">${nF(n)}</button>`).join('') || '<div class="frm-gr">Ningún número disponible coincide</div>'}${vis.length > MAXV ? `<div class="frm-gr" style="width:100%">Se muestran los primeros ${MAXV}: buscá el número para ver otros</div>` : ''}</div>
+      <div class="frm-prev">${disp.length ? `Se usan: <b>${disp.map(nF).join(', ')}</b>` : '<span style="color:#b91c1c">Elegí al menos un número</span>'}</div>
       <div class="frm-ct" style="margin-top:12px">¿Para qué?</div>
       ${u.fijo ? `<div class="frm-elegido">${tipoIc(u.tipo)} <b>${esc(u.desc)}</b></div>` : `<div class="frm-tipos">${TIPOS.map(t => `<button class="${u.tipo === t[0] ? 'on' : ''}" onclick="FRM.u.tipo='${t[0]}';FRM.u.ref=null;FRM.u.desc='';FRM.u.res=[];FRM.u.q='';FRM.uRender()">${t[1]} ${t[2]}</button>`).join('')}</div>`}
       ${u.fijo ? '' : u.tipo === 'otro' ? `<label class="frm-full">Detalle<input id="fu-desc" value="${esc(u.desc)}" placeholder="Ej: dominio y nombre, o para qué se usó" oninput="FRM.u.desc=this.value"></label>`
@@ -283,6 +290,14 @@
     FRM.render();
   }
   FRM.uRender = function () { const o = document.getElementById('fu-obs')?.value; if (FRM.u && FRM.u.modo === 'esc') envioModal(); else usarModal(); if (o) { const e = document.getElementById('fu-obs'); if (e) e.value = o; } const q = document.getElementById('fu-q'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } };
+  FRM.uTog = function (n) { const u = FRM.u; if (!u) return; u.sel = u.sel.includes(n) ? u.sel.filter(x => x !== n) : u.sel.concat(n); FRM.uRender(); };
+  FRM.uCant = function (v) {
+    const u = FRM.u; if (!u) return; const c = Math.max(1, parseInt(v, 10) || 1);
+    const libres = FRM.uni.filter(x => x.producto === u.prod && x.estado === 'disponible').map(x => Number(x.numero)).sort((a, b) => a - b);
+    const desde = u.sel.length ? Math.min(...u.sel) : null;   // completa desde el primero elegido
+    u.sel = libres.filter(n => desde === null || n >= desde).slice(0, c); if (u.sel.length < c) u.sel = libres.slice(0, c);
+    FRM.uRender();
+  };
   FRM.buscar = async function () {
     const u = FRM.u; if (!u) return;
     const q = u.q.trim().replace(/[,()%*]/g, ' ').trim();
@@ -313,9 +328,17 @@
     if (u.tipo === 'otro') u.desc = (document.getElementById('fu-desc')?.value || '').trim();
     if (u.tipo === 'otro' ? !u.desc : !u.ref) { toast(u.tipo === 'otro' ? 'Escribí para qué se usó' : 'Elegí a qué corresponde', 'warn'); return; }
     const obs = (document.getElementById('fu-obs')?.value || '').trim();
-    const r = await SB.rpc('form_usar', { p_producto: u.prod, p_cantidad: u.cant, p_desde: u.desde ? Number(u.desde) : null, p_tipo: u.tipo, p_ref: u.ref, p_desc: u.desc, p_fecha: hoy(), p_quien: quien(), p_obs: obs });
+    if (!u.sel || !u.sel.length) { toast('Elegí al menos un número', 'warn'); return; }
+    const ids = FRM.uni.filter(x => x.producto === u.prod && x.estado === 'disponible' && u.sel.includes(Number(x.numero))).map(x => x.id);
+    const r = await SB.from('form_unidades').update({ estado: 'usado', uso_tipo: u.tipo, uso_ref: u.ref, uso_desc: u.desc, uso_fecha: hoy(), uso_por: quien(), obs: obs || null, updated_at: new Date().toISOString() })
+      .in('id', ids).eq('estado', 'disponible').select('id,numero');
     if (r.error) { toast(r.error.message, 'er'); return; }
-    toast(`Usado${u.cant > 1 ? 's' : ''}: ${u.prod} N° ${(r.data?.numeros || []).map(nF).join(', ')} ✓`, 'ok');
+    const hechos = r.data || [];
+    if (hechos.length < u.sel.length) {   // alguien usó alguno recién: se devuelven los que sí se marcaron y se avisa
+      if (hechos.length) await SB.from('form_unidades').update({ estado: 'disponible', uso_tipo: null, uso_ref: null, uso_desc: null, uso_fecha: null, uso_por: null, obs: null }).in('id', hechos.map(x => x.id));
+      toast('Alguno de esos números ya se usó recién. Elegí de nuevo.', 'warn'); await FRM.cargar(true); FRM.u.sel = null; usarModal(); return;
+    }
+    toast(`Usado${hechos.length > 1 ? 's' : ''}: ${u.prod} N° ${hechos.map(x => Number(x.numero)).sort((a, b) => a - b).map(nF).join(', ')} ✓`, 'ok');
     const vo = u.volverOp; FRM.modal = null; FRM.u = null; await FRM.cargar(true); if (vo) FRM.abrirOp(vo.tipo, vo.ref, vo.desc);
   };
   FRM.liberar = async function (id) {
@@ -520,6 +543,9 @@
   .frmS .frm-mod input,.frmS .frm-mod select{padding:9px 10px;border:1.5px solid var(--line);border-radius:9px;font-size:14px;color:var(--ink);font-weight:500}
   .frmS .frm-prev{background:#eff6ff;border-radius:9px;padding:8px 12px;font-size:13px;color:var(--ink);margin-top:6px}
   .frmS .frm-prev:empty{display:none}
+  .frmS .frm-nums{display:flex;flex-wrap:wrap;gap:6px;max-height:190px;overflow:auto;padding:4px 0;margin-top:4px}
+  .frmS .frm-nums button{border:1.5px solid var(--line);background:#fff;border-radius:8px;padding:5px 9px;font:600 13px system-ui;cursor:pointer;font-variant-numeric:tabular-nums}
+  .frmS .frm-nums button.on{background:#2563eb;border-color:#2563eb;color:#fff}
   .frmS .frm-tipos{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
   .frmS .frm-tipos button{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer}
   .frmS .frm-tipos button.on{border-color:var(--blue);background:#eff6ff;color:var(--blue)}
