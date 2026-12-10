@@ -254,6 +254,9 @@
 #v-contabilidad2 .c2-nav button[disabled]{color:var(--c2-gris2);cursor:default;background:none}
 #v-contabilidad2 .c2-nav button small{font-size:var(--c2-fs-xs);margin-left:4px}
 #v-contabilidad2 .c2-ng{margin-bottom:8px}
+#v-contabilidad2 .c2-nav button.c2-ngb{font-size:var(--c2-fs-xs);font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:7px 12px;margin:0}
+#v-contabilidad2 .c2-nav button.c2-ngb:hover{color:var(--ink)}
+#v-contabilidad2 .c2-ng.cerrado{margin-bottom:2px}
 #v-contabilidad2 .c2-ngt{font-size:var(--c2-fs-xs);font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:8px 12px 4px}
 #v-contabilidad2 .c2-cnt{font-style:normal;font-size:var(--c2-fs-xs);font-weight:800;min-width:20px;height:20px;padding:0 6px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;flex:none}
 #v-contabilidad2 .c2-cnt.am{background:var(--c2-pend-bg);color:var(--c2-pend)}
@@ -509,10 +512,15 @@
     if (sec === 'acuerdos' && C2.seccion !== 'acuerdos' && !opId) C2.acuId = C2.acuId || null;
     C2.seccion = sec;
     C2.opId = opId || null;
+    { const g = grupoDe(sec); if (g && g !== 'Contabilidad' && (g in C2._navAb) && !C2._navAb[g]) { C2._navAb[g] = true; try { localStorage.setItem('c2NavAb', JSON.stringify(C2._navAb)); } catch (e) {} } }   // v3.9.148
     C2.render();
     try { document.getElementById('v-contabilidad2').scrollIntoView({ block: 'start' }); } catch (e) {}
   };
 
+  // v3.9.148: menú con grupos plegables (se recuerda en este navegador)
+  C2._navAb = (() => { try { return JSON.parse(localStorage.getItem('c2NavAb') || '{}') || {}; } catch (e) { return {}; } })();
+  C2.navAbierto = g => (g in C2._navAb) ? !!C2._navAb[g] : g === grupoDe(C2.seccion);
+  C2.navToggle = function (g) { C2._navAb[g] = !C2.navAbierto(g); try { localStorage.setItem('c2NavAb', JSON.stringify(C2._navAb)); } catch (e) {} C2.render(); };
   C2.render = function () {
     const root = document.getElementById('v-contabilidad2');
     if (!root) return;
@@ -520,8 +528,16 @@
     if (!C2.puedeSeccion(C2.seccion || 'resumen')) { const ok = SECCIONES.find(([k]) => C2.puedeSeccion(k)); if (ok) { C2.seccion = ok[0]; C2.opId = null; } }   // v3.9.96
     const P = C2.cargado ? pendientesNav() : {}, tit = k => NAV_TXT[k] || (SECCIONES.find(x => x[0] === k) || [, k])[1];
     const nav = GRUPOS.map(([g, ks]) => {
-      const bs = ks.filter(k => C2.puedeSeccion(k)).map(k => `<button class="${C2.seccion === k ? 'on' : ''}" onclick="C2.ir('${k}')"><span>${tit(k)}</span>${P[k] ? `<i class="c2-cnt ${P[k].c}" title="${P[k].n} ${P[k].t}">${P[k].n > 99 ? '99+' : P[k].n}</i>` : ''}</button>`).join('');
-      return bs ? `<div class="c2-ng">${g ? `<div class="c2-ngt">${g}</div>` : ''}${bs}</div>` : '';
+      // v3.9.148: grupos plegables. Abierto = el que el usuario dejó abierto o, si nunca lo tocó, el de la sección actual.
+      const vis = ks.filter(k => C2.puedeSeccion(k)); if (!vis.length) return '';
+      const ab = !g || C2.navAbierto(g);
+      if (g && !ab) {
+        const cs = vis.filter(k => P[k]), n = cs.reduce((a, k) => a + P[k].n, 0), col = cs.some(k => P[k].c === 'rj') ? 'rj' : cs.some(k => P[k].c === 'am') ? 'am' : 'gy';
+        const tt = cs.map(k => tit(k) + ': ' + P[k].n).join(' · ');
+        return `<div class="c2-ng cerrado"><button class="c2-ngb" onclick="C2.navToggle('${g}')" title="Abrir ${esc(g)}${tt ? ' · ' + esc(tt) : ''}"><span>▸ ${g}</span>${n ? `<i class="c2-cnt ${col}">${n > 99 ? '99+' : n}</i>` : ''}</button></div>`;
+      }
+      const bs = vis.map(k => `<button class="${C2.seccion === k ? 'on' : ''}" onclick="C2.ir('${k}')"><span>${tit(k)}</span>${P[k] ? `<i class="c2-cnt ${P[k].c}" title="${P[k].n} ${P[k].t}">${P[k].n > 99 ? '99+' : P[k].n}</i>` : ''}</button>`).join('');
+      return `<div class="c2-ng">${g ? `<button class="c2-ngb abierto" onclick="C2.navToggle('${g}')" title="Plegar ${esc(g)}"><span>▾ ${g}</span></button>` : ''}${bs}</div>`;
     }).join('');
     let body;
     if (!C2.cargado) body = `<div class="c2-card c2-empty">${C2.cargando ? '⏳ Cargando datos contables…' : 'No hay datos cargados. Tocá 🔄 Actualizar datos.'}</div>`;
