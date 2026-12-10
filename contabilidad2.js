@@ -80,6 +80,7 @@
 
   // ── carga de datos (solo lectura) ──
   C2.cargar = async function (forzar) {
+    if (!C2._recOk) { C2._recOk = true; C2._recLeer(); }   // v3.9.150: mes y pestañas de la última vez
     if (C2.cargando) return;
     if (C2.cargado && !forzar) return;
     C2.cargando = true;
@@ -404,6 +405,9 @@
 #v-contabilidad2 .c2-sw b.on{background:var(--c2-pos);color:#fff}
 #v-contabilidad2 .c2-sw b.on.no{background:var(--c2-neg)}
 #v-contabilidad2 .c2{padding-bottom:64px}
+#v-contabilidad2 .c2-xl{display:flex;justify-content:flex-end;margin:6px 0 2px}
+#v-contabilidad2 .c2-xl button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 10px;font-size:var(--c2-fs-xs);font-weight:600;color:#15803d;cursor:pointer}
+#v-contabilidad2 .c2-xl button:hover{background:#f0fdf4;border-color:#bbf7d0}
 #v-contabilidad2 #c2-qa{position:fixed;right:22px;bottom:22px;z-index:9000;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
 #v-contabilidad2 .c2-qa-btn{background:var(--c2-acc);color:#fff;border:none;border-radius:999px;padding:13px 20px;font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 8px 22px rgba(194,65,12,.35)}
 #v-contabilidad2 .c2-qa-btn:hover{filter:brightness(1.07)}
@@ -579,7 +583,69 @@
       </div>
       <div>${body}</div>
     </div>${C2.cargado ? qaHTML() : ''}`;
+    if (C2.cargado) { try { c2Tablas(root); } catch (e) { console.warn('tablas:', e); } C2._recGuardar(); }   // v3.9.150
   };
+
+  // ══ v3.9.150: PROLIJIDAD ══
+  // (1) Se recuerdan en este navegador el mes y la pestaña elegidos en cada sección (no los filtros de búsqueda,
+  //     para que nunca quede algo escondido sin darse cuenta).
+  const C2_RECORDAR = ['resMes', 'sgMes', 'sgTab', 'gastTab', 'sueTab', 'cpVista', 'liqTab', 'copTab', 'socTab'];
+  C2._recLeer = function () { try { const o = JSON.parse(localStorage.getItem('c2Recordar') || '{}') || {}; C2_RECORDAR.forEach(k => { if (o[k] !== undefined && o[k] !== null) C2[k] = o[k]; }); if (o.suePer) C2.sueF.periodo = o.suePer; if (o.acuEst) C2.acuF.estado = o.acuEst; } catch (e) {} };
+  C2._recGuardar = function () { try { const o = {}; C2_RECORDAR.forEach(k => { o[k] = C2[k]; }); o.suePer = C2.sueF && C2.sueF.periodo; o.acuEst = C2.acuF && C2.acuF.estado; localStorage.setItem('c2Recordar', JSON.stringify(o)); } catch (e) {} };
+  // (2) Toda lista de Contabilidad (tabla con títulos y 3 filas o más) lleva: fila de TOTAL al pie si no la tenía
+  //     (suma solo las columnas que son todas de plata) y un botón 📊 Excel con lo que se está viendo.
+  const _xlPlata = /^[−-]?\s*\$\s?\d{1,3}(\.\d{3})*(,\d+)?$/;
+  const _xlNum = t => { const neg = /^[−-]/.test(t); const v = Number(t.replace(/[−\-$\s.]/g, '').replace(',', '.')); return neg ? -v : v; };
+  const _xlTxt = c => String(c.textContent || '').replace(/\s+/g, ' ').trim();
+  function c2Tablas(root) {
+    const body = root.querySelector('.c2 > div:last-child'); if (!body) return;
+    body.querySelectorAll('table.c2-t').forEach(t => {
+      if (t.dataset.c2x || !t.tHead || t.querySelector('input:not([type=checkbox]),select,textarea')) return;
+      t.dataset.c2x = '1';
+      const heads = [...t.tHead.rows[t.tHead.rows.length - 1].cells];
+      const filas = [...t.tBodies].flatMap(b => [...b.rows]).filter(r => !r.classList.contains('tot') && r.cells.length > 1);
+      if (filas.length < 3) return;
+      // total al pie
+      if (!t.querySelector('tr.tot') && filas.every(r => r.cells.length === heads.length && ![...r.cells].some(c => c.colSpan > 1))) {
+        const nombres = heads.map(_xlTxt), conMov = nombres.includes('Ingreso') && nombres.includes('Egreso');
+        const suma = heads.map((h, i) => {
+          if (i === 0 || (conMov && /^saldo$/i.test(nombres[i]))) return null;   // el saldo corrido de Caja no se suma
+          const vs = filas.map(r => _xlTxt(r.cells[i])).filter(Boolean);
+          const cl = filas.map(r => r.cells[i].classList), mezcla = cl.some(c => c.contains('pos')) && cl.some(c => c.contains('neg'));   // a cobrar y a pagar en la misma columna: no se suma
+          return !mezcla && vs.length >= 2 && vs.every(v => _xlPlata.test(v)) ? vs.reduce((a, v) => a + _xlNum(v), 0) : null;
+        });
+        if (suma.some(v => v !== null)) {
+          const tr = document.createElement('tr'); tr.className = 'tot';
+          tr.innerHTML = heads.map((h, i) => i === 0 ? `<td>Total <span class="c2-f" style="font-weight:400">· ${filas.length}</span></td>` : suma[i] === null ? '<td></td>' : `<td class="n">${$c(Math.round(suma[i] * 100) / 100)}</td>`).join('');
+          (t.tBodies[t.tBodies.length - 1] || t.appendChild(document.createElement('tbody'))).appendChild(tr);
+        }
+      }
+      // botón Excel
+      const card = t.closest('.c2-card'), tit = card && card.querySelector('h3') ? _xlTxt(card.querySelector('h3')) : '';
+      const ancla = t.parentElement && t.parentElement !== card && /overflow/.test(t.parentElement.getAttribute('style') || '') ? t.parentElement : t;
+      const d = document.createElement('div'); d.className = 'c2-xl';
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = '📊 Excel'; b.title = 'Descargar esta lista en Excel (lo que se ve, con los filtros puestos)';
+      b.onclick = () => C2.tablaExcel(t, tit);
+      d.appendChild(b); ancla.insertAdjacentElement('afterend', d);
+    });
+  }
+  C2.tablaExcel = async function (t, tit) {
+    try {
+      if (!window.XLSX) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+      const heads = [...t.tHead.rows[t.tHead.rows.length - 1].cells].map(_xlTxt);
+      const filas = [...t.tBodies].flatMap(b => [...b.rows]).map(r => [...r.cells].map(c => { const v = _xlTxt(c); return _xlPlata.test(v) ? _xlNum(v) : v; }));
+      // columnas vacías o de botones ("ver ›", ✏️) afuera
+      const usar = heads.map((h, i) => !!h || filas.some(f => f[i] !== undefined && f[i] !== '' && !/^(ver ›|✏️|🗑|›)$/.test(String(f[i]))));
+      const aoa = [heads.filter((h, i) => usar[i])].concat(filas.map(f => f.filter((v, i) => usar[i])));
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = aoa[0].map((h, i) => ({ wch: Math.min(48, Math.max(10, ...aoa.map(f => String(f[i] ?? '').length + 2))) }));
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Lista');
+      const sec = (SECCIONES.find(x => x[0] === C2.seccion) || [, 'Contabilidad'])[1];
+      const nom = (sec + (tit && tit !== sec ? ' - ' + tit : '')).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_').slice(0, 60);
+      XLSX.writeFile(wb, 'GOLCESE_' + nom + '_' + hoy() + '.xlsx');
+    } catch (e) { console.error('Excel:', e); toast('No se pudo armar el Excel: ' + (e.message || e), 'er'); }
+  };
+
 
   // ══ v3.9.149: BOTÓN "＋ Cargar" — abajo a la derecha en toda Contabilidad ══
   // Abre los mismos formularios de siempre; antes lleva a la sección que corresponde (para que se vea lo cargado
