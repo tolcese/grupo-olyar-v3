@@ -298,6 +298,7 @@
 #v-contabilidad2 .c2-b.bl{background:var(--c2-info-bg);color:var(--c2-info)}
 #v-contabilidad2 .c2-b.gy{background:#f1f5f9;color:#475569}
 #v-contabilidad2 .c2-aj{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:5px;background:var(--c2-pend-bg);color:var(--c2-pend);font-size:var(--c2-fs-xs);font-weight:800;vertical-align:middle}
+#v-contabilidad2 .c2-in{border:1.5px solid var(--line);border-radius:8px;padding:5px 8px;font-size:var(--c2-fs-sm);background:#fff}
 #v-contabilidad2 .c2-fil{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
 #v-contabilidad2 .c2-fil input,#v-contabilidad2 .c2-fil select{border:1.5px solid var(--line);border-radius:8px;padding:7px 10px;font-size:var(--c2-fs);background:#fff}
 #v-contabilidad2 .c2-btn{border:1.5px solid var(--line);background:#fff;border-radius:9px;padding:8px 14px;font-size:var(--c2-fs);font-weight:600;cursor:pointer}
@@ -459,6 +460,7 @@
     ['sociedades', 'Sociedades', 4],   // v3.9.120
     ['johndeere', 'John Deere', 4],   // v3.9.138
     ['acuerdos', 'Acuerdos de deudas', 4],   // v3.9.138
+    ['formularios', 'Formularios', 4],   // v3.9.156
     ['socios', 'Socios', 5],   // v3.9.138 · v3.9.142: la Oficina pasó a Gastos → Oficina
     ['cierres', 'Cierres de mes', 5],
     ['parametros', 'Parámetros', 1],
@@ -469,7 +471,7 @@
     ['', ['inicio']],   // v3.9.146: Inicio arriba de todo, sin título de grupo
     ['Día a día', ['caja', 'cobrarpagar']],
     ['Operaciones', ['liquidacion', 'tramites', 'copias', 'empbanco', 'infbanco', 'sociedades', 'johndeere']],
-    ['Costos', ['gastos', 'sueldos', 'acuerdos']],
+    ['Costos', ['gastos', 'sueldos', 'acuerdos', 'formularios']],
     ['Fin de mes', ['resumen', 'socios', 'cierres']],
     ['Configuración', ['parametros', 'controles']]
   ];
@@ -526,6 +528,7 @@
       if (C2.socModo !== md) { C2.socModo = md; C2.socF = { q: '', estado: '' }; C2.socTab = 'operaciones'; }
       C2.socId = opId || null;
     }
+    if (sec === 'formularios' && C2.seccion !== 'formularios') C2.frm.ok = false;   // v3.9.156: al entrar, datos frescos
     if (sec === 'acuerdos' && C2.seccion !== 'acuerdos' && !opId) C2.acuId = C2.acuId || null;
     C2.seccion = sec;
     C2.opId = opId || null;
@@ -568,7 +571,8 @@
     else if (C2.seccion === 'tramites') body = vistaTramites();
     else if (C2.seccion === 'copias' || C2.seccion === 'empbanco' || C2.seccion === 'infbanco') { C2.copModo = COP_MODO_DE[C2.seccion]; body = C2.copModo === 'empleado' ? ebTxt(vistaCopias()) : C2.copModo === 'informe' ? ibTxt(vistaCopias()) : vistaCopias(); }   // v3.9.141   // v3.9.113 · v3.9.123
     else if (C2.seccion === 'sociedades' || C2.seccion === 'johndeere') { C2.socModo = C2.seccion === 'johndeere' ? 'johndeere' : 'sociedad'; body = C2.socModo === 'johndeere' ? jdTxt(vistaSociedades()) : vistaSociedades(); }   // v3.9.120 · v3.9.138
-    else if (C2.seccion === 'acuerdos') body = vistaAcuerdos();   // v3.9.138
+    else if (C2.seccion === 'acuerdos') body = vistaAcuerdos();
+    else if (C2.seccion === 'formularios') body = vistaFormularios();   // v3.9.156   // v3.9.138
     else if (C2.seccion === 'socios') body = vistaSocios();   // v3.9.138
     else if (C2.seccion === 'resumen') body = vistaResumen();
     else if (C2.seccion === 'cierres') body = vistaCierres();
@@ -1037,6 +1041,69 @@
     if (o.k === k) o.dir = o.dir === 'asc' ? 'desc' : 'asc';
     else { o.k = k; o.dir = ['fecha', 'ingreso', 'egreso'].includes(k) ? 'desc' : 'asc'; }
     C2.render();
+  };
+
+  // ══ v3.9.156: FORMULARIOS — costo de cada pedido que llegó (solo Contabilidad; la base no deja leerlos a otros) ══
+  // El stock y el uso se manejan en la tarjeta 📄 Formularios del Panel. Acá: precio por pedido, valor del stock y costo de lo usado.
+  C2.frm = { ok: false, err: null, cargando: false, ped: [], cos: {}, uni: [], mes: null };
+  C2.frmCargar = async function () {
+    const F = C2.frm; if (F.cargando) return; F.cargando = true;
+    try {
+      const [p, c, u] = await Promise.all([
+        _sbAll(() => SB.from('form_pedidos').select('id,producto,cantidad,cant_recibida,fecha_recibido,nro_desde,nro_hasta,estado').eq('estado', 'recibido').order('fecha_recibido', { ascending: false })),
+        _sbAll(() => SB.from('form_costos').select('*')),
+        _sbAll(() => SB.from('form_unidades').select('pedido_id,estado,uso_fecha,producto'))
+      ]);
+      const e = p.error || c.error || u.error; if (e) throw e;
+      F.ped = p.data || []; F.cos = {}; (c.data || []).forEach(x => F.cos[x.pedido_id] = x); F.uni = u.data || []; F.ok = true; F.err = null;
+    } catch (e) { F.err = /form_|schema cache|does not exist/i.test(e.message || '') ? 'faltaSQL' : e; }
+    F.cargando = false; if (C2.seccion === 'formularios') C2.render();
+  };
+  function vistaFormularios() {
+    const F = C2.frm, w = C2.puedeEscribir();
+    const head = `${kicker()}<div class="c2-h1">Formularios</div>
+      <div class="c2-sub">Costo de los formularios registrales que llegaron. El stock y para qué se usa cada número se cargan en la tarjeta 📄 Formularios del Panel; los precios solo se ven acá.${w ? '' : SOLO_LECT}</div>`;
+    if (F.err === 'faltaSQL') return head + avisoSQL('Formularios', 'formularios.sql');
+    if (F.err) return head + avisoCarga('Formularios', F.err);
+    if (!F.ok) { C2.frmCargar(); return head + '<div class="c2-card c2-empty" style="margin-top:16px">⏳ Cargando formularios…</div>'; }
+    const mes = F.mes || hoy().slice(0, 7);
+    const cu = id => num((F.cos[id] || {}).costo_unit);
+    let valStock = 0, sinPrecio = 0, usadoMes = 0, nUsadoMes = 0, usadoSinPrecio = 0; const porProd = {};
+    F.uni.forEach(u => {
+      const c = cu(u.pedido_id);
+      if (u.estado === 'disponible') { if (c === null) sinPrecio++; else valStock += c; }
+      if (u.estado !== 'disponible' && String(u.uso_fecha || '').slice(0, 7) === mes) {
+        nUsadoMes++; if (c === null) usadoSinPrecio++; else usadoMes += c;
+        const r = porProd[u.producto] = porProd[u.producto] || { n: 0, t: 0 }; r.n++; r.t += c || 0;
+      }
+    });
+    const meses = [...new Set([hoy().slice(0, 7)].concat(F.uni.filter(u => u.uso_fecha).map(u => String(u.uso_fecha).slice(0, 7))))].sort().reverse();
+    const kp = (l, v, sub) => `<div class="c2-kpi"><div class="l">${l}</div><div class="v">${v}</div>${sub ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${sub}</div>` : ''}</div>`;
+    const inp = (x, k, ph, ancho) => w ? `<input class="c2-in" style="width:${ancho}px" value="${esc(k === 'costo_unit' ? (cu(x.id) ?? '') : ((F.cos[x.id] || {})[k] || ''))}" placeholder="${ph}" onchange="C2.frmGuardar(${x.id},'${k}',this.value)">` : esc(k === 'costo_unit' ? (cu(x.id) === null ? '—' : $c(cu(x.id))) : ((F.cos[x.id] || {})[k] || ''));
+    const filas = F.ped.map(x => { const n = x.cant_recibida || x.cantidad, c = cu(x.id); return `<tr>
+        <td style="white-space:nowrap">${fD(x.fecha_recibido)}</td><td style="font-weight:700">${esc(x.producto)}</td><td class="n">${n}</td>
+        <td style="white-space:nowrap">${x.nro_desde ? Number(x.nro_desde).toLocaleString('es-AR') + ' – ' + Number(x.nro_hasta).toLocaleString('es-AR') : '—'}</td>
+        <td class="n">${inp(x, 'costo_unit', '$ c/u', 100)}</td><td class="n" style="font-weight:700">${c === null ? '<span class="c2-b am">sin precio</span>' : $c(c * n)}</td>
+        <td>${inp(x, 'proveedor', 'Proveedor', 130)}</td><td>${inp(x, 'factura', 'N° factura', 110)}</td></tr>`; }).join('');
+    const pp = Object.keys(porProd).sort((a, b) => porProd[b].t - porProd[a].t);
+    return head + `
+      <div class="c2-kpis">${kp('Valor del stock', $c(valStock), sinPrecio ? sinPrecio + ' formulario(s) sin precio' : 'formularios disponibles a su costo')}
+        ${kp('Usado en el mes', $c(usadoMes), nUsadoMes + ' formulario(s)' + (usadoSinPrecio ? ' · ' + usadoSinPrecio + ' sin precio' : ''))}
+        ${kp('Pedidos sin precio', F.ped.filter(x => cu(x.id) === null).length, 'cargá el costo por unidad')}</div>
+      <div class="c2-card" style="margin-top:4px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><b>Costo de lo usado por producto</b>
+        <select class="c2-in" onchange="C2.frm.mes=this.value;C2.render()">${meses.map(m => `<option value="${m}"${m === mes ? ' selected' : ''}>${m.slice(5)}/${m.slice(0, 4)}</option>`).join('')}</select></div>
+        ${pp.length ? `<table class="c2-t" style="margin-top:10px"><thead><tr><th>Producto</th><th class="n">Usados</th><th class="n">Costo</th></tr></thead><tbody>${pp.map(k => `<tr><td>${esc(k)}</td><td class="n">${porProd[k].n}</td><td class="n">${$c(porProd[k].t)}</td></tr>`).join('')}</tbody></table>` : '<div class="c2-f" style="margin-top:8px">No se usaron formularios en ese mes.</div>'}</div>
+      <div class="c2-card" style="margin-top:16px"><b>Pedidos recibidos</b><div class="c2-f" style="font-size:var(--c2-fs-sm);margin:4px 0 10px">Poné el costo por unidad de cada pedido (se guarda solo al salir del casillero).</div>
+        ${F.ped.length ? `<div style="overflow-x:auto"><table class="c2-t"><thead><tr><th>Llegó</th><th>Producto</th><th class="n">Cant.</th><th>Números</th><th class="n">Costo c/u</th><th class="n">Total</th><th>Proveedor</th><th>Factura</th></tr></thead><tbody>${filas}</tbody></table></div>` : '<div class="c2-f">Todavía no llegó ningún pedido.</div>'}</div>`;
+  }
+  C2.frmGuardar = async function (id, k, v) {
+    if (!C2.puedeEscribir()) return;
+    const F = C2.frm, row = Object.assign({ pedido_id: id }, F.cos[id] || {});
+    row[k] = k === 'costo_unit' ? numIn(v) : (String(v).trim() || null);
+    row.cargado_por = quien(); row.updated_at = new Date().toISOString();
+    const { error } = await SB.from('form_costos').upsert(row, { onConflict: 'pedido_id' });
+    if (error) { toast('No se guardó: ' + errTxt(error), 'er'); return; }
+    F.cos[id] = row; toast('Guardado ✓', 'ok'); C2.render();
   };
 
   C2.puedeEscribir = () => _pConf() ? (C2.puede() && (typeof canEdit !== 'function' || canEdit()) && _pn(C2.seccion || 'resumen') === 'editar') :
