@@ -3952,7 +3952,11 @@
   const COP_GNOM = Object.fromEntries(COP_GASTOS);
   const gNomL = (l, k, n) => k === 'otros' && l && l.gasto_otros_det ? n + ' (' + esc(l.gasto_otros_det) + ')' : n;   // v3.9.188: Otros con su detalle
   const otrosDet = (l, k) => k === 'otros' && l && l.gasto_otros_det ? ' <span class="c2-f" style="font-size:var(--c2-fs-xs)">· ' + esc(l.gasto_otros_det) + '</span>' : '';   // v3.9.188
-  const otrosCampo = (pre, l, dis) => `<label class="c2m-l">Detalle de otros<input type="text" id="${pre}-otros-det" value="${esc((l && l.gasto_otros_det) || '')}" placeholder="Ej.: sellado, verificación…"></label>`;
+  const otrosCampo = (pre, l) => `<label class="c2m-l">¿Qué es? <span class="c2-f" style="font-size:var(--c2-fs-xs);font-weight:400">(texto, no el monto)</span><input type="text" id="${pre}-otros-det" value="${esc((l && l.gasto_otros_det) || '')}" placeholder="Ej.: sellado, verificación, flete…"></label>`;
+  // v3.9.189: Otros en una fila propia: monto a la izquierda (con la casilla) y qué es a la derecha
+  const otrosFila = (campoMonto, pre, l) => `<div style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;align-items:start;border-top:1px dashed var(--line);padding-top:10px">${campoMonto}${otrosCampo(pre, l)}</div>`;
+  // si escribieron un monto en "¿Qué es?" y dejaron el gasto vacío, el monto pasa al gasto (no se pierde)
+  const otrosArreglar = pre => { const d = document.getElementById(pre + '-otros-det'), m = document.getElementById(pre + '-otros'); if (!d || !m) return; const t = String(d.value || '').trim(); if (/^\$?\s*[\d.,]+$/.test(t) && /\d/.test(t) && !(numIn(String(m.value || '').trim()) > 0)) { m.value = t.replace(/^\$\s*/, ''); d.value = ''; } };
   const COP_ZONA = { resto: 'Resto del país', sur: 'Sur' };
   const COP_SUR = ['NEUQUEN', 'RIO NEGRO', 'CHUBUT', 'SANTA CRUZ', 'TIERRA DEL FUEGO'];
   const copNorm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
@@ -4298,7 +4302,7 @@
           ${Object.entries(COP_ZONA).map(([v, t]) => `<option value="${v}"${x.zonaManual && x.l.zona === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
         <label class="c2m-l">Honorario${x.factura ? ' (ya facturada)' : ''}<input type="text" inputmode="decimal" id="c2cp-cobro" value="${x.l.cobro !== null && x.l.cobro !== undefined ? fmtIn(num(x.l.cobro)) : ''}" placeholder="vacío = tarifa (${$c(x.tarifa)})"${x.factura ? ' disabled' : ''}></label>
         ${C2.feCampo(x.l, copTipo(c), c.fecha_pedido || c.fecha_entregada, !!x.factura)}
-        ${COP_GASTOS.map(([k, n]) => inp(k, 'Gasto ' + n.toLowerCase()) + (k === 'otros' ? otrosCampo('c2cp', x.l) : '')).join('')}
+        ${COP_GASTOS.map(([k, n]) => k === 'otros' ? otrosFila(inp(k, 'Gasto otros (monto)'), 'c2cp', x.l) : inp(k, 'Gasto ' + n.toLowerCase())).join('')}
         <div id="c2cp-cbprev" class="c2-note" style="grid-column:1/-1;margin:0;font-size:var(--c2-fs-sm)"></div>
         <label class="c2m-l" style="grid-column:1/-1">Observaciones<textarea id="c2cp-obs" rows="2">${esc(x.l.obs || '')}</textarea></label>
       </div>
@@ -4306,6 +4310,7 @@
       `<button class="c2-btn pri" onclick="C2.copGuardar('${esc(c.id)}')">Guardar</button>`);
     C2.feManPrev();
     COP_GASTOS.forEach(([k]) => { const i = document.getElementById('c2cp-' + k); if (i && i.addEventListener) i.addEventListener('input', C2.copCbPrev); }); C2.copCbPrev();
+    { const d = document.getElementById('c2cp-otros-det'); if (d && d.addEventListener) d.addEventListener('change', () => { otrosArreglar('c2cp'); C2.copCbPrev(); }); }   // v3.9.189
   };
   C2.copCbPrev = function () {   // v3.9.185: suma de los gastos tildados
     const el = document.getElementById('c2cp-cbprev'); if (!el) return;
@@ -4324,6 +4329,7 @@
       if (t && (row.cobro === null || row.cobro < 0)) return mErr('El honorario no es válido');
     }
     { const e = feCampoLeer(row); if (e) return mErr(e); }   // v3.9.181
+    otrosArreglar('c2cp');   // v3.9.189
     for (const [k, n] of COP_GASTOS) {
       const t = String(val('c2cp-' + k) || '').trim();
       const v = t ? numIn(t) : null;
@@ -4884,7 +4890,7 @@
         <label class="c2m-l" style="grid-column:1/-1">Honorario (sin IVA)${x.facturada ? ' · ya facturada' : ''}<input type="text" inputmode="decimal" id="c2so-hon" value="${x.honorario && !x.honAuto ? fmtIn(x.honorario) : ''}" placeholder="${jd && x.honTar ? 'Tarifa: ' + fmtIn(x.honTar) : '$ 0'}"${x.facturada ? ' disabled' : ''}>
           <span class="c2-f" style="font-size:var(--c2-fs-xs);font-weight:400">${jd ? 'Vacío = la tarifa del tipo de trámite (se cambia en ⚙️ Configuración). ' : ''}Se le suma el IVA (${String(C2.soc.cfg.iva).replace('.', ',')} %) al facturar.</span></label>
         ${C2.feCampo(x.l, socTipo(s), s.fecha, x.facturada)}
-        ${SOC_GASTOS.map(([k, n]) => inpJ(k, 'Gasto ' + n.toLowerCase()) + (k === 'otros' ? otrosCampo('c2so', x.l) : '')).join('')}
+        ${SOC_GASTOS.map(([k, n]) => k === 'otros' ? otrosFila(inpJ(k, 'Gasto otros (monto)'), 'c2so', x.l) : inpJ(k, 'Gasto ' + n.toLowerCase())).join('')}
         ${jd ? '<div id="c2so-cbprev" class="c2-note" style="grid-column:1/-1;margin:0;font-size:var(--c2-fs-sm)"></div>' : ''}
         <label class="c2m-l" style="grid-column:1/-1">Observaciones<textarea id="c2so-obs" rows="2">${esc(x.l.obs || '')}</textarea></label>
       </div>
@@ -4892,6 +4898,7 @@
       `<button class="c2-btn pri" onclick="C2.socGuardar('${esc(s.id)}')">Guardar</button>`);
     C2.feManPrev();
     if (jd) { SOC_GASTOS.forEach(([k]) => { const i = document.getElementById('c2so-' + k); if (i) i.addEventListener('input', C2.socCbPrev); }); C2.socCbPrev(); }
+    { const d = document.getElementById('c2so-otros-det'); if (d && d.addEventListener) d.addEventListener('change', () => { otrosArreglar('c2so'); if (jd) C2.socCbPrev(); }); }   // v3.9.189
   };
   C2.socCbPrev = function () {   // v3.9.182: suma de los gastos tildados
     const el = document.getElementById('c2so-cbprev'); if (!el) return;
@@ -4922,6 +4929,7 @@
       if (t && (row.honorario === null || row.honorario < 0)) return mErr('El honorario no es válido');
     }
     { const e = feCampoLeer(row); if (e) return mErr(e); }   // v3.9.181
+    otrosArreglar('c2so');   // v3.9.189
     for (const [k, n] of SOC_GASTOS) {
       const t = String(val('c2so-' + k) || '').trim(), v = t ? numIn(t) : null;
       if (t && (v === null || v < 0)) return mErr('El gasto ' + n.toLowerCase() + ' no es válido');
