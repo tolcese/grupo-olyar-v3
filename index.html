@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.173</title>
+<title>Grupo Olyar — Solicitudes v3.9.174</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.173';
+    var APP_VER='v3.9.174';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -14706,6 +14706,26 @@ async function savePrenda() {
   const etRegistro = document.getElementById('pe-et-registro').value.trim();
   const etObs      = document.getElementById('pe-et-observaciones').value.trim();
   const etPasosJSON= JSON.stringify(_etPasos);
+  // v3.9.174: no pasa a "Prendas entregadas" si faltan datos del crédito
+  { const _pe = _etPasos.prenda_entregada || {};
+    const _rAnt = RECORDS.find(x => x.id === id);
+    if (_pe.tilde && _pe.fecha && !(_rAnt && etFechaPaso(_rAnt, 'prenda_entregada'))) {
+      const _repE = _rAnt ? (bancoRepresentativo(getBancos(_rAnt)) || {}) : {};
+      const falta = [];
+      if (!parseMoneda(_repE.importe || (_rAnt && _rAnt.importe) || '')) falta.push('Importe solicitado');
+      if (!creVenc) falta.push('Vencimiento de cuota');
+      if (!creValorCuota) falta.push('Valor de cuota');
+      if (!creCantCuotas) falta.push('Cantidad de cuotas');
+      if (!creEstado || creEstado === 'No solicitado') falta.push('Estado del crédito');
+      if (!(window._creEstadoFechas || {})['Liquidado']) falta.push('Fecha de liquidado');
+      if (falta.length) {
+        const _b = document.getElementById('pe-body-credito');
+        if (_b && _b.style.display === 'none') togglePrendaAcc('credito');
+        toast('No se puede marcar como entregada. Falta completar: ' + falta.join(', '), 'er');
+        return;
+      }
+    }
+  }
   try {
     const r = RECORDS.find(x => x.id === id);
     const viejaPrenda = r ? { enProceso: r.enProceso, presentada: r.presentada, finalizada: r.finalizada, entregada: r.entregada } : {};
