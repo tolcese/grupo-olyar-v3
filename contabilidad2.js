@@ -1,5 +1,6 @@
 // ══════════════════════════════════════════════════════════════
 // CONTABILIDAD 2 — Etapas 1 a 5 (v3.9.74). v3.9.76: en pantalla se llama solo "Contabilidad".
+// v3.9.210: la retribución del banco suma en el mes en que el banco la paga (fecha_pago_banco), no en el de la liquidación (C2.fotoMes).
 // Etapa 1 (lectura): liquidación, parámetros, controles.
 // Etapa 2: Caja y bancos (tablas c2_*). Los pagos de una operación también tildan la tabla contabilidad.
 // Etapa 3: Cobrar y pagar (pendientes agrupados por agencia / gestor / banco).
@@ -3163,11 +3164,18 @@
     const ini = ym + '-01', fin = finMes(ym), k = C2.caja;
     const enMes = f => f && String(f).slice(0, 10) >= ini && String(f).slice(0, 10) <= fin;
     // operaciones liquidadas en el mes
-    const ops = (RECORDS || []).filter(r => r.creditoEstado === 'Liquidado' || r.creditoEstado === 'Pagado').map(C2.calc).filter(x => enMes(x.fechaLiq));
+    const todas = (RECORDS || []).filter(r => r.creditoEstado === 'Liquidado' || r.creditoEstado === 'Pagado').map(C2.calc);
+    const ops = todas.filter(x => enMes(x.fechaLiq));
     const s = f => ops.reduce((a, x) => a + (f(x) || 0), 0);
+    // v3.9.210: la retribución del banco cuenta en el mes en que el banco la PAGA (fecha_pago_banco), no en el de la liquidación.
+    // Antes sumaba al mes de la liquidación y, si ese mes ya estaba cerrado cuando llegaba el pago, no aparecía en ningún mes.
+    const retCob = todas.filter(x => x.aplicaRetrib && x.fechaRetrib && enMes(x.fechaRetrib));
+    const retribCobrada = retCob.reduce((a, x) => a + (x.it.retrib.valor || 0), 0);
     const O = { n: ops.length, volumen: s(x => x.I), bruta: s(x => x.it.bruta.valor), imp: s(x => x.it.imp.valor), comLuk: s(x => x.it.comLuk.valor),
       retrib: s(x => x.it.retrib.valor), gest: s(x => x.it.gest.valor), gestoria: s(x => x.gestoria), comCom: s(x => x.comCom), extras: s(x => x.extras),
-      aLiquidar: s(x => x.aLiquidar), ganancia: s(x => x.ganancia), gananciaCobrada: s(x => x.gananciaCobrada) };
+      aLiquidar: s(x => x.aLiquidar), ganancia: s(x => x.ganancia),
+      gananciaSinRetrib: s(x => x.ganancia - x.it.retrib.valor), retribCobrada, nRetribCobrada: retCob.length };
+    O.gananciaCobrada = O.gananciaSinRetrib + O.retribCobrada;
     // caja: movimientos activos del mes (sin transferencias)
     const ms = k.movs.filter(m => !m.anulado && enMes(m.fecha) && m.tipo !== 'transferencia');
     const porConc = {};
@@ -3298,7 +3306,8 @@
             ${fila('Comisiones comerciales', O.comCom, Oc.comCom, true)}
             ${fila('Pagos extras', O.extras, Oc.extras, true)}
             <tr class="tot"><td>Ganancia devengada</td><td class="n">${$c(O.ganancia)}</td>${C ? `<td class="n">${$c(Oc.ganancia)}</td><td class="n">${d(O.ganancia, Oc.ganancia)}</td>` : ''}</tr>
-            ${fila('Ganancia cobrada', O.gananciaCobrada, Oc.gananciaCobrada)}
+            ${O.retribCobrada !== undefined ? fila('Retribuciones que pagó el banco en el mes (' + (O.nRetribCobrada || 0) + ')', O.retribCobrada, Oc.retribCobrada || 0) : ''}
+            ${fila(O.retribCobrada !== undefined ? 'Ganancia cobrada (sin retribución + retribuciones cobradas)' : 'Ganancia cobrada', O.gananciaCobrada, Oc.gananciaCobrada)}
             ${fila('Liquidado a agencias', O.aLiquidar, Oc.aLiquidar)}
           </tbody></table></div>
         <div>
@@ -4180,7 +4189,7 @@
     const banco = (sec) => `C2.ir('${sec}');C2.copId=null;C2.copTab='abonadas';C2.abMes='${F.mes}';C2.render()`;   // v3.9.204
     const soc = (sec) => `C2.ir('${sec}');C2.socId=null;C2.socTab='abonadas';C2.abMes='${F.mes}';C2.render()`;
     const filas = [
-      ['Comercializadora', 'créditos liquidados en el mes · ganancia cobrada', F.ops.gananciaCobrada, `C2.ir('liquidacion')`, nn(F.ops, 'crédito', 'créditos')],
+      ['Comercializadora', F.ops.retribCobrada !== undefined ? 'créditos liquidados en el mes + retribuciones que pagó el banco en el mes' : 'créditos liquidados en el mes · ganancia cobrada', F.ops.gananciaCobrada, `C2.ir('liquidacion')`, nn(F.ops, 'crédito', 'créditos')],
       ['Trámites de Córdoba', 'cobrado − pagado de los trámites', F.tramites.resultado, `C2.ir('tramites')`, nn(F.tramites, 'trámite', 'trámites')],
       ['Copias Registrales', 'lo que el banco pagó − gastos (sin IVA)', cpTot(F), banco('copias'), nn(F.copias, 'cobrada', 'cobradas')],
       ['Empleado de Banco', 'lo que el banco pagó − gastos (sin IVA)', ebTot(F), banco('empbanco'), nn(F.empbanco, 'cobrada', 'cobradas')],
