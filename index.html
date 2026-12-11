@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.205</title>
+<title>Grupo Olyar — Solicitudes v3.9.206</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.205';
+    var APP_VER='v3.9.206';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -1498,13 +1498,12 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
       <div class="card" style="margin-top:16px">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px">
           <div>
-            <div class="card-t">🗂️ Administrar backups</div>
-            <div class="card-s">Seleccioná los backups que querés eliminar para liberar espacio</div>
+            <div class="card-t">🗂️ Copias guardadas</div>
+            <div class="card-s">Una copia de toda la base por día (03:17). Se guardan las de los últimos 30 días y las más viejas se borran solas.</div>
           </div>
           <div style="display:flex;gap:8px">
             <button class="btn btn-s" onclick="loadBackupList()">🔄 Actualizar</button>
             <button class="btn btn-s" onclick="checkAutoBackupForzado()" title="Forzar backup ahora">⚡ Forzar backup</button>
-            <button class="btn btn-d" id="btn-delete-backups" onclick="eliminarBackupsSeleccionados()" style="display:none">🗑️ Eliminar seleccionados</button>
           </div>
         </div>
         <div id="backup-auto-status" style="font-size:12px;color:var(--muted);margin-bottom:12px;padding:8px 12px;background:var(--surface);border-radius:8px;display:none"></div>
@@ -1514,11 +1513,6 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
           <div>No hay backups guardados</div>
         </div>
         <div id="backup-list-container" style="display:none">
-          <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;padding:8px 12px;background:var(--surface);border-radius:8px">
-            <input type="checkbox" id="backup-select-all" onchange="toggleSelectAllBackups(this.checked)" style="width:16px;height:16px;cursor:pointer">
-            <label for="backup-select-all" style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;cursor:pointer">Seleccionar todos</label>
-            <span id="backup-sel-count" style="margin-left:auto;font-size:12px;color:var(--muted)"></span>
-          </div>
           <div id="backup-list" style="display:flex;flex-direction:column;gap:6px"></div>
         </div>
       </div>
@@ -4910,7 +4904,7 @@ async function enterApp() {
   checkDateroNuevos();
   // Badge prendas rechazadas
   setTimeout(() => { const badge = document.getElementById('prend-rech-badge'); if (badge) badge.style.display = RECORDS.filter(r => r.prendaRechazada && !r.fechaReingresoPrend).length ? '' : 'none'; }, 1500);
-  if (ME.rol === 'admin') setTimeout(() => checkAutoBackup(), 2000);
+  // v3.9.206: la copia diaria la hace la tarea de Supabase (03:17); ya no se dispara al entrar
   setTimeout(() => { try { mailsIniciar(); } catch (e) {} }, 2500);   // v3.9.121: aviso de documentación recibida (CAT)
   setTimeout(() => { try { cumpleIniciar(); } catch (e) {} }, 1200);   // v3.9.175: modo cumpleaños
   setTimeout(() => { try { semaforoIniciar(); } catch (e) {} }, 1800);   // v3.9.176: semáforo de usuarios (administrador)
@@ -5178,7 +5172,7 @@ function openSidebar() {
   // Mostrar config solo si admin
   document.getElementById('sb-nueva').style.display = ME?.rol === 'admin' ? 'none' : '';
   document.getElementById('sb-config').style.display = ME?.rol === 'admin' ? '' : 'none';
-  document.getElementById('sb-backup').style.display = ME?.rol === 'admin' ? '' : 'none';
+  document.getElementById('sb-backup').style.display = _puedeBackup() ? '' : 'none';   // v3.9.206: admin y claudionieva
   document.getElementById('sb-envios-gestor').style.display = ['admin','user','usuario_presupuestos'].includes(ME?.rol) ? '' : 'none';
   document.getElementById('sb-administracion').style.display = (['admin','administracion','usuario_administracion'].includes(ME?.rol) && !['abarco','yohanavarro','rrodriguez'].includes(ME?.usr)) ? '' : 'none';
   // Para rol administracion puro: asegurarse que sb-nueva no aparezca
@@ -9050,10 +9044,13 @@ const PERM_HEREDA = { 'contab.ganancias': 'contab.resumen', 'contab.facturas': '
 function permNivel(key, u) {
   u = u || ME;
   if (!u) return 'no';
+  if (key === 'sistema.backup') return _puedeBackup(u) ? 'editar' : 'no';   // v3.9.206: fijo, lo controla también la función de copias
   if (u.usr === 'admin') return 'editar';
   if (!permConfigurado(u)) return null;
   return permEfectivos(u)[key] || 'no';
 }
+// v3.9.206: las copias de seguridad las usan solo los admin y claudionieva (la función auto-backup lo vuelve a chequear)
+function _puedeBackup(u) { u = u || (typeof ME !== 'undefined' ? ME : null); return !!u && (u.rol === 'admin' || u.usr === 'claudionieva'); }
 function permVe(key) { const n = permNivel(key); return n === null ? null : n !== 'no'; }
 function permVeModulo(mod) {
   if (!permConfigurado()) return null;
@@ -11281,52 +11278,46 @@ async function checkAutoBackupForzado() {
   loadBackupList();
 }
 
+// v3.9.206: todo lo de las copias pasa por la función auto-backup con la sesión (x-sesion).
+// La carpeta "backups" ya no se puede leer ni borrar desde afuera.
+async function _backupFn(accion, extra) {
+  const resp = await fetch(SUPABASE_URL + '/functions/v1/auto-backup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${SUPABASE_ANON}`, 'x-sesion': _tok() || '' },
+    body: JSON.stringify(Object.assign({ accion }, extra || {})),
+  });
+  let data = null;
+  try { data = await resp.json(); } catch (e) {}
+  if (!data) data = { ok: false, error: 'respuesta inesperada (' + resp.status + ')' };
+  return data;
+}
+
 async function checkAutoBackup(forzado) {
+  if (!_puedeBackup()) return;
   try {
-    const ahora = new Date();
-    const hoy = ahora.toISOString().slice(0, 10); // 'YYYY-MM-DD'
-
-    // Verificar localStorage — ¿ya se hizo backup HOY?
-    const lastLocal = localStorage.getItem('last_auto_backup_date');
-    if (!forzado && lastLocal === hoy) {
-      _setBackupStatus(`⏭️ Ya se generó un backup hoy (${hoy})`, 'var(--muted)');
-      console.log('⏭️ Backup de hoy ya existe (local)');
-      return;
-    }
-
-    // Verificar Supabase Storage — ¿existe un archivo de hoy?
-    const { data: archivos } = await SB.storage.from('backups').list('', { limit: 5, sortBy: { column: 'created_at', order: 'desc' } });
-    if (!forzado && archivos && archivos.length) {
-      const backupHoy = archivos.find(a => a.created_at && a.created_at.slice(0, 10) === hoy);
+    const hoy = new Date().toISOString().slice(0, 10);
+    if (!forzado) {
+      const l = await _backupFn('listar');
+      const backupHoy = l.ok && (l.lista || []).find(a => a.created_at && a.created_at.slice(0, 10) === hoy);
       if (backupHoy) {
         localStorage.setItem('last_auto_backup_date', hoy);
-        _setBackupStatus(`⏭️ Ya existe backup de hoy en storage: <b>${backupHoy.name}</b>`, 'var(--muted)');
-        console.log('⏭️ Backup de hoy en storage:', backupHoy.name);
+        _setBackupStatus(`⏭️ Ya existe backup de hoy: <b>${backupHoy.name}</b>`, 'var(--muted)');
         return;
       }
     }
-
-    _setBackupStatus('⚙️ Generando backup automático...', 'var(--blue)');
-    const resp = await fetch('https://zohniclbfhvqmurtrhka.supabase.co/functions/v1/auto-backup', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${SUPABASE_ANON}`,
-      },
-      body: JSON.stringify({ trigger: forzado ? 'manual' : 'auto' }),
-    });
-    const data = await resp.json();
+    _setBackupStatus('⚙️ Generando backup...', 'var(--blue)');
+    const data = await _backupFn('generar', { trigger: forzado ? 'manual' : 'auto' });
     if (data.ok) {
       localStorage.setItem('last_auto_backup_date', hoy);
-      _setBackupStatus(`✅ Backup generado: <b>${data.archivo}</b>`, '#059669');
-      console.log('✅ Backup automático:', data.archivo);
+      const nErr = Object.keys(data.errores || {}).length;
+      _setBackupStatus(`✅ Backup generado: <b>${data.archivo}</b> (${Object.keys(data.conteos || {}).length} tablas${nErr ? ', ' + nErr + ' con error' : ''})`, nErr ? 'var(--amber, #b45309)' : '#059669');
     } else {
       _setBackupStatus(`❌ Error: ${data.error || 'respuesta inesperada'}`, 'var(--red)');
       console.warn('Backup falló:', data.error);
     }
   } catch(e) {
     _setBackupStatus(`❌ Excepción: ${e.message}`, 'var(--red)');
-    console.warn('Backup automático falló:', e);
+    console.warn('Backup falló:', e);
   }
 }
 
@@ -18362,17 +18353,18 @@ async function loadBackupList() {
   empty.style.display = 'none';
   container.style.display = 'none';
 
-  const { data, error } = await SB.storage.from('backups').list('', { limit: 100, sortBy: { column: 'created_at', order: 'desc' } });
+  const r = await _backupFn('listar');   // v3.9.206: por la función, con la sesión
   loading.style.display = 'none';
+  const data = r.ok ? (r.lista || []) : [];
+  if (!r.ok) toast('No se pudieron leer las copias: ' + (r.error || ''), 'er');
 
-  if (error || !data || !data.length) {
+  if (!data.length) {
     empty.style.display = '';
     return;
   }
 
   BACKUP_LIST_CACHE = data;
   container.style.display = '';
-  document.getElementById('backup-sel-count').textContent = '';
 
   const fmtSize = bytes => {
     if (!bytes) return '—';
@@ -18387,57 +18379,34 @@ async function loadBackupList() {
     return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
   };
 
-  lista.innerHTML = data.map((f, i) => `
-    <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border:1.5px solid var(--line);border-radius:8px;background:#fff" id="backup-row-${i}">
-      <input type="checkbox" class="backup-chk" data-name="${f.name}" onchange="updateBackupSelection()" style="width:16px;height:16px;cursor:pointer;flex-shrink:0">
+  const escB = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  lista.innerHTML = data.map(f => `
+    <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border:1.5px solid var(--line);border-radius:8px;background:#fff">
       <div style="flex:1;min-width:0">
-        <div style="font-size:12px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${f.name}</div>
-        <div style="font-size:11px;color:var(--muted);margin-top:2px">${fmtDate(f.created_at)} · ${fmtSize(f.metadata?.size)}</div>
+        <div style="font-size:12px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escB(f.name)}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px">${fmtDate(f.created_at)} · ${fmtSize(f.size)}</div>
       </div>
-      <button class="btn btn-s" style="font-size:11px;padding:4px 10px;flex-shrink:0" onclick="descargarBackup('${f.name}')">⬇️ Bajar</button>
+      <button class="btn btn-s" style="font-size:11px;padding:4px 10px;flex-shrink:0" data-nombre="${escB(f.name)}" onclick="descargarBackup(this.dataset.nombre, this)">⬇️ Bajar</button>
     </div>
   `).join('');
 }
 
-function updateBackupSelection() {
-  const chks = document.querySelectorAll('.backup-chk');
-  const sel = [...chks].filter(c => c.checked).length;
-  const btnDel = document.getElementById('btn-delete-backups');
-  const count = document.getElementById('backup-sel-count');
-  btnDel.style.display = sel > 0 ? '' : 'none';
-  btnDel.textContent = `🗑️ Eliminar (${sel})`;
-  count.textContent = sel > 0 ? `${sel} seleccionado${sel !== 1 ? 's' : ''}` : '';
-  document.getElementById('backup-select-all').checked = sel === chks.length && chks.length > 0;
-}
-
-function toggleSelectAllBackups(checked) {
-  document.querySelectorAll('.backup-chk').forEach(c => c.checked = checked);
-  updateBackupSelection();
-}
-
-async function descargarBackup(nombre) {
-  const { data, error } = await SB.storage.from('backups').download(nombre);
-  if (error) { toast('Error al descargar: ' + error.message, 'er'); return; }
-  const url = URL.createObjectURL(data);
-  const a = document.createElement('a');
-  a.href = url; a.download = nombre; a.click();
-  URL.revokeObjectURL(url);
-}
-
-async function eliminarBackupsSeleccionados() {
-  const seleccionados = [...document.querySelectorAll('.backup-chk:checked')].map(c => c.dataset.name);
-  if (!seleccionados.length) return;
-  if (!confirm(`¿Eliminar ${seleccionados.length} backup${seleccionados.length !== 1 ? 's' : ''}? Esta acción no se puede deshacer.`)) return;
-
-  const btn = document.getElementById('btn-delete-backups');
-  btn.disabled = true; btn.textContent = '⏳ Eliminando...';
-
-  const { error } = await SB.storage.from('backups').remove(seleccionados);
-  btn.disabled = false;
-
-  if (error) { toast('Error al eliminar: ' + error.message, 'er'); return; }
-  toast(`${seleccionados.length} backup${seleccionados.length !== 1 ? 's' : ''} eliminado${seleccionados.length !== 1 ? 's' : ''} ✓`, 'ok');
-  await loadBackupList();
+async function descargarBackup(nombre, btn) {
+  if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
+  try {
+    const r = await _backupFn('bajar', { nombre });   // v3.9.206: link firmado de 10 minutos
+    if (!r.ok) { toast('Error al descargar: ' + (r.error || ''), 'er'); return; }
+    const resp = await fetch(r.url);
+    if (!resp.ok) { toast('Error al descargar (' + resp.status + ')', 'er'); return; }
+    const url = URL.createObjectURL(await resp.blob());
+    const a = document.createElement('a');
+    a.href = url; a.download = nombre; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  } catch (e) {
+    toast('Error al descargar: ' + e.message, 'er');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '⬇️ Bajar'; }
+  }
 }
 
 async function hacerBackupManual() {
