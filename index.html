@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.204</title>
+<title>Grupo Olyar — Solicitudes v3.9.205</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.204';
+    var APP_VER='v3.9.205';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -4177,7 +4177,12 @@ async function _olyarFetch(input, init) {
     const m = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
     if (res.ok && m !== 'GET' && m !== 'HEAD') {
       const u = String(typeof input === 'string' ? input : (input && input.url) || '');
-      if (/\/rest\/v1\/solicitudes(\?|$)/.test(u)) _olyarNotify('sol');
+      if (/\/rest\/v1\/solicitudes(\?|$)/.test(u)) {
+        // v3.9.205: si el guardado fue sobre UNA solicitud (…?id=eq.X), el aviso lleva su id
+        // y los demás bajan solo esa fila. Si no (alta, cambios masivos), recargan todo como antes.
+        const _mId = m !== 'POST' && u.match(/[?&]id=eq\.([^&]+)/);
+        _olyarNotify('sol', _mId ? decodeURIComponent(_mId[1]) : null);
+      }
       else if (/\/rest\/v1\/presupuestos(\?|$)/.test(u)) _olyarNotify('presup');
       else if (/\/rest\/v1\/cba_(tramites|listas|conceptos)(\?|$)/.test(u)) _olyarNotify('cba'); // v3.9.57: sección Córdoba
     }
@@ -5886,21 +5891,32 @@ async function loadPresupuestos() {
 // Sync en vivo entre usuarios vía Broadcast (v3.8.98)
 // Al guardar, _olyarFetch avisa por el canal; los demás recargan y refrescan vistas.
 // (paso de prenda: en curso -> no entregada -> entregada, y demás ediciones — pedido v3.8.44)
-let _solRtTimer = null, _presupRtTimer = null;
+let _solRtTimer = null, _presupRtTimer = null; let _solRtIds = new Set();   // v3.9.205
 const _olyarSendTimers = {};
-function _olyarNotify(ev) {
+// v3.9.205: id = solicitud guardada (opcional). Se juntan los ids de los 300 ms; si alguno vino sin id, se manda sin ids (recarga completa).
+const _olyarSendIds = {};
+function _olyarNotify(ev, id) {
   clearTimeout(_olyarSendTimers[ev]);
+  const _ids = _olyarSendIds[ev] || (_olyarSendIds[ev] = { todo: false, set: new Set() });
+  if (id === undefined || id === null || id === '') _ids.todo = true; else _ids.set.add(String(id));
   _olyarSendTimers[ev] = setTimeout(() => {
-    try { if (window._olyarSync) window._olyarSync.send({ type: 'broadcast', event: ev, payload: { t: Date.now(), by: (typeof ME !== 'undefined' && ME) ? ME.usr : '' } }); } catch(e) {}
+    const _p = _olyarSendIds[ev]; delete _olyarSendIds[ev];
+    const ids = _p && !_p.todo && _p.set.size ? [..._p.set] : null;
+    try { if (window._olyarSync) window._olyarSync.send({ type: 'broadcast', event: ev, payload: { ids, t: Date.now(), by: (typeof ME !== 'undefined' && ME) ? ME.usr : '' } }); } catch(e) {}
   }, 300);
 }
 function _olyarSyncInit() {
   if (window._olyarSync) return;
   window._olyarSync = SB.channel('olyar-sync', { config: { broadcast: { self: false } } })
-    .on('broadcast', { event: 'sol' }, () => {
+    .on('broadcast', { event: 'sol' }, (m) => {
+      // v3.9.205: si el aviso trae ids, baja solo esas solicitudes; si no, recarga todo como antes
+      const _ids = m && m.payload && Array.isArray(m.payload.ids) ? m.payload.ids : null;
+      if (_ids && _solRtIds !== null) _ids.forEach(i => _solRtIds.add(String(i))); else _solRtIds = null;
       clearTimeout(_solRtTimer);
       _solRtTimer = setTimeout(() => {
-        loadRecords().then(() => {
+        const ids = _solRtIds && _solRtIds.size && RECORDS.length ? [..._solRtIds] : null;
+        _solRtIds = new Set();
+        (ids ? loadRecordsIds(ids) : loadRecords()).then(() => {
           try { refreshAllPrendaViews(); } catch(e) {}
           try { if (document.getElementById('gestoria-overlay')?.classList.contains('open')) renderGestoria(); } catch(e) {}
         }).catch(() => {});
@@ -14329,6 +14345,29 @@ function etFechaPaso(r,key){
   var p=data[key];
   return (p && p.tilde && p.fecha) ? p.fecha : '';
 }
+// v3.9.205: control de fechas de Estado de trámite (como en Sociedades).
+// Devuelve { antes: primer paso con fecha anterior a la solicitud (o null), avisos: fechas futuras o pasos desordenados }.
+function etFechasRevisar(fechaSol, pasos){
+  const ini = /^\d{4}-\d{2}-\d{2}/.test(String(fechaSol || '')) ? String(fechaSol).slice(0, 10) : '';
+  const hoy = hoyLocal(), out = { antes: null, avisos: [] };
+  let prev = null;
+  ET_PASOS.forEach(function(pp){
+    const k = pp[0], t = pp[1], p = pasos && pasos[k];
+    if (!p || !p.tilde || !p.fecha) return;
+    const f = String(p.fecha).slice(0, 10);
+    if (ini && f < ini) { if (!out.antes) out.antes = { k: k, t: t, f: f, ini: ini }; }
+    else if (f > hoy) out.avisos.push('"' + t + '" (' + fmtFechaSoc(f) + ') es una fecha futura');
+    else if (prev && f < prev.f) out.avisos.push('"' + t + '" (' + fmtFechaSoc(f) + ') quedó antes que "' + prev.t + '" (' + fmtFechaSoc(prev.f) + ')');
+    prev = { t: t, f: f };
+  });
+  return out;
+}
+// Lo mismo para una solicitud ya guardada: lista de problemas en texto (vacía si las fechas cierran)
+function etFechasMal(r){
+  let d = {}; try { d = r && r.etPasos ? JSON.parse(r.etPasos) : {}; } catch (e) { d = {}; }
+  const x = etFechasRevisar(r && r.fecha, d);
+  return (x.antes ? ['"' + x.antes.t + '" (' + fmtFechaSoc(x.antes.f) + ') es anterior a la fecha de la solicitud (' + fmtFechaSoc(x.antes.ini) + ')'] : []).concat(x.avisos);
+}
 function prendaEstadoNuevo(r){
   // v3.9.09: por clave del paso (no por posición), así agregar pasos no rompe nada
   if(etFechaPaso(r,'prenda_entregada')) return 'entregada';
@@ -14724,6 +14763,17 @@ async function savePrenda() {
   const etRegistro = document.getElementById('pe-et-registro').value.trim();
   const etObs      = document.getElementById('pe-et-observaciones').value.trim();
   const etPasosJSON= JSON.stringify(_etPasos);
+  {   // v3.9.205: control de fechas — ningún paso antes de la fecha de la solicitud; futuras o desordenadas: avisa
+    const _rSol = RECORDS.find(x => String(x.id) === String(id));
+    const _cfe = etFechasRevisar(_rSol && _rSol.fecha, _etPasos);
+    if (_cfe.antes) {
+      const _inp = document.getElementById('pe-et-f-' + _cfe.antes.k);
+      if (_inp) { _inp.style.borderColor = '#dc2626'; _inp.addEventListener('input', () => { _inp.style.borderColor = ''; }, { once: true }); try { _inp.focus(); } catch (e) {} }
+      toast('"' + _cfe.antes.t + '" (' + fmtFechaSoc(_cfe.antes.f) + ') no puede ser anterior a la fecha de la solicitud (' + fmtFechaSoc(_cfe.antes.ini) + ')', 'er');
+      return;
+    }
+    if (_cfe.avisos.length && !confirm('Ojo con las fechas:\n\n' + _cfe.avisos.join('\n') + '\n\n¿Guardar igual?')) return;
+  }
   // v3.9.174: no pasa a "Prendas entregadas" si faltan datos del crédito
   { const _pe = _etPasos.prenda_entregada || {};
     const _rAnt = RECORDS.find(x => x.id === id);
@@ -15583,6 +15633,93 @@ function showV(v) {
 // ══════════════════════════════════════════════
 // LOAD DATA
 // ══════════════════════════════════════════════
+// v3.9.205: arma el objeto de RECORDS a partir de una fila de la tabla solicitudes
+// (lo usan loadRecords y loadRecordsIds)
+function _mapSolicitud(r) {
+  const o = {
+    id: r.id, fecha: r.fecha, anio: r.anio, banco: r.banco,
+    concesionaria: r.concesionaria, provincia: r.provincia, localidad: r.localidad,
+    dni: r.dni, nombrecliente: r.nombrecliente, dominio: r.dominio, marca: r.marca,
+    descripcion: r.descripcion, tipocta: r.tipocta, importe: r.importe,
+    agencia: r.agencia, vehiculo: r.vehiculo, estado: r.estado,
+    doc01: r.doc01, titulo: r.titulo, verif: r.verif, infdom: r.infdom,
+    relevamiento: !!r.relevamiento,
+    prePrenda: !!r.pre_prenda, prendaInscripta: !!r.prenda_inscripta,
+    ejemplarDni: r.ejemplar_dni, fechaNacimiento: r.fecha_nacimiento, lugarNacimiento: r.lugar_nacimiento,
+    nacionalidad: r.nacionalidad, estadoCivil: r.estado_civil, nupcias: r.nupcias, sexo: r.sexo,
+    direccion: r.direccion, codigoPostal: r.codigo_postal, email: r.email, telefono: r.telefono,
+    tipoVehiculo: r.tipo_vehiculo, marcaChasis: r.marca_chasis, numeroChasis: r.numero_chasis,
+    marcaMotor: r.marca_motor, numeroMotor: r.numero_motor, uso: r.uso,
+    vencCuota: r.venc_cuota, valorCuota: r.valor_cuota, cantidadCuotas: r.cantidad_cuotas,
+    creditoEstado: r.credito_estado, creditoEstadoFecha: r.credito_estado_fecha, creditoEstadoFechas: r.credito_estado_fechas,
+    docTitulo: r.doc_titulo, docCedula: r.doc_cedula, doc08: r.doc_08, docVerif: r.doc_verif, docVerifFecha: r.doc_verif_fecha,
+    docInforme: r.doc_informe, docInformeFecha: r.doc_informe_fecha, docDni: r.doc_dni,
+    etRegistro: r.et_registro, etObservaciones: r.et_observaciones, etPasos: r.et_pasos,
+    bancos: Array.isArray(r.bancos) ? r.bancos : [],
+    tasa: r.tasa, obs: r.obs, comision: r.comision, usuario: r.usuario,
+    fechaReg: r.fecha_reg, nroControl: r.nro_control, gestorAsignado: r.gestor_asignado, gestorId: r.gestor_id,
+    enProceso: r.en_proceso, presentada: r.presentada, finalizada: r.finalizada,
+    entregada: r.entregada || false,
+    fechaEntregada: r.fecha_entregada, puntodeventa: r.punto_de_venta || '',
+    prendaRechazada: r.prenda_rechazada || false,
+    fechaRechazoPrend: r.fecha_rechazo_prenda,
+    motivoRechazoPrend: r.motivo_rechazo_prenda,
+    fechaReingresoPrend: r.fecha_reingreso_prenda,
+    correccionesPrend: r.correcciones_prenda || ''
+  };
+  // Multi-banco: recalcular el estado/banco representativo desde la lista de bancos
+  // (prioriza AVANZA para que el circuito Gestoría → Prendas funcione). No afecta registros viejos (bancos vacío).
+  if (Array.isArray(o.bancos) && o.bancos.length) {
+    const _rep = bancoRepresentativo(o.bancos);
+    if (_rep) {
+      o.banco   = _rep.banco   || o.banco;
+      o.estado  = _rep.estado  || o.estado;
+      o.tipocta = _rep.tipocta ?? o.tipocta;
+      o.importe = _rep.importe ?? o.importe;
+      o.agencia = _rep.agencia ?? o.agencia;
+      o.vehiculo= _rep.vehiculo?? o.vehiculo;
+      o.comision= _rep.comision?? o.comision;
+      o.tasa    = _rep.tasa    ?? o.tasa;
+      o.obs     = _rep.obs     ?? o.obs;
+    }
+  }
+  return o;
+}
+
+// v3.9.205: redibuja las vistas si cambió algo de RECORDS (lo usan loadRecords y loadRecordsIds)
+function _recordsRedibujar() {
+  const _sig = JSON.stringify(RECORDS.map(r => [r.id,r.fecha,r.nombrecliente,r.dni,r.concesionaria,r.provincia,r.marca,r.descripcion,r.anio,r.localidad,r.dominio,r.usuario,r.estado,r.gestorAsignado,r.presentada,r.entregada,r.finalizada,r.doc01,r.titulo,r.verif,r.infdom,r.relevamiento,r.bancos]));
+  if (loadRecords._lastSig !== _sig) {
+    loadRecords._lastSig = _sig;
+    renderTable._keepPage = true;
+    renderTable();
+    renderStats();
+    const tab = document.getElementById('rep-prendas-pend');
+    if (tab && tab.style.display !== 'none') renderPrendasPendientes();
+    _tabRefrescar();   // v3.9.155
+  }
+}
+
+// v3.9.205: cuando otro usuario guarda UNA solicitud, se baja solo esa fila (antes se bajaba la tabla entera).
+// Si la fila ya no está (se borró), se saca de la lista. Si algo falla, recarga todo como antes.
+async function loadRecordsIds(ids) {
+  try {
+    const { data, error } = await SB.from('solicitudes').select('*').in('id', ids);
+    if (error) throw error;
+    const nuevos = new Map((data || []).map(r => [String(r.id), _mapSolicitud(r)]));
+    const pedidos = new Set(ids.map(String)), vistos = new Set();
+    RECORDS = RECORDS.filter(o => !pedidos.has(String(o.id)) || nuevos.has(String(o.id)))
+      .map(o => { const n = nuevos.get(String(o.id)); if (n) { vistos.add(String(o.id)); return n; } return o; });
+    nuevos.forEach((o, k) => { if (!vistos.has(k)) RECORDS.push(o); });
+    RECORDS.sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+    _recordsRedibujar();
+    setTimeout(() => autoCalcContabilidad(), 800);
+  } catch (e) {
+    console.warn('loadRecordsIds: recargo todo', e);
+    return loadRecords();
+  }
+}
+
 async function loadRecords() {
   syncUI('busy');
   try {
@@ -15596,66 +15733,8 @@ async function loadRecords() {
       if (!data || data.length < batchSize) break;
       from += batchSize;
     }
-    const data = allData;
-    RECORDS = (data || []).map(r => ({
-      id: r.id, fecha: r.fecha, anio: r.anio, banco: r.banco,
-      concesionaria: r.concesionaria, provincia: r.provincia, localidad: r.localidad,
-      dni: r.dni, nombrecliente: r.nombrecliente, dominio: r.dominio, marca: r.marca,
-      descripcion: r.descripcion, tipocta: r.tipocta, importe: r.importe,
-      agencia: r.agencia, vehiculo: r.vehiculo, estado: r.estado,
-      doc01: r.doc01, titulo: r.titulo, verif: r.verif, infdom: r.infdom,
-      relevamiento: !!r.relevamiento,
-      prePrenda: !!r.pre_prenda, prendaInscripta: !!r.prenda_inscripta,
-      ejemplarDni: r.ejemplar_dni, fechaNacimiento: r.fecha_nacimiento, lugarNacimiento: r.lugar_nacimiento,
-      nacionalidad: r.nacionalidad, estadoCivil: r.estado_civil, nupcias: r.nupcias, sexo: r.sexo,
-      direccion: r.direccion, codigoPostal: r.codigo_postal, email: r.email, telefono: r.telefono,
-      tipoVehiculo: r.tipo_vehiculo, marcaChasis: r.marca_chasis, numeroChasis: r.numero_chasis,
-      marcaMotor: r.marca_motor, numeroMotor: r.numero_motor, uso: r.uso,
-      vencCuota: r.venc_cuota, valorCuota: r.valor_cuota, cantidadCuotas: r.cantidad_cuotas,
-      creditoEstado: r.credito_estado, creditoEstadoFecha: r.credito_estado_fecha, creditoEstadoFechas: r.credito_estado_fechas,
-      docTitulo: r.doc_titulo, docCedula: r.doc_cedula, doc08: r.doc_08, docVerif: r.doc_verif, docVerifFecha: r.doc_verif_fecha,
-      docInforme: r.doc_informe, docInformeFecha: r.doc_informe_fecha, docDni: r.doc_dni,
-      etRegistro: r.et_registro, etObservaciones: r.et_observaciones, etPasos: r.et_pasos,
-      bancos: Array.isArray(r.bancos) ? r.bancos : [],
-      tasa: r.tasa, obs: r.obs, comision: r.comision, usuario: r.usuario,
-      fechaReg: r.fecha_reg, nroControl: r.nro_control, gestorAsignado: r.gestor_asignado, gestorId: r.gestor_id,
-      enProceso: r.en_proceso, presentada: r.presentada, finalizada: r.finalizada,
-      entregada: r.entregada || false,
-      fechaEntregada: r.fecha_entregada, puntodeventa: r.punto_de_venta || '',
-      prendaRechazada: r.prenda_rechazada || false,
-      fechaRechazoPrend: r.fecha_rechazo_prenda,
-      motivoRechazoPrend: r.motivo_rechazo_prenda,
-      fechaReingresoPrend: r.fecha_reingreso_prenda,
-      correccionesPrend: r.correcciones_prenda || ''
-    }));
-    // Multi-banco: recalcular el estado/banco representativo desde la lista de bancos
-    // (prioriza AVANZA para que el circuito Gestoría → Prendas funcione). No afecta registros viejos (bancos vacío).
-    RECORDS.forEach(o => {
-      if (Array.isArray(o.bancos) && o.bancos.length) {
-        const _rep = bancoRepresentativo(o.bancos);
-        if (_rep) {
-          o.banco   = _rep.banco   || o.banco;
-          o.estado  = _rep.estado  || o.estado;
-          o.tipocta = _rep.tipocta ?? o.tipocta;
-          o.importe = _rep.importe ?? o.importe;
-          o.agencia = _rep.agencia ?? o.agencia;
-          o.vehiculo= _rep.vehiculo?? o.vehiculo;
-          o.comision= _rep.comision?? o.comision;
-          o.tasa    = _rep.tasa    ?? o.tasa;
-          o.obs     = _rep.obs     ?? o.obs;
-        }
-      }
-    });
-    const _sig = JSON.stringify(RECORDS.map(r => [r.id,r.fecha,r.nombrecliente,r.dni,r.concesionaria,r.provincia,r.marca,r.descripcion,r.anio,r.localidad,r.dominio,r.usuario,r.estado,r.gestorAsignado,r.presentada,r.entregada,r.finalizada,r.doc01,r.titulo,r.verif,r.infdom,r.relevamiento,r.bancos]));
-    if (loadRecords._lastSig !== _sig) {
-      loadRecords._lastSig = _sig;
-      renderTable._keepPage = true;
-      renderTable();
-      renderStats();
-      const tab = document.getElementById('rep-prendas-pend');
-      if (tab && tab.style.display !== 'none') renderPrendasPendientes();
-      _tabRefrescar();   // v3.9.155
-    }
+    RECORDS = allData.map(_mapSolicitud);
+    _recordsRedibujar();
 
     setTimeout(() => autoCalcContabilidad(), 800);
     syncUI('ok');
@@ -20461,6 +20540,19 @@ function renderBancosConc() {
   </div>`;
 }
 
+// v3.9.205: prendas ya cargadas con fechas de Estado de trámite que no cierran (para corregirlas)
+function _etFechasMalCard() {
+  const M = RECORDS.filter(r => r.etPasos && r.creditoEstado !== 'Cancelado' && r.creditoEstado !== 'Reversado')
+    .map(r => ({ r, m: etFechasMal(r) })).filter(x => x.m.length)
+    .sort((a, b) => String(b.r.fecha || '').localeCompare(String(a.r.fecha || '')));
+  if (!M.length) return '';
+  return `<div class="card tb-card tb-alerta"><h3>📅 Fechas que no cierran (${_tbN(M.length)})</h3><div class="tb-sub">Prendas con un paso de Estado de trámite anterior a la fecha de la solicitud, con fecha futura o con pasos desordenados. Tocá una para abrirla y corregirla.</div>
+    <table class="tb-t"><thead><tr><th>Cliente</th><th>Banco</th><th>Gestor</th><th>Solicitud</th><th>Qué pasa</th></tr></thead><tbody>
+    ${M.map(x => `<tr style="cursor:pointer" onclick="openPanel('${_tbEsc(x.r.id)}')"><td><b>${_tbEsc(x.r.nombrecliente || '—')}</b></td><td>${colorBanco(x.r.banco)}</td><td>${_tbEsc(x.r.gestorAsignado || '—')}</td><td>${_tbEsc(fmtFechaSoc(x.r.fecha))}</td><td>${x.m.map(_tbEsc).join('<br>')}</td></tr>`).join('')}
+    </tbody></table>
+    <div class="tb-acc"><button class="btn btn-s" onclick="_tbExcel(this.closest('.tb-card').querySelector('table'),'Fechas_que_no_cierran')">📊 Excel</button></div>
+  </div>`;
+}
 function renderPrendasTrabadas() {
   const el = document.getElementById('rep-trabadas'); if (!el) return;
   if (!RECORDS.length) { el.innerHTML = '<div class="card" style="color:var(--muted)">Cargando solicitudes…</div>'; return; }
@@ -20494,6 +20586,7 @@ function renderPrendasTrabadas() {
         ${Object.keys(porGest).sort((a, b) => porGest[b] - porGest[a]).map(g => `<div class="tb-fr"><div class="tb-fl">${_tbEsc(g)}</div><div class="tb-fb"><i style="width:${porGest[g] * 100 / Math.max(...Object.values(porGest))}%;background:#dc2626"></i></div><div class="tb-fn"><b>${porGest[g]}</b></div></div>`).join('') || '<div style="color:var(--muted)">Ninguna en rojo 👌</div>'}
       </div>
     </div>
+    ${_etFechasMalCard()}
     <div class="card tb-card"><h3>Lista${_TB.prColor ? ' · ' + sem[_TB.prColor][2].toLowerCase() : ''}</h3><div class="tb-sub">Ordenadas de la más quieta a la más reciente. Tocá una para abrirla.</div>
       <div class="tb-fil"><input placeholder="🔍 Cliente, banco, concesionaria, gestor o paso…" value="${_tbEsc(_TB.prQ)}" oninput="_TB.prQ=this.value;clearTimeout(window._tbT);window._tbT=setTimeout(()=>{renderPrendasTrabadas();const i=document.querySelector('#rep-trabadas .tb-fil input');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}},250)"></div>
       <table class="tb-t"><thead><tr><th></th><th>Cliente</th><th>Banco</th><th>Concesionaria</th><th>Gestor</th><th>Último paso</th><th>Desde</th><th class="n">Sin movimiento</th><th class="n">Desde Avanza</th></tr></thead><tbody>
