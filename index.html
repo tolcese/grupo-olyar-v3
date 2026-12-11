@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.206</title>
+<title>Grupo Olyar — Solicitudes v3.9.207</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.206';
+    var APP_VER='v3.9.207';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -666,7 +666,7 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
 .btn-asignar{padding:5px 12px;border-radius:7px;border:1.5px solid var(--blue);background:var(--blue-soft);color:var(--blue);font-family:'Inter',sans-serif;font-size:12px;font-weight:700;cursor:pointer;transition:all .12s;white-space:nowrap;}
 .btn-asignar:hover{background:var(--blue);color:#fff;}
 </style>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script><!-- v3.9.207: versión fija (antes @2 = la última que saliera) -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
 <body>
@@ -4152,10 +4152,11 @@ const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFz
 // a los demás usuarios (reemplaza Realtime postgres_changes, que consumía Disk IO).
 // v3.9.152: cada pedido a las tablas lleva el código de sesión (x-sesion) y la versión (x-app-ver);
 // la base usa x-sesion para dejar leer/escribir solo a quien entró con usuario y clave.
+// v3.9.207: también en las carpetas (/storage/v1/): fotos del Datero y recibos de sueldo se ven solo con sesión.
 function _olyarHdr(input, init) {
   try {
     const u = String(typeof input === 'string' ? input : (input && input.url) || '');
-    if (u.indexOf(SUPABASE_URL + '/rest/v1/') !== 0) return init;
+    if (u.indexOf(SUPABASE_URL + '/rest/v1/') !== 0 && u.indexOf(SUPABASE_URL + '/storage/v1/') !== 0) return init;
     const t = typeof _tok === 'function' ? _tok() : null;
     const h = new Headers((init && init.headers) || (typeof Request !== 'undefined' && input instanceof Request ? input.headers : undefined));
     if (t) h.set('x-sesion', t);
@@ -4982,7 +4983,7 @@ async function enterApp() {
     showV('presupuestos');
   } else if (ME.rol === 'admin') {
     document.getElementById('sb-panel-principal').style.display = '';
-    document.getElementById('pp-card-contabilidad').style.display = '';
+    if (!_CONTAB_VIEJA_OCULTA) document.getElementById('pp-card-contabilidad').style.display = '';
     document.getElementById('pp-card-administracion').style.display = '';
     showV('panel-principal');
   } else {
@@ -5181,7 +5182,7 @@ function openSidebar() {
     document.querySelectorAll('.invitado-hidden').forEach(btn => btn.style.display = 'none');
   }
   document.getElementById('sb-usuarios').style.display = ME?.rol === 'admin' ? '' : 'none';
-  document.getElementById('sb-contabilidad').style.display = (!_bloqContab() && (ME?.rol === 'admin' || ['claudionieva','golcese','tolcese','Invitado'].includes(ME?.usr))) ? '' : 'none';
+  document.getElementById('sb-contabilidad').style.display = (!_CONTAB_VIEJA_OCULTA && !_bloqContab() && (ME?.rol === 'admin' || ['claudionieva','golcese','tolcese','Invitado'].includes(ME?.usr))) ? '' : 'none';
   document.getElementById('sb-presupuestos').style.display = (ME?.rol === 'admin' || ME?.rol === 'presupuestos' || ME?.rol === 'usuario_presupuestos') ? '' : 'none';
   document.getElementById('sb-genpdf').style.display = ME?.rol === 'user' ? '' : 'none';
   document.getElementById('sb-calc-galicia-mail').style.display = ME?.usr === 'claudionieva' ? '' : 'none';
@@ -11462,10 +11463,58 @@ function renderDatero() {
   setTimeout(initDateroMirror, 50);
 }
 
-function exportarDateroPDF(){
-  const data = window._dateroFiltered || DATERO_CACHE;
-  const r = data[window._dateroPanelIdx];
-  if(!r){ toast('No hay registro para exportar','warn'); return; }
+// ══════════════════════════════════════════════
+// v3.9.207: la carpeta datero-dni es privada. Los links guardados (…/object/public/datero-dni/…) se cambian,
+// al abrirlos, por un link firmado de 10 minutos (pide la sesión). Las agencias siguen subiendo desde el Datero.
+const _DNI_MARCA = '/storage/v1/object/public/datero-dni/';
+function _dniPath(u) {
+  u = String(u || '').trim(); const i = u.indexOf(_DNI_MARCA);
+  if (i < 0) return null;
+  try { return decodeURIComponent(u.slice(i + _DNI_MARCA.length).split('?')[0]); } catch (e) { return null; }
+}
+async function _dniFirmarLista(str) {
+  const list = String(str || '').split(',').map(x => x.trim()).filter(Boolean);
+  const paths = [...new Set(list.map(_dniPath).filter(Boolean))];
+  if (!paths.length) return list.join(', ');
+  const m = {};
+  try {
+    const { data, error } = await SB.storage.from('datero-dni').createSignedUrls(paths, 600);
+    if (!error) (data || []).forEach(x => { if (x && x.signedUrl) m[x.path] = x.signedUrl; });
+  } catch (e) {}
+  return list.map(u => { const p = _dniPath(u); return p && m[p] ? m[p] : u; }).join(', ');
+}
+document.addEventListener('click', async function (e) {
+  const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+  if (!a) return;
+  const p = _dniPath(a.getAttribute('href'));
+  if (!p) return;
+  e.preventDefault(); e.stopPropagation();
+  const w = window.open('about:blank', '_blank');
+  try {
+    const { data, error } = await SB.storage.from('datero-dni').createSignedUrl(p, 600);
+    if (error || !data || !data.signedUrl) throw (error || new Error('sin link'));
+    if (w) w.location.href = data.signedUrl; else window.location.href = data.signedUrl;
+  } catch (err) {
+    if (w) w.close();
+    toast('No se pudo abrir el archivo: ' + (err && err.message ? err.message : ''), 'er');
+  }
+}, true);
+
+async function exportarDateroPDF(){
+  const _w = window.open('', '_blank');   // v3.9.207: se abre antes de firmar los links (si no, el navegador la bloquea)
+  if (!_w) { toast('Permit\u00ed las ventanas emergentes para exportar el PDF','warn'); return; }
+  try { _w.document.write('<p style="font-family:Arial;padding:20px">Preparando la ficha\u2026</p>'); } catch (e) {}
+  const _d = window._dateroFiltered || DATERO_CACHE;
+  const _r0 = _d[window._dateroPanelIdx];
+  if (!_r0) { _w.close(); toast('No hay registro para exportar','warn'); return; }
+  const _r = Object.assign({}, _r0, {
+    fotoDni: await _dniFirmarLista(_r0.fotoDni),
+    tituloAutomotor: await _dniFirmarLista(_r0.tituloAutomotor),
+    fotoDniConyuge: await _dniFirmarLista(_r0.fotoDniConyuge)
+  });
+  return _exportarDateroPDFDoc(_r, _w);
+}
+function _exportarDateroPDFDoc(r, w){
   const val = x => (x && x!=='undefined' && String(x).trim()!=='') ? x : '\u2014';
   const money = x => { const n=parseFloat(x); return isNaN(n)?'\u2014':('$'+n.toLocaleString('es-AR')); };
   const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -11508,8 +11557,6 @@ function exportarDateroPDF(){
   ${s}
   <scr`+`ipt>(function(){var im=[].slice.call(document.images);var left=im.length;var go=function(){setTimeout(function(){try{window.focus();window.print();}catch(e){}},350);};if(!left){go();return;}im.forEach(function(x){if(x.complete){if(--left===0)go();}else{x.addEventListener('load',function(){if(--left===0)go();});x.addEventListener('error',function(){if(--left===0)go();});}});})();</scr`+`ipt>
   </body></html>`;
-  const w=window.open('','_blank');
-  if(!w){ toast('Permit\u00ed las ventanas emergentes para exportar el PDF','warn'); return; }
   w.document.open(); w.document.write(doc); w.document.close();
 }
 function openDateroPanel(idx) {
@@ -15112,7 +15159,7 @@ function aplicarModoSidebar(modo) {
     document.getElementById('sb-administracion').style.display = (['administracion','usuario_administracion'].includes(ME?.rol) && !['abarco','yohanavarro','rrodriguez'].includes(ME?.usr)) ? '' : 'none';
   } else if (modo === 'contabilidad') {
     // Mostrar solo: Contabilidad, Mi cuenta, Cerrar sesión
-    document.getElementById('sb-contabilidad').style.display = _bloqContab() ? 'none' : '';
+    document.getElementById('sb-contabilidad').style.display = (_CONTAB_VIEJA_OCULTA || _bloqContab()) ? 'none' : '';
     const miCuentaBtn3 = document.querySelector('.sb-item[onclick*="micuenta"]');
     if (miCuentaBtn3) miCuentaBtn3.style.display = '';
     const cerrarSesionBtn3 = document.querySelector('.sb-item[onclick*="doLogout"]');
@@ -15141,6 +15188,8 @@ function aplicarModoSidebar(modo) {
 // ── CONTABILIDAD 2 (v3.9.32): mismos usuarios que Contabilidad; código en contabilidad2.js (carga diferida) ──
 // v3.9.33: usuarios que NO ven Contabilidad ni Contabilidad 2 aunque sean admin
 const _BLOQ_CONTAB = ['abarco'];
+// v3.9.207: la Contabilidad vieja queda oculta (menú, panel y acceso). Sus datos (tabla contabilidad) los sigue usando la nueva.
+const _CONTAB_VIEJA_OCULTA = true;
 function _bloqContab() { return _BLOQ_CONTAB.includes(String(ME?.usr || '').toLowerCase()); }
 // v3.9.55: tarjeta y sección Córdoba: admin, claudionieva y yohanavarro · v3.9.94: + abarco
 function _puedeCordoba() { return !!ME && _permOLegacy('cordoba', () => ME.rol === 'admin' || ['claudionieva','yohanavarro','abarco'].includes(ME.usr)); }
@@ -15493,6 +15542,7 @@ function showV(v) {
 
   if (v === 'nueva' && !canEdit()) { toast('No tenés permisos para crear solicitudes', 'warn'); return; }
   if ((v === 'contabilidad' || v === 'bancos') && !canEdit()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
+  if (v === 'contabilidad' && _CONTAB_VIEJA_OCULTA) { if (typeof _puedeContabilidad2 === 'function' && _puedeContabilidad2()) { toast('La Contabilidad vieja se reemplazó por la nueva', 'warn'); return abrirContabilidad2(); } toast('No tenés permisos para acceder a esta sección', 'warn'); return; }   // v3.9.207
   if (v === 'contabilidad' && (_bloqContab() || !(ME?.rol === 'admin' || ['claudionieva','golcese','tolcese','Invitado'].includes(ME?.usr)))) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
   if (v === 'contabilidad2' && !_puedeContabilidad2() && window._c2Solo !== 'empleados' && !(window.C2 && C2.solo === 'empleados')) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }   // v3.9.168: Empleados se abre aunque no vea Contabilidad
   if (v === 'cordoba' && !_puedeCordoba()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }

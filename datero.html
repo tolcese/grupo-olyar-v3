@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Solicitud Crediticia — Grupo Olyar</title>
   <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
   <style>
     :root {
       --navy: #0f1f3d;
@@ -1002,13 +1002,13 @@
     clearStatus();
 
     try {
-      // 1. Upload files to Supabase Storage
+      // 1. Upload files to Supabase Storage (v3.9.207: carpeta privada, sin pisar archivos: upsert false y nombre con número)
       const timestamp = Date.now();
       const archivoUrls = [];
 
-      for (const file of selectedFiles) {
-        const path = `${timestamp}/${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-        const { error: upErr } = await db.storage.from('datero-dni').upload(path, file, { upsert: true });
+      for (const [i, file] of selectedFiles.entries()) {
+        const path = `${timestamp}/${i}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+        const { error: upErr } = await db.storage.from('datero-dni').upload(path, file, { upsert: false });
         if (upErr) throw upErr;
         const { data: urlData } = db.storage.from('datero-dni').getPublicUrl(path);
         archivoUrls.push(urlData.publicUrl);
@@ -1016,9 +1016,9 @@
 
       // Subir DNI cónyuge
       const conugeUrls = [];
-      for (const file of selectedFilesConyuge) {
-        const path = `conyuge/${timestamp}/${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-        const { error: upErr } = await db.storage.from('datero-dni').upload(path, file, { upsert: true });
+      for (const [i, file] of selectedFilesConyuge.entries()) {
+        const path = `conyuge/${timestamp}/${i}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+        const { error: upErr } = await db.storage.from('datero-dni').upload(path, file, { upsert: false });
         if (upErr) throw upErr;
         const { data: urlData } = db.storage.from('datero-dni').getPublicUrl(path);
         conugeUrls.push(urlData.publicUrl);
@@ -1028,9 +1028,9 @@
 
       // Subir archivos del título
       const tituloUrls = [];
-      for (const file of selectedFilesTitulo) {
-        const path = `titulo/${timestamp}/${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-        const { error: upErr } = await db.storage.from('datero-dni').upload(path, file, { upsert: true });
+      for (const [i, file] of selectedFilesTitulo.entries()) {
+        const path = `titulo/${timestamp}/${i}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+        const { error: upErr } = await db.storage.from('datero-dni').upload(path, file, { upsert: false });
         if (upErr) throw upErr;
         const { data: urlData } = db.storage.from('datero-dni').getPublicUrl(path);
         tituloUrls.push(urlData.publicUrl);
