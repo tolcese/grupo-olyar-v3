@@ -1773,6 +1773,7 @@
 
   // ── Vista ──
   function descMov(m) {
+    if (m.iva_pago_mes) return 'Pago IVA · ' + nomMes(m.iva_pago_mes);   // v3.9.203
     if (m.imp_ganancias) return 'Impuesto a las Ganancias · ' + (GAN_TIPOS[m.imp_ganancias] || m.imp_ganancias);   // v3.9.202
     if (m.factura_manual_id) { const f = facM(m.factura_manual_id); return 'Cobro factura ' + (f ? f.numero + ' · ' + f.cliente : '—'); }   // v3.9.201
     if (m.pago_id) { const p = C2.pg.items.find(x => String(x.id) === String(m.pago_id)); return 'Pagos · ' + (p ? p.detalle : '—'); }   // v3.9.167
@@ -1803,7 +1804,7 @@
   // v3.9.198: ingresos/egresos cargados a mano en Caja sin categoría → no cuentan en la ganancia. Se revisan uno por uno.
   const sinCatRev = () => C2.caja.movs.filter(m => !m.anulado && !m.ajuste_caja && (m.tipo === 'ingreso' || m.tipo === 'egreso') && !m.gasto_cat_id && m.concepto_id
     && (() => { const c = C2.caja.conceptos.find(x => String(x.id) === String(m.concepto_id)); return c && !c.vinculo && !/impuesto/i.test(c.nombre || ''); })()
-    && !m.solicitud_id && !m.cba_tramite_id && !m.copia_id && !m.soc_id && !m.sueldo_liq_id && !m.copia_factura_id && !m.pago_id && !m.factura_manual_id && !m.imp_ganancias)
+    && !m.solicitud_id && !m.cba_tramite_id && !m.copia_id && !m.soc_id && !m.sueldo_liq_id && !m.copia_factura_id && !m.pago_id && !m.factura_manual_id && !m.imp_ganancias && !m.iva_pago_mes)
     .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.id - a.id);
   function cajaRevisar(w) {
     const xs = sinCatRev(); if (!xs.length) return '';
@@ -1943,7 +1944,7 @@
       + (k.cba.con.length ? '<optgroup label="Trámites Córdoba">' + k.cba.con.map(c => `<option value="t:${c.id}"${f.concepto === 't:' + c.id ? ' selected' : ''}>${esc(c.nombre)}</option>`).join('') + '</optgroup>' : '')
       + (k.gcat.length ? '<optgroup label="Gastos">' + k.gcat.map(g => `<option value="g:${g.id}"${f.concepto === 'g:' + g.id ? ' selected' : ''}>${esc(g.nombre)}</option>`).join('') + '</optgroup>' : '');
     return `
-      <div class="c2-ctas">${tarjetas}<div class="c2-cta tot"><div class="l">Total en cuentas</div><div class="v ${total < 0 ? 'neg' : ''}">${$c(total)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${activas.length} cuenta${activas.length !== 1 ? 's' : ''}</div></div></div>
+      <div class="c2-ctas">${tarjetas}<div class="c2-cta tot"><div class="l">Total en cuentas</div><div class="v ${total < 0 ? 'neg' : ''}">${$c(total)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${activas.length} cuenta${activas.length !== 1 ? 's' : ''}</div></div>${cajaDisponible(total)}</div>
       ${cajaRevisar(w)}
       ${w ? `<div style="display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 14px">
         <button class="c2-btn pri" onclick="C2.abrirMov('ingreso')">💰 Ingreso</button>
@@ -2533,13 +2534,19 @@
     const tipo = m ? m.tipo : (tipoIni === 'ingreso' ? 'ingreso' : 'egreso');
     const catSel = m ? m.gasto_cat_id : (_gCats().length === 1 ? _gCats()[0] : '');
     C2.modal(m ? '✏️ Editar gasto' : tipoIni === 'ingreso' ? '💰 Nuevo ingreso' : tipoIni === 'egreso' ? '💸 Nuevo egreso' : '➕ Nuevo gasto', `<div class="c2m-g">
-        <label>Tipo<select id="c2g-tipo"><option value="egreso"${tipo === 'egreso' ? ' selected' : ''}>💸 Egreso (sale plata)</option><option value="ingreso"${tipo === 'ingreso' ? ' selected' : ''}>💰 Ingreso (entra plata)</option></select></label>
+        <label>Tipo<select id="c2g-tipo" onchange="const w=document.getElementById('c2g-ivawrap');if(w)w.style.display=this.value==='egreso'?'grid':'none'"><option value="egreso"${tipo === 'egreso' ? ' selected' : ''}>💸 Egreso (sale plata)</option><option value="ingreso"${tipo === 'ingreso' ? ' selected' : ''}>💰 Ingreso (entra plata)</option></select></label>
         <label>Categoría<select id="c2g-cat" onchange="document.getElementById('c2g-nuevawrap').style.display=this.value==='__nueva'?'':'none';if(this.value==='__nueva')setTimeout(()=>document.getElementById('c2g-nueva').focus(),20)"><option value="">— elegí —</option>${optCats(catSel)}<option value="__nueva">➕ Nueva categoría…</option></select></label>
         <label id="c2g-nuevawrap" style="grid-column:1/-1;display:none">Nombre de la nueva categoría<input type="text" id="c2g-nueva" placeholder="Ej.: Publicidad" autocomplete="off"></label>
         <label>Fecha<input type="date" id="c2g-fecha" value="${m ? String(m.fecha).slice(0, 10) : hoy()}" min="${arranque()}" max="${hoy()}"></label>
         <label>Cuenta<select id="c2g-cuenta">${optCuentas(m ? m.cuenta_id : (C2.gastF.cuenta || C2._ultCuenta))}</select></label>
         <label>Monto<input type="text" inputmode="decimal" id="c2g-monto" value="${m ? montoTxt(m.monto) : ''}" placeholder="0"></label>
         <label>Detalle (opcional)<input type="text" id="c2g-det" value="${esc(m ? m.detalle || '' : '')}" placeholder="Ej.: noviembre, factura 0012…"></label>
+        <div id="c2g-ivawrap" style="grid-column:1/-1;border-top:1px dashed #e2e8f0;padding-top:8px;display:${tipo === 'egreso' ? 'grid' : 'none'};grid-template-columns:1fr 1fr 1fr;gap:8px 10px">
+          <div style="grid-column:1/-1;font-size:12px;color:#64748b">🧾 Si es una compra con factura, completá el IVA y va solo a <b>IVA compras</b> del mes (se resta del IVA a pagar).</div>
+          <label>IVA de la factura<input type="text" inputmode="decimal" id="c2g-iva" value="${m && num(m.iva_compra) ? montoTxt(m.iva_compra) : ''}" placeholder="vacío = sin IVA"></label>
+          <label>Proveedor<input type="text" id="c2g-ivap" value="${esc(m ? m.iva_proveedor || '' : '')}" placeholder="Razón social"></label>
+          <label>N° de factura<input type="text" id="c2g-ivac" value="${esc(m ? m.iva_comprobante || '' : '')}" placeholder="Opcional"></label>
+        </div>
       </div>
       <div class="c2-f" style="margin-top:8px">Queda como movimiento en Caja y bancos: el egreso baja el saldo de la cuenta y el ingreso lo sube.</div>`,
       `<button class="c2-btn pri" onclick="C2.guardarGasto(${m ? m.id : 'null'})">Guardar</button>`);
@@ -2573,11 +2580,15 @@
       const cat = catV === '__nueva' ? await crearCategoria(nueva) : gcat(catV);
       if (!cat) throw new Error('categoría inexistente');
       const row = { tipo, gasto_cat_id: cat.id, fecha, cuenta_id: Number(cta), monto, detalle: det || null };
+      // v3.9.203: IVA de la factura de compra (solo egresos) → IVA compras
+      { const t = String(val('c2g-iva') || '').trim(), iv = tipo === 'egreso' && t ? numIn(t) : null;
+        if (t && tipo === 'egreso' && (iv === null || iv < 0 || iv >= monto)) throw new Error('El IVA tiene que ser un monto menor al total del gasto');
+        row.iva_compra = iv ? r2(iv) : null; row.iva_proveedor = iv ? (String(val('c2g-ivap') || '').trim() || null) : null; row.iva_comprobante = iv ? (String(val('c2g-ivac') || '').trim() || null) : null; }
       if (id) {
         const ant = C2.caja.movs.find(x => String(x.id) === String(id));
         if (!ant || ant.anulado) throw new Error('el gasto ya no existe o está anulado');
         const cambios = [['tipo', ant.tipo, tipo], ['categoría', (gcat(ant.gasto_cat_id) || {}).nombre, cat.nombre], ['fecha', String(ant.fecha).slice(0, 10), fecha],
-          ['cuenta', (cuenta(ant.cuenta_id) || {}).nombre, (cuenta(cta) || {}).nombre], ['monto', num(ant.monto), monto], ['detalle', ant.detalle || '', det]]
+          ['cuenta', (cuenta(ant.cuenta_id) || {}).nombre, (cuenta(cta) || {}).nombre], ['monto', num(ant.monto), monto], ['detalle', ant.detalle || '', det], ['IVA', num(ant.iva_compra) || 0, row.iva_compra || 0], ['proveedor', ant.iva_proveedor || '', row.iva_proveedor || ''], ['N° factura compra', ant.iva_comprobante || '', row.iva_comprobante || '']]
           .filter(([, a, b]) => typeof b === 'number' ? num(a) !== b : String(a ?? '') !== String(b ?? ''));
         if (!cambios.length) { C2.cerrarModal(); return; }
         const res = await SB.from('c2_movimientos').update(row).eq('id', id).eq('anulado', false).select();
@@ -3058,7 +3069,7 @@
       porConcepto: Object.values(porConc).sort((a, b) => (b.ingreso + b.egreso) - (a.ingreso + a.egreso)) };
     // gastos por categoría
     const gc = {};
-    ms.filter(m => m.gasto_cat_id).forEach(m => { const g = gcat(m.gasto_cat_id); const n = g ? g.nombre : '—'; const o = gc[n] = gc[n] || { nombre: n, ingreso: 0, egreso: 0 }; o[m.tipo] += num(m.monto) || 0; });
+    ms.filter(m => m.gasto_cat_id).forEach(m => { const g = gcat(m.gasto_cat_id); const n = g ? g.nombre : '—'; const o = gc[n] = gc[n] || { nombre: n, ingreso: 0, egreso: 0 }; o[m.tipo] += (num(m.monto) || 0) - (m.tipo === 'egreso' ? num(m.iva_compra) || 0 : 0);   /* v3.9.203: el IVA de la compra no es costo */ });
     const G = { porCat: Object.values(gc).sort((a, b) => b.egreso - a.egreso) };
     G.egresos = G.porCat.reduce((a, o) => a + o.egreso, 0); G.ingresos = G.porCat.reduce((a, o) => a + o.ingreso, 0); G.neto = G.egresos - G.ingresos; G.total = G.ingresos - G.egresos;   // v3.9.79: total con signo (lo positivo suma, lo negativo resta)
     // trámites de Córdoba
@@ -4074,7 +4085,7 @@
       ['Escribanía', 'cobro − costo de los envíos del mes', esTot(F), `C2.ir('escribania')`, ''],
       ['Facturas hechas a mano', 'lo cobrado en el mes, sin IVA', F.facprop ? F.facprop.resultado : 0, `C2.facF.estado='todas';C2.facF.origen='manual';C2.ir('facturas')`, nn(F.facprop, 'factura', 'facturas')],
       ['Otros ingresos en Caja', 'entradas cargadas en Caja con categoría', gIng, `C2.gastTab='resumen';C2.ir('gastos')`, ''],
-      ['Gastos', 'salidas cargadas en Caja con categoría', -gEgr, `C2.gastTab='resumen';C2.ir('gastos')`, ''],
+      ['Gastos', 'salidas cargadas en Caja con categoría (sin IVA)', -gEgr, `C2.gastTab='resumen';C2.ir('gastos')`, ''],
       ['Sueldos', 'costo empresa del mes (haberes + cargas)', -sTot(F), `C2.ir('sueldos')`, ''],
       ['Impuesto a las Ganancias', 'lo pagado a ARCA en el mes', -(F.ganancias ? F.ganancias.pagado : 0), `C2.ir('ganancias')`, '']
     ].filter(r => Math.abs(r[2] || 0) >= 0.5);
@@ -7000,29 +7011,85 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     if (C2.cop.ok) C2.cop.fac.filter(f => !f.anulada && String(f.fecha).slice(0, 7) === ym).map(copFacCalc).filter(x => x.P.iva).forEach(x => out.push({ origen: 'copfac:' + x.f.id, fecha: String(x.f.fecha).slice(0, 10), razon_social: COP_NOM[facTipo(x.f)] || 'Copias', comprobante: x.f.numero, iva: x.P.iva }));
     return out;
   }
+  // v3.9.203: IVA de un mes = lo cargado a mano + las facturas de la app (solas, mes de la factura) + el IVA de los gastos de Caja
+  const IVA_DESDE = '2026-12';   // desde acá se calcula el IVA pendiente que muestra Caja
+  function ivaMesCalc(ym) {
+    const delMes = (C2.pg.ok ? C2.pg.iva : []).filter(x => String(x.fecha).slice(0, 7) === ym);
+    const ya = new Set((C2.pg.ok ? C2.pg.iva : []).map(x => x.origen).filter(Boolean));
+    const auto = ivaDeApp(ym).filter(x => !ya.has(x.origen)).map(x => Object.assign({}, x, { auto: true }));
+    const ms = C2.caja.ok ? C2.caja.movs.filter(m => !m.anulado && String(m.fecha).slice(0, 7) === ym) : [];
+    const deCaja = ms.filter(m => m.tipo === 'egreso' && (num(m.iva_compra) || 0) > 0).map(m => ({ auto: true, fecha: String(m.fecha).slice(0, 10), razon_social: m.iva_proveedor || m.detalle || ((gcat(m.gasto_cat_id) || {}).nombre) || 'Gasto', comprobante: m.iva_comprobante, iva: num(m.iva_compra), obs: 'cargado en Caja · ' + ((cuenta(m.cuenta_id) || {}).nombre || '') }));
+    const V = delMes.filter(x => x.tipo === 'venta').concat(auto), Co = delMes.filter(x => x.tipo === 'compra').concat(deCaja);
+    const pagos = C2.caja.ok ? C2.caja.movs.filter(m => !m.anulado && m.tipo === 'egreso' && m.iva_pago_mes === ym) : [];
+    const S = L => r2(L.reduce((a, x) => a + (num(x.iva !== undefined ? x.iva : x.monto) || 0), 0));
+    const tv = S(V), tc = S(Co), pagado = r2(pagos.reduce((a, m) => a + (num(m.monto) || 0), 0));
+    return { V, Co, pagos, tv, tc, neto: r2(tv - tc), pagado, falta: r2(Math.max(0, tv - tc - pagado)) };
+  }
+  C2.ivaPendiente = function () {   // IVA que falta pagar desde IVA_DESDE hasta este mes (el saldo a favor de un mes se descuenta del siguiente)
+    let acc = 0; const hasta = hoy().slice(0, 7);
+    for (let m = IVA_DESDE; m <= hasta; m = mesSiguiente(m)) { const x = ivaMesCalc(m); acc = acc + x.neto - x.pagado; }
+    return r2(Math.max(0, acc));
+  };
+  const mesSiguiente = ym => { const [y, mo] = ym.split('-').map(Number); const d = new Date(y, mo, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+  // v3.9.203: en Caja, cuánto de la plata es tuya de verdad: total − IVA a pagar − Ganancias a pagar (solo se muestra, no mueve plata)
+  function cajaDisponible(total) {
+    let iva = 0, gan = 0;
+    try { if (C2.pg.ok) iva = C2.ivaPendiente(); } catch (e) { iva = 0; }
+    try { if (C2.fac.ok) { const an = hoy().slice(0, 4), T = facTodas(); const c = ganCorresponde(T, an + '-01-01', an + '-12-31').reduce((a, x) => a + x.v, 0); const p = C2.caja.movs.filter(m => !m.anulado && m.tipo === 'egreso' && m.imp_ganancias && String(m.fecha).slice(0, 4) === an).reduce((a, m) => a + (num(m.monto) || 0), 0); gan = r2(Math.max(0, c - p)); } } catch (e) { gan = 0; }
+    if (!(iva >= 0.5) && !(gan >= 0.5)) return '';
+    const d = r2(total - iva - gan);
+    return `<div class="c2-cta tot" style="background:#f0fdf4;border-color:#bbf7d0" title="Total en cuentas menos el IVA y el Impuesto a las Ganancias que falta pagar. Solo se muestra: no mueve plata."><div class="l">Disponible de verdad</div><div class="v ${d < 0 ? 'neg' : 'pos'}">${$c(d)}</div>
+      <div class="c2-f" style="font-size:var(--c2-fs-xs)">${iva >= 0.5 ? `<a href="#" onclick="C2.ir('iva');return false">IVA a pagar ${$c(iva)}</a>` : ''}${iva >= 0.5 && gan >= 0.5 ? ' · ' : ''}${gan >= 0.5 ? `<a href="#" onclick="C2.ir('ganancias');return false">Ganancias ${$c(gan)}</a>` : ''}</div></div>`;
+  }
   function vistaIva() {
     if (!C2.pg.ok) return kicker() + '<div class="c2-h1">IVA del mes</div>' + (C2.pg.err ? (/c2_iva|c2_pagos/.test(errTxt(C2.pg.err)) ? avisoSQL('IVA', 'pagos_iva.sql') : avisoCarga('el IVA', C2.pg.err)) : '');
     const w = C2.puedeEscribir(), ym = C2.pg.ivaMes || (C2.pg.ivaMes = hoy().slice(0, 7));
-    const delMes = C2.pg.iva.filter(x => String(x.fecha).slice(0, 7) === ym);
-    const V = delMes.filter(x => x.tipo === 'venta'), Co = delMes.filter(x => x.tipo === 'compra');
-    const tv = V.reduce((a, x) => a + (num(x.iva) || 0), 0), tc = Co.reduce((a, x) => a + (num(x.iva) || 0), 0);
+    const X = ivaMesCalc(ym), V = X.V, Co = X.Co, tv = X.tv, tc = X.tc;
+    const sinCol = C2.caja.ok && C2.caja.movs.length && !('iva_pago_mes' in C2.caja.movs[0]), wp = w && C2.caja.ok && !sinCol;
     const ya = new Set(C2.pg.iva.map(x => x.origen).filter(Boolean)), faltan = ivaDeApp(ym).filter(x => !ya.has(x.origen));
     const tabla = (tipo, L) => `<div class="c2-card"><h3>IVA ${tipo === 'venta' ? 'ventas' : 'compras'} · ${esc(nomMes(ym))}</h3>
       <table class="c2-t" style="margin-top:8px"><thead><tr><th>Fecha</th><th>Razón social</th><th>Comprobante</th><th class="n">IVA</th><th></th></tr></thead><tbody>
-      ${L.map(x => `<tr><td style="white-space:nowrap">${fD(x.fecha)}</td><td><b>${esc(x.razon_social)}</b>${x.obs ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(x.obs)}</div>` : ''}${x.origen ? '<div class="c2-f" style="font-size:var(--c2-fs-xs)">de la app</div>' : ''}</td><td>${esc(x.comprobante || '—')}</td><td class="n">${$c(num(x.iva))}</td><td class="n">${w ? `<button class="c2-btn" style="padding:3px 8px" onclick="C2.ivaBorrar(${x.id})">✕</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="c2-f">Sin comprobantes.</td></tr>'}
+      ${L.map(x => `<tr><td style="white-space:nowrap">${fD(x.fecha)}</td><td><b>${esc(x.razon_social)}</b>${x.obs ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(x.obs)}</div>` : ''}${x.origen ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${x.auto ? 'factura de la app · automático' : 'de la app'}</div>` : ''}</td><td>${esc(x.comprobante || '—')}</td><td class="n">${$c(num(x.iva))}</td><td class="n">${w && x.id && !x.auto ? `<button class="c2-btn" style="padding:3px 8px" onclick="C2.ivaBorrar(${x.id})">✕</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="c2-f">Sin comprobantes.</td></tr>'}
       <tr class="tot"><td colspan="3">Total</td><td class="n">${$c(L.reduce((a, x) => a + (num(x.iva) || 0), 0))}</td><td></td></tr></tbody></table>
       ${w ? `<div style="display:grid;grid-template-columns:130px 1fr 110px 120px auto;gap:6px;margin-top:10px"><input type="date" id="c2iv-f-${tipo}" value="${ym === hoy().slice(0, 7) ? hoy() : ym + '-01'}" style="border:1.5px solid var(--line);border-radius:8px;padding:6px 8px"><input id="c2iv-r-${tipo}" placeholder="Razón social" style="border:1.5px solid var(--line);border-radius:8px;padding:6px 8px"><input id="c2iv-c-${tipo}" placeholder="FC N°" style="border:1.5px solid var(--line);border-radius:8px;padding:6px 8px"><input id="c2iv-i-${tipo}" inputmode="decimal" placeholder="IVA $" style="border:1.5px solid var(--line);border-radius:8px;padding:6px 8px;text-align:right"><button class="c2-btn" onclick="C2.ivaAgregar('${tipo}')">＋</button></div>` : ''}</div>`;
     return `${kicker()}<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
-        <div><div class="c2-h1">IVA del mes</div><div class="c2-sub">IVA de lo que facturamos (ventas) menos el de lo que nos facturan (compras). Lo que facturaste en la app se trae con un botón.</div></div>
+        <div><div class="c2-h1">IVA del mes</div><div class="c2-sub">IVA de lo que facturamos (ventas) menos el de lo que nos facturan (compras). Las facturas de la app entran solas en el mes de la factura, y el IVA de los gastos cargados en Caja entra solo en IVA compras.</div></div>
         <div style="display:flex;gap:8px;align-items:center"><button class="c2-btn" onclick="C2.pgMes('ivaMes',-1)">◀</button><b style="min-width:150px;text-align:center">${esc(nomMes(ym))}</b><button class="c2-btn" onclick="C2.pgMes('ivaMes',1)">▶</button></div></div>
-      <div class="c2-kpis" style="grid-template-columns:repeat(3,1fr)">
+      ${sinCol ? avisoSQL('el IVA automático', 'iva_auto.sql') : ''}
+      <div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
         <div class="c2-kpi"><div class="l">IVA ventas</div><div class="v">${$c(tv)}</div></div>
         <div class="c2-kpi"><div class="l">IVA compras</div><div class="v">${$c(tc)}</div></div>
         <div class="c2-kpi" style="border-color:${tv - tc > 0 ? 'var(--c2-neg)' : 'var(--c2-pos)'}"><div class="l">${tv - tc >= 0 ? 'IVA a pagar del mes' : 'Saldo a favor'}</div><div class="v" style="color:${tv - tc > 0 ? 'var(--c2-neg)' : 'var(--c2-pos)'}">${$c(Math.abs(tv - tc))}</div></div>
       </div>
-      ${faltan.length && w ? `<div class="c2-note" style="background:var(--c2-info-bg);margin:0 0 12px">🧾 Hay ${faltan.length} factura${faltan.length === 1 ? '' : 's'} hecha${faltan.length === 1 ? '' : 's'} en la app este mes que no están en IVA ventas (${$c(faltan.reduce((a, x) => a + x.iva, 0))} de IVA). <a href="#" onclick="C2.ivaTraer();return false">Traerlas</a></div>` : ''}
+      ${tv - tc > 0 || X.pagado ? `<div class="c2-card" style="margin:0 0 12px;display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><div><b>Pago a ARCA del IVA de ${esc(nomMes(ym))}</b><div class="c2-sub" style="margin:2px 0 0">${X.pagado ? `Pagado ${$c(X.pagado)}${X.falta >= 0.5 ? ' · falta ' + $c(X.falta) : ' · al día 👌'}` : 'Todavía no se registró el pago'}. Se descuenta de Caja y no resta ganancia (el IVA no es tuyo).</div>
+        ${X.pagos.length ? `<table class="c2-t" style="margin-top:6px"><tbody>${X.pagos.map(p => `<tr><td style="white-space:nowrap">${fD(p.fecha)}</td><td>${esc((cuenta(p.cuenta_id) || {}).nombre || '—')}</td><td class="n neg" style="font-weight:700">${$c(num(p.monto) || 0)}</td><td>${wp ? `<button class="c2-btn" style="padding:3px 10px;font-size:var(--c2-fs-sm)" onclick="C2.abrirAnular(${p.id})">Anular</button>` : ''}</td></tr>`).join('')}</tbody></table>` : ''}</div>
+        ${wp && X.falta >= 0.5 ? `<button class="c2-btn pri" onclick="C2.ivaPagar('${ym}')">💸 Registrar pago de IVA</button>` : ''}</div>` : ''}
       <div class="c2-grid2" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">${tabla('venta', V)}${tabla('compra', Co)}</div>`;
   }
+  C2.ivaPagar = function (ym) {   // v3.9.203
+    if (!C2.puedeEscribir() || !C2.caja.ok) return;
+    const X = ivaMesCalc(ym);
+    C2.modal('💸 Pago de IVA · ' + esc(nomMes(ym)), `
+      <div style="margin-bottom:10px">IVA ventas ${$c(X.tv)} − IVA compras ${$c(X.tc)}${X.pagado ? ' − ya pagado ' + $c(X.pagado) : ''} = <b>${$c(X.falta)}</b></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+        <label class="c2m-l">Monto pagado<input type="text" inputmode="decimal" id="c2ip-m" value="${fmtIn(X.falta)}"></label>
+        <label class="c2m-l">Fecha del pago<input type="date" id="c2ip-f" value="${hoy()}" max="${hoy()}"></label>
+        <label class="c2m-l">Cuenta de donde sale<select id="c2ip-c">${optCuentas('')}</select></label>
+        <label class="c2m-l">Detalle<input type="text" id="c2ip-d" value="${esc('Pago IVA ' + nomMes(ym))}"></label>
+      </div>
+      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Queda en Caja como egreso. No resta ganancia: el IVA es plata que se cobra para ARCA.</div>`,
+      `<button class="c2-btn pri" onclick="C2.ivaConfirmarPago('${ym}')">Registrar pago</button>`);
+  };
+  C2.ivaConfirmarPago = async function (ym) {
+    if (!C2.puedeEscribir()) return;
+    const monto = numIn(val('c2ip-m')), fecha = val('c2ip-f'), cta = val('c2ip-c');
+    if (!monto || monto <= 0) return mErr('El monto tiene que ser mayor a cero');
+    const ef = validarFechaCuenta(fecha, cta); if (ef) return mErr(ef);
+    bloquear(true); mErr('');
+    const r = await SB.from('c2_movimientos').insert({ fecha, tipo: 'egreso', cuenta_id: Number(cta), monto, detalle: String(val('c2ip-d') || '').trim() || 'Pago IVA ' + nomMes(ym), creado_por: quien(), iva_pago_mes: ym });
+    if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
+    C2.cerrarModal(); toast('Pago de IVA registrado en Caja ✓', 'ok'); await cargarCaja(); C2.render();
+  };
   C2.ivaAgregar = async function (tipo) {
     if (!C2.puedeEscribir()) return;
     const fecha = val('c2iv-f-' + tipo), rs = String(val('c2iv-r-' + tipo) || '').trim(), comp = String(val('c2iv-c-' + tipo) || '').trim() || null, iva = numIn(val('c2iv-i-' + tipo));
