@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.200</title>
+<title>Grupo Olyar — Solicitudes v3.9.201</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.200';
+    var APP_VER='v3.9.201';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -8906,7 +8906,7 @@ const PERM_SECCIONES = [
   ['comercial.calculadores', 'Calculadores'], ['comercial.calc_galicia', 'Calculador p/mail Galicia'], ['comercial.genpdf', 'Generador PDF'], ['comercial.mails', 'Documentación recibida (CAT)'],
   ['presup.presupuestos', 'Presupuestos'], ['presup.historico', 'Histórico de presupuestos'], ['presup.precios', 'Lista de precios'],
   ['soc.sociedades', 'Sociedades'], ['soc.finalizadas', 'Prendas Sociedades finalizadas'], ['soc.seguimiento', 'Seguimiento Sociedades'], ['soc.johndeere', 'John Deere'],
-  ['contab.resumen', 'Resumen del mes'], ['contab.liquidacion', 'Liquidación por operación'], ['contab.cobrarpagar', 'Cobrar y pagar'], ['contab.pagos', 'Pagos del día'], ['contab.calendario', 'Calendario de pagos'], ['contab.iva', 'IVA del mes'], ['contab.caja', 'Caja y bancos'],
+  ['contab.resumen', 'Resumen del mes'], ['contab.liquidacion', 'Liquidación por operación'], ['contab.cobrarpagar', 'Cobrar y pagar'], ['contab.facturas', 'Facturas'], ['contab.pagos', 'Pagos del día'], ['contab.calendario', 'Calendario de pagos'], ['contab.iva', 'IVA del mes'], ['contab.caja', 'Caja y bancos'],
   ['contab.gastos', 'Gastos'], ['contab.sueldos', 'Sueldos'], ['contab.formularios', 'Formularios (costos)'], ['contab.escribania', 'Escribanía (costos)'], ['contab.tramites', 'Trámites'], ['contab.copias', 'Copias Registrales (cobro al banco)'], ['contab.empbanco', 'Empleado de Banco (cobro al banco)'], ['contab.infbanco', 'Informes Banco (cobro al banco)'], ['contab.cancel', 'Cancelación de Prendas (cobro al banco)'], ['contab.restopais', 'Resto del País (cobro al banco)'], ['contab.sociedades', 'Sociedades (cobro al cliente)'], ['contab.johndeere', 'John Deere (cobro a John Deere)'], ['contab.acuerdos', 'Acuerdos de deudas'], ['contab.socios', 'Socios (ganancias y retiros)'], ['contab.cierres', 'Cierres de mes (cerrar y reabrir)'], ['contab.parametros', 'Parámetros'], ['contab.controles', 'Controles'],
   ['cordoba.tramites', 'Trámites de registro'], ['cordoba.plata', 'Plata del trámite (va a Caja)'],
   ['copias.curso', 'Copias en curso'], ['copias.finalizadas', 'Copias finalizadas'],
@@ -9028,7 +9028,7 @@ function permEfectivos(u) {
   if (e['contab.cancel'] === undefined) e['contab.cancel'] = e['contab.copias'];   // v3.9.168   // v3.9.141   // v3.9.123   // v3.9.120   // v3.9.113: sección nueva sin valor guardado = regla de siempre
   return e;
 }
-const PERM_HEREDA = { 'contab.pagos': 'contab.caja', 'contab.calendario': 'contab.caja', 'contab.iva': 'contab.resumen', 'contab.formularios': 'contab.gastos', 'contab.escribania': 'contab.gastos', 'contab.johndeere': 'contab.sociedades', 'soc.johndeere': 'soc.sociedades', 'contab.acuerdos': 'contab.gastos', 'contab.socios': 'contab.resumen',   // v3.9.138
+const PERM_HEREDA = { 'contab.facturas': 'contab.cobrarpagar', 'contab.pagos': 'contab.caja', 'contab.calendario': 'contab.caja', 'contab.iva': 'contab.resumen', 'contab.formularios': 'contab.gastos', 'contab.escribania': 'contab.gastos', 'contab.johndeere': 'contab.sociedades', 'soc.johndeere': 'soc.sociedades', 'contab.acuerdos': 'contab.gastos', 'contab.socios': 'contab.resumen',   // v3.9.138
   'contab.sueldos': 'contab.gastos', 'empbanco.curso': 'copias.curso', 'empbanco.finalizadas': 'copias.finalizadas', 'infbanco.curso': 'copias.curso', 'infbanco.finalizadas': 'copias.finalizadas', 'cancel.curso': 'copias.curso', 'cancel.finalizadas': 'copias.finalizadas' };   // v3.9.123: Empleado de Banco arranca con los mismos permisos que Copias
 // 'editar' | 'ver' | 'no'  — o null si el usuario no está configurado (usar reglas viejas)
 function permNivel(key, u) {
