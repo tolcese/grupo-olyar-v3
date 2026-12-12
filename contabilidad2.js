@@ -1,6 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // CONTABILIDAD 2 — Etapas 1 a 5 (v3.9.74). v3.9.76: en pantalla se llama solo "Contabilidad".
 // v3.9.210: la retribución del banco suma en el mes en que el banco la paga (fecha_pago_banco), no en el de la liquidación (C2.fotoMes).
+// v3.9.211: solo los bancos de Configuración pagan retribución (hoy COLUMBIA) y se factura una vez por mes con IVA (c2_retrib_facturas · SQL sql/retrib_facturas.sql).
 // Etapa 1 (lectura): liquidación, parámetros, controles.
 // Etapa 2: Caja y bancos (tablas c2_*). Los pagos de una operación también tildan la tabla contabilidad.
 // Etapa 3: Cobrar y pagar (pendientes agrupados por agencia / gestor / banco).
@@ -98,6 +99,7 @@
     const pPg = cargarPagos();   // v3.9.167
     const pVac = cargarVacaciones();   // v3.9.168
     const pFac = cargarFacturas();   // v3.9.201
+    const pRf = cargarRetrib();   // v3.9.211
     try {
       const [rc, rk, rb] = await Promise.all([
         _sbAll(() => SB.from('contabilidad').select('*').order('solicitud_id')),
@@ -125,6 +127,7 @@
     await pSg;
     await pFe;
     await pFac;
+    await pRf;
     await pPg;
     await pVac;
     C2.cargando = false;
@@ -162,6 +165,39 @@
   // v3.9.42: los montos se CALCULAN con los % de Parámetros (banco en AVANZA). Lo guardado en la Contabilidad
   // vieja ya no se usa como monto (solo se compara en Controles). Los ajustes manuales van en c2_ajustes.
   // Gastos de gestoría, com. comercial/operativa y pagos extras son datos cargados en la vieja (base editable).
+  // v3.9.211: RETRIBUCIÓN — solo la pagan los bancos de Configuración (c2_soc_config 'retrib_bancos'; hoy COLUMBIA).
+  // Se factura UNA vez por mes y por banco (lo liquidado el mes anterior): 4 % + IVA (c2_retrib_facturas).
+  // El cobro entra a Caja con c2_movimientos.retrib_factura_id. Cuando la factura queda cobrada, todas sus operaciones
+  // quedan con la retribución cobrada (fecha = último cobro): la ganancia es el 4 % en ese mes; el IVA va a la sección IVA.
+  C2.rf = { ok: false, err: null, items: [], bancos: ['COLUMBIA'] };
+  const rfBancos = () => C2.rf.bancos && C2.rf.bancos.length ? C2.rf.bancos : ['COLUMBIA'];
+  const rfOps = f => { let o = f && f.ops; try { if (typeof o === 'string') o = JSON.parse(o); } catch (e) { o = []; } return Array.isArray(o) ? o : []; };
+  function rfCalc(f) {
+    const movs = (C2.caja && C2.caja.ok ? C2.caja.movs.filter(m => !m.anulado && m.tipo === 'ingreso' && m.retrib_factura_id && String(m.retrib_factura_id) === String(f.id)) : []).concat(retPs('retrib_factura_id', f.id));
+    const total = num(f.total) || 0, cobrado = r2(movs.reduce((a, m) => a + (num(m.monto) || 0), 0)), saldo = r2(total - cobrado);
+    const cobrada = !f.anulada && movs.length > 0 && saldo < 0.5;
+    return { f, ops: rfOps(f), neto: num(f.neto) || 0, iva: num(f.iva) || 0, total, movs, cobrado, saldo, cobrada, fechaCobro: cobrada ? movs.map(m => String(m.fecha).slice(0, 10)).sort().pop() : '' };
+  }
+  // operación → su factura viva (el índice se rehace solo si cambian las facturas, Caja o las retenciones)
+  function rfDeOp(id) {
+    const I = C2._rfIdx, m = C2.caja && C2.caja.movs, rt = C2.ret && C2.ret.items;
+    if (!I || I.f !== C2.rf.items || I.m !== m || I.r !== rt) {
+      const map = {}; C2.rf.items.filter(f => !f.anulada).forEach(f => { const x = rfCalc(f); x.ops.forEach(o => { map[String(o.id)] = x; }); });
+      C2._rfIdx = { f: C2.rf.items, m, r: rt, map };
+    }
+    return C2._rfIdx.map[String(id)] || null;
+  }
+  async function cargarRetrib() {
+    const k = C2.rf;
+    try {
+      const [a, b] = await Promise.all([SB.from('c2_retrib_facturas').select('*').order('fecha', { ascending: false }).order('id', { ascending: false }), SB.from('c2_soc_config').select('valor').eq('clave', 'retrib_bancos')]);
+      if (!b.error && b.data && b.data[0]) k.bancos = String(b.data[0].valor || '').split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
+      if (a.error) throw a.error;
+      k.items = a.data || []; k.ok = true; k.err = null;
+    } catch (e) { const m = String(e.message || e); k.ok = false; k.items = []; k.err = /does not exist|relation|schema cache|Could not find/i.test(m) ? 'faltaSQL' : m; console.warn('C2 retribución:', m); }
+  }
+  C2.cargarRetrib = cargarRetrib;
+
   C2.aj = {};       // solicitud_id -> { campo: fila de c2_ajustes }
   C2.ajOk = false;
   C2.calc = function (r) {
@@ -176,7 +212,8 @@
       return { calc: calculado, valor: v !== null ? v : calculado, ajuste: v !== null, campo, info: a || null };
     };
     const aplicaGest = !(A.gest_aplica && num(A.gest_aplica.valor) === 0);
-    const aplicaRetrib = !(A.retrib_aplica && num(A.retrib_aplica.valor) === 0);
+    const raA = A.retrib_aplica ? num(A.retrib_aplica.valor) : null;   // ajuste a mano (0 = no aplica · 1 = aplica)
+    const aplicaRetrib = raA === 0 ? false : raA === 1 ? true : rfBancos().includes(banco);   // v3.9.211: solo los bancos que pagan retribución
     const aplicaImp = !(A.imp_aplica && num(A.imp_aplica.valor) === 0);   // v3.9.67
     const it = {
       bruta: item(r0(I * p.bruta / 100), 'bruta'),
@@ -192,7 +229,9 @@
     const bruta = it.bruta.valor;
     const aLiquidar = I - bruta - gestoria;
     const ganancia = it.comLuk.valor + it.retrib.valor - it.gest.valor - comCom - extras;
-    const retribCobrada = !!(c && c.fecha_pago_banco);
+    const RF = rfDeOp(r.id);   // v3.9.211: factura de retribución del mes
+    const fechaRetrib = (c && c.fecha_pago_banco) || (RF && RF.cobrada ? RF.fechaCobro : '') || null;
+    const retribCobrada = !!fechaRetrib;
     const gananciaCobrada = ganancia - (retribCobrada ? 0 : it.retrib.valor);
     let fLiq = fechaLiquidado(r) || (c && c.fecha_liq) || '';
     let fLiqEstimada = false;
@@ -202,7 +241,7 @@
       fechaLiq: fLiq, fLiqEstimada,
       agenciaPagada: !!(c && c.pagado), fechaAgencia: c && c.fecha_pagado,
       gestorPagado: !!(c && c.pago_gest), fechaGestor: c && c.fecha_pago_gest,
-      retribCobrada, fechaRetrib: c && c.fecha_pago_banco,
+      retribCobrada, fechaRetrib, retribFac: RF,
       // v3.9.51: la comisión comercial/operativa no tiene tilde en la vieja: está pagada si hay movimiento en Caja
       comercialPagado: !!(C2.caja && C2.caja.ok && movsOp(r.id, 'comercial').length),
       // v3.9.52: pagos extras, igual que la comisión comercial (pagado = hay movimiento en Caja)
@@ -861,7 +900,7 @@
         <td class="n">${$(x.I)}</td>
         <td class="n">${$(x.aLiquidar)}</td>
         <td class="n" style="font-weight:700">${$(x.ganancia)}${aj ? '<span class="c2-aj">ajuste</span>' : ''}</td>
-        <td style="white-space:nowrap"><span class="c2-b ${col}">${et}</span>${et === 'Esperando retribución' && C2.puedeEscribir() && C2.caja.ok ? ` <button class="c2-btn pri" style="padding:2px 9px" title="El banco pagó la retribución: registra el cobro en Caja" onclick="event.stopPropagation();C2.abrirPago('${esc(x.r.id)}','retribucion')">💰 Pagado</button>` : ''}</td>
+        <td style="white-space:nowrap"><span class="c2-b ${col}">${et}</span>${et === 'Esperando retribución' && C2.puedeEscribir() && C2.caja.ok && x.retribFac ? ` <span class="c2-b gy" title="Facturada: se cobra desde Cobrar y pagar → Retribuciones">🧾 ${esc(x.retribFac.f.numero)}</span>` : et === 'Esperando retribución' && C2.puedeEscribir() && C2.caja.ok && C2.rf.ok && rfBancos().includes(x.banco) ? ` <button class="c2-btn pri" style="padding:2px 9px" title="Factura del mes al banco (4 % + IVA)" onclick="event.stopPropagation();C2.rfFacturar('${esc(x.banco)}','${String(x.fechaLiq).slice(0, 7)}')">🧾 Facturar</button>` : et === 'Esperando retribución' && C2.puedeEscribir() && C2.caja.ok ? ` <button class="c2-btn pri" style="padding:2px 9px" title="El banco pagó la retribución: registra el cobro en Caja" onclick="event.stopPropagation();C2.abrirPago('${esc(x.r.id)}','retribucion')">💰 Pagado</button>` : ''}</td>
       </tr>`;
     }).join('');
     return `
@@ -973,7 +1012,10 @@
             ${paso(!!x.fechaLiq, 'Liquidada por el banco', x.fechaLiq ? fD(x.fechaLiq) + (x.fLiqEstimada ? ' (estimada: fecha de Pagado)' : '') : 'Sin fecha de Liquidado', !x.fechaLiq, extraLiq)}
             ${paso(x.agenciaPagada, 'Agencia pagada · ' + esc(r.concesionaria || '—'), x.agenciaPagada ? fD(x.fechaAgencia) : 'Pendiente · ' + $(x.aLiquidar), !x.agenciaPagada, C2.pasoCaja(x, 'agencia', x.agenciaPagada))}
             ${!x.retribCobrada && retribOk(x) ? ''
-              : paso(x.retribCobrada, 'Retribución del banco', x.retribCobrada ? 'Cobrada ' + fD(x.fechaRetrib) : 'Pendiente' + (dRet !== null ? ' hace ' + dRet + ' días' : '') + ' · ' + $(x.it.retrib.valor), !x.retribCobrada, C2.pasoCaja(x, 'retribucion', x.retribCobrada))}
+              : paso(x.retribCobrada, 'Retribución del banco', x.retribCobrada ? 'Cobrada ' + fD(x.fechaRetrib) + (x.retribFac ? ' · factura ' + esc(x.retribFac.f.numero) : '') : (x.retribFac ? 'Facturada (' + esc(x.retribFac.f.numero) + ' del ' + fD(x.retribFac.f.fecha) + '), sin cobrar' : 'Pendiente') + (dRet !== null ? ' · hace ' + dRet + ' días' : '') + ' · ' + $(x.it.retrib.valor) + ' + IVA', !x.retribCobrada,
+                  x.retribFac ? `<div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:3px"><a href="#" onclick="${rfIr()};return false">ver la factura ›</a></div>`
+                  : !x.retribCobrada && C2.rf.ok && rfBancos().includes(x.banco) && C2.puedeEscribir() && C2.caja.ok ? `<button class="c2-btn pri" style="padding:4px 10px;font-size:var(--c2-fs-sm);margin-top:6px" onclick="C2.rfFacturar('${esc(x.banco)}','${String(x.fechaLiq).slice(0, 7)}')">🧾 Facturar ${esc(nomMes(String(x.fechaLiq).slice(0, 7)))}</button>`
+                  : C2.pasoCaja(x, 'retribucion', x.retribCobrada))}
             ${!x.gestorPagado && gestorOk(x) ? ''
               : paso(x.gestorPagado, 'Comisión y gastos al gestor · ' + esc(r.gestorAsignado || '—'), x.gestorPagado ? fD(x.fechaGestor) : 'Pendiente · ' + $(x.it.gest.valor + x.gestoria), !x.gestorPagado, C2.pasoCaja(x, 'gestor', x.gestorPagado))}
             ${x.comCom > 0 && C2.caja.ok && (x.comercialPagado || !comercialAntes(x)) ? paso(x.comercialPagado, 'Comisión comercial / operativa', x.comercialPagado ? fD(movsOp(x.r.id, 'comercial')[0].fecha) : 'Pendiente · ' + $(x.comCom), !x.comercialPagado, C2.pasoCaja(x, 'comercial', false)) : ''}
@@ -1005,6 +1047,7 @@
           <tr><td>Comisión bruta (si el banco no tiene uno propio)</td><td class="n">${pct(C2.coef.comLukaya)}</td></tr>
           <tr><td>Impuesto al crédito <span class="c2-b gy" style="font-size:var(--c2-fs-xs);padding:1px 6px">fijo</span></td><td class="n">${pct(IMP_CREDITO_PCT)}</td></tr>
           <tr><td>Retribución banco</td><td class="n">${pct(C2.coef.retribBanco)}</td></tr>
+          <tr><td>Bancos que pagan retribución <span class="c2-b gy" style="font-size:var(--c2-fs-xs);padding:1px 6px">se factura + IVA</span></td><td class="n">${esc(rfBancos().map(bancoDisplay).join(', '))}${C2.puedeEscribir() && C2.rf.ok ? ` · <a href="#" onclick="C2.rfEditBancos();return false">cambiar</a>` : ''}</td></tr>
           <tr><td>Comisión gestor</td><td class="n">${pct(C2.coef.comGestor)}</td></tr>
           <tr><td>IIBB (alícuota)</td><td class="n" style="color:var(--muted)">etapa 5</td></tr>
         </tbody></table>
@@ -1447,6 +1490,7 @@
     if (o.origen === 'banco') e = await retGuardar(R.rows, fecha, { copia_factura_id: Number(key.slice(7)) }, det);
     else if (o.origen === 'soc') e = await retGuardar(R.rows, fecha, { soc_id: key.slice(4) }, det);
     else if (o.origen === 'manual') e = await retGuardar(R.rows, fecha, { factura_manual_id: Number(o.id) }, det);
+    else if (o.origen === 'retrib') e = await retGuardar(R.rows, fecha, { retrib_factura_id: Number(key.slice(5)) }, det);   // v3.9.211
     else if (o.origen === 'jd') {
       const g = jdFacs().find(z => String(z.numero).trim().toLowerCase() === key.slice(3)), ops = g ? g.ops.filter(z => z.saldo >= 0.5) : [];
       if (!ops.length) { bloquear(false); return mErr('No queda saldo por cobrar'); }
@@ -1528,7 +1572,7 @@
     return Math.round(s * 100) / 100;
   };
   // fecha del pago registrada en la Contabilidad vieja ('' si no hay)
-  const fechaVieja = (x, vinculo) => String((vinculo === 'agencia' ? x.fechaAgencia : vinculo === 'gestor' ? x.fechaGestor : vinculo === 'retribucion' ? x.fechaRetrib : '') || '').slice(0, 10);
+  const fechaVieja = (x, vinculo) => String((vinculo === 'agencia' ? x.fechaAgencia : vinculo === 'gestor' ? x.fechaGestor : vinculo === 'retribucion' ? (x.c && x.c.fecha_pago_banco) : '') || '').slice(0, 10);
   const movsOp = (id, vinculo) => C2.caja.movs.filter(m => !m.anulado && String(m.solicitud_id) === String(id) && (!vinculo || m.vinculo === vinculo));
 
   // ── modal propio (no usar confirm() en PWA) ──
@@ -1869,6 +1913,7 @@
     if (m.ret) return 'Retención de ' + RET_N[m.ret] + (m.certificado ? ' · certificado ' + m.certificado : '');   // v3.9.204
     if (m.iva_pago_mes) return 'Pago IVA · ' + nomMes(m.iva_pago_mes);   // v3.9.203
     if (m.imp_ganancias) return 'Impuesto a las Ganancias · ' + (GAN_TIPOS[m.imp_ganancias] || m.imp_ganancias);   // v3.9.202
+    if (m.retrib_factura_id) { const f = rfDe(m.retrib_factura_id); return 'Retribución · cobro factura ' + (f ? f.numero + ' · ' + bancoDisplay(f.banco) + ' · ' + nomMes(f.mes) : '—'); }   // v3.9.211
     if (m.factura_manual_id) { const f = facM(m.factura_manual_id); return 'Cobro factura ' + (f ? f.numero + ' · ' + f.cliente : '—'); }   // v3.9.201
     if (m.pago_id) { const p = C2.pg.items.find(x => String(x.id) === String(m.pago_id)); return 'Pagos · ' + (p ? p.detalle : '—'); }   // v3.9.167
     if (m.sueldo_liq_id) { const l = C2.sue.liq.find(x => String(x.id) === String(m.sueldo_liq_id)); const e = l && C2.sue.empl.find(x => String(x.id) === String(l.empleado_id)); return 'Sueldos · ' + (e ? e.nombre : '—'); }   // v3.9.99
@@ -1898,7 +1943,7 @@
   // v3.9.198: ingresos/egresos cargados a mano en Caja sin categoría → no cuentan en la ganancia. Se revisan uno por uno.
   const sinCatRev = () => C2.caja.movs.filter(m => !m.anulado && !m.ajuste_caja && (m.tipo === 'ingreso' || m.tipo === 'egreso') && !m.gasto_cat_id && m.concepto_id
     && (() => { const c = C2.caja.conceptos.find(x => String(x.id) === String(m.concepto_id)); return c && !c.vinculo && !/impuesto/i.test(c.nombre || ''); })()
-    && !m.solicitud_id && !m.cba_tramite_id && !m.copia_id && !m.soc_id && !m.sueldo_liq_id && !m.copia_factura_id && !m.pago_id && !m.factura_manual_id && !m.imp_ganancias && !m.iva_pago_mes)
+    && !m.solicitud_id && !m.cba_tramite_id && !m.copia_id && !m.soc_id && !m.sueldo_liq_id && !m.copia_factura_id && !m.pago_id && !m.factura_manual_id && !m.retrib_factura_id && !m.imp_ganancias && !m.iva_pago_mes)
     .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.id - a.id);
   function cajaRevisar(w) {
     const xs = sinCatRev(); if (!xs.length) return '';
@@ -2174,7 +2219,7 @@
         [['agencia', x.agenciaPagada, x.aLiquidar, x.r.concesionaria], ['gestor', x.gestorPagado, x.it.gest.valor + x.gestoria, x.r.gestorAsignado], ['retribucion', x.retribCobrada, x.it.retrib.valor, bancoDisplay(x.banco)]]
           .forEach(([v, hecho, monto]) => {
             const fv = fechaVieja(x, v);
-            if (hecho && fv && fv >= arranque() && !movsOp(x.r.id, v).length) out.push({ tab: 'pasar', vinculo: v, x, monto, grupo: VINC[v].t, accion: 'pasar', desde: fv, dias: dias(fv) });
+            if (hecho && fv && fv >= arranque() && !movsOp(x.r.id, v).length && !(v === 'retribucion' && C2.mesCerrado(fv))) out.push({ tab: 'pasar', vinculo: v, x, monto, grupo: VINC[v].t, accion: 'pasar', desde: fv, dias: dias(fv) });
           });
       }
     });
@@ -2230,6 +2275,9 @@
       add({ key: 'jd:' + k, origen: 'jd', area: 'John Deere', numero: g.numero, fecha: String(g.fecha).slice(0, 10), cliente: 'John Deere', det: nOp(g.ops.length), neto: r2(g.total - g.i), iva: r2(g.i), total: g.total, cobrado: g.cobrado, movs: g.movs, ganBase: g.ops.reduce((a, o) => a + (o.ganancia || 0), 0),
         ir: `C2.ir('johndeere');C2.socTab='facturas';C2.jdFacK='${esc(k).replace(/'/g, '')}';C2.render()`, cobrar: `C2.socPagado('${q(op.s.id)}')` });
     });
+    if (C2.rf.ok && C2.caja.ok && C2.puedeSeccion('cobrarpagar')) C2.rf.items.filter(f => !f.anulada).forEach(f => { const x = rfCalc(f);   // v3.9.211
+      add({ key: 'retf:' + f.id, origen: 'retrib', area: 'Retribución', numero: f.numero, fecha: String(f.fecha).slice(0, 10), cliente: bancoDisplay(f.banco), det: 'Liquidaciones de ' + nomMes(f.mes) + ' · ' + nOp(x.ops.length), neto: x.neto, iva: x.iva, total: x.total, cobrado: x.cobrado, movs: x.movs, ganBase: x.neto,
+        ir: rfIr(), cobrar: `C2.rfCobrar(${f.id})` }); });
     if (C2.fac.ok) C2.fac.items.forEach(f => {
       const movs = C2.caja.ok ? facMCobros(f.id) : [];
       add({ key: 'man:' + f.id, id: f.id, manual: true, origen: 'manual', area: 'Hecha a mano', numero: f.numero, fecha: String(f.fecha).slice(0, 10), cliente: f.cliente || '—', det: f.concepto || '', cuit: f.cuit || '', neto: num(f.neto) || 0, iva: num(f.iva) || 0, total: num(f.total) || 0, ganBase: num(f.neto) || 0,
@@ -2265,7 +2313,7 @@
     const fil = `<div class="c2-fil" style="margin-top:0">
         <input id="c2-facq" placeholder="🔍 N°, cliente, CUIT, concepto…" value="${esc(f.q)}" style="min-width:220px" oninput="C2.facF.q=this.value;clearTimeout(C2._t);C2._t=setTimeout(()=>{C2.render();const i=document.getElementById('c2-facq');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)">
         ${sel(f.estado, [['abiertas', 'Sin cobrar'], ['vencidas', 'Vencidas'], ['cobradas', 'Cobradas'], ['todas', 'Todas'], ['anuladas', 'Anuladas']], 'C2.facF.estado=this.value;C2.render()')}
-        ${sel(f.origen, [['', 'De todos lados'], ['banco', 'Banco'], ['soc', 'Sociedades'], ['jd', 'John Deere'], ['manual', 'Hechas a mano']], 'C2.facF.origen=this.value;C2.render()')}
+        ${sel(f.origen, [['', 'De todos lados'], ['banco', 'Banco'], ['soc', 'Sociedades'], ['jd', 'John Deere'], ['retrib', 'Retribución'], ['manual', 'Hechas a mano']], 'C2.facF.origen=this.value;C2.render()')}
         ${sel(f.mes, [['', 'Todos los meses']].concat(meses.map(m => [m, nomMes(m)])), 'C2.facF.mes=this.value;C2.render()')}
         <button class="c2-btn" onclick="C2.facF={q:'',estado:'abiertas',origen:'',mes:''};C2.render()">✕ Limpiar</button>
         <span class="c2-kick">${L.length} factura${L.length !== 1 ? 's' : ''} · total ${$c(r2(L.reduce((a, o) => a + o.total, 0)))} · falta ${$c(S(L))}</span></div>`;
@@ -2533,6 +2581,150 @@
     return `${kicker()}<div class="c2-h1">Cobrar y pagar</div>
       <div class="c2-sub">Todo lo que falta cobrar y pagar en el negocio: Comer, Córdoba, Copias, Empleado de Banco, Informes Banco, Cancelación de Prendas, Sociedades, John Deere, Sueldos, Acuerdos, Oficina${C2.puedeSeccion('socios') ? ' y Socios' : ''}.</div>${tabs}${vistaCPTodo()}`;
   }
+  // ══════════════════════════════════════════════════════════════
+  // v3.9.211 — FACTURAS DE RETRIBUCIÓN (una por mes y por banco: 4 % + IVA)
+  // Columbia manda el mail ~el 10 pidiendo la factura de lo liquidado el mes anterior; la paga ~una semana después.
+  // ══════════════════════════════════════════════════════════════
+  const RF_IVA = 21;
+  const rfMesAnt = ym => { const d = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 2, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+  const rfDe = id => C2.rf.items.find(f => String(f.id) === String(id));
+  // operaciones con retribución sin facturar y sin cobrar (de un banco y mes, o todas)
+  function rfSinFacturar(banco, ym) {
+    return (RECORDS || []).filter(r => r.creditoEstado === 'Liquidado' || r.creditoEstado === 'Pagado').map(C2.calc)
+      .filter(x => x.aplicaRetrib && x.it.retrib.valor > 0 && !x.retribCobrada && !x.retribFac && String(x.fechaLiq || '') && (!banco || x.banco === banco) && (!ym || String(x.fechaLiq).slice(0, 7) === ym));
+  }
+  const rfIr = () => `C2.cpVista='comer';C2.cpTab='retribucion';C2.ir('cobrarpagar')`;
+  function rfPanel(w) {
+    if (C2.rf.err === 'faltaSQL') return `<div class="c2-card"><div class="c2-note">Para facturar la retribución hay que correr <b>sql/retrib_facturas.sql</b>.</div></div>`;
+    if (!C2.rf.ok) return '';
+    const grupos = {};
+    rfSinFacturar().forEach(x => { const k = x.banco + '|' + String(x.fechaLiq).slice(0, 7); (grupos[k] = grupos[k] || { banco: x.banco, mes: String(x.fechaLiq).slice(0, 7), xs: [] }).xs.push(x); });
+    const sinF = Object.values(grupos).sort((a, b) => b.mes.localeCompare(a.mes) || a.banco.localeCompare(b.banco));
+    const facs = C2.rf.items.filter(f => !f.anulada).map(rfCalc).filter(x => !x.cobrada || String(x.f.fecha) >= rfMesAnt(rfMesAnt(hoy().slice(0, 7))) + '-01');
+    const filaSin = g => { const n = r2(g.xs.reduce((a, x) => a + x.it.retrib.valor, 0)), i = r2(n * RF_IVA / 100);
+      return `<tr><td>${colorBanco(g.banco)}</td><td style="font-weight:700">${esc(nomMes(g.mes))}</td><td>${g.xs.length}</td><td class="n">${$c(n)}</td><td class="n">${$c(i)}</td><td class="n" style="font-weight:700">${$c(r2(n + i))}</td>
+        <td><span class="c2-b ${g.mes < hoy().slice(0, 7) ? 'am' : 'gy'}">Sin facturar</span></td><td style="text-align:right">${w ? `<button class="c2-btn pri" style="padding:3px 10px;font-size:var(--c2-fs-sm)" onclick="C2.rfFacturar('${esc(g.banco)}','${g.mes}')">🧾 Facturar</button>` : ''}</td></tr>`; };
+    const filaFac = x => `<tr><td>${colorBanco(x.f.banco)}</td><td style="font-weight:700">${esc(nomMes(x.f.mes))}</td><td>${x.ops.length}</td><td class="n">${$c(x.neto)}</td><td class="n">${$c(x.iva)}</td><td class="n" style="font-weight:700">${$c(x.total)}</td>
+        <td>${x.cobrada ? `<span class="c2-b gr">Cobrada ${fD(x.fechaCobro)}</span>` : x.cobrado ? `<span class="c2-b am">Cobro parcial · falta ${$c(x.saldo)}</span>` : `<span class="c2-b am">Facturada · sin cobrar</span>`}
+          <div class="c2-f" style="font-size:var(--c2-fs-xs)">Factura ${esc(x.f.numero)} del ${fD(x.f.fecha)}${x.movs.length ? ' · cobros: ' + x.movs.map(m => fD(m.fecha) + ' ' + $c(num(m.monto)) + (m.ret ? ' (retención)' : '') + (w && !m.ret ? ` <a href="#" onclick="C2.abrirAnular('${m.id}');return false">anular</a>` : '')).join(' · ') : ''}</div></td>
+        <td style="text-align:right;white-space:nowrap">${w && !x.cobrada ? `<button class="c2-btn pri" style="padding:3px 10px;font-size:var(--c2-fs-sm)" onclick="C2.rfCobrar(${x.f.id})">💰 Registrar cobro</button>` : ''}${w && !x.movs.length ? ` <button class="c2-btn" style="padding:3px 10px;font-size:var(--c2-fs-sm);color:var(--c2-neg);border-color:var(--c2-neg-line)" onclick="C2.rfAnular(${x.f.id})">Anular</button>` : ''}</td></tr>`;
+    return `<div class="c2-card" style="border-color:var(--c2-acc)">
+      <h3>🧾 Facturas de retribución</h3>
+      <div class="c2-sub">Solo ${esc(rfBancos().map(bancoDisplay).join(', '))} paga retribución. Se le factura una vez por mes lo liquidado el mes anterior: ${pct(C2.coef.retribBanco)} + ${RF_IVA} % de IVA. La ganancia es el ${pct(C2.coef.retribBanco)} y cuenta en el mes en que el banco paga; el IVA va a la sección IVA en el mes de la factura.</div>
+      ${sinF.length || facs.length ? `<div style="overflow-x:auto"><table class="c2-t" style="margin-top:8px;min-width:760px"><thead><tr><th>Banco</th><th>Liquidaciones de</th><th>Ops.</th><th class="n">Retribución</th><th class="n">IVA</th><th class="n">Total</th><th>Estado</th><th></th></tr></thead>
+        <tbody>${sinF.map(filaSin).join('')}${facs.map(filaFac).join('')}</tbody></table></div>` : '<div class="c2-empty">✅ No hay retribuciones para facturar.</div>'}
+    </div>`;
+  }
+  C2.rfFacturar = function (banco, ym) {
+    if (!C2.puedeEscribir() || !C2.rf.ok) return;
+    const xs = rfSinFacturar(banco, ym);
+    if (!xs.length) { toast('No hay operaciones sin facturar de ' + nomMes(ym), 'warn'); return; }
+    const n = r2(xs.reduce((a, x) => a + x.it.retrib.valor, 0)), i = r2(n * RF_IVA / 100);
+    C2.modal('🧾 Factura de retribución · ' + esc(bancoDisplay(banco)) + ' · ' + esc(nomMes(ym)), `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+        <label class="c2m-l">N° de factura<input type="text" id="c2rf-n" placeholder="Ej.: 0001-00001234"></label>
+        <label class="c2m-l">Fecha de la factura<input type="date" id="c2rf-f" value="${hoy()}" max="${hoy()}"></label>
+        <label class="c2m-l" style="grid-column:1/-1">Observaciones<input type="text" id="c2rf-o"></label>
+      </div>
+      <div style="overflow-x:auto"><table class="c2-t" style="margin-top:12px"><thead><tr><th></th><th>Liquidado</th><th>Cliente</th><th class="n">Crédito</th><th class="n">Retribución</th></tr></thead><tbody>
+        ${xs.map(x => `<tr><td><input type="checkbox" data-rfop="${esc(x.r.id)}" checked></td><td>${fD(x.fechaLiq)}</td><td>${esc(x.r.nombrecliente || '—')}</td><td class="n">${$c(x.I)}</td><td class="n">${$c(x.it.retrib.valor)}</td></tr>`).join('')}
+        <tr class="tot"><td colspan="4">Retribución (${xs.length} operaci${xs.length !== 1 ? 'ones' : 'ón'})</td><td class="n">${$c(n)}</td></tr>
+        <tr><td colspan="4">IVA ${RF_IVA} %</td><td class="n">${$c(i)}</td></tr>
+        <tr class="tot"><td colspan="4">Total de la factura</td><td class="n">${$c(r2(n + i))}</td></tr></tbody></table></div>
+      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Destildá las que no van en esta factura. Los totales finales se calculan con las tildadas.</div>`,
+      `<button class="c2-btn pri" onclick="C2.rfConfirmarFactura('${esc(banco)}','${ym}')">Guardar factura</button>`);
+  };
+  C2.rfConfirmarFactura = async function (banco, ym) {
+    if (!C2.puedeEscribir()) return;
+    const numero = String(val('c2rf-n') || '').trim(), fecha = val('c2rf-f'), obs = String(val('c2rf-o') || '').trim() || null;
+    if (!numero) return mErr('Poné el número de factura');
+    if (!fecha) return mErr('Poné la fecha');
+    if (fecha > hoy()) return mErr('La fecha no puede ser futura');
+    if (C2.mesCerrado(fecha)) return mErr(msgCerrado(fecha));
+    if (C2.rf.items.some(f => !f.anulada && String(f.numero).trim().toLowerCase() === numero.toLowerCase())) return mErr('Ya existe una factura de retribución con ese número');
+    const sel = new Set([...document.querySelectorAll('#c2-modal input[data-rfop]:checked')].map(e => e.getAttribute('data-rfop')));
+    const xs = rfSinFacturar(banco, ym).filter(x => sel.has(String(x.r.id)));
+    if (!xs.length) return mErr('Tildá al menos una operación');
+    const neto = r2(xs.reduce((a, x) => a + x.it.retrib.valor, 0)), iva = r2(neto * RF_IVA / 100);
+    bloquear(true); mErr('');
+    const r = await SB.from('c2_retrib_facturas').insert({ banco, mes: ym, numero, fecha, neto, iva_pct: RF_IVA, iva, total: r2(neto + iva), ops: xs.map(x => ({ id: String(x.r.id), neto: x.it.retrib.valor })), obs, creado_por: quien() }).select().single();
+    if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_retrib_facturas', r.data.id, [{ campo: 'factura retribución', ant: null, nuevo: numero + ' · ' + bancoDisplay(banco) + ' · ' + ym + ' · ' + r2(neto + iva) }]);
+    C2.cerrarModal(); toast('Factura ' + numero + ' guardada ✓', 'ok');
+    await cargarRetrib(); C2.render();
+  };
+  C2.rfCobrar = function (id) {
+    if (!C2.puedeEscribir() || !C2.caja.ok) return;
+    const f = rfDe(id); if (!f) return;
+    const x = rfCalc(f);
+    C2.modal('💰 Cobro factura ' + esc(f.numero), `
+      <div style="font-size:var(--c2-fs);margin-bottom:10px">Retribución ${esc(bancoDisplay(f.banco))} · ${esc(nomMes(f.mes))} · ${x.ops.length} operaci${x.ops.length !== 1 ? 'ones' : 'ón'} · total ${$c(x.total)} · saldo <b>${$c(x.saldo)}</b></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+        <label class="c2m-l">Monto cobrado<input type="text" inputmode="decimal" id="c2rc-m" value="${fmtIn(x.saldo)}"></label>
+        <label class="c2m-l">Fecha<input type="date" id="c2rc-f" value="${hoy()}" max="${hoy()}"></label>
+        <label class="c2m-l">Cuenta<select id="c2rc-c">${optCuentas('')}</select></label>
+        <label class="c2m-l">Detalle<input type="text" id="c2rc-d" value="${esc('Cobro factura ' + f.numero + ' · retribución ' + bancoDisplay(f.banco))}"></label>
+      </div>${retBloque('c2rc', x.saldo, 'c2rc-m')}
+      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Cuando la factura queda cobrada, las ${x.ops.length} operaciones quedan con la retribución cobrada en esta fecha.</div>`,
+      `<button class="c2-btn pri" onclick="C2.rfConfirmarCobro(${f.id})">Registrar cobro</button>`);
+  };
+  C2.rfConfirmarCobro = async function (id) {
+    if (!C2.puedeEscribir()) return;
+    const f = rfDe(id); if (!f) return;
+    const x = rfCalc(f);
+    const monto = numIn(val('c2rc-m')) || 0, fecha = val('c2rc-f'), cta = val('c2rc-c');
+    const R = retLeer('c2rc'), ce = retChequeo(R); if (ce) return mErr(ce);
+    if (monto < 0 || (!(monto > 0) && !R.tot)) return mErr('El monto tiene que ser mayor a cero');
+    if (monto + R.tot > x.saldo + 0.5) return mErr('Lo cobrado más las retenciones supera el saldo de la factura (' + $c(x.saldo) + ')');
+    const ef = validarFechaCuenta(fecha, cta); if (ef) return mErr(ef);
+    bloquear(true); mErr('');
+    const er = await retGuardar(R.rows, fecha, { retrib_factura_id: f.id }, 'Retención · factura ' + f.numero + ' · retribución ' + bancoDisplay(f.banco));
+    if (er) { bloquear(false); return mErr('Error: ' + errTxt(er)); }
+    if (monto > 0) { const res = await SB.from('c2_movimientos').insert({ fecha, tipo: 'ingreso', cuenta_id: Number(cta), monto, detalle: String(val('c2rc-d') || '').trim() || null, creado_por: quien(), retrib_factura_id: f.id });
+      if (res.error) { bloquear(false); await cargarRet(); return mErr('Error: ' + errTxt(res.error)); } }
+    C2.cerrarModal(); toast(monto > 0 ? 'Cobro registrado en Caja ✓' : 'Retenciones guardadas ✓', 'ok');
+    await cargarCaja(); C2.render();
+  };
+  C2.rfAnular = function (id) {
+    if (!C2.puedeEscribir()) return;
+    const f = rfDe(id); if (!f) return;
+    if (C2.mesCerrado(f.fecha)) { toast(msgCerrado(f.fecha), 'warn'); return; }
+    if (rfCalc(f).movs.length) { toast('La factura tiene cobros: anulalos primero', 'warn'); return; }
+    C2.modal('Anular factura ' + esc(f.numero), `
+      <div style="font-size:var(--c2-fs);margin-bottom:10px">Las operaciones de esta factura vuelven a quedar <b>sin facturar</b>. La factura no se borra: queda anulada.</div>
+      <label class="c2m-l">Motivo (obligatorio)<input type="text" id="c2ra-mot" placeholder="Ej.: número mal cargado"></label>`,
+      `<button class="c2-btn" style="background:var(--c2-neg);border-color:var(--c2-neg);color:#fff" onclick="C2.rfConfirmarAnular(${f.id})">Anular</button>`);
+  };
+  C2.rfConfirmarAnular = async function (id) {
+    if (!C2.puedeEscribir()) return;
+    const mot = String(val('c2ra-mot') || '').trim();
+    if (mot.length < 3) return mErr('Escribí el motivo');
+    bloquear(true); mErr('');
+    const r = await SB.from('c2_retrib_facturas').update({ anulada: true, anulada_por: quien(), anulada_at: new Date().toISOString(), motivo_anulacion: mot }).eq('id', id).eq('anulada', false);
+    if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_retrib_facturas', id, [{ campo: 'anulada', ant: null, nuevo: mot }]);
+    C2.cerrarModal(); toast('Factura anulada', 'ok');
+    await cargarRetrib(); C2.render();
+  };
+  // Configuración: qué bancos pagan retribución
+  C2.rfEditBancos = function () {
+    if (!C2.puedeEscribir()) return;
+    C2.modal('Bancos que pagan retribución', `
+      <label class="c2m-l">Bancos (separados por coma)<input type="text" id="c2rb-b" value="${esc(rfBancos().join(', '))}"></label>
+      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Las operaciones de los demás bancos no llevan retribución. Los meses cerrados no cambian.</div>`,
+      `<button class="c2-btn pri" onclick="C2.rfGuardarBancos()">Guardar</button>`);
+  };
+  C2.rfGuardarBancos = async function () {
+    if (!C2.puedeEscribir()) return;
+    const bs = String(val('c2rb-b') || '').split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
+    if (!bs.length) return mErr('Poné al menos un banco');
+    bloquear(true); mErr('');
+    const r = await SB.from('c2_soc_config').upsert({ clave: 'retrib_bancos', valor: bs.join(','), actualizado_por: quien(), updated_at: new Date().toISOString() }, { onConflict: 'clave' });
+    if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_soc_config', 'retrib_bancos', [{ campo: 'bancos con retribución', ant: rfBancos().join(','), nuevo: bs.join(',') }]);
+    C2.rf.bancos = bs; C2._rfIdx = null; C2.cerrarModal(); toast('Guardado ✓', 'ok'); C2.render();
+  };
+
   function vistaCPComer() {
     const w = C2.puedeEscribir() && C2.caja.ok;
     const todos = C2.pendientes();
@@ -2560,6 +2752,8 @@
         <td class="n" style="font-weight:700">${$c(p.monto)}</td>
         <td style="text-align:right">${w ? (p.accion === 'pasar'
           ? `<button class="c2-btn" style="padding:3px 10px;font-size:var(--c2-fs-sm);border-color:var(--c2-acc);color:var(--c2-acc)" onclick="C2.abrirPago('${esc(p.x.r.id)}','${p.vinculo}',true)">Pasar a caja</button>`
+          : p.vinculo === 'retribucion' && p.x.retribFac ? `<span class="c2-b am">Factura ${esc(p.x.retribFac.f.numero)}</span>`
+          : p.vinculo === 'retribucion' && C2.rf.ok && rfBancos().includes(p.x.banco) ? `<button class="c2-btn pri" style="padding:3px 10px;font-size:var(--c2-fs-sm)" onclick="C2.rfFacturar('${esc(p.x.banco)}','${String(p.x.fechaLiq).slice(0, 7)}')">🧾 Facturar</button>`
           : `<button class="c2-btn pri" style="padding:3px 10px;font-size:var(--c2-fs-sm)" onclick="C2.abrirPago('${esc(p.x.r.id)}','${p.vinculo}')">${lblBtn[p.vinculo]}</button>`) : ''}</td>
       </tr>`).join('');
     const colTit = C2.cpTab === 'pasar' ? 'Agencia / gestor / banco' : C2.cpTab === 'retribucion' || C2.cpTab === 'liquidacion' ? 'Agencia' : 'Banco';
@@ -2576,7 +2770,7 @@
       gestor: 'Comisión del gestor + gastos de gestoría pendientes. Agrupado por gestor.',
       comercial: 'Comisión comercial / operativa (dato cargado o ajustado) que todavía no tiene pago en Caja. Agrupado por agencia.',
       extras: 'Pagos extras (dato cargado o ajustado) que todavía no tienen pago en Caja. Agrupado por agencia.',
-      retribucion: 'Retribución (I × ' + pct(C2.coef.retribBanco) + ') que todavía no pagó el banco. Agrupado por banco.',
+      retribucion: 'Retribución (I × ' + pct(C2.coef.retribBanco) + ' + IVA) que todavía no pagó el banco. Solo la pagan: ' + rfBancos().map(bancoDisplay).join(', ') + '. Se factura una vez por mes (abajo). Agrupado por banco.',
       liquidacion: 'Liquidadas desde el ' + fD(arranque()) + ' cuyo ingreso del banco todavía no se cargó en caja.',
       pasar: 'Pagos y cobros tildados en la Contabilidad vieja (desde el ' + fD(arranque()) + ') que todavía no tienen movimiento en caja.'
     }[C2.cpTab];
@@ -2593,7 +2787,7 @@
         </div>
         <div class="c2-sub" style="margin-bottom:10px">${ayuda}</div>
         ${bloques || '<div class="c2-empty">✅ No hay nada pendiente acá.</div>'}
-      </div>`;
+      </div>${C2.cpTab === 'retribucion' ? rfPanel(w) : ''}`;
   }
 
 
@@ -3264,6 +3458,14 @@
       out.push({ txt: 'Sociedades finalizadas en el mes sin facturar', n: sf.length, monto: sf.reduce((a, x) => a + x.total, 0), bloquea: false, tab: 'sociedades', est: 'fin' },
         { txt: 'Facturas de sociedades del mes sin cobrar', n: fc.length, monto: fc.reduce((a, x) => a + x.saldo, 0), bloquea: false, tab: 'sociedades', est: 'facturada' },
         { txt: 'Gastos sin pagar de sociedades facturadas en el mes', n: gp.length, monto: gp.reduce((a, x) => a + x.gPend, 0), bloquea: false, tab: 'sociedades', est: 'gpend' });
+    }
+    if (C2.rf.ok) {   // v3.9.211: retribución de lo liquidado el mes anterior (se factura y se cobra en este mes) · aviso, no impide cerrar
+      const ant = rfMesAnt(ym);
+      const xs = (RECORDS || []).filter(r => r.creditoEstado === 'Liquidado' || r.creditoEstado === 'Pagado').map(C2.calc)
+        .filter(x => x.aplicaRetrib && x.it.retrib.valor > 0 && !x.retribCobrada && String(x.fechaLiq || '').slice(0, 7) === ant);
+      const sf = xs.filter(x => !x.retribFac), fc = [...new Set(xs.filter(x => x.retribFac).map(x => x.retribFac))];
+      out.push({ txt: 'Retribución de ' + nomMes(ant) + ' sin facturar al banco', n: sf.length, monto: r2(sf.reduce((a, x) => a + x.it.retrib.valor, 0)), bloquea: false, tab: 'retribucion' },
+        { txt: 'Factura de retribución de ' + nomMes(ant) + ' sin cobrar', n: fc.length, monto: r2(fc.reduce((a, x) => a + x.saldo, 0)), bloquea: false, tab: 'retribucion' });
     }
     out.push(grupo('agencia', 'Agencias pendientes de pago', false), grupo('gestor', 'Gestores pendientes de pago', false),
       grupo('retribucion', 'Retribuciones sin cobrar', false), grupo('comercial', 'Comisiones comerciales sin pagar', false), grupo('extras', 'Pagos extras sin pagar', false));
@@ -4273,7 +4475,7 @@
       <div class="c2-sub">${c && c.estado === 'reabierto' ? `Reabierto por <b>${esc(c.reabierto_por || '—')}</b> el ${fD(String(c.reabierto_at).slice(0, 10))}: ${esc(c.motivo_reapertura || '')}. ` : ''}Revisá lo pendiente, conciliá las cuentas con el extracto al ${fD(fin)} y cerrá.</div>
       <div class="c2-card" style="margin-top:14px"><h3>1 · Revisión</h3>
         <table class="c2-t" style="margin-top:8px"><tbody>${chk.map(x => `<tr><td>${x.n ? (x.bloquea ? '⚠️' : 'ℹ️') : '✅'} ${esc(x.txt)}</td><td class="n">${x.n ? `${x.n} · ${$c(x.monto)}` : '<span class="c2-f">nada</span>'}</td>
-          <td style="text-align:right">${x.n && x.tab === 'sueldos' ? `<a href="#" onclick="C2.sueF={periodo:'${ym}',empresa:'',centro:'',estado:''};C2.sueTab='liquidaciones';C2.ir('sueldos');return false">ver ›</a>` : x.n && x.tab === 'gastos' ? `<a href="#" onclick="C2.ir('gastos');return false">ver ›</a>` : x.n && (x.tab === 'copias' || x.tab === 'empbanco') ? `<a href="#" onclick="${x.est === 'fac' ? "C2.copTab='facturas'" : "C2.copTab='copias';C2.copF={q:'',estado:'" + x.est + "',zona:''};C2._copFNext={estado:'" + x.est + "'}"};C2.ir('${x.tab}');return false">ver ›</a>` : x.n && x.tab === 'sociedades' ? `<a href="#" onclick="C2.socTab='operaciones';C2.socF={q:'',estado:'${x.est}'};C2.ir('sociedades');return false">ver ›</a>` : x.n && x.tab !== 'cba' ? `<a href="#" onclick="C2.cpTab='${x.tab}';C2.ir('cobrarpagar');return false">ver ›</a>` : x.n ? `<a href="#" onclick="C2.trF.solo='ef';C2.ir('tramites');return false">ver ›</a>` : ''}</td></tr>`).join('')}</tbody></table>
+          <td style="text-align:right">${x.n && x.tab === 'retribucion' ? `<a href="#" onclick="${rfIr()};return false">ver ›</a>` : x.n && x.tab === 'sueldos' ? `<a href="#" onclick="C2.sueF={periodo:'${ym}',empresa:'',centro:'',estado:''};C2.sueTab='liquidaciones';C2.ir('sueldos');return false">ver ›</a>` : x.n && x.tab === 'gastos' ? `<a href="#" onclick="C2.ir('gastos');return false">ver ›</a>` : x.n && (x.tab === 'copias' || x.tab === 'empbanco') ? `<a href="#" onclick="${x.est === 'fac' ? "C2.copTab='facturas'" : "C2.copTab='copias';C2.copF={q:'',estado:'" + x.est + "',zona:''};C2._copFNext={estado:'" + x.est + "'}"};C2.ir('${x.tab}');return false">ver ›</a>` : x.n && x.tab === 'sociedades' ? `<a href="#" onclick="C2.socTab='operaciones';C2.socF={q:'',estado:'${x.est}'};C2.ir('sociedades');return false">ver ›</a>` : x.n && x.tab !== 'cba' ? `<a href="#" onclick="C2.cpTab='${x.tab}';C2.ir('cobrarpagar');return false">ver ›</a>` : x.n ? `<a href="#" onclick="C2.trF.solo='ef';C2.ir('tramites');return false">ver ›</a>` : ''}</td></tr>`).join('')}</tbody></table>
         <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">⚠️ conviene regularizarlo antes de cerrar (si cerrás igual, queda anotado en el cierre). ℹ️ es informativo.</div></div>
       <div class="c2-card"><h3>2 · Conciliación con el extracto</h3><div class="c2-sub">Cargá el saldo de cada cuenta según el extracto al ${fD(fin)}. Si no coincide con el del sistema, escribí el motivo.</div>
         <div style="overflow-x:auto"><table class="c2-t" style="margin-top:8px;min-width:760px"><thead><tr><th>Cuenta</th><th class="n">Saldo sistema</th><th class="n">Saldo extracto</th><th class="n">Diferencia</th><th>Motivo</th></tr></thead><tbody>${filasConc}</tbody></table></div></div>
@@ -7179,6 +7381,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const out = [];
     if (C2.soc.ok) C2.soc.socs.map(C2.socCalc).filter(x => x.facturada && String(x.fac.fecha).slice(0, 7) === ym && x.iva).forEach(x => out.push({ origen: 'soc:' + x.s.id, fecha: String(x.fac.fecha).slice(0, 10), razon_social: x.s.tipo === 'johndeere' ? 'JOHN DEERE · ' + (x.s.nombre_sociedad || '') : (x.s.nombre_sociedad || '—'), comprobante: x.fac.numero, iva: x.iva }));
     if (C2.fac.ok) C2.fac.items.filter(f => !f.anulada && String(f.fecha).slice(0, 7) === ym && (num(f.iva) || 0)).forEach(f => out.push({ origen: 'facm:' + f.id, fecha: String(f.fecha).slice(0, 10), razon_social: f.cliente, comprobante: f.numero, iva: num(f.iva) }));   // v3.9.201
+    if (C2.rf.ok) C2.rf.items.filter(f => !f.anulada && String(f.fecha).slice(0, 7) === ym && (num(f.iva) || 0)).forEach(f => out.push({ origen: 'retf:' + f.id, fecha: String(f.fecha).slice(0, 10), razon_social: 'Retribución ' + bancoDisplay(f.banco), comprobante: f.numero, iva: num(f.iva) }));   // v3.9.211
     if (C2.cop.ok) C2.cop.fac.filter(f => !f.anulada && String(f.fecha).slice(0, 7) === ym).map(copFacCalc).filter(x => x.P.iva).forEach(x => out.push({ origen: 'copfac:' + x.f.id, fecha: String(x.f.fecha).slice(0, 10), razon_social: COP_NOM[facTipo(x.f)] || 'Copias', comprobante: x.f.numero, iva: x.P.iva }));
     return out;
   }
