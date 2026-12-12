@@ -1,6 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // CONTABILIDAD 2 — Etapas 1 a 5 (v3.9.74). v3.9.76: en pantalla se llama solo "Contabilidad".
 // v3.9.210: la retribución del banco suma en el mes en que el banco la paga (fecha_pago_banco), no en el de la liquidación (C2.fotoMes).
+// v3.9.215: SÍ/NO "Va por Finso" por operación (c2_ajustes campo finso_aplica): CONTRERAS (03/12) pasó por la cuenta.
 // v3.9.213: ICBC y Galicia por FINSO (liquidados desde finso_desde): sin impuesto al crédito; a Caja entra solo la comisión (bruta − com. comercial); la agencia la paga Finso (solo fecha).
 // v3.9.212: Facturas → ＋ Nueva factura junta varias cosas por área (1 Columbia · 2 John Deere · 3 Banco: 5 tipos mezclados · 4 Sociedades del mismo cliente · 5 Córdoba). SQL sql/facturas_juntas.sql.
 // v3.9.211: solo los bancos de Configuración pagan retribución (hoy COLUMBIA) y se factura una vez por mes con IVA (c2_retrib_facturas · SQL sql/retrib_facturas.sql).
@@ -228,7 +229,8 @@
     let fLiq = fechaLiquidado(r) || (c && c.fecha_liq) || '';   // v3.9.213: se calcula antes (Finso depende de la fecha)
     let fLiqEstimada = false;
     if (!fLiq && r.creditoEstado === 'Pagado') { fLiq = fechaPagadoCredito(r); fLiqEstimada = !!fLiq; }
-    const finso = esFinso(banco, fLiq);
+    const fiA = A.finso_aplica ? num(A.finso_aplica.valor) : null;   // v3.9.215: SÍ/NO a mano por operación (0 = pasó por la cuenta · 1 = por Finso)
+    const finso = fiA === 0 ? false : fiA === 1 ? true : esFinso(banco, fLiq);
     const aplicaImp = !finso && !(A.imp_aplica && num(A.imp_aplica.valor) === 0);   // v3.9.67 · v3.9.213: por Finso no hay impuesto al crédito
     const it = {
       bruta: item(r0(I * p.bruta / 100), 'bruta'),
@@ -965,6 +967,7 @@
     const swGest = sw('gest_aplica', x.aplicaGest, '¿Lleva comisión gestor?');
     const swRetrib = sw('retrib_aplica', x.aplicaRetrib, '¿Corresponde retribución del banco?');
     const swImp = sw('imp_aplica', x.aplicaImp, '¿Corresponde impuesto al crédito?');
+    const swFinso = sw('finso_aplica', x.finso, '¿Va por Finso?');   // v3.9.215
     const dRet = dias(x.fechaLiq);
     const paso = (ok, titulo, sub, pend, extra) => `<li><span class="c2-dot" style="background:${ok ? 'var(--c2-pos)' : pend ? 'var(--c2-acc)' : 'var(--c2-gris2)'}"></span><div><div style="font-weight:700">${titulo}</div><div style="font-size:var(--c2-fs-sm);color:var(--muted)">${sub}</div>${extra || ''}</div></li>`;
     const liqVieja = x.fechaLiq && String(x.fechaLiq).slice(0, 10) < arranque() && !movsOp(x.r.id, 'liquidacion').length;
@@ -997,6 +1000,7 @@
               <tr><td>Importe del crédito (I)</td><td class="c2-f">dato de la solicitud</td><td class="n">${$(x.I)}</td><td></td></tr>
               <tr><td>Comisión bruta ${aj(x.it.bruta)}</td><td class="c2-f">I × ${pct(x.p.bruta)} (${esc(bancoDisplay(x.banco))})</td><td class="n">${$(x.it.bruta.valor)}${ajF(x.it.bruta)}</td><td>${ed('bruta')}</td></tr>
               <tr><td>Impuesto al crédito ${swImp} ${aj(x.it.imp)}</td><td class="c2-f">${x.aplicaImp ? 'I × ' + pct(x.p.imp) : 'no corresponde'}</td><td class="n ${x.it.imp.valor ? 'neg' : ''}">${$(-x.it.imp.valor)}${ajF(x.it.imp)}</td><td>${x.aplicaImp ? ed('imp') : ''}</td></tr>
+              ${C2.finso.bancos.includes(x.banco) ? `<tr><td>Va por Finso ${swFinso}</td><td class="c2-f" colspan="3">${x.finso ? 'a Caja entra solo la comisión; la agencia la paga Finso' : 'pasó por la cuenta: entra el crédito y se paga la agencia desde Caja'}</td></tr>` : ''}
               <tr><td>Comisión LUKAYA</td><td class="c2-f">bruta − imp. crédito</td><td class="n">${$(x.it.comLuk.valor)}</td><td>${ed('comLuk')}</td></tr>
               <tr><td>Gastos de gestoría ${aj(x.it.gestoria)}</td><td class="c2-f">dato cargado</td><td class="n">${$(x.gestoria)}${ajF(x.it.gestoria)}</td><td>${ed('gestoria')}</td></tr>
               <tr class="tot"><td>A liquidar a la agencia</td><td class="c2-f">I − bruta − gestoría</td><td class="n">${$(x.aLiquidar)}</td><td>${ed('aLiq')}</td></tr>
@@ -4902,6 +4906,7 @@
   const APLICA = {
     gest_aplica: { k: 'aplicaGest', no: 'No lleva comisión gestor', t: 'comisión gestor', hecho: 'gestorPagado', aviso: 'Ojo: el gestor ya figura pagado' },
     retrib_aplica: { k: 'aplicaRetrib', no: 'No corresponde retribución', t: 'retribución banco', hecho: 'retribCobrada', aviso: 'Ojo: la retribución ya figura cobrada' },
+    finso_aplica: { k: 'finso', no: 'No va por Finso: pasó por la cuenta', t: 'Finso', hecho: 'agenciaPagada', aviso: 'Revisá en Caja los movimientos de esta operación: cambia lo que entra y lo que sale' },   // v3.9.215
     imp_aplica: { k: 'aplicaImp', no: 'No corresponde impuesto al crédito', t: 'impuesto al crédito', hecho: 'agenciaPagada', aviso: 'Ojo: la agencia ya figura pagada; si se registró el impuesto en Caja, anulalo a mano' }
   };
   C2.toggleAplica = async function (id, campo) {
@@ -4909,11 +4914,13 @@
     const r = (RECORDS || []).find(o => String(o.id) === String(id)); if (!r) return;
     const x = C2.calc(r), d = APLICA[campo], si = x[d.k];
     if (C2.mesCerrado(x.fechaLiq)) { toast(msgCerrado(x.fechaLiq), 'warn'); return; }   // v3.9.74
-    const res = si
+    const res = campo === 'finso_aplica'   // v3.9.215: Finso depende de la fecha, por eso se guarda siempre el SÍ o el NO
+      ? await SB.from('c2_ajustes').upsert({ solicitud_id: id, campo, valor: si ? 0 : 1, motivo: si ? d.no : 'Va por Finso', usuario: quien(), updated_at: new Date().toISOString() }, { onConflict: 'solicitud_id,campo' })
+      : si
       ? await SB.from('c2_ajustes').upsert({ solicitud_id: id, campo, valor: 0, motivo: d.no, usuario: quien(), updated_at: new Date().toISOString() }, { onConflict: 'solicitud_id,campo' })
       : await SB.from('c2_ajustes').delete().eq('solicitud_id', id).eq('campo', campo);
     if (res.error) {
-      toast(/check constraint|violates/i.test(res.error.message) ? (campo === 'imp_aplica' ? 'Falta correr c2_imp_aplica.sql en Supabase' : 'Falta correr c2_ajustes_v2.sql en Supabase') : 'Error: ' + errTxt(res.error), 'er');
+      toast(/check constraint|violates/i.test(res.error.message) ? (campo === 'finso_aplica' ? 'Falta correr finso_contreras.sql en Supabase' : campo === 'imp_aplica' ? 'Falta correr c2_imp_aplica.sql en Supabase' : 'Falta correr c2_ajustes_v2.sql en Supabase') : 'Error: ' + errTxt(res.error), 'er');
       return;
     }
     if (typeof registrarHistorial === 'function') registrarHistorial('c2_ajustes', id, [{ campo: d.t, ant: si ? 'SÍ' : 'NO', nuevo: si ? 'NO' : 'SÍ' }]);
