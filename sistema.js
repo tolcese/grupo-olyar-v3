@@ -5309,6 +5309,7 @@ const BORR_TIPOS = {
   esc_envio:    { n: 'Envío a escribanía', t: 'esc_envios', f: id => window.FRM && FRM.envioBorrar(id) },
   acuerdo:      { n: 'Acuerdo', t: 'c2_acuerdos', f: id => window.C2 && C2.acuConfirmarBorrar(Number(id)) },
   vacaciones:   { n: 'Vacaciones de un empleado', t: 'c2_vacaciones', f: id => window.C2 && C2.vacBorrar(Number(id)) },   // v3.9.168
+  ausencias:    { n: 'Ausencia de un empleado', t: 'c2_ausencias', f: id => window.C2 && C2.ausBorrar(Number(id)) },   // v3.9.214
   iva:          { n: 'Comprobante de IVA', t: 'c2_iva', f: id => window.C2 && C2.ivaBorrar(Number(id)) },   // v3.9.167
   socio_gasto:  { n: 'Gasto de socios', t: 'c2_socios_gastos', f: id => window.C2 && C2.sgBorrar(Number(id)), anul: true }
 };

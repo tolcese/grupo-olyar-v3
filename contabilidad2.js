@@ -3861,6 +3861,19 @@
     return head + tabs + (C2.sueTab === 'empleados' ? vistaSueldosAbm(w) : vistaSueldosLiq(w));
   }
 
+  // v3.9.214: faltas, días sin goce y llegadas tarde del mes (no descuenta nada: el descuento lo decide el dueño)
+  function sueAvisoAus(per) {
+    if (!C2.aus || !C2.aus.ok) return '';
+    const L = C2.aus.items.filter(a => String(a.desde).slice(0, 7) <= per && String(a.hasta).slice(0, 7) >= per && (!a.con_goce || a.tipo === 'falta_sin_aviso' || a.tipo === 'tarde'));
+    if (!L.length) return '';
+    const por = {}; L.forEach(a => { (por[a.empleado_id] = por[a.empleado_id] || []).push(a); });
+    const ver = C2.puedeSeccion('empleados');
+    const lin = Object.keys(por).map(id => { const e = sEmpl(id), A = por[id], cnt = {}; A.forEach(a => { cnt[a.tipo] = (cnt[a.tipo] || []).concat(a); });
+      const det = Object.keys(cnt).map(k => { const t = ausT(k); return t[1].toLowerCase() + ': ' + (k === 'tarde' ? cnt[k].length + ' (' + cnt[k].reduce((s, a) => s + (num(a.minutos) || 0), 0) + ' min)' : cnt[k].reduce((s, a) => s + (num(a.dias) || 0), 0) + ' día' + (cnt[k].reduce((s, a) => s + (num(a.dias) || 0), 0) === 1 ? '' : 's')); }).join(' · ');
+      const n = e ? esc(e.nombre) : 'Empleado ' + esc(id);
+      return `<div>• ${ver ? `<a href="#" onclick="C2.empId=${Number(id)};C2.empFTab='vac';C2.ir('empleados');return false"><b>${n}</b></a>` : `<b>${n}</b>`}: ${esc(det)}</div>`; }).join('');
+    return `<div class="c2-note" style="background:var(--c2-pend-bg);margin-bottom:12px">🩺 En ${nomMes(per)} hubo ausencias que pueden afectar el sueldo:${lin}<div class="c2-f" style="font-size:var(--c2-fs-xs);margin-top:4px">El sistema no descuenta nada: el descuento lo decidís vos al cargar la liquidación.</div></div>`;
+  }
   function vistaSueldosLiq(w) {
     const S = C2.sue, f = C2.sueF;
     if (!f.periodo) f.periodo = mesAnterior(hoy().slice(0, 7));
@@ -3890,6 +3903,7 @@
         <div class="c2-kpi"><div class="l">Pagado a empleados</div><div class="v pos">${$c(kPag)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">de estas liquidaciones</div></div>
         <div class="c2-kpi"><div class="l">Saldo a empleados</div><div class="v ${kSaldo > 0.5 ? 'neg' : ''}">${$c(kSaldo)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">lo que falta pagarles</div></div>
       </div>
+      ${sueAvisoAus(f.periodo)}
       ${rev ? `<div class="c2-note" style="background:var(--c2-neg-bg);margin-bottom:12px">⚠️ ${rev} liquidación${rev !== 1 ? 'es' : ''} para revisar: falta algún importe validado por el estudio. El costo empresa puede estar incompleto.</div>` : ''}
       ${dobles.length ? `<div class="c2-note" style="background:var(--c2-pend-bg);margin-bottom:12px">⚠️ Hay ${dobles.length} gasto${dobles.length !== 1 ? 's' : ''} con categoría de sueldos (${$c(dobles.reduce((a, m) => a + (num(m.monto) || 0), 0))}) desde que empezaste a cargar liquidaciones. Si son pagos de sueldos ya cargados acá, se cuentan dos veces en el Resultado: abrí la liquidación y usá <b>🔗 Vincular movimiento de Caja</b>.</div>` : ''}
       <div class="c2-card"><h3>Liquidaciones del período</h3><div class="c2-sub">${nomMes(f.periodo)} · tocá una fila para ver liquidaciones, pagos y comprobantes del empleado</div>
@@ -7689,11 +7703,14 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   // Se abre desde Contabilidad → Costos → Empleados, o desde el Panel → Administración → Empleados (solo esta pantalla).
   // ══════════════════════════════════════════════════════════════
   C2.vac = { ok: false, err: null, items: [] };
-  C2.empId = null; C2.empF = { q: '', inact: false }; C2.empTab = 'lista'; C2.calMes = null; C2.usrs = { ok: false, items: [] };   // v3.9.175
+  C2.aus = { ok: false, err: null, items: [] };   // v3.9.214: licencias y ausencias (c2_ausencias · SQL ausencias.sql)
+  C2.empId = null; C2.empFTab = 'datos'; C2.empF = { q: '', inact: false }; C2.empTab = 'lista'; C2.calMes = null; C2.usrs = { ok: false, items: [] };   // v3.9.175
   async function cargarVacaciones() {
     const k = C2.vac;
     try { const r = await SB.from('c2_vacaciones').select('*').order('desde', { ascending: false }); if (r.error) throw r.error; k.items = r.data || []; k.ok = true; k.err = null; }
     catch (e) { k.ok = false; k.err = e; }
+    try { const r = await SB.from('c2_ausencias').select('*').order('desde', { ascending: false }); if (r.error) throw r.error; C2.aus.items = r.data || []; C2.aus.ok = true; C2.aus.err = null; }   // v3.9.214
+    catch (e) { C2.aus.ok = false; C2.aus.err = e; C2.aus.items = []; }
     try { if (typeof _rpc === 'function') { C2.usrs.items = (await _rpc('usuarios_listar')) || []; C2.usrs.ok = true; } } catch (e) { C2.usrs.ok = false; }   // v3.9.175
   }
   const _empNivel = () => { const n = typeof permNivel === 'function' ? permNivel('admin.empleados') : null; return n === null ? (typeof permLegacy === 'function' ? permLegacy(ME, 'admin.empleados') : 'no') : n; };
@@ -7714,11 +7731,74 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     return { e, per, vacs, tomados, corr, tom, quedan: corr - tom, liqs, pagos, ultPago: pagos[0] || null, totalPagado: pagos.reduce((a, m) => a + (num(m.monto) || 0), 0) };
   };
 
+  // ══ v3.9.214: LICENCIAS Y AUSENCIAS (decisiones del dueño 12/12/2026) ══
+  // Solo administración las carga. No descuentan sueldo: Sueldos avisa al liquidar (faltas, días sin goce, llegadas tarde).
+  // [clave, nombre, emoji, días que da la ley (o null), con goce por defecto, grupo]
+  const AUS_TIPOS = [
+    ['enfermedad', 'Enfermedad', '🤒', null, true, 'Licencias'], ['examen', 'Examen', '📝', 2, true, 'Licencias'],
+    ['matrimonio', 'Matrimonio', '💍', 10, true, 'Licencias'], ['nacimiento', 'Nacimiento de un hijo', '👶', 2, true, 'Licencias'],
+    ['fallecimiento', 'Fallecimiento de un familiar', '🕯️', 3, true, 'Licencias'], ['mudanza', 'Mudanza', '📦', 1, true, 'Licencias'],
+    ['falta_aviso', 'Falta con aviso', '⚠️', 1, false, 'Faltas'], ['falta_sin_aviso', 'Falta sin aviso', '❌', 1, false, 'Faltas'], ['tarde', 'Llegada tarde', '⏰', 0, true, 'Faltas'],
+    ['sin_goce', 'Día sin goce de sueldo', '💤', 1, false, 'Permisos'], ['permiso', 'Permiso especial', '🗂️', 1, true, 'Permisos']
+  ];
+  const ausT = k => AUS_TIPOS.find(t => t[0] === k) || [k, k, '🩺', null, true, ''];
+  const AUS_LEY = { examen: 'por ley: 2 días corridos por examen (hasta 10 por año)', matrimonio: 'por ley: 10 días corridos', nacimiento: 'por ley: 2 días corridos', fallecimiento: 'por ley: 3 días (cónyuge, hijos o padres) · 1 día (hermano)', enfermedad: 'por ley: 3 meses pagos por año (6 si tiene cargas de familia); con 5 o más años de antigüedad, el doble' };
+  const ausDe = id => C2.aus.items.filter(a => String(a.empleado_id) === String(id));
+  const ausHoy = (id, f) => ausDe(id).find(a => a.tipo !== 'tarde' && String(a.desde) <= f && String(a.hasta) >= f);
+  const ausSinCert = a => a.tipo === 'enfermedad' && !a.certificado;
+  const ausTxt = a => a.tipo === 'tarde' ? (a.minutos ? a.minutos + ' min' : 'tarde') : a.dias + ' día' + (a.dias === 1 ? '' : 's');
+  const ausResumen = L => {   // "4 días · 2 tardes"
+    const d = L.filter(a => a.tipo !== 'tarde').reduce((s, a) => s + (num(a.dias) || 0), 0), t = L.filter(a => a.tipo === 'tarde').length;
+    return [d ? d + ' día' + (d === 1 ? '' : 's') : '', t ? t + ' tarde' + (t === 1 ? '' : 's') : ''].filter(Boolean).join(' · ');
+  };
+  const sumDias = (f, n) => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return ymd(d); };
+  // estado de hoy: [texto, clase del badge]
+  function estadoHoy(e) {
+    const h = hoy();
+    if (e.activo === false) return ['ya no trabaja', 'gy'];
+    const v = C2.vac.items.find(x => String(x.empleado_id) === String(e.id) && String(x.desde) <= h && String(x.hasta) >= h);
+    if (v) return ['🏖️ De vacaciones hasta el ' + fD(v.hasta), 'bl'];
+    const a = ausHoy(e.id, h);
+    if (a) { const t = ausT(a.tipo); return [t[2] + ' ' + t[1] + (a.hasta > h ? ' hasta el ' + fD(a.hasta) : ' (hoy)'), t[5] === 'Faltas' ? 're' : 'am']; }
+    return ['Trabajando', 'gr'];
+  }
+  const EMP_CLAVE = [['dni', 'DNI'], ['cuil', 'CUIL'], ['fecha_nacimiento', 'fecha de nacimiento'], ['telefono', 'teléfono'], ['domicilio', 'domicilio'], ['contacto_emergencia', 'contacto de emergencia'], ['obra_social', 'obra social'], ['fecha_ingreso', 'fecha de ingreso']];
+  const fichaFaltan = e => EMP_CLAVE.filter(([k]) => e[k] === null || e[k] === undefined || String(e[k]).trim() === '').map(([, t]) => t);
+
+  // "Esta semana": quién está afuera, quién sale, quién vuelve, cumpleaños, aniversarios y lo que falta cargar
+  function empSemana(act) {
+    const h = hoy(), fin = sumDias(h, 6), y = Number(h.slice(0, 4)), out = [];
+    const nom = e => `<a href="#" onclick="C2.empVer(${e.id});return false"><b>${esc(e.nombre)}</b></a>`;
+    act.forEach(e => {
+      const v = C2.vac.items.filter(x => String(x.empleado_id) === String(e.id)).concat(ausDe(e.id).filter(a => a.tipo !== 'tarde'));
+      v.forEach(x => {
+        const t = x.tipo ? ausT(x.tipo) : ['vac', 'vacaciones', '🏖️'], qu = x.tipo ? t[1].toLowerCase() : 'vacaciones';
+        if (String(x.desde) > h && String(x.desde) <= fin) out.push({ f: String(x.desde), txt: `🛫 ${nom(e)} sale el ${fD(x.desde)} · ${t[2]} ${esc(qu)} hasta el ${fD(x.hasta)}` });
+        if (String(x.desde) < String(x.hasta) && String(x.desde) <= h && String(x.hasta) >= h && String(x.hasta) < fin) out.push({ f: sumDias(String(x.hasta), 1), txt: `↩️ ${nom(e)} vuelve el ${fD(sumDias(String(x.hasta), 1))} · ${t[2]} ${esc(qu)}` });
+      });
+      if (e.fecha_nacimiento) [y, y + 1].map(a => cumpleEn(e.fecha_nacimiento, a)).filter(f => f >= h && f <= fin).forEach(f => out.push({ f, txt: `🎂 ${nom(e)} cumple ${anios(e.fecha_nacimiento, f)} el ${f === h ? 'día de hoy' : fD(f)}` }));
+      if (e.fecha_ingreso) [y, y + 1].map(a => cumpleEn(e.fecha_ingreso, a)).filter(f => f >= h && f <= fin && anios(e.fecha_ingreso, f) >= 1).forEach(f => out.push({ f, txt: `🎉 ${nom(e)} cumple ${anios(e.fecha_ingreso, f)} año${anios(e.fecha_ingreso, f) === 1 ? '' : 's'} en la empresa el ${fD(f)}` }));
+    });
+    out.sort((a, b) => a.f.localeCompare(b.f));
+    const fuera = act.map(e => [e, estadoHoy(e)]).filter(([, s]) => s[0] !== 'Trabajando');
+    const sinCert = C2.aus.items.filter(a => ausSinCert(a) && String(a.desde) >= sumDias(h, -60)).map(a => [sEmpl(a.empleado_id), a]).filter(([e]) => e);
+    const incompl = act.filter(e => fichaFaltan(e).length);
+    const pc = proxCumple();
+    const lin = t => `<div style="padding:5px 0;border-top:1px solid var(--line)">${t}</div>`;
+    return `<div class="c2-card" style="margin-bottom:12px"><h3>📌 Esta semana</h3>
+      ${fuera.length ? lin('Hoy no están: ' + fuera.map(([e, s]) => `${nom(e)} <span class="c2-b ${s[1]}">${esc(s[0])}</span>`).join(' · ')) : lin('✅ Hoy están todos trabajando.')}
+      ${out.map(x => lin(x.txt)).join('')}
+      ${!out.length && pc ? lin(`🎂 Próximo cumpleaños: ${nom(pc.e)} el ${fD(pc.f)}`) : ''}
+      ${sinCert.length ? lin(`📄 Enfermedad sin certificado: ${sinCert.map(([e, a]) => `${nom(e)} (${fD(a.desde)})`).join(' · ')}`) : ''}
+      ${incompl.length ? lin(`⚠️ Fichas incompletas: ${incompl.map(e => `${nom(e)} <span class="c2-f" style="font-size:var(--c2-fs-xs)">(falta ${esc(fichaFaltan(e).join(', '))})</span>`).join(' · ')}`) : ''}
+    </div>`;
+  }
+
   function vistaEmpleados() {
     const solo = C2.solo === 'empleados';
     const head = `${solo ? '<div class="c2-kick">Administración</div>' : kicker()}<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
       <div><div class="c2-h1">Empleados</div><div class="c2-sub">La ficha de cada empleado: sus datos, las vacaciones y todo lo que se le pagó. Los sueldos se liquidan y se pagan en Sueldos; acá se ven juntos.</div></div>
-      ${empEdita() && !C2.empId ? '<button class="c2-btn pri" onclick="C2.empEditar(null)">＋ Nuevo empleado</button>' : ''}</div>`;
+      ${empEdita() && !C2.empId ? '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="c2-btn" onclick="C2.ausNueva(null)">🩺 Cargar ausencia</button><button class="c2-btn" onclick="C2.vacNueva(null)">🏖️ Cargar vacaciones</button><button class="c2-btn pri" onclick="C2.empEditar(null)">＋ Nuevo empleado</button></div>' : ''}</div>`;
     if (!C2.sue.ok) return head + (C2.sue.err ? avisoCarga('los empleados', C2.sue.err) : '');
     if (!C2.vac.ok && C2.vac.err) return head + (/c2_vacaciones/.test(errTxt(C2.vac.err)) ? avisoSQL('Empleados', 'cancelacion_empleados.sql') : avisoCarga('las vacaciones', C2.vac.err));
     if (C2.empId) return vistaEmpleado(C2.empId);
@@ -7728,25 +7808,31 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const L = C2.sue.empl.filter(e => f.inact || e.activo !== false).filter(e => !f.q || [e.nombre, e.dni, e.cuil, e.puesto].join(' ').toLowerCase().includes(f.q.toLowerCase())).map(C2.empCalc)
       .sort((a, b) => (b.e.activo !== false) - (a.e.activo !== false) || String(a.e.nombre).localeCompare(String(b.e.nombre), 'es'));
     const act = C2.sue.empl.filter(e => e.activo !== false).map(C2.empCalc);
-    const pc = proxCumple();
+    const h = hoy(), anioAct = h.slice(0, 4), mesAct = h.slice(0, 7);
+    const est = act.map(x => estadoHoy(x.e));
+    const ausMes = C2.aus.items.filter(a => String(a.desde).slice(0, 7) === mesAct && act.some(x => String(x.e.id) === String(a.empleado_id)));
     return head + tabs + `<div class="c2-kpis" style="grid-template-columns:repeat(4,1fr)">
         <div class="c2-kpi"><div class="l">Empleados activos</div><div class="v">${act.length}</div></div>
+        <div class="c2-kpi"><div class="l">No están hoy</div><div class="v">${est.filter(s => s[0] !== 'Trabajando').length}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${est.filter(s => s[1] === 'bl').length} de vacaciones · ${est.filter(s => s[0] !== 'Trabajando' && s[1] !== 'bl').length} con licencia o falta</div></div>
         <div class="c2-kpi"><div class="l">Vacaciones ${new Date().getFullYear()}: días que quedan</div><div class="v">${act.reduce((a, x) => a + Math.max(x.quedan, 0), 0)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">entre todos los activos</div></div>
-        <div class="c2-kpi"><div class="l">De vacaciones hoy</div><div class="v">${act.filter(x => x.vacs.some(v => String(v.desde) <= hoy() && String(v.hasta) >= hoy())).length}</div></div>
-        <div class="c2-kpi"><div class="l">🎂 Próximo cumpleaños</div><div class="v" style="font-size:var(--c2-fs-lg)">${pc ? esc(nomCorto(pc.e)) : '—'}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${pc ? (pc.dias === 0 ? '¡hoy!' : fD(pc.f) + ' · en ' + pc.dias + ' día' + (pc.dias === 1 ? '' : 's')) : 'cargá la fecha de nacimiento en la ficha'}</div></div>
+        <div class="c2-kpi"><div class="l">Ausencias de ${nomMes(mesAct)}</div><div class="v">${ausMes.length}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${ausResumen(ausMes) || 'ninguna'}</div></div>
       </div>
+      ${empSemana(act.map(x => x.e))}
       <div class="c2-card"><div class="c2-fil" style="margin-top:0">
         <input id="c2-empq" placeholder="🔍 Nombre, DNI, CUIL, puesto…" value="${esc(f.q)}" oninput="C2.empF.q=this.value;clearTimeout(C2._t);C2._t=setTimeout(()=>{C2.render();const i=document.getElementById('c2-empq');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)">
         <label style="display:flex;align-items:center;gap:6px;font-size:var(--c2-fs-sm)"><input type="checkbox"${f.inact ? ' checked' : ''} onchange="C2.empF.inact=this.checked;C2.render()"> Ver también los que ya no trabajan</label></div>
-      ${L.length ? `<div style="overflow-x:auto"><table class="c2-t" style="min-width:780px"><thead><tr><th>Empleado</th><th>Usuario</th><th>Horario del sistema</th><th>Puesto</th><th>Ingreso</th><th>Antigüedad</th><th class="n">Vacaciones ${new Date().getFullYear()}</th><th>Último pago</th><th class="n">Total pagado</th></tr></thead><tbody>
-        ${L.map(x => `<tr class="click" onclick="C2.empVer(${x.e.id})"${x.e.activo === false ? ' style="opacity:.55"' : ''}><td><b>${esc(x.e.nombre)}</b>${x.e.activo === false ? ' <span class="c2-b gy">ya no trabaja</span>' : ''}<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc([x.e.dni ? 'DNI ' + x.e.dni : '', x.e.cuil ? 'CUIL ' + x.e.cuil : ''].filter(Boolean).join(' · '))}</div></td>
-          <td>${x.e.usr ? '<code>' + esc(x.e.usr) + '</code>' : '<span style="color:var(--muted)">—</span>'}</td>
-          <td${empEdita() ? ` onclick="event.stopPropagation();C2.horChico(${x.e.id})" title="Cambiar horario"` : ''} style="font-size:var(--c2-fs-sm);white-space:nowrap">${horDe(x.e) ? '🕘 ' + esc(horResumen(horDe(x.e))) : '<span style="color:var(--muted)">libre</span>'}${empEdita() ? ' <span style="color:var(--c2-acc)">✏️</span>' : ''}</td><td>${esc(x.e.puesto || '—')}</td><td style="white-space:nowrap">${fD(x.e.fecha_ingreso)}</td><td>${antTxt(x.e.fecha_ingreso, x.e.fecha_egreso)}</td>
-          <td class="n">${x.tom} de ${x.corr} · <b style="color:${x.quedan > 0 ? 'var(--c2-pos)' : 'var(--muted)'}">quedan ${Math.max(x.quedan, 0)}</b></td>
-          <td style="white-space:nowrap">${x.ultPago ? fD(x.ultPago.fecha) + ' · ' + $c(num(x.ultPago.monto)) : '—'}</td><td class="n">${$c(x.totalPagado)}</td></tr>`).join('')}</tbody></table></div>`
+      ${L.length ? `<div style="overflow-x:auto"><table class="c2-t" style="min-width:760px"><thead><tr><th>Empleado</th><th>Antigüedad</th><th>Hoy</th><th class="n">Vacaciones ${new Date().getFullYear()}</th><th>Ausencias ${new Date().getFullYear()}</th><th>Ficha</th></tr></thead><tbody>
+        ${L.map(x => { const st = estadoHoy(x.e), A = ausDe(x.e.id).filter(a => String(a.desde).slice(0, 4) === anioAct), fsa = A.filter(a => a.tipo === 'falta_sin_aviso').length, fal = fichaFaltan(x.e);
+          return `<tr class="click" onclick="C2.empVer(${x.e.id})"${x.e.activo === false ? ' style="opacity:.55"' : ''}>
+          <td><b>${esc(x.e.nombre)}</b><div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(x.e.puesto || 'sin puesto')}</div></td>
+          <td style="white-space:nowrap">${antTxt(x.e.fecha_ingreso, x.e.fecha_egreso)}<div class="c2-f" style="font-size:var(--c2-fs-xs)">${x.e.fecha_ingreso ? 'desde ' + fD(x.e.fecha_ingreso) : 'sin fecha de ingreso'}</div></td>
+          <td><span class="c2-b ${st[1]}">${esc(st[0])}</span></td>
+          <td class="n" style="white-space:nowrap">${x.e.activo === false ? '—' : `<b style="color:${x.quedan > 0 ? 'var(--c2-pos)' : 'var(--muted)'}">quedan ${Math.max(x.quedan, 0)}</b><div class="c2-f" style="font-size:var(--c2-fs-xs)">tomó ${x.tom} de ${x.corr}</div>`}</td>
+          <td style="white-space:nowrap">${A.length ? esc(ausResumen(A)) + (fsa ? ` <span class="c2-b re">${fsa} sin aviso</span>` : '') + (A.some(ausSinCert) ? ' <span class="c2-b am" title="Enfermedad sin certificado">📄</span>' : '') : '<span style="color:var(--muted)">—</span>'}</td>
+          <td style="white-space:nowrap">${fal.length ? `<span class="c2-b am" title="Falta: ${esc(fal.join(', '))}">⚠️ falta${fal.length === 1 ? '' : 'n'} ${fal.length} dato${fal.length === 1 ? '' : 's'}</span>` : '<span class="c2-b gr">✓ completa</span>'}</td></tr>`; }).join('')}</tbody></table></div>`
       : '<div class="c2-empty">No hay empleados cargados.' + (empEdita() ? ' Tocá ＋ Nuevo empleado.' : '') + '</div>'}</div>`;
   }
-  C2.empVer = function (id) { C2.empId = id; C2.render(); window.scrollTo(0, 0); };
+  C2.empVer = function (id, tab) { C2.empId = id; C2.empFTab = tab || 'datos'; C2.render(); window.scrollTo(0, 0); };
   function vistaEmpleado(id) {
     const e = sEmpl(id);
     const volver = `<div class="c2-kick"><a href="#" onclick="C2.empId=null;C2.render();return false" style="color:inherit">← Empleados</a></div>`;
@@ -7762,10 +7848,29 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       <td class="n" style="white-space:nowrap">${w ? `<button class="c2-btn" style="padding:2px 8px" title="Cambiar fechas" onclick="C2.vacNueva(${e.id},null,${v.id})">✏️</button> <button class="c2-btn" style="padding:2px 8px" onclick="C2.vacBorrar(${v.id})">✕</button>` : ''}</td></tr>`).join('');
     const porAnio = {}; x.pagos.forEach(m => { const y = String(m.fecha).slice(0, 4); porAnio[y] = (porAnio[y] || 0) + (num(m.monto) || 0); });
     const liqDe = m => x.liqs.find(l => String(l.id) === String(m.sueldo_liq_id));
+    const ft = C2.empFTab || 'datos', st = estadoHoy(e), faltan = fichaFaltan(e);
+    const tabsF = `<div class="c2-tabs" style="margin:14px 0 12px">${[['datos', '👤 Datos'], ['trabajo', '💼 Trabajo'], ['vac', '🏖️ Vacaciones y licencias'], ['pagos', '💸 Pagos']].map(([k, t]) => `<button class="${ft === k ? 'on' : ''}" onclick="C2.empFTab='${k}';C2.render()">${t}</button>`).join('')}</div>`;
+    const secDatos = `${faltan.length ? `<div class="c2-note" style="background:var(--c2-pend-bg);margin-bottom:12px">⚠️ Ficha incompleta: falta ${esc(faltan.join(', '))}.${w ? ` <a href="#" onclick="C2.empEditar(${e.id});return false">Completar ›</a>` : ''}</div>` : ''}
+        <div class="c2-card"><h3>Datos personales</h3>${grid(dato('DNI', esc(e.dni)) + dato('CUIL', esc(e.cuil)) + dato('Nacimiento', e.fecha_nacimiento ? fD(e.fecha_nacimiento) + (edad !== null ? ' · ' + edad + ' años' : '') : '') + dato('Teléfono', esc(e.telefono)) + dato('Email', esc(e.email)) + dato('Domicilio', esc(e.domicilio)) + dato('Contacto de emergencia', esc(e.contacto_emergencia)) + dato('Obra social', esc(e.obra_social)))}</div>`;
+    const secTrabajo = `<div class="c2-grid2" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
+        <div class="c2-card"><h3>Trabajo</h3>${grid(dato('Puesto', esc(e.puesto)) + dato('Empresa', esc(emp ? emp.nombre : '')) + dato('Centro de costo', esc(cen ? cen.nombre : '')) + dato('Ingreso', fD(e.fecha_ingreso)) + (e.fecha_egreso ? dato('Egreso', fD(e.fecha_egreso)) : '') + dato('Sueldo', num(e.sueldo) ? $c(num(e.sueldo)) : '') + dato('CBU / alias', esc(e.cbu)) + dato('Días de vacaciones por año', num(e.dias_vacaciones) ? e.dias_vacaciones + ' (a mano)' : diasLey(e.fecha_ingreso, x.per) + ' (por ley)'))}
+          ${e.observaciones ? `<div class="c2-sub" style="margin-top:10px">${esc(e.observaciones)}</div>` : ''}</div>
+        <div class="c2-card"><h3>Usuario del sistema</h3>${usrFicha(e)}</div>
+        <div class="c2-card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3 style="margin:0">🕘 Horario de trabajo</h3>${w ? `<button class="c2-btn" onclick="C2.horChico(${e.id})">✏️ Horario</button>` : ''}</div>${horFicha(e)}</div>
+      </div>`;
+    const secVac = `<div class="c2-card"><h3>🏖️ Vacaciones</h3>
+        <table class="c2-t" style="margin-top:8px"><thead><tr><th>Año</th><th class="n">Le corresponden</th><th class="n">Tomados</th><th class="n">Quedan</th></tr></thead><tbody>
+          ${pers.map(p => { const c = diasCorr(e, p), t = num(e.vac_desde) && p < num(e.vac_desde) ? 0 : x.tomados(p); return `<tr><td><b>${p}</b></td><td class="n">${c}</td><td class="n">${t}</td><td class="n" style="font-weight:800;color:${c - t > 0 ? 'var(--c2-pos)' : 'inherit'}">${c - t}</td></tr>`; }).join('')}</tbody></table>
+        <div style="overflow-x:auto;margin-top:12px">${x.vacs.length ? `<table class="c2-t"><thead><tr><th>Fechas</th><th class="n">Días</th><th>Año</th><th>Observación</th><th></th></tr></thead><tbody>${filasVac}</tbody></table>` : '<div class="c2-sub">Todavía no tiene vacaciones cargadas.</div>'}</div></div>` + ausFicha(e, w);
+    const secPagos = `<div class="c2-card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><h3>💸 Pagos históricos</h3>${C2.puedeSeccion('sueldos') && !C2.solo ? `<a href="#" onclick="C2.sueEmpl=${e.id};C2.ir('sueldos');return false">Ver sus liquidaciones en Sueldos ›</a>` : ''}</div>
+        ${Object.keys(porAnio).length ? `<div class="c2-sub" style="margin-top:4px">${Object.keys(porAnio).sort().reverse().map(y => `${y}: <b>${$c(porAnio[y])}</b>`).join(' · ')}</div>` : ''}
+        <div style="overflow-x:auto;margin-top:8px">${x.pagos.length ? `<table class="c2-t" style="min-width:620px"><thead><tr><th>Fecha</th><th>Qué se pagó</th><th>Cuenta</th><th>Medio</th><th class="n">Monto</th></tr></thead><tbody>
+          ${x.pagos.map(m => { const l = liqDe(m); return `<tr><td style="white-space:nowrap">${fD(m.fecha)}</td><td>${l ? esc(nomMes(l.periodo) + ' · ' + sueTipo(l.tipo)) : '—'}</td><td>${esc(m.ret ? 'retención ' + RET_N[m.ret] : (cuenta(m.cuenta_id) || {}).nombre || '—')}</td><td>${esc(m.medio || '')}</td><td class="n" style="font-weight:700">${$c(num(m.monto))}</td></tr>`; }).join('')}</tbody></table>`
+          : '<div class="c2-sub">No hay pagos registrados. Los pagos se cargan en Contabilidad → Sueldos.</div>'}</div></div>`;
     return volver + `<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-end">
-        <div><div class="c2-h1">${esc(e.nombre)} ${e.activo === false ? '<span class="c2-b gy" style="font-size:var(--c2-fs-sm);vertical-align:middle">ya no trabaja</span>' : ''}</div>
+        <div><div class="c2-h1">${esc(e.nombre)} <span class="c2-b ${st[1]}" style="font-size:var(--c2-fs-sm);vertical-align:middle">${esc(st[0])}</span></div>
         <div class="c2-sub">${esc(e.puesto || 'sin puesto cargado')} · ${esc(emp ? emp.nombre : 'sin empresa')} · antigüedad ${antTxt(e.fecha_ingreso, e.fecha_egreso)}</div></div>
-        ${w ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="c2-btn" onclick="C2.empEditar(${e.id})">✏️ Editar ficha</button><button class="c2-btn pri" onclick="C2.vacNueva(${e.id})">🏖️ Cargar vacaciones</button></div>` : ''}
+        ${w ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="c2-btn" onclick="C2.empEditar(${e.id})">✏️ Editar ficha</button><button class="c2-btn" onclick="C2.ausNueva(${e.id})">🩺 Cargar ausencia</button><button class="c2-btn pri" onclick="C2.vacNueva(${e.id})">🏖️ Cargar vacaciones</button></div>` : ''}
       </div>
       <div class="c2-kpis" style="grid-template-columns:repeat(4,1fr)">
         <div class="c2-kpi"><div class="l">Vacaciones ${x.per}</div><div class="v">${x.corr} días</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${num(e.dias_vacaciones) ? 'cargado a mano' : 'por ley según antigüedad'}</div></div>
@@ -7773,23 +7878,95 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         <div class="c2-kpi"><div class="l">Le quedan</div><div class="v" style="color:${x.quedan > 0 ? 'var(--c2-pos)' : x.quedan < 0 ? 'var(--c2-neg)' : 'inherit'}">${x.quedan}</div></div>
         <div class="c2-kpi"><div class="l">Total pagado (histórico)</div><div class="v">${$c(x.totalPagado)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${x.pagos.length} pago${x.pagos.length === 1 ? '' : 's'}</div></div>
       </div>
-      <div class="c2-grid2" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
-        <div class="c2-card"><h3>Datos personales</h3>${grid(dato('DNI', esc(e.dni)) + dato('CUIL', esc(e.cuil)) + dato('Nacimiento', e.fecha_nacimiento ? fD(e.fecha_nacimiento) + (edad !== null ? ' · ' + edad + ' años' : '') : '') + dato('Teléfono', esc(e.telefono)) + dato('Email', esc(e.email)) + dato('Domicilio', esc(e.domicilio)) + dato('Contacto de emergencia', esc(e.contacto_emergencia)) + dato('Obra social', esc(e.obra_social)))}</div>
-        <div class="c2-card"><h3>Usuario del sistema</h3>${usrFicha(e)}</div>
-        <div class="c2-card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3 style="margin:0">🕘 Horario de trabajo</h3>${w ? `<button class="c2-btn" onclick="C2.horChico(${e.id})">✏️ Horario</button>` : ''}</div>${horFicha(e)}</div>
-        <div class="c2-card"><h3>Trabajo</h3>${grid(dato('Puesto', esc(e.puesto)) + dato('Empresa', esc(emp ? emp.nombre : '')) + dato('Centro de costo', esc(cen ? cen.nombre : '')) + dato('Ingreso', fD(e.fecha_ingreso)) + (e.fecha_egreso ? dato('Egreso', fD(e.fecha_egreso)) : '') + dato('Sueldo', num(e.sueldo) ? $c(num(e.sueldo)) : '') + dato('CBU / alias', esc(e.cbu)) + dato('Días de vacaciones por año', num(e.dias_vacaciones) ? e.dias_vacaciones + ' (a mano)' : diasLey(e.fecha_ingreso, x.per) + ' (por ley)'))}
-          ${e.observaciones ? `<div class="c2-sub" style="margin-top:10px">${esc(e.observaciones)}</div>` : ''}</div>
-      </div>
-      <div class="c2-card" style="margin-top:12px"><h3>🏖️ Vacaciones</h3>
-        <table class="c2-t" style="margin-top:8px"><thead><tr><th>Año</th><th class="n">Le corresponden</th><th class="n">Tomados</th><th class="n">Quedan</th></tr></thead><tbody>
-          ${pers.map(p => { const c = diasCorr(e, p), t = num(e.vac_desde) && p < num(e.vac_desde) ? 0 : x.tomados(p); return `<tr><td><b>${p}</b></td><td class="n">${c}</td><td class="n">${t}</td><td class="n" style="font-weight:800;color:${c - t > 0 ? 'var(--c2-pos)' : 'inherit'}">${c - t}</td></tr>`; }).join('')}</tbody></table>
-        <div style="overflow-x:auto;margin-top:12px">${x.vacs.length ? `<table class="c2-t"><thead><tr><th>Fechas</th><th class="n">Días</th><th>Año</th><th>Observación</th><th></th></tr></thead><tbody>${filasVac}</tbody></table>` : '<div class="c2-sub">Todavía no tiene vacaciones cargadas.</div>'}</div></div>
-      <div class="c2-card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><h3>💸 Pagos históricos</h3>${C2.puedeSeccion('sueldos') && !C2.solo ? `<a href="#" onclick="C2.sueEmpl=${e.id};C2.ir('sueldos');return false">Ver sus liquidaciones en Sueldos ›</a>` : ''}</div>
-        ${Object.keys(porAnio).length ? `<div class="c2-sub" style="margin-top:4px">${Object.keys(porAnio).sort().reverse().map(y => `${y}: <b>${$c(porAnio[y])}</b>`).join(' · ')}</div>` : ''}
-        <div style="overflow-x:auto;margin-top:8px">${x.pagos.length ? `<table class="c2-t" style="min-width:620px"><thead><tr><th>Fecha</th><th>Qué se pagó</th><th>Cuenta</th><th>Medio</th><th class="n">Monto</th></tr></thead><tbody>
-          ${x.pagos.map(m => { const l = liqDe(m); return `<tr><td style="white-space:nowrap">${fD(m.fecha)}</td><td>${l ? esc(nomMes(l.periodo) + ' · ' + sueTipo(l.tipo)) : '—'}</td><td>${esc(m.ret ? 'retención ' + RET_N[m.ret] : (cuenta(m.cuenta_id) || {}).nombre || '—')}</td><td>${esc(m.medio || '')}</td><td class="n" style="font-weight:700">${$c(num(m.monto))}</td></tr>`; }).join('')}</tbody></table>`
-          : '<div class="c2-sub">No hay pagos registrados. Los pagos se cargan en Contabilidad → Sueldos.</div>'}</div></div>`;
+      ${tabsF}${ft === 'trabajo' ? secTrabajo : ft === 'vac' ? secVac : ft === 'pagos' ? secPagos : secDatos}`;
   }
+  // v3.9.214: tarjeta de licencias y ausencias en la ficha
+  function ausFicha(e, w) {
+    if (!C2.aus.ok) return `<div class="c2-card" style="margin-top:12px"><h3>🩺 Licencias y ausencias</h3><div class="c2-sub">${C2.aus.err && /c2_ausencias/.test(errTxt(C2.aus.err)) ? 'Falta correr <code>sql/ausencias.sql</code> en Supabase.' : 'No se pudieron cargar las ausencias.'}</div></div>`;
+    const L = ausDe(e.id).slice().sort((a, b) => String(b.desde).localeCompare(String(a.desde)) || b.id - a.id);
+    const y = hoy().slice(0, 4), Y = L.filter(a => String(a.desde).slice(0, 4) === y);
+    const porTipo = {}; Y.forEach(a => { (porTipo[a.tipo] = porTipo[a.tipo] || []).push(a); });
+    const fil = L.map(a => { const t = ausT(a.tipo);
+      return `<tr><td style="white-space:nowrap">${a.desde === a.hasta ? fD(a.desde) : fD(a.desde) + ' → ' + fD(a.hasta)}</td><td>${t[2]} ${esc(t[1])}</td><td class="n">${esc(ausTxt(a))}</td>
+        <td>${a.con_goce ? '<span class="c2-b gr">con goce</span>' : '<span class="c2-b re">sin goce</span>'}</td>
+        <td>${a.certificado ? `<a href="#" onclick="C2.sueVerAdj('${esc(a.certificado)}');return false">📄 ver</a>` : ausSinCert(a) ? '<span class="c2-b am">falta certificado</span>' : '<span style="color:var(--muted)">—</span>'}</td>
+        <td>${esc(a.obs || '')}</td>
+        <td class="n" style="white-space:nowrap">${w ? `<button class="c2-btn" style="padding:2px 8px" title="Cambiar" onclick="C2.ausNueva(${e.id},null,${a.id})">✏️</button> <button class="c2-btn" style="padding:2px 8px" title="Borrar" onclick="C2.ausBorrar(${a.id})">🗑️</button>` : ''}</td></tr>`; }).join('');
+    return `<div class="c2-card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">🩺 Licencias y ausencias</h3>${w ? `<button class="c2-btn pri" onclick="C2.ausNueva(${e.id})">🩺 Cargar ausencia</button>` : ''}</div>
+      <div class="c2-sub" style="margin-top:6px">${Y.length ? `En ${y}: ` + Object.keys(porTipo).map(k => { const t = ausT(k); return `${t[2]} ${esc(t[1])}: <b>${esc(ausResumen(porTipo[k]))}</b>`; }).join(' · ') : `Sin ausencias en ${y}.`}</div>
+      <div style="overflow-x:auto;margin-top:10px">${L.length ? `<table class="c2-t" style="min-width:640px"><thead><tr><th>Fechas</th><th>Tipo</th><th class="n">Días</th><th>Sueldo</th><th>Certificado</th><th>Observación</th><th></th></tr></thead><tbody>${fil}</tbody></table>` : '<div class="c2-sub">Todavía no tiene ausencias cargadas.</div>'}</div>
+      <div class="c2-f" style="font-size:var(--c2-fs-xs);margin-top:8px">Las faltas, los días sin goce y las llegadas tarde aparecen como aviso en Sueldos al liquidar el mes. El descuento lo decidís vos.</div></div>`;
+  }
+  C2.ausNueva = function (id, desde, aid) {
+    if (!empEdita()) return;
+    if (!C2.aus.ok) { toast('Falta correr sql/ausencias.sql en Supabase', 'warn'); return; }
+    const e = id ? sEmpl(id) : null; if (id && !e) return;
+    const ax = aid ? C2.aus.items.find(z => String(z.id) === String(aid)) : null;
+    const tp = ax ? ax.tipo : 'enfermedad', d0 = ax ? ax.desde : (desde || hoy());
+    const acts = C2.sue.empl.filter(z => z.activo !== false).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
+    const grupos = [...new Set(AUS_TIPOS.map(t => t[5]))];
+    C2.modal((ax ? '✏️ Cambiar ausencia' : '🩺 Cargar ausencia') + (e ? ' · ' + esc(e.nombre) : ''), `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+      ${e ? '' : `<label class="c2m-l" style="grid-column:1/-1">Empleado *<select id="c2au-e"><option value="">— elegí quién —</option>${acts.map(z => `<option value="${z.id}">${esc(z.nombre)}</option>`).join('')}</select></label>`}
+      <label class="c2m-l" style="grid-column:1/-1">Tipo *<select id="c2au-t" onchange="C2.ausTipo(true)">${grupos.map(g => `<optgroup label="${g}">${AUS_TIPOS.filter(t => t[5] === g).map(t => `<option value="${t[0]}"${t[0] === tp ? ' selected' : ''}>${t[2]} ${t[1]}</option>`).join('')}</optgroup>`).join('')}</select></label>
+      <label class="c2m-l">Desde *<input type="date" id="c2au-d" value="${esc(d0)}" onchange="C2.ausDias()"></label>
+      <label class="c2m-l" id="c2au-hl">Hasta *<input type="date" id="c2au-h" value="${esc(ax ? ax.hasta : d0)}" onchange="C2.ausDias()"></label>
+      <label class="c2m-l" id="c2au-nl">Días *<input type="text" inputmode="numeric" id="c2au-n" value="${ax ? ax.dias : ''}"></label>
+      <label class="c2m-l" id="c2au-ml">Minutos tarde *<input type="text" inputmode="numeric" id="c2au-m" value="${ax && ax.minutos ? ax.minutos : ''}" placeholder="Ej.: 20"></label>
+      <label style="display:flex;gap:6px;align-items:center;font-size:var(--c2-fs-sm);grid-column:1/-1"><input type="checkbox" id="c2au-g"${!ax || ax.con_goce ? ' checked' : ''}> Con goce de sueldo (se paga)</label>
+      <label class="c2m-l" style="grid-column:1/-1" id="c2au-fl"><span id="c2au-ft">Certificado (foto o PDF, hasta 10 MB)</span>${ax && ax.certificado ? ` · <a href="#" onclick="C2.sueVerAdj('${esc(ax.certificado)}');return false">ver el cargado</a>` : ''}<input type="file" id="c2au-f" accept="image/*,application/pdf"></label>
+      <label class="c2m-l" style="grid-column:1/-1">Observación<input type="text" id="c2au-o" value="${esc(ax ? ax.obs || '' : '')}" placeholder="Ej.: gripe / examen de Derecho Civil / fallecimiento del padre"></label></div>
+      <div class="c2-f" id="c2au-q" style="font-size:var(--c2-fs-sm);margin-top:8px"></div>`,
+      `<button class="c2-btn pri" onclick="C2.ausGuardar(${e ? e.id : 'null'}${ax ? ',' + ax.id : ''})">Guardar</button>`);
+    C2.ausTipo(!ax);
+  };
+  // muestra/oculta campos según el tipo; con def=true pone los valores sugeridos
+  C2.ausTipo = function (def) {
+    const t = ausT(val('c2au-t')), tarde = t[0] === 'tarde', sh = (id, v) => { const el = document.getElementById(id); if (el) el.style.display = v ? '' : 'none'; };
+    sh('c2au-hl', !tarde); sh('c2au-nl', !tarde); sh('c2au-ml', tarde);
+    const ft = document.getElementById('c2au-ft'); if (ft) ft.textContent = t[0] === 'enfermedad' ? 'Certificado médico (foto o PDF, hasta 10 MB)' : 'Comprobante (opcional, foto o PDF, hasta 10 MB)';
+    if (def) {
+      const g = document.getElementById('c2au-g'); if (g) g.checked = t[4];
+      const d = val('c2au-d'), hh = document.getElementById('c2au-h');
+      if (d && hh && t[3]) hh.value = sumDias(d, t[3] - 1); else if (d && hh && (!hh.value || hh.value < d)) hh.value = d;
+      C2.ausDias();
+    }
+    const q = document.getElementById('c2au-q'); if (q) q.textContent = (AUS_LEY[t[0]] ? AUS_LEY[t[0]][0].toUpperCase() + AUS_LEY[t[0]].slice(1) + '. ' : '') + (tarde ? '' : 'Los días se cuentan corridos; podés cambiarlos.');
+  };
+  C2.ausDias = function () { const d = val('c2au-d'), h = document.getElementById('c2au-h'), n = document.getElementById('c2au-n'); if (!d || !h || !n) return; if (!h.value || h.value < d) h.value = d; n.value = Math.round((new Date(h.value + 'T12:00:00') - new Date(d + 'T12:00:00')) / 86400000) + 1; };
+  C2.ausGuardar = async function (id, aid) {
+    if (!empEdita()) return;
+    if (!id) { id = Number(val('c2au-e')) || null; if (!id) return mErr('Elegí el empleado'); }
+    const tipo = val('c2au-t'), tarde = tipo === 'tarde', desde = val('c2au-d'), hasta = tarde ? desde : val('c2au-h');
+    const dias = tarde ? 0 : Math.round(Number(val('c2au-n'))), minutos = tarde ? Math.round(Number(val('c2au-m'))) : null;
+    if (!desde || !hasta) return mErr('Poné las fechas');
+    if (hasta < desde) return mErr('"Hasta" no puede ser antes que "Desde"');
+    if (!tarde && (!dias || dias <= 0)) return mErr('Poné la cantidad de días');
+    if (tarde && (!minutos || minutos <= 0)) return mErr('Poné cuántos minutos llegó tarde');
+    if (!sueArchivoOk('c2au-f')) return mErr('El archivo pesa más de 10 MB');
+    const ax = aid ? C2.aus.items.find(z => String(z.id) === String(aid)) : null;
+    bloquear(true); mErr('');
+    let cert = ax ? ax.certificado || null : null;
+    try { const pth = await sueSubir('c2au-f', 'certificados/' + id); if (pth) cert = pth; }
+    catch (er) { bloquear(false); return mErr('No se pudo subir el archivo: ' + (er.message || er)); }
+    const fila = { tipo, desde, hasta, dias, minutos, con_goce: !!val('c2au-g'), certificado: cert, obs: String(val('c2au-o') || '').trim() || null };
+    const r = ax ? await SB.from('c2_ausencias').update(fila).eq('id', ax.id) : await SB.from('c2_ausencias').insert({ empleado_id: id, ...fila, creado_por: quien() });
+    if (r.error) { bloquear(false); return mErr(/c2_ausencias/.test(errTxt(r.error)) ? 'Falta correr sql/ausencias.sql en Supabase' : 'Error: ' + errTxt(r.error)); }
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_ausencias', id, [{ campo: ax ? 'Ausencia · cambiada' : 'Ausencia · nueva', ant: ax ? ax.tipo + ' ' + ax.desde + ' → ' + ax.hasta : null, nuevo: tipo + ' ' + desde + ' → ' + hasta + (tarde ? ' · ' + minutos + ' min' : ' · ' + dias + ' días') }]);
+    C2.cerrarModal(); toast(ax ? 'Ausencia cambiada ✓' : 'Ausencia cargada ✓', 'ok');
+    await cargarVacaciones(); if (C2.empId) C2.empFTab = 'vac'; C2.render();
+  };
+  C2.ausBorrar = async function (aid) {
+    if (!empEdita()) return;
+    const a = C2.aus.items.find(z => String(z.id) === String(aid)); if (!a) return;
+    const t = ausT(a.tipo);
+    if (typeof borrarOPedir === 'function' && !borrarOPedir('ausencias', aid, t[1] + ' · ' + fD(a.desde) + (a.hasta !== a.desde ? ' → ' + fD(a.hasta) : ''))) return;
+    if (!confirm('¿Borrar esta ausencia (' + t[1] + ' del ' + fD(a.desde) + ')?')) return;
+    const r = await SB.from('c2_ausencias').delete().eq('id', aid);
+    if (r.error) { toast('Error: ' + errTxt(r.error), 'er'); return; }
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_ausencias', a.empleado_id, [{ campo: 'Ausencia · borrada', ant: a.tipo + ' ' + a.desde + ' → ' + a.hasta, nuevo: null }]);
+    await cargarVacaciones(); C2.render();
+  };
+
   const EMP_CAMPOS = [['nombre', 'Nombre y apellido *', 'text'], ['dni', 'DNI', 'text'], ['cuil', 'CUIL', 'text'], ['fecha_nacimiento', 'Fecha de nacimiento', 'date'],
     ['telefono', 'Teléfono', 'text'], ['email', 'Email', 'text'], ['domicilio', 'Domicilio', 'text'], ['contacto_emergencia', 'Contacto de emergencia (nombre y teléfono)', 'text'],
     ['obra_social', 'Obra social', 'text'], ['puesto', 'Puesto', 'text'], ['fecha_ingreso', 'Fecha de ingreso', 'date'], ['fecha_egreso', 'Fecha de egreso (si ya no trabaja)', 'date'],
@@ -7908,10 +8085,12 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const enDia = f => {
       const out = [];
       vacs.filter(v => String(v.desde) <= f && String(v.hasta) >= f).forEach(v => { const e = emp(v.empleado_id); if (e) out.push({ t: 'vac', e, v }); });
+      C2.aus.items.filter(a => String(a.desde) <= f && String(a.hasta) >= f).forEach(a => { const e = emp(a.empleado_id); if (e) out.push({ t: 'aus', e, a }); });   // v3.9.214
       C2.sue.empl.filter(e => e.activo !== false && e.fecha_nacimiento && cumpleEn(e.fecha_nacimiento, Number(f.slice(0, 4))) === f).forEach(e => out.push({ t: 'cum', e }));
       return out;
     };
     const chip = x => { const [bg, fg] = calCol(x.e.id);
+      if (x.t === 'aus') { const t = ausT(x.a.tipo); return `<div class="c2-calc" style="background:#f1f5f9;color:#334155;border-color:#cbd5e1" onclick="event.stopPropagation();C2.empVer(${x.e.id},'vac')" title="${esc(x.e.nombre)} · ${esc(t[1])} · ${esc(ausTxt(x.a))}">${t[2]} ${esc(nomCorto(x.e))}</div>`; }
       return x.t === 'cum'
         ? `<div class="c2-calc" style="background:#fff7ed;color:#9a3412;border-color:#fdba74" onclick="event.stopPropagation();C2.empVer(${x.e.id})" title="Cumpleaños de ${esc(x.e.nombre)}">🎂 ${esc(nomCorto(x.e))}</div>`
         : `<div class="c2-calc" style="background:${bg};color:${fg}" onclick="event.stopPropagation();C2.empVer(${x.e.id})" title="${esc(x.e.nombre)} · vacaciones ${fD(x.v.desde)} → ${fD(x.v.hasta)} (${x.v.dias} días)">🏖️ ${esc(nomCorto(x.e))}</div>`; };
@@ -7920,6 +8099,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     // lo que pasa este mes, en texto
     const finMes = ymd(new Date(y, m, 0)), iniMes = ym + '-01';
     const delMes = [
+      ...C2.aus.items.filter(a => String(a.desde) <= finMes && String(a.hasta) >= iniMes && emp(a.empleado_id)).map(a => { const t = ausT(a.tipo); return { f: String(a.desde), txt: `${t[2]} <b>${esc(emp(a.empleado_id).nombre)}</b> · ${esc(t[1].toLowerCase())} ${a.desde === a.hasta ? 'el ' + fD(a.desde) : fD(a.desde) + ' → ' + fD(a.hasta)} · ${esc(ausTxt(a))}${a.con_goce ? '' : ' · sin goce'}${a.obs ? ' · ' + esc(a.obs) : ''}` }; }),   // v3.9.214
       ...vacs.filter(v => String(v.desde) <= finMes && String(v.hasta) >= iniMes).map(v => ({ f: String(v.desde), txt: `🏖️ <b>${esc((emp(v.empleado_id) || {}).nombre || '—')}</b> · vacaciones ${fD(v.desde)} → ${fD(v.hasta)} · ${v.dias} días${v.obs ? ' · ' + esc(v.obs) : ''}` })),
       ...C2.sue.empl.filter(e => e.activo !== false && e.fecha_nacimiento).map(e => ({ e, f: cumpleEn(e.fecha_nacimiento, y) })).filter(x => x.f.slice(0, 7) === ym).map(x => ({ f: x.f, txt: `🎂 <b>${esc(x.e.nombre)}</b> · cumpleaños el ${fD(x.f)}${anios(x.e.fecha_nacimiento, x.f) !== null ? ' · cumple ' + anios(x.e.fecha_nacimiento, x.f) : ''}` }))
     ].sort((a, b) => a.f.localeCompare(b.f));
@@ -7927,11 +8107,11 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     return `<div class="c2-card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
           <div style="display:flex;align-items:center;gap:8px"><button class="c2-btn" onclick="C2.calMover(-1)" title="Mes anterior">‹</button><h3 style="margin:0;min-width:170px;text-align:center">${MESES[m - 1]} ${y}</h3><button class="c2-btn" onclick="C2.calMover(1)" title="Mes siguiente">›</button>${ym !== h.slice(0, 7) ? '<button class="c2-btn" onclick="C2.calMover(0)">Hoy</button>' : ''}</div>
-          ${w ? '<button class="c2-btn pri" onclick="C2.vacNueva(null)">🏖️ Cargar vacaciones</button>' : ''}
+          ${w ? '<span style="display:flex;gap:8px"><button class="c2-btn" onclick="C2.ausNueva(null)">🩺 Cargar ausencia</button><button class="c2-btn pri" onclick="C2.vacNueva(null)">🏖️ Cargar vacaciones</button></span>' : ''}
         </div>
-        <div class="c2-sub" style="margin-top:6px">🏖️ vacaciones · 🎂 cumpleaños. ${w ? 'Tocá un día para cargar vacaciones desde esa fecha; tocá un nombre para ver su ficha.' : 'Tocá un nombre para ver su ficha.'}</div>
+         <div class="c2-sub" style="margin-top:6px">🏖️ vacaciones · 🤒 licencias y faltas · 🎂 cumpleaños. ${w ? 'Tocá un día para cargar vacaciones desde esa fecha; tocá un nombre para ver su ficha.' : 'Tocá un nombre para ver su ficha.'}</div>
         <div class="c2-cal">${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(x => `<div class="c2-calh">${x}</div>`).join('')}${celdas}</div>
-        <div style="margin-top:12px">${delMes.length ? delMes.map(x => `<div style="padding:5px 0;border-top:1px solid var(--line)">${x.txt}</div>`).join('') : '<div class="c2-sub">No hay vacaciones ni cumpleaños este mes.</div>'}</div>
+        <div style="margin-top:12px">${delMes.length ? delMes.map(x => `<div style="padding:5px 0;border-top:1px solid var(--line)">${x.txt}</div>`).join('') : '<div class="c2-sub">No hay vacaciones, ausencias ni cumpleaños este mes.</div>'}</div>
         ${sinNac.length ? `<div class="c2-f" style="font-size:var(--c2-fs-xs);margin-top:10px">Sin fecha de nacimiento cargada (no aparecen sus cumpleaños): ${sinNac.map(e => `<a href="#" onclick="C2.empVer(${e.id});return false">${esc(nomCorto(e))}</a>`).join(', ')}</div>` : ''}
       </div>`;
   }
