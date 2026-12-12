@@ -1,6 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // CONTABILIDAD 2 — Etapas 1 a 5 (v3.9.74). v3.9.76: en pantalla se llama solo "Contabilidad".
 // v3.9.210: la retribución del banco suma en el mes en que el banco la paga (fecha_pago_banco), no en el de la liquidación (C2.fotoMes).
+// v3.9.213: ICBC y Galicia por FINSO (liquidados desde finso_desde): sin impuesto al crédito; a Caja entra solo la comisión (bruta − com. comercial); la agencia la paga Finso (solo fecha).
 // v3.9.212: Facturas → ＋ Nueva factura junta varias cosas por área (1 Columbia · 2 John Deere · 3 Banco: 5 tipos mezclados · 4 Sociedades del mismo cliente · 5 Córdoba). SQL sql/facturas_juntas.sql.
 // v3.9.211: solo los bancos de Configuración pagan retribución (hoy COLUMBIA) y se factura una vez por mes con IVA (c2_retrib_facturas · SQL sql/retrib_facturas.sql).
 // Etapa 1 (lectura): liquidación, parámetros, controles.
@@ -171,6 +172,11 @@
   // El cobro entra a Caja con c2_movimientos.retrib_factura_id. Cuando la factura queda cobrada, todas sus operaciones
   // quedan con la retribución cobrada (fecha = último cobro): la ganancia es el 4 % en ese mes; el IVA va a la sección IVA.
   C2.rf = { ok: false, err: null, items: [], bancos: ['COLUMBIA'] };
+  // v3.9.213: FINSO — bancos (c2_soc_config 'finso_bancos', hoy ICBC y GALICIA) cuyos créditos liquidados desde 'finso_desde'
+  // no pasan por la cuenta: Finso paga a la agencia y a nosotros nos transfiere la comisión (bruta − comisión comercial, que descuenta).
+  // No hay impuesto al crédito. El gestor lo seguimos pagando desde Caja.
+  C2.finso = { bancos: ['ICBC', 'GALICIA'], desde: '2026-12-01' };
+  const esFinso = (banco, fLiq) => C2.finso.bancos.includes(banco) && !!fLiq && String(fLiq).slice(0, 10) >= C2.finso.desde;
   const rfBancos = () => C2.rf.bancos && C2.rf.bancos.length ? C2.rf.bancos : ['COLUMBIA'];
   const rfOps = f => { let o = f && f.ops; try { if (typeof o === 'string') o = JSON.parse(o); } catch (e) { o = []; } return Array.isArray(o) ? o : []; };
   function rfCalc(f) {
@@ -191,8 +197,12 @@
   async function cargarRetrib() {
     const k = C2.rf;
     try {
-      const [a, b] = await Promise.all([SB.from('c2_retrib_facturas').select('*').order('fecha', { ascending: false }).order('id', { ascending: false }), SB.from('c2_soc_config').select('valor').eq('clave', 'retrib_bancos')]);
-      if (!b.error && b.data && b.data[0]) k.bancos = String(b.data[0].valor || '').split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
+      const [a, b] = await Promise.all([SB.from('c2_retrib_facturas').select('*').order('fecha', { ascending: false }).order('id', { ascending: false }), SB.from('c2_soc_config').select('clave,valor').in('clave', ['retrib_bancos', 'finso_bancos', 'finso_desde'])]);
+      const cf = {}; if (!b.error) (b.data || []).forEach(z => { cf[z.clave] = z.valor; });
+      const lista = v => String(v || '').split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
+      if (cf.retrib_bancos) k.bancos = lista(cf.retrib_bancos);
+      if (cf.finso_bancos !== undefined) C2.finso.bancos = lista(cf.finso_bancos);   // v3.9.213
+      if (cf.finso_desde) C2.finso.desde = String(cf.finso_desde).slice(0, 10);
       if (a.error) throw a.error;
       k.items = a.data || []; k.ok = true; k.err = null;
     } catch (e) { const m = String(e.message || e); k.ok = false; k.items = []; k.err = /does not exist|relation|schema cache|Could not find/i.test(m) ? 'faltaSQL' : m; console.warn('C2 retribución:', m); }
@@ -215,7 +225,11 @@
     const aplicaGest = !(A.gest_aplica && num(A.gest_aplica.valor) === 0);
     const raA = A.retrib_aplica ? num(A.retrib_aplica.valor) : null;   // ajuste a mano (0 = no aplica · 1 = aplica)
     const aplicaRetrib = raA === 0 ? false : raA === 1 ? true : rfBancos().includes(banco);   // v3.9.211: solo los bancos que pagan retribución
-    const aplicaImp = !(A.imp_aplica && num(A.imp_aplica.valor) === 0);   // v3.9.67
+    let fLiq = fechaLiquidado(r) || (c && c.fecha_liq) || '';   // v3.9.213: se calcula antes (Finso depende de la fecha)
+    let fLiqEstimada = false;
+    if (!fLiq && r.creditoEstado === 'Pagado') { fLiq = fechaPagadoCredito(r); fLiqEstimada = !!fLiq; }
+    const finso = esFinso(banco, fLiq);
+    const aplicaImp = !finso && !(A.imp_aplica && num(A.imp_aplica.valor) === 0);   // v3.9.67 · v3.9.213: por Finso no hay impuesto al crédito
     const it = {
       bruta: item(r0(I * p.bruta / 100), 'bruta'),
       imp: aplicaImp ? item(r0(I * p.imp / 100), 'imp') : { calc: 0, valor: 0, ajuste: false, campo: 'imp', noAplica: true },
@@ -234,17 +248,15 @@
     const fechaRetrib = (c && c.fecha_pago_banco) || (RF && RF.cobrada ? RF.fechaCobro : '') || null;
     const retribCobrada = !!fechaRetrib;
     const gananciaCobrada = ganancia - (retribCobrada ? 0 : it.retrib.valor);
-    let fLiq = fechaLiquidado(r) || (c && c.fecha_liq) || '';
-    let fLiqEstimada = false;
-    if (!fLiq && r.creditoEstado === 'Pagado') { fLiq = fechaPagadoCredito(r); fLiqEstimada = !!fLiq; }
     return {
       r, c, I, banco, p, it, gestoria, comCom, extras, bruta, aLiquidar, ganancia, gananciaCobrada, aplicaGest, aplicaRetrib, aplicaImp,
       fechaLiq: fLiq, fLiqEstimada,
+      finso, cobroFinso: finso ? Math.round((bruta - comCom) * 100) / 100 : null,   // v3.9.213: lo que transfiere Finso
       agenciaPagada: !!(c && c.pagado), fechaAgencia: c && c.fecha_pagado,
       gestorPagado: !!(c && c.pago_gest), fechaGestor: c && c.fecha_pago_gest,
       retribCobrada, fechaRetrib, retribFac: RF,
       // v3.9.51: la comisión comercial/operativa no tiene tilde en la vieja: está pagada si hay movimiento en Caja
-      comercialPagado: !!(C2.caja && C2.caja.ok && movsOp(r.id, 'comercial').length),
+      comercialPagado: finso || !!(C2.caja && C2.caja.ok && movsOp(r.id, 'comercial').length),   // v3.9.213: por Finso la descuentan de la comisión
       // v3.9.52: pagos extras, igual que la comisión comercial (pagado = hay movimiento en Caja)
       extrasPagado: !!(C2.caja && C2.caja.ok && movsOp(r.id, 'extras').length),
       vieja: c ? { imp: g('imp_credito'), comLuk: g('com_lukaya'), retrib: g('retrib_banco'), gest: g('com_gestora'), aLiq: g('a_liquidar'), gan: g('ganancia') } : null
@@ -262,7 +274,7 @@
   const extrasOk = x => x.extras <= 0 || x.extrasPagado || !(C2.caja && C2.caja.ok) || comercialAntes(x);
   function estadoOp(x) {
     if (x.agenciaPagada && gestorOk(x) && retribOk(x) && comercialOk(x) && extrasOk(x)) return ['Cerrada', 'gr'];
-    if (!x.agenciaPagada) return ['Falta pagar agencia', 'am'];
+    if (!x.agenciaPagada) return [x.finso ? 'Falta marcar agencia (Finso)' : 'Falta pagar agencia', 'am'];
     if (!retribOk(x)) return ['Esperando retribución', 'am'];
     if (!gestorOk(x)) return ['Falta pagar gestor', 'am'];
     if (!comercialOk(x)) return ['Falta pagar comisión comercial', 'am'];
@@ -1019,7 +1031,7 @@
                   : C2.pasoCaja(x, 'retribucion', x.retribCobrada))}
             ${!x.gestorPagado && gestorOk(x) ? ''
               : paso(x.gestorPagado, 'Comisión y gastos al gestor · ' + esc(r.gestorAsignado || '—'), x.gestorPagado ? fD(x.fechaGestor) : 'Pendiente · ' + $(x.it.gest.valor + x.gestoria), !x.gestorPagado, C2.pasoCaja(x, 'gestor', x.gestorPagado))}
-            ${x.comCom > 0 && C2.caja.ok && (x.comercialPagado || !comercialAntes(x)) ? paso(x.comercialPagado, 'Comisión comercial / operativa', x.comercialPagado ? fD(movsOp(x.r.id, 'comercial')[0].fecha) : 'Pendiente · ' + $(x.comCom), !x.comercialPagado, C2.pasoCaja(x, 'comercial', false)) : ''}
+            ${x.comCom > 0 && C2.caja.ok && x.finso ? paso(true, 'Comisión comercial / operativa', 'Descontada por Finso de la comisión · ' + $(x.comCom), false, '') : x.comCom > 0 && C2.caja.ok && (x.comercialPagado || !comercialAntes(x)) ? paso(x.comercialPagado, 'Comisión comercial / operativa', x.comercialPagado ? fD(movsOp(x.r.id, 'comercial')[0].fecha) : 'Pendiente · ' + $(x.comCom), !x.comercialPagado, C2.pasoCaja(x, 'comercial', false)) : ''}
             ${x.extras > 0 && C2.caja.ok && (x.extrasPagado || !comercialAntes(x)) ? paso(x.extrasPagado, 'Pagos extras', x.extrasPagado ? fD(movsOp(x.r.id, 'extras')[0].fecha) : 'Pendiente · ' + $(x.extras), !x.extrasPagado, C2.pasoCaja(x, 'extras', false)) : ''}
             ${paso(x.agenciaPagada && retribOk(x) && gestorOk(x) && comercialOk(x) && extrasOk(x), 'Cerrada', 'Cuando todo lo anterior esté hecho', false)}
           </ul>
@@ -1647,9 +1659,31 @@
     return true;
   }
 
+  // v3.9.213: agencia pagada por Finso: solo la fecha (queda en la Contabilidad vieja como pagada), sin movimiento en Caja
+  C2.finsoAgencia = function (id) {
+    if (!C2.puedeEscribir()) return;
+    const r = (RECORDS || []).find(z => String(z.id) === String(id)); if (!r) return;
+    const x = C2.calc(r), f0 = x.fechaAgencia ? String(x.fechaAgencia).slice(0, 10) : (x.fechaLiq ? String(x.fechaLiq).slice(0, 10) : hoy());
+    C2.modal('Agencia pagada por Finso', `
+      <div class="c2-sub" style="margin-bottom:12px">${esc(r.nombrecliente || '—')} · a <b>${esc(r.concesionaria || '—')}</b> · ${$c(x.aLiquidar)} · ${esc(bancoDisplay(x.banco))}</div>
+      <label class="c2m-l">Fecha en que Finso le pagó a la agencia<input type="date" id="c2fa-fp" value="${f0}" max="${hoy()}"></label>
+      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">No sale plata de tu Caja: queda el registro de cuándo se pagó.</div>`,
+      `${x.agenciaPagada ? `<button class="c2-btn" onclick="C2.finsoAgenciaGuardar('${esc(id)}',true)">Desmarcar</button>` : ''}<button class="c2-btn pri" onclick="C2.finsoAgenciaGuardar('${esc(id)}')">Guardar</button>`);
+  };
+  C2.finsoAgenciaGuardar = async function (id, quitar) {
+    if (!C2.puedeEscribir()) return;
+    const fecha = quitar ? null : val('c2fa-fp');
+    if (!quitar && (!fecha || fecha > hoy())) return mErr('Poné una fecha válida (no futura)');
+    if (fecha && C2.mesCerrado(fecha)) return mErr(msgCerrado(fecha));
+    bloquear(true); mErr('');
+    const ok = await syncContabilidad(id, 'agencia', fecha);
+    if (!ok) { bloquear(false); return mErr('No se pudo guardar'); }
+    C2.cerrarModal(); toast(quitar ? 'Agencia desmarcada' : 'Agencia marcada como pagada por Finso ✓', 'ok'); C2.render();
+  };
+
   // ── Pagos / cobros de una operación ──
   function montoSugerido(x, vinculo) {
-    if (vinculo === 'liquidacion') return x.I;
+    if (vinculo === 'liquidacion') return x.finso ? x.cobroFinso : x.I;   // v3.9.213
     if (vinculo === 'agencia') return x.aLiquidar;
     if (vinculo === 'retribucion') return x.it.retrib.valor;
     if (vinculo === 'gestor') return x.it.gest.valor + x.gestoria;
@@ -1668,7 +1702,8 @@
     const fechaDef = fv && fv >= arranque() ? fv
       : vinculo === 'liquidacion' && x.fechaLiq && String(x.fechaLiq).slice(0, 10) >= arranque() ? String(x.fechaLiq).slice(0, 10) : hoy();
     const quienRecibe = vinculo === 'agencia' ? esc(r.concesionaria || '—') : vinculo === 'gestor' ? esc(r.gestorAsignado || '—') : vinculo === 'comercial' ? 'comisión comercial / operativa' : vinculo === 'extras' ? 'pagos extras' : esc(bancoDisplay(x.banco));
-    C2.modal((desdeVieja ? 'Pasar a caja · ' : '') + v.t, `
+    if (x.finso && vinculo === 'agencia') return C2.finsoAgencia(id);   // v3.9.213: la agencia la paga Finso
+    C2.modal((desdeVieja ? 'Pasar a caja · ' : '') + (x.finso && vinculo === 'liquidacion' ? 'Comisión de Finso (' + esc(bancoDisplay(x.banco)) + ')' : v.t), `
       <div class="c2-sub" style="margin-bottom:12px">${esc(r.nombrecliente || '—')} · ${v.tipo === 'egreso' ? 'a' : 'de'} <b>${quienRecibe}</b></div>
       <div class="c2m-g">
         <label>Fecha<input type="date" id="c2p-fecha" value="${fechaDef}" min="${arranque()}" max="${hoy()}"></label>
@@ -2150,6 +2185,10 @@
   // Bloque "en caja" de cada paso del recorrido de una operación
   C2.pasoCaja = function (x, vinculo, yaHecho) {
     if (!C2.caja.ok) return '';
+    if (x.finso && vinculo === 'agencia') {   // v3.9.213: la paga Finso → solo la fecha
+      if (yaHecho) return `<div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:3px;color:var(--c2-gris2)">pagada por Finso (no sale de Caja)${C2.puedeEscribir() ? ` · <a href="#" onclick="C2.finsoAgencia('${esc(x.r.id)}');return false">cambiar</a>` : ''}</div>`;
+      return C2.puedeEscribir() ? `<button class="c2-btn pri" style="padding:4px 10px;font-size:var(--c2-fs-sm);margin-top:6px" onclick="C2.finsoAgencia('${esc(x.r.id)}')">Marcar pagada por Finso</button>` : '';
+    }
     const m = movsOp(x.r.id, vinculo)[0];
     if (m) { const c = cuenta(m.cuenta_id), im = impDePago(m); return `<div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:3px">💰 en caja: ${esc(c ? c.nombre : '—')} · ${fD(m.fecha)} · ${$c(num(m.monto))} · <a href="#" onclick="C2.verMov('${m.id}');return false">ver en caja ›</a>${im ? '<br>🧾 impuesto 1,2 %: −' + $c(num(im.monto)) : ''}</div>`; }
     if (yaHecho) {
@@ -2159,7 +2198,7 @@
       return nota + `<button class="c2-btn" style="padding:4px 10px;font-size:var(--c2-fs-sm);margin-top:6px;border-color:var(--c2-acc);color:var(--c2-acc)" onclick="C2.abrirPago('${esc(x.r.id)}','${vinculo}',true)">Pasar a caja</button>`;
     }
     if (!C2.puedeEscribir()) return '';
-    const lbl = { liquidacion: 'Registrar ingreso', agencia: 'Pagar agencia', retribucion: 'Registrar cobro', gestor: 'Pagar gestor', comercial: 'Pagar comisión', extras: 'Pagar extras' }[vinculo];
+    const lbl = { liquidacion: x.finso ? 'Registrar comisión de Finso (' + $c(x.cobroFinso) + ')' : 'Registrar ingreso', agencia: 'Pagar agencia', retribucion: 'Registrar cobro', gestor: 'Pagar gestor', comercial: 'Pagar comisión', extras: 'Pagar extras' }[vinculo];
     return `<button class="c2-btn pri" style="padding:4px 10px;font-size:var(--c2-fs-sm);margin-top:6px" onclick="C2.abrirPago('${esc(x.r.id)}','${vinculo}')">${lbl}</button>`;
   };
   // Abre Caja y bancos en la cuenta del movimiento y lo resalta
@@ -2212,15 +2251,15 @@
     ops.forEach(x => {
       if (!x.agenciaPagada) add('agencia', 'agencia', x, x.aLiquidar, x.r.concesionaria, 'pagar');
       if (!x.gestorPagado && x.it.gest.valor + x.gestoria > 0) add('gestor', 'gestor', x, x.it.gest.valor + x.gestoria, x.r.gestorAsignado, 'pagar');
-      if (C2.caja.ok && x.comCom > 0 && !x.comercialPagado && !comercialAntes(x)) add('comercial', 'comercial', x, x.comCom, x.r.concesionaria, 'pagar');
+      if (C2.caja.ok && !x.finso && x.comCom > 0 && !x.comercialPagado && !comercialAntes(x)) add('comercial', 'comercial', x, x.comCom, x.r.concesionaria, 'pagar');
       if (C2.caja.ok && x.extras > 0 && !x.extrasPagado && !comercialAntes(x)) add('extras', 'extras', x, x.extras, x.r.concesionaria, 'pagar');
       if (!x.retribCobrada && x.it.retrib.valor > 0) add('retribucion', 'retribucion', x, x.it.retrib.valor, bancoDisplay(x.banco), 'pagar');
       if (C2.caja.ok) {
-        if (fl(x) && fl(x) >= arranque() && !movsOp(x.r.id, 'liquidacion').length) add('liquidacion', 'liquidacion', x, x.I, bancoDisplay(x.banco), 'pagar');
+        if (fl(x) && fl(x) >= arranque() && !movsOp(x.r.id, 'liquidacion').length) add('liquidacion', 'liquidacion', x, x.finso ? x.cobroFinso : x.I, x.finso ? 'Comisión de Finso · ' + bancoDisplay(x.banco) : bancoDisplay(x.banco), 'pagar');
         [['agencia', x.agenciaPagada, x.aLiquidar, x.r.concesionaria], ['gestor', x.gestorPagado, x.it.gest.valor + x.gestoria, x.r.gestorAsignado], ['retribucion', x.retribCobrada, x.it.retrib.valor, bancoDisplay(x.banco)]]
           .forEach(([v, hecho, monto]) => {
             const fv = fechaVieja(x, v);
-            if (hecho && fv && fv >= arranque() && !movsOp(x.r.id, v).length && !(v === 'retribucion' && C2.mesCerrado(fv))) out.push({ tab: 'pasar', vinculo: v, x, monto, grupo: VINC[v].t, accion: 'pasar', desde: fv, dias: dias(fv) });
+            if (hecho && fv && fv >= arranque() && !movsOp(x.r.id, v).length && !(v === 'retribucion' && C2.mesCerrado(fv)) && !(v === 'agencia' && x.finso)) out.push({ tab: 'pasar', vinculo: v, x, monto, grupo: VINC[v].t, accion: 'pasar', desde: fv, dias: dias(fv) });
           });
       }
     });
@@ -2887,6 +2926,7 @@
       .sort((a, b) => b.total - a.total);
     const colDias = d => d === null || d < 0 ? '<span style="color:var(--muted)">—</span>' : `<span class="c2-b ${d > 30 ? 're' : d > 10 ? 'am' : 'gy'}">${d} d</span>`;
     const lblBtn = { agencia: 'Pagar', gestor: 'Pagar', comercial: 'Pagar', extras: 'Pagar', retribucion: 'Registrar cobro', liquidacion: 'Registrar ingreso' };
+    const lblDe = p => p.x.finso && p.vinculo === 'agencia' ? 'Marcar pagada' : p.x.finso && p.vinculo === 'liquidacion' ? 'Registrar comisión' : lblBtn[p.vinculo];   // v3.9.213
     const filasGrupo = items => items.map(p => `<tr>
         <td style="white-space:nowrap">${fD(p.desde)}</td>
         <td>${colDias(p.dias)}</td>
@@ -2897,7 +2937,7 @@
           ? `<button class="c2-btn" style="padding:3px 10px;font-size:var(--c2-fs-sm);border-color:var(--c2-acc);color:var(--c2-acc)" onclick="C2.abrirPago('${esc(p.x.r.id)}','${p.vinculo}',true)">Pasar a caja</button>`
           : p.vinculo === 'retribucion' && p.x.retribFac ? `<span class="c2-b am">Factura ${esc(p.x.retribFac.f.numero)}</span>`
           : p.vinculo === 'retribucion' && C2.rf.ok && rfBancos().includes(p.x.banco) ? `<button class="c2-btn pri" style="padding:3px 10px;font-size:var(--c2-fs-sm)" onclick="C2.rfFacturar('${esc(p.x.banco)}','${String(p.x.fechaLiq).slice(0, 7)}')">🧾 Facturar</button>`
-          : `<button class="c2-btn pri" style="padding:3px 10px;font-size:var(--c2-fs-sm)" onclick="C2.abrirPago('${esc(p.x.r.id)}','${p.vinculo}')">${lblBtn[p.vinculo]}</button>`) : ''}</td>
+          : `<button class="c2-btn pri" style="padding:3px 10px;font-size:var(--c2-fs-sm)" onclick="C2.abrirPago('${esc(p.x.r.id)}','${p.vinculo}')">${lblDe(p)}</button>`) : ''}</td>
       </tr>`).join('');
     const colTit = C2.cpTab === 'pasar' ? 'Agencia / gestor / banco' : C2.cpTab === 'retribucion' || C2.cpTab === 'liquidacion' ? 'Agencia' : 'Banco';
     const bloques = gs.map(o => {
@@ -2909,12 +2949,12 @@
       </details>`;
     }).join('');
     const ayuda = {
-      agencia: 'Operaciones con el pago a la agencia pendiente (A liquidar = I − bruta − gestoría). Agrupado por agencia.',
+      agencia: 'Operaciones con el pago a la agencia pendiente (A liquidar = I − bruta − gestoría). Agrupado por agencia. Las de Finso no salen de Caja: solo se marca la fecha en que Finso pagó.',
       gestor: 'Comisión del gestor + gastos de gestoría pendientes. Agrupado por gestor.',
       comercial: 'Comisión comercial / operativa (dato cargado o ajustado) que todavía no tiene pago en Caja. Agrupado por agencia.',
       extras: 'Pagos extras (dato cargado o ajustado) que todavía no tienen pago en Caja. Agrupado por agencia.',
       retribucion: 'Retribución (I × ' + pct(C2.coef.retribBanco) + ' + IVA) que todavía no pagó el banco. Solo la pagan: ' + rfBancos().map(bancoDisplay).join(', ') + '. Se factura una vez por mes (abajo). Agrupado por banco.',
-      liquidacion: 'Liquidadas desde el ' + fD(arranque()) + ' cuyo ingreso del banco todavía no se cargó en caja.',
+      liquidacion: 'Liquidadas desde el ' + fD(arranque()) + ' cuyo ingreso del banco todavía no se cargó en caja. Las de ' + C2.finso.bancos.map(bancoDisplay).join(' y ') + ' liquidadas desde el ' + fD(C2.finso.desde) + ' van por Finso: entra solo la comisión (menos la comisión comercial, que Finso descuenta).',
       pasar: 'Pagos y cobros tildados en la Contabilidad vieja (desde el ' + fD(arranque()) + ') que todavía no tienen movimiento en caja.'
     }[C2.cpTab];
     return `
