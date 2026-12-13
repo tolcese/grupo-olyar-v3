@@ -7978,6 +7978,72 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     toast(aprobar ? 'Pedido aprobado ✓' + (p.tipo === 'vacaciones' || p.tipo === 'dia' ? ' Ya está en su ficha y en el calendario.' : '') : 'Pedido rechazado', 'ok');
     await cargarPedidos(); if (p.tipo === 'vacaciones' || p.tipo === 'dia') { try { await cargarVacaciones(); } catch (e) {} } C2.render();
   };
+
+  // ══ v3.9.219: usuario del sistema al dar de alta un empleado (decisión del dueño 13/12: siempre; sugerido; clave al azar; perfil) ══
+  const _sinAcento = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '');
+  function empUsrSugerido(nombre) {
+    const p = _sinAcento(nombre).toLowerCase().replace(/[^a-z\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
+    if (!p.length) return '';
+    let base = p.length > 1 ? p[0][0] + p[p.length - 1] : p[0];
+    base = base.slice(0, 20); let u = base, i = 2;
+    const usados = new Set((C2.usrs.items || []).map(x => String(x.usr).toLowerCase()));
+    while (usados.has(u)) u = base + (i++);
+    return u;
+  }
+  function empClave() {
+    const L = 'abcdefghjkmnpqrstuvwxyz', N = '23456789', a = new Uint32Array(8); crypto.getRandomValues(a);
+    return [0, 1, 2, 3].map(i => L[a[i] % L.length]).join('') + '-' + [4, 5, 6, 7].map(i => N[a[i] % N.length]).join('');
+  }
+  function empUsrCampos() {
+    return `<div style="grid-column:1/-1;border:1.5px solid var(--c2-acc,#1d6fce);border-radius:10px;padding:10px 12px;margin-top:4px">
+      <div style="font-weight:800">🔐 Usuario para entrar al sistema</div>
+      <div class="c2-f" style="font-size:var(--c2-fs-xs);margin:2px 0 8px">Se crea junto con la ficha. La clave la arma el sistema y te la muestra una sola vez para que se la pases; después él la cambia en Mi cuenta.</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 12px">
+        <label class="c2m-l">Usuario *<input type="text" id="c2em-nusr" autocomplete="off" placeholder="se sugiere con el nombre" oninput="this.dataset.manual='1'"></label>
+        <label class="c2m-l">Tipo de usuario<select id="c2em-nrol"><option value="user">👤 Usuario</option><option value="usuario_presupuestos">👤+ Usuario + Presupuestos</option><option value="usuario_administracion">👤+ Usuario + Administración</option><option value="presupuestos">📄 Solo presupuestos</option><option value="administracion">🏢 Administración</option></select></label>
+        <label class="c2m-l" style="grid-column:1/-1">Perfil de permisos<select id="c2em-nperf"><option value="">— sin perfil (los das después en 🔐 Acceso) —</option></select></label>
+      </div></div>`;
+  }
+  async function empUsrPerfiles() {
+    const nom = document.getElementById('c2em-nombre'), u = document.getElementById('c2em-nusr');
+    if (nom && u) nom.addEventListener('input', () => { if (u.dataset.manual !== '1') u.value = empUsrSugerido(nom.value); });
+    try { if (typeof _permCargarListas === 'function') await _permCargarListas(); } catch (e) {}
+    const sel = document.getElementById('c2em-nperf'), L = (typeof PERM_PERFILES !== 'undefined' && PERM_PERFILES) || [];
+    if (sel) L.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = '🧩 ' + p.nombre; sel.appendChild(o); });
+  }
+  async function empUsrCrear(nombre) {
+    const usr = String(val('c2em-nusr') || '').trim().toLowerCase();
+    if (!/^[a-z0-9._-]{3,30}$/.test(usr)) throw new Error('El usuario tiene que tener entre 3 y 30 letras o números, sin espacios ni acentos');
+    if ((C2.usrs.items || []).some(x => String(x.usr).toLowerCase() === usr)) throw new Error('Ya existe el usuario ' + usr + '. Elegí otro.');
+    const pwd = empClave(), rol = val('c2em-nrol') || 'user', perf = val('c2em-nperf');
+    try { await _rpc('usuario_crear', { p_usr: usr, p_nom: nombre, p_pwd: pwd, p_rol: rol }); }
+    catch (er) { throw new Error('No se pudo crear el usuario: ' + (er.message || er)); }
+    if (perf) { try { await _rpc('usuario_permisos', { p_usr: usr, p_perfil_id: Number(perf), p_permisos: {} }); } catch (er) { toast('Se creó el usuario pero no se le aplicó el perfil: ' + (er.message || er), 'warn'); } }
+    if (typeof registrarHistorial === 'function') registrarHistorial('usuarios', usr, [{ campo: 'Usuario · nuevo', ant: null, nuevo: 'creado desde el alta del empleado ' + nombre + ' · ' + rol + (perf ? ' · perfil ' + perf : '') }]);
+    return { usr, pwd };
+  }
+  function empUsrMostrar(nombre, u) {
+    C2.modal('🔐 Usuario de ' + esc(nombre), `<div style="font-size:var(--c2-fs-sm)">Pasale estos datos. <b>La clave no se vuelve a mostrar.</b> Cuando entre, que la cambie en Mi cuenta.</div>
+      <div style="background:#f1f5f9;border-radius:10px;padding:14px;margin-top:10px;font-size:16px;line-height:1.8">Usuario: <b>${esc(u.usr)}</b><br>Clave: <b style="font-family:monospace;font-size:18px">${esc(u.pwd)}</b></div>
+      <div class="c2-f" style="font-size:var(--c2-fs-xs);margin-top:8px">Entra en tolcese.github.io/grupo-olyar-v3. Los manuales y permisos se ajustan en su ficha → 🔐 Acceso.</div>`,
+      `<button class="c2-btn" onclick="navigator.clipboard&&navigator.clipboard.writeText('Usuario: ${esc(u.usr)}\\nClave: ${esc(u.pwd)}').then(()=>toast('Copiado ✓','ok'))">📋 Copiar</button> <button class="c2-btn pri" onclick="C2.cerrarModal()">Listo, ya lo anoté</button>`);
+  }
+  // Para un empleado que ya existe y no tiene usuario: 🔐 Acceso → ＋ Crear usuario
+  C2.empUsrNuevo = function (id) {
+    const e = sEmpl(id); if (!e || e.usr || !manEsAdmin()) return;
+    C2.modal('＋ Usuario para ' + esc(e.nombre), `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">${empUsrCampos()}</div>`, `<button class="c2-btn pri" onclick="C2.empUsrNuevoGuardar(${e.id})">Crear usuario</button>`);
+    const u = document.getElementById('c2em-nusr'); if (u) u.value = empUsrSugerido(e.nombre);
+    empUsrPerfiles();
+  };
+  C2.empUsrNuevoGuardar = async function (id) {
+    const e = sEmpl(id); if (!e) return;
+    bloquear(true); mErr('');
+    let nu; try { nu = await empUsrCrear(e.nombre); } catch (er) { bloquear(false); return mErr(er.message || String(er)); }
+    const r = await SB.from('c2_empleados').update({ usr: nu.usr }).eq('id', id);
+    if (r.error) { bloquear(false); return mErr('Se creó el usuario ' + nu.usr + ' (clave ' + nu.pwd + ') pero no se unió a la ficha: ' + errTxt(r.error)); }
+    await cargarSueldos(); try { await cargarVacaciones(); } catch (x) {} C2.render();
+    empUsrMostrar(e.nombre, nu);
+  };
   // v3.9.217: 🔐 Acceso en la ficha (solo admins): su usuario, sus permisos y qué manuales ve
   function accesoFicha(e) {
     const u = e.usr ? (C2.usrs.items || []).find(x => x.usr === e.usr) : null;
@@ -7986,7 +8052,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px"><div><b>${esc(u ? u.nom || e.usr : e.usr)}</b> <span class="c2-f">@${esc(e.usr)}${u && u.rol ? ' · ' + esc(u.rol) : ''}</span></div>
           <button class="c2-btn pri" onclick="C2.empPermisos(${e.id})">🔐 Permisos</button></div>
         <div class="c2-f" style="font-size:var(--c2-fs-xs);margin-top:6px">Para crear usuarios, cambiar la clave o borrarlos: <a href="#" onclick="showV('usuarios');return false">Usuarios y permisos ›</a></div>`
-      : `<div class="c2-sub" style="margin-top:6px">Este empleado no tiene usuario asignado. Elegilo en ✏️ Editar ficha (abajo de todo), o crealo primero en <a href="#" onclick="showV('usuarios');return false">Usuarios y permisos ›</a></div>`}</div>`;
+      : `<div class="c2-sub" style="margin-top:6px">Este empleado no tiene usuario para entrar al sistema.</div><div style="margin-top:8px"><button class="c2-btn pri" onclick="C2.empUsrNuevo(${e.id})">＋ Crear usuario</button> <span class="c2-f" style="font-size:var(--c2-fs-xs)">o elegí uno que ya exista en ✏️ Editar ficha</span></div>`}</div>`;
     const manCard = `<div class="c2-card" style="margin-top:12px"><h3>📚 Manuales que ve</h3>
       <div class="c2-sub" style="margin:4px 0 10px">Tildá los de su trabajo. Los ve en su tarjeta 🙋 Mi espacio del Panel${e.usr ? '' : ' (necesita tener usuario)'}.</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 14px">${MANUALES.map(([k, ic, t]) => `<label style="display:flex;gap:8px;align-items:center;font-size:var(--c2-fs-sm)"><input type="checkbox" class="c2-empman" value="${k}"${tiene.has(k) ? ' checked' : ''}> ${ic} ${esc(t)}</label>`).join('')}</div>
@@ -8107,10 +8173,12 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       ${EMP_CAMPOS.map(([k, t, tp]) => `<label class="c2m-l"${k === 'nombre' || k === 'domicilio' || k === 'contacto_emergencia' ? ' style="grid-column:1/-1"' : ''}>${t}<input type="${tp === 'date' ? 'date' : 'text'}"${tp === 'num' || tp === 'int' ? ' inputmode="decimal"' : ''} id="c2em-${k}" value="${esc(e ? (tp === 'num' ? fmtIn(num(e[k])) : e[k] ?? '') : '')}"></label>`).join('')}
       <label class="c2m-l">Empresa<select id="c2em-empresa_id">${opt(C2.sue.emp, e && e.empresa_id, '— sin empresa —')}</select></label>
       <label class="c2m-l">Centro de costo<select id="c2em-centro_id">${opt(C2.sue.cen, e && e.centro_id, '— sin centro —')}</select></label>
-      ${C2.usrs.ok ? `<label class="c2m-l" style="grid-column:1/-1">Usuario del sistema (para el calendario y el cumpleaños)<select id="c2em-usr"><option value="">— sin usuario —</option>${C2.usrs.items.map(u => `<option value="${esc(u.usr)}"${e && e.usr === u.usr ? ' selected' : ''}>${esc(u.nom || u.usr)} (${esc(u.usr)})</option>`).join('')}</select></label>` : ''}
+      ${C2.usrs.ok && (e || !manEsAdmin()) ? `<label class="c2m-l" style="grid-column:1/-1">Usuario del sistema (para el calendario y el cumpleaños)<select id="c2em-usr"><option value="">— sin usuario —</option>${C2.usrs.items.map(u => `<option value="${esc(u.usr)}"${e && e.usr === u.usr ? ' selected' : ''}>${esc(u.nom || u.usr)} (${esc(u.usr)})</option>`).join('')}</select></label>` : ''}
+      ${!e && manEsAdmin() ? empUsrCampos() : ''}
       <label class="c2m-l" style="grid-column:1/-1">Observaciones<input type="text" id="c2em-observaciones" value="${esc(e ? e.observaciones || '' : '')}"></label>
       <label style="display:flex;gap:6px;align-items:center;font-size:var(--c2-fs-sm)"><input type="checkbox" id="c2em-activo"${!e || e.activo !== false ? ' checked' : ''}> Trabaja actualmente</label></div>`,
       `<button class="c2-btn pri" onclick="C2.empGuardar(${e ? e.id : 'null'})">Guardar</button>`);
+    if (!e && manEsAdmin()) empUsrPerfiles();
   };
   C2.empGuardar = async function (id) {
     if (!empEdita()) return;
@@ -8125,11 +8193,18 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     if (row.fecha_egreso && row.fecha_ingreso && row.fecha_egreso < row.fecha_ingreso) return mErr('La fecha de egreso no puede ser anterior al ingreso');
     bloquear(true); mErr('');
     const e = id ? sEmpl(id) : null;
+    let nuevoUsr = null;   // v3.9.219: el alta de un empleado (admin) crea su usuario
+    if (!e && manEsAdmin() && document.getElementById('c2em-nusr')) {
+      try { nuevoUsr = await empUsrCrear(row.nombre); } catch (er) { bloquear(false); return mErr(er.message || String(er)); }
+      row.usr = nuevoUsr.usr;
+    }
     const r = e ? await SB.from('c2_empleados').update(row).eq('id', id) : await SB.from('c2_empleados').insert({ ...row, creado_por: quien() }).select().single();
+    if (r.error && nuevoUsr) { bloquear(false); return mErr('Se creó el usuario ' + nuevoUsr.usr + ' (clave ' + nuevoUsr.pwd + ') pero no la ficha: ' + errTxt(r.error) + '. Anotá la clave y volvé a guardar eligiendo ese usuario.'); }
     if (r.error) { bloquear(false); return mErr(/\busr\b/.test(errTxt(r.error)) ? 'Falta correr empleados_calendario.sql en Supabase' : /dni|telefono|puesto|dias_vacaciones|fecha_egreso/.test(errTxt(r.error)) ? 'Falta correr cancelacion_empleados.sql en Supabase' : 'Error: ' + errTxt(r.error)); }
     if (typeof registrarHistorial === 'function') registrarHistorial('c2_empleados', id || (r.data && r.data.id), e ? Object.keys(row).filter(k => String(e[k] ?? '') !== String(row[k] ?? '')).map(k => ({ campo: 'Empleado · ' + k, ant: e[k] ?? null, nuevo: row[k] })) : [{ campo: 'Empleado · nuevo', ant: null, nuevo: row.nombre }]);
     C2.cerrarModal(); toast('Ficha guardada ✓', 'ok');
     await cargarSueldos(); if (!e && r.data) C2.empId = r.data.id; C2.render();
+    if (nuevoUsr) { try { await cargarVacaciones(); } catch (x) {} empUsrMostrar(row.nombre, nuevoUsr); }
   };
   C2.vacNueva = function (id, desde, vid) {
     if (!empEdita()) return;
