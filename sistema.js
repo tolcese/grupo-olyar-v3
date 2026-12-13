@@ -606,7 +606,9 @@ function loading(show, msg) {
 // ── Persistencia de sesión (dura hasta apretar "Salir") ──
 function guardarSesion(me){ try{ localStorage.setItem('olyar_session', JSON.stringify({ usr: me.usr, token: me.token })); }catch(e){} }
 // v3.9.151: la sesión es un código secreto (token) que valida la base; ya no alcanza con el nombre de usuario
-function _tok(){ try{ const s = JSON.parse(localStorage.getItem('olyar_session') || sessionStorage.getItem('olyar_session') || '{}'); return (s && s.token) || (typeof ME !== 'undefined' && ME && ME.token) || null; }catch(e){ return (typeof ME !== 'undefined' && ME && ME.token) || null; } }
+// v3.9.220: primero la sesión de ESTA pestaña (ME.token). Antes se leía primero la guardada en el navegador, y si en otra pestaña
+// se entraba con otro usuario, esta pestaña seguía mostrando al admin pero mandaba la sesión del otro ("No tenés permiso…").
+function _tok(){ if (typeof ME !== 'undefined' && ME && ME.token) return ME.token; try{ const s = JSON.parse(localStorage.getItem('olyar_session') || sessionStorage.getItem('olyar_session') || '{}'); return (s && s.token) || null; }catch(e){ return null; } }
 async function _rpc(fn, args){ const { data, error } = await SB.rpc(fn, Object.assign({ p_token: _tok() }, args || {})); if (error) throw new Error(error.message || String(error)); return data; }
 function _meDe(d, token){ return { usr: d.usr, nom: d.nom, rol: d.rol, perfil_id: d.perfil_id || null, permisos: d.permisos || null, token: token }; }
 function _heartbeat(){ if (_tok()) SB.rpc('sesion_validar', { p_token: _tok() }).then(r => { const _bq = r && r.error ? _bloqueoMsg(r.error) : null; if (_bq && ME) { toast(_bq, 'warn'); setTimeout(() => { try { doLogout(); showErr(_bq); } catch(e){} }, 2500); return; } if (r && !r.error && r.data === null && ME) { toast('Tu sesión se cerró. Volvé a entrar.', 'warn'); setTimeout(() => { try { doLogout(); } catch(e){} }, 1500); } }).catch(()=>{}); }
