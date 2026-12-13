@@ -7801,6 +7801,44 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     </div>`;
   }
 
+  // v3.9.216 — 📚 MANUALES por área (solo administradores). Los PDF están en la carpeta privada "manuales" de la base:
+  // solo se abren con sesión de administrador (SQL manuales.sql). Cada link vale 10 minutos.
+  const manEsAdmin = () => !!ME && ME.rol === 'admin';
+  const MANUALES = [
+    ['comercializadora', '🚗', 'Comercializadora', 'Solicitudes y créditos, de la carga a la liquidación'],
+    ['presupuestos', '📄', 'Presupuestos', 'Cargar, enviar y seguir presupuestos'],
+    ['cordoba', '📍', 'Córdoba', 'Trámites de registro en Córdoba y su plata'],
+    ['restopais', '🗺️', 'Resto del País', 'Trámites en registros de otras provincias'],
+    ['copias', '📋', 'Copias Registrales', 'Pedidos de copias, paso a paso'],
+    ['empbanco', '🏦', 'Empleado de Banco', 'Operaciones que encarga el banco'],
+    ['informes', '🧾', 'Informes de Banco', 'Informes de dominio pedidos por el banco'],
+    ['cancelacion', '🔓', 'Cancelación de Prendas', 'Cancelar prendas de créditos pagados'],
+    ['sociedades', '🏛️', 'Sociedades', 'Operaciones de sociedades'],
+    ['johndeere', '🚜', 'John Deere', 'Operaciones de John Deere'],
+    ['formularios', '📄', 'Formularios', 'Stock, pedidos y uso de formularios'],
+    ['contabilidad', '📊', 'Contabilidad', 'Caja, facturas, costos y fin de mes']];
+  function vistaManuales() {
+    return `<div class="c2-card" style="padding:18px">
+      <div style="font-weight:800;font-size:var(--c2-fs-lg,16px)">📚 Manuales por área</div>
+      <div class="c2-sub" style="margin:4px 0 14px">Un manual paso a paso de cada área, con imágenes y datos inventados. Abrilo y mandale a cada empleado el de su área. Solo los ven los administradores.</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px">
+      ${MANUALES.map(([k, ic, t, d]) => `<button class="c2-btn" style="display:flex;gap:10px;align-items:center;text-align:left;padding:12px 14px;height:auto" onclick="C2.manAbrir('${k}')">
+        <span style="font-size:22px">${ic}</span><span><b>${esc(t)}</b><br><span class="c2-f" style="font-size:var(--c2-fs-xs,12px);font-weight:400">${esc(d)}</span></span></button>`).join('')}
+      </div></div>`;
+  }
+  C2.manAbrir = async function (k) {
+    if (!manEsAdmin()) return;
+    const w = window.open('', '_blank');
+    try {
+      const { data, error } = await SB.storage.from('manuales').createSignedUrl(k + '.pdf', 600);
+      if (error || !data) throw error || new Error('sin link');
+      if (w) w.location = data.signedUrl; else window.location = data.signedUrl;
+    } catch (e) {
+      if (w) w.close();
+      toast(/not found|Object not found/i.test((e && e.message) || '') ? 'Ese manual todavía no está subido' : 'No se pudo abrir el manual: ' + ((e && e.message) || e), 'er');
+    }
+  };
+
   function vistaEmpleados() {
     const solo = C2.solo === 'empleados';
     const head = `${solo ? '<div class="c2-kick">Administración</div>' : kicker()}<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
@@ -7809,8 +7847,9 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     if (!C2.sue.ok) return head + (C2.sue.err ? avisoCarga('los empleados', C2.sue.err) : '');
     if (!C2.vac.ok && C2.vac.err) return head + (/c2_vacaciones/.test(errTxt(C2.vac.err)) ? avisoSQL('Empleados', 'cancelacion_empleados.sql') : avisoCarga('las vacaciones', C2.vac.err));
     if (C2.empId) return vistaEmpleado(C2.empId);
-    const tabs = solo ? '' : `<div class="c2-tabs" style="margin:4px 0 12px">${[['lista', '👥 Empleados'], ['cal', '📅 Calendario']].map(([k, t]) => `<button class="${(C2.empTab || 'lista') === k ? 'on' : ''}" onclick="C2.empTab='${k}';C2.render()">${t}</button>`).join('')}</div>`;
+    const tabs = solo ? '' : `<div class="c2-tabs" style="margin:4px 0 12px">${[['lista', '👥 Empleados'], ['cal', '📅 Calendario']].concat(manEsAdmin() ? [['man', '📚 Manuales']] : []).map(([k, t]) => `<button class="${(C2.empTab || 'lista') === k ? 'on' : ''}" onclick="C2.empTab='${k}';C2.render()">${t}</button>`).join('')}</div>`;
     if (C2.empTab === 'cal') return head + tabs + vistaCalEmpleados();
+    if (C2.empTab === 'man' && manEsAdmin()) return head + tabs + vistaManuales();
     const f = C2.empF;
     const L = C2.sue.empl.filter(e => f.inact || e.activo !== false).filter(e => !f.q || [e.nombre, e.dni, e.cuil, e.puesto].join(' ').toLowerCase().includes(f.q.toLowerCase())).map(C2.empCalc)
       .sort((a, b) => (b.e.activo !== false) - (a.e.activo !== false) || String(a.e.nombre).localeCompare(String(b.e.nombre), 'es'));
@@ -8064,7 +8103,8 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const t = C2.empId ? 'lista' : (C2.empTab || 'lista');
     return `<div class="c2-ng"><button onclick="volverAlPanelPrincipal()"><span>← Panel</span></button>
       <button class="${t === 'lista' ? 'on' : ''}" onclick="C2.empId=null;C2.empTab='lista';C2.render()"><span>👥 Empleados</span></button>
-      <button class="${t === 'cal' ? 'on' : ''}" onclick="C2.empId=null;C2.empTab='cal';C2.render()"><span>📅 Calendario</span></button></div>`;
+      <button class="${t === 'cal' ? 'on' : ''}" onclick="C2.empId=null;C2.empTab='cal';C2.render()"><span>📅 Calendario</span></button>${manEsAdmin() ? `
+      <button class="${t === 'man' ? 'on' : ''}" onclick="C2.empId=null;C2.empTab='man';C2.render()"><span>📚 Manuales</span></button>` : ''}</div>`;
   }
   const nomCorto = e => { const p = String(e.nombre || '').trim().split(/\s+/); return p[0] || '—'; };
   const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
