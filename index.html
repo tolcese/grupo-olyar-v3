@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.216</title>
+<title>Grupo Olyar — Solicitudes v3.9.217</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.216';
+    var APP_VER='v3.9.217';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -665,6 +665,8 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
 .gestoria-table tbody tr:hover td{background:#f8faff;}
 .btn-asignar{padding:5px 12px;border-radius:7px;border:1.5px solid var(--blue);background:var(--blue-soft);color:var(--blue);font-family:'Inter',sans-serif;font-size:12px;font-weight:700;cursor:pointer;transition:all .12s;white-space:nowrap;}
 .btn-asignar:hover{background:var(--blue);color:#fff;}
+/* v3.9.217: Usuarios y permisos se entra desde Empleados (no desde el menú) */
+#sb-usuarios{display:none!important}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script><!-- v3.9.207: versión fija (antes @2 = la última que saliera) -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -1100,12 +1102,13 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
     <!-- USUARIOS -->
     <div id="v-usuarios" style="display:none">
       <div class="ph">
-        <div><div class="ph-t">Usuarios</div><div class="ph-s">Gestión de accesos · 🔐 Permisos por usuario y 🧩 Perfiles</div></div>
+        <div style="display:flex;align-items:center;gap:12px"><button class="btn btn-s" onclick="abrirEmpleados()" style="padding:6px 12px">← Empleados</button>
+          <div><div class="ph-t">🔐 Usuarios y permisos</div><div class="ph-s">Empleados · quién entra al sistema, con qué permisos y 🧩 Perfiles</div></div></div>
         <div style="display:flex;gap:8px"><button class="btn btn-s" onclick="abrirPerfiles()">🧩 Perfiles</button><button class="btn btn-p" onclick="openAddUser()">＋ Agregar usuario</button></div>
       </div>
       <div class="card">
         <div class="card-t">Usuarios registrados</div>
-        <div class="card-s">Los usuarios se guardan en Google Sheets — funcionan desde cualquier dispositivo.</div>
+        <div class="card-s">Cada usuario entra con su clave desde cualquier dispositivo. Los permisos también se cambian desde la ficha de cada empleado (🔐 Acceso).</div>
         <div id="user-list"><div class="spinner"></div> Cargando...</div>
       </div>
     </div>
@@ -2384,6 +2387,12 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
         <div class="fc" style="margin-bottom:13px"><label>Nueva contraseña</label><input id="pwd-nueva" type="password" placeholder="••••••••"></div>
         <div class="fc" style="margin-bottom:18px"><label>Repetir nueva contraseña</label><input id="pwd-rep" type="password" placeholder="••••••••"></div>
         <button class="btn btn-p invitado-hidden" onclick="cambiarPassword()">💾 Guardar nueva contraseña</button>
+      </div>
+      <!-- v3.9.217: los manuales que tiene asignados este usuario -->
+      <div class="card" id="mis-manuales-card" style="max-width:820px;margin-top:16px;display:none">
+        <div class="card-t">📚 Mis manuales</div>
+        <div class="card-s">El paso a paso de tu trabajo en el sistema. Se abre en otra pestaña.</div>
+        <div id="mis-manuales" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px"></div>
       </div>
     </div>
 

@@ -5124,7 +5124,7 @@ function permComoHoy() {
 function renderPermisos() {
   const root = document.getElementById('v-permisos'); if (!root || !PERM_ED) return;
   const ed = PERM_ED;
-  const volver = ed.tipo === 'perfil' ? 'abrirPerfiles()' : "showV('usuarios')";
+  const volver = ed.tipo === 'perfil' ? 'abrirPerfiles()' : 'permVolver()';
   let titulo, sub, top = '', pie = '';
   if (ed.tipo === 'lista') {
     const cuenta = id => PERM_USERS.filter(u => String(u.perfil_id) === String(id)).length;
@@ -5217,7 +5217,7 @@ async function guardarPermisos() {
     permAvisar({ usr: ed.usr });
     toast('Permisos de ' + (ed.nom || ed.usr) + ' guardados ✓ (si está conectado, le cambian al instante)', 'ok');
     if (ed.usr === ME?.usr) { await permCargar(); permAplicarMenus(); }
-    showV('usuarios');
+    permVolver();
   } catch (e) {
     if (btn) btn.disabled = false;
     toast(_permFaltaSQL(e) ? 'Falta correr permisos.sql en Supabase. No se guardó.' : 'Error: ' + (e.message || e), 'er');
@@ -5230,7 +5230,7 @@ async function permQuitarConfig() {
   try { await _rpc('usuario_permisos', { p_usr: ed.usr, p_perfil_id: null, p_permisos: null }); } catch (e) { toast('Error: ' + e.message, 'er'); return; }   // v3.9.151
   permAvisar({ usr: ed.usr });
   toast('Listo: ' + (ed.nom || ed.usr) + ' vuelve a las reglas de siempre', 'ok');
-  showV('usuarios');
+  permVolver();
 }
 async function borrarPerfil(id) {
   const p = PERM_PERFILES.find(x => String(x.id) === String(id)); if (!p) return;
@@ -11300,6 +11300,53 @@ function cumpleModo(nombre, hoy) {
   ov.addEventListener('click', ev => { if (ev.target === ov) cerrar(); });
   document.body.appendChild(ov);
 }
+// v3.9.217: MANUALES por área. Los PDFs están en la carpeta privada 'manuales' de la base;
+// la base decide quién abre cuál (admins: todos; cada empleado: los tildados en su ficha → 🔐 Acceso).
+const OLYAR_MANUALES = [
+  ['comercializadora', '🚗', 'Comercializadora', 'Solicitudes y créditos, de la carga a la liquidación'],
+  ['presupuestos', '📄', 'Presupuestos', 'Cargar, enviar y seguir presupuestos'],
+  ['cordoba', '📍', 'Córdoba', 'Trámites de registro en Córdoba y su plata'],
+  ['restopais', '🗺️', 'Resto del País', 'Trámites en registros de otras provincias'],
+  ['copias', '📋', 'Copias Registrales', 'Pedidos de copias, paso a paso'],
+  ['empbanco', '🏦', 'Empleado de Banco', 'Operaciones que encarga el banco'],
+  ['informes', '🧾', 'Informes de Banco', 'Informes de dominio pedidos por el banco'],
+  ['cancelacion', '🔓', 'Cancelación de Prendas', 'Cancelar prendas de créditos pagados'],
+  ['sociedades', '🏛️', 'Sociedades', 'Operaciones de sociedades'],
+  ['johndeere', '🚜', 'John Deere', 'Operaciones de John Deere'],
+  ['formularios', '📄', 'Formularios', 'Stock, pedidos y uso de formularios'],
+  ['contabilidad', '📊', 'Contabilidad', 'Caja, facturas, costos y fin de mes']];
+window.OLYAR_MANUALES = OLYAR_MANUALES;
+async function abrirManual(k) {
+  if (!OLYAR_MANUALES.some(m => m[0] === k)) return;
+  const w = window.open('', '_blank');
+  try {
+    const { data, error } = await SB.storage.from('manuales').createSignedUrl(k + '.pdf', 600);
+    if (error || !data) throw error || new Error('sin link');
+    if (w) w.location = data.signedUrl; else window.location = data.signedUrl;
+  } catch (e) {
+    if (w) w.close();
+    const m = String((e && e.message) || e || '');
+    toast(/not found/i.test(m) ? 'Ese manual no está disponible para tu usuario' : 'No se pudo abrir el manual: ' + m, 'er');
+  }
+}
+// Mi cuenta → 📚 Mis manuales
+async function cargarMisManuales() {
+  const card = document.getElementById('mis-manuales-card'), box = document.getElementById('mis-manuales');
+  if (!card || !box || !ME) return;
+  let ks = null;
+  if (ME.rol === 'admin') ks = OLYAR_MANUALES.map(m => m[0]);
+  else { try { const { data, error } = await SB.rpc('mis_manuales'); if (!error && Array.isArray(data)) ks = data; } catch (e) {} }
+  const L = OLYAR_MANUALES.filter(m => (ks || []).includes(m[0]));
+  card.style.display = L.length ? '' : 'none';
+  box.innerHTML = L.map(([k, ic, t, d]) => `<button class="btn btn-s" style="display:flex;gap:10px;align-items:center;text-align:left;padding:12px 14px;height:auto;width:100%" onclick="abrirManual('${k}')">
+    <span style="font-size:22px">${ic}</span><span><b>${t}</b><br><span style="font-size:12px;color:var(--muted);font-weight:400">${d}</span></span></button>`).join('');
+}
+// v3.9.217: Usuarios y permisos viven en Empleados. Al salir de Permisos se vuelve a donde se entró (lista de usuarios o ficha del empleado).
+function permVolver() {
+  const id = window._permVolverEmp; window._permVolverEmp = null;
+  if (id && window.C2) { abrirEmpleados(); C2.empId = id; C2.empFTab = 'acceso'; C2.render(); return; }
+  showV('usuarios');
+}
 function abrirEmpleados() {
   if (!_puedeEmpleados()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
   window._modoPrincipal = 'empleados'; aplicarModoSidebar('empleados');   // v3.9.175: menú propio, no el de Comercializadora
@@ -11493,6 +11540,7 @@ function showV(v) {
     window._isEditing = false;
   }
   if (v==='usuarios') loadUsers();
+  if (v==='micuenta') cargarMisManuales();   // v3.9.217
   if (v==='config')   { loadMantenimientoStatus(); loadPorcentajes(); }
   if (v==='backup')   { loadBackupList(); _mostrarStatusBackup(); }
   if (v==='datero') {
@@ -12592,6 +12640,7 @@ async function delRec(id) {
 // USUARIOS
 // ══════════════════════════════════════════════
 async function loadUsers() {
+  window._permVolverEmp = null;   // v3.9.217
   document.getElementById('user-list').innerHTML='<span class="spinner"></span> Cargando...';
   try {
     const data = await _rpc('usuarios_listar');   // v3.9.151: sin claves

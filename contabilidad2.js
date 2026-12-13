@@ -592,7 +592,7 @@
   function errTxt(e) {
     const m = String((e && (e.message || e.error_description)) || e || '');
     if (/Failed to fetch|NetworkError|Load failed|network/i.test(m)) return 'Sin conexión con la base. Revisá internet y probá de nuevo.';
-    if (/row-level security|permission denied|not authorized|JWT/i.test(m)) return 'La base no dejó guardar por permisos. (' + m + ')';
+    if (/row-level security|permission denied|not authorized|JWT/i.test(m)) { try { if (typeof _heartbeat === 'function') _heartbeat(); } catch (e) {} return 'La base no dejó guardar: tu sesión no es válida (se cerró o venció). Recargá la página (Cmd+R), volvé a entrar si te lo pide y probá de nuevo. (' + m + ')'; }   // v3.9.217: con sesión válida la base deja; el heartbeat cierra la sesión rota
     if (/duplicate key|already exists|unique/i.test(m)) return 'Ya existe un registro igual. (' + m + ')';
     if (/check constraint/i.test(m)) return 'Un valor no es aceptado por la base: puede faltar correr un SQL. (' + m + ')';
     if (/does not exist|schema cache|Could not find/i.test(m)) return 'Falta una tabla o columna en la base: hay que correr el SQL de esta sección. (' + m + ')';
@@ -7804,40 +7804,18 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   // v3.9.216 — 📚 MANUALES por área (solo administradores). Los PDF están en la carpeta privada "manuales" de la base:
   // solo se abren con sesión de administrador (SQL manuales.sql). Cada link vale 10 minutos.
   const manEsAdmin = () => !!ME && ME.rol === 'admin';
-  const MANUALES = [
-    ['comercializadora', '🚗', 'Comercializadora', 'Solicitudes y créditos, de la carga a la liquidación'],
-    ['presupuestos', '📄', 'Presupuestos', 'Cargar, enviar y seguir presupuestos'],
-    ['cordoba', '📍', 'Córdoba', 'Trámites de registro en Córdoba y su plata'],
-    ['restopais', '🗺️', 'Resto del País', 'Trámites en registros de otras provincias'],
-    ['copias', '📋', 'Copias Registrales', 'Pedidos de copias, paso a paso'],
-    ['empbanco', '🏦', 'Empleado de Banco', 'Operaciones que encarga el banco'],
-    ['informes', '🧾', 'Informes de Banco', 'Informes de dominio pedidos por el banco'],
-    ['cancelacion', '🔓', 'Cancelación de Prendas', 'Cancelar prendas de créditos pagados'],
-    ['sociedades', '🏛️', 'Sociedades', 'Operaciones de sociedades'],
-    ['johndeere', '🚜', 'John Deere', 'Operaciones de John Deere'],
-    ['formularios', '📄', 'Formularios', 'Stock, pedidos y uso de formularios'],
-    ['contabilidad', '📊', 'Contabilidad', 'Caja, facturas, costos y fin de mes']];
+  const MANUALES = window.OLYAR_MANUALES || [];   // v3.9.217: la lista vive en sistema.js (también la usa Mi cuenta)
   function vistaManuales() {
     return `<div class="c2-card" style="padding:18px">
       <div style="font-weight:800;font-size:var(--c2-fs-lg,16px)">📚 Manuales por área</div>
-      <div class="c2-sub" style="margin:4px 0 14px">Un manual paso a paso de cada área, con imágenes y datos inventados. Abrilo y mandale a cada empleado el de su área. Solo los ven los administradores.</div>
+      <div class="c2-sub" style="margin:4px 0 14px">Un manual paso a paso de cada área, con imágenes y datos inventados. Los administradores ven todos. A cada empleado le tildás los suyos en su ficha → 🔐 Acceso, y los ve en Mi cuenta → 📚 Mis manuales.</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px">
       ${MANUALES.map(([k, ic, t, d]) => `<button class="c2-btn" style="display:flex;gap:10px;align-items:center;text-align:left;padding:12px 14px;height:auto" onclick="C2.manAbrir('${k}')">
         <span style="font-size:22px">${ic}</span><span><b>${esc(t)}</b><br><span class="c2-f" style="font-size:var(--c2-fs-xs,12px);font-weight:400">${esc(d)}</span></span></button>`).join('')}
       </div></div>`;
   }
-  C2.manAbrir = async function (k) {
-    if (!manEsAdmin()) return;
-    const w = window.open('', '_blank');
-    try {
-      const { data, error } = await SB.storage.from('manuales').createSignedUrl(k + '.pdf', 600);
-      if (error || !data) throw error || new Error('sin link');
-      if (w) w.location = data.signedUrl; else window.location = data.signedUrl;
-    } catch (e) {
-      if (w) w.close();
-      toast(/not found|Object not found/i.test((e && e.message) || '') ? 'Ese manual todavía no está subido' : 'No se pudo abrir el manual: ' + ((e && e.message) || e), 'er');
-    }
-  };
+  C2.manAbrir = function (k) { if (manEsAdmin() && typeof abrirManual === 'function') abrirManual(k); };   // v3.9.217
+
 
   function vistaEmpleados() {
     const solo = C2.solo === 'empleados';
@@ -7847,7 +7825,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     if (!C2.sue.ok) return head + (C2.sue.err ? avisoCarga('los empleados', C2.sue.err) : '');
     if (!C2.vac.ok && C2.vac.err) return head + (/c2_vacaciones/.test(errTxt(C2.vac.err)) ? avisoSQL('Empleados', 'cancelacion_empleados.sql') : avisoCarga('las vacaciones', C2.vac.err));
     if (C2.empId) return vistaEmpleado(C2.empId);
-    const tabs = solo ? '' : `<div class="c2-tabs" style="margin:4px 0 12px">${[['lista', '👥 Empleados'], ['cal', '📅 Calendario']].concat(manEsAdmin() ? [['man', '📚 Manuales']] : []).map(([k, t]) => `<button class="${(C2.empTab || 'lista') === k ? 'on' : ''}" onclick="C2.empTab='${k}';C2.render()">${t}</button>`).join('')}</div>`;
+    const tabs = solo ? '' : `<div class="c2-tabs" style="margin:4px 0 12px">${[['lista', '👥 Empleados'], ['cal', '📅 Calendario']].concat(manEsAdmin() ? [['man', '📚 Manuales'], ['usr', '🔐 Usuarios y permisos']] : []).map(([k, t]) => `<button class="${(C2.empTab || 'lista') === k ? 'on' : ''}" onclick="${k === 'usr' ? "showV('usuarios')" : `C2.empTab='${k}';C2.render()`}">${t}</button>`).join('')}</div>`;
     if (C2.empTab === 'cal') return head + tabs + vistaCalEmpleados();
     if (C2.empTab === 'man' && manEsAdmin()) return head + tabs + vistaManuales();
     const f = C2.empF;
@@ -7895,7 +7873,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const porAnio = {}; x.pagos.forEach(m => { const y = String(m.fecha).slice(0, 4); porAnio[y] = (porAnio[y] || 0) + (num(m.monto) || 0); });
     const liqDe = m => x.liqs.find(l => String(l.id) === String(m.sueldo_liq_id));
     const ft = C2.empFTab || 'datos', st = estadoHoy(e), faltan = fichaFaltan(e);
-    const tabsF = `<div class="c2-tabs" style="margin:14px 0 12px">${[['datos', '👤 Datos'], ['trabajo', '💼 Trabajo'], ['vac', '🏖️ Vacaciones y licencias'], ['pagos', '💸 Pagos']].map(([k, t]) => `<button class="${ft === k ? 'on' : ''}" onclick="C2.empFTab='${k}';C2.render()">${t}</button>`).join('')}</div>`;
+    const tabsF = `<div class="c2-tabs" style="margin:14px 0 12px">${[['datos', '👤 Datos'], ['trabajo', '💼 Trabajo'], ['vac', '🏖️ Vacaciones y licencias'], ['pagos', '💸 Pagos']].concat(manEsAdmin() ? [['acceso', '🔐 Acceso']] : []).map(([k, t]) => `<button class="${ft === k ? 'on' : ''}" onclick="C2.empFTab='${k}';C2.render()">${t}</button>`).join('')}</div>`;
     const secDatos = `${faltan.length ? `<div class="c2-note" style="background:var(--c2-pend-bg);margin-bottom:12px">⚠️ Ficha incompleta: falta ${esc(faltan.join(', '))}.${w ? ` <a href="#" onclick="C2.empEditar(${e.id});return false">Completar ›</a>` : ''}</div>` : ''}
         <div class="c2-card"><h3>Datos personales</h3>${grid(dato('DNI', esc(e.dni)) + dato('CUIL', esc(e.cuil)) + dato('Nacimiento', e.fecha_nacimiento ? fD(e.fecha_nacimiento) + (edad !== null ? ' · ' + edad + ' años' : '') : '') + dato('Teléfono', esc(e.telefono)) + dato('Email', esc(e.email)) + dato('Domicilio', esc(e.domicilio)) + dato('Contacto de emergencia', esc(e.contacto_emergencia)) + dato('Obra social', esc(e.obra_social)))}</div>`;
     const secTrabajo = `<div class="c2-grid2" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
@@ -7924,8 +7902,38 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         <div class="c2-kpi"><div class="l">Le quedan</div><div class="v" style="color:${x.quedan > 0 ? 'var(--c2-pos)' : x.quedan < 0 ? 'var(--c2-neg)' : 'inherit'}">${x.quedan}</div></div>
         <div class="c2-kpi"><div class="l">Total pagado (histórico)</div><div class="v">${$c(x.totalPagado)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${x.pagos.length} pago${x.pagos.length === 1 ? '' : 's'}</div></div>
       </div>
-      ${tabsF}${ft === 'trabajo' ? secTrabajo : ft === 'vac' ? secVac : ft === 'pagos' ? secPagos : secDatos}`;
+      ${tabsF}${ft === 'trabajo' ? secTrabajo : ft === 'vac' ? secVac : ft === 'pagos' ? secPagos : ft === 'acceso' && manEsAdmin() ? accesoFicha(e) : secDatos}`;
   }
+  // v3.9.217: 🔐 Acceso en la ficha (solo admins): su usuario, sus permisos y qué manuales ve
+  function accesoFicha(e) {
+    const u = e.usr ? (C2.usrs.items || []).find(x => x.usr === e.usr) : null;
+    const tiene = new Set(Array.isArray(e.manuales) ? e.manuales : []);
+    const usrCard = `<div class="c2-card"><h3>Usuario del sistema</h3>${e.usr
+      ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px"><div><b>${esc(u ? u.nom || e.usr : e.usr)}</b> <span class="c2-f">@${esc(e.usr)}${u && u.rol ? ' · ' + esc(u.rol) : ''}</span></div>
+          <button class="c2-btn pri" onclick="C2.empPermisos(${e.id})">🔐 Permisos</button></div>
+        <div class="c2-f" style="font-size:var(--c2-fs-xs);margin-top:6px">Para crear usuarios, cambiar la clave o borrarlos: <a href="#" onclick="showV('usuarios');return false">Usuarios y permisos ›</a></div>`
+      : `<div class="c2-sub" style="margin-top:6px">Este empleado no tiene usuario asignado. Elegilo en ✏️ Editar ficha (abajo de todo), o crealo primero en <a href="#" onclick="showV('usuarios');return false">Usuarios y permisos ›</a></div>`}</div>`;
+    const manCard = `<div class="c2-card" style="margin-top:12px"><h3>📚 Manuales que ve</h3>
+      <div class="c2-sub" style="margin:4px 0 10px">Tildá los de su trabajo. Los ve en Mi cuenta → 📚 Mis manuales${e.usr ? '' : ' (necesita tener usuario)'}.</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 14px">${MANUALES.map(([k, ic, t]) => `<label style="display:flex;gap:8px;align-items:center;font-size:var(--c2-fs-sm)"><input type="checkbox" class="c2-empman" value="${k}"${tiene.has(k) ? ' checked' : ''}> ${ic} ${esc(t)}</label>`).join('')}</div>
+      <div style="margin-top:12px"><button class="c2-btn pri" onclick="C2.empManGuardar(${e.id})">Guardar manuales</button></div></div>`;
+    return usrCard + manCard;
+  }
+  C2.empPermisos = function (id) {
+    const e = sEmpl(id); if (!e || !e.usr || !manEsAdmin()) return;
+    window._permVolverEmp = id;
+    if (typeof abrirPermisosUsuario === 'function') abrirPermisosUsuario(e.usr);
+  };
+  C2.empManGuardar = async function (id) {
+    const e = sEmpl(id); if (!e || !manEsAdmin()) return;
+    const nuevos = [...document.querySelectorAll('.c2-empman')].filter(x => x.checked).map(x => x.value);
+    const ant = Array.isArray(e.manuales) ? e.manuales : [];
+    const r = await SB.from('c2_empleados').update({ manuales: nuevos }).eq('id', id);
+    if (r.error) { toast(/manuales/.test(errTxt(r.error)) ? 'Falta correr manuales_empleados.sql en Supabase' : 'Error: ' + errTxt(r.error), 'er'); return; }
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_empleados', id, [{ campo: 'Empleado · manuales', ant: ant.join(', ') || null, nuevo: nuevos.join(', ') || null }]);
+    toast('Manuales de ' + nomCorto(e) + ' guardados ✓', 'ok');
+    await cargarSueldos(); C2.render();
+  };
   // v3.9.214: tarjeta de licencias y ausencias en la ficha
   function ausFicha(e, w) {
     if (!C2.aus.ok) return `<div class="c2-card" style="margin-top:12px"><h3>🩺 Licencias y ausencias</h3><div class="c2-sub">${C2.aus.err && /c2_ausencias/.test(errTxt(C2.aus.err)) ? 'Falta correr <code>sql/ausencias.sql</code> en Supabase.' : 'No se pudieron cargar las ausencias.'}</div></div>`;
@@ -8104,7 +8112,8 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     return `<div class="c2-ng"><button onclick="volverAlPanelPrincipal()"><span>← Panel</span></button>
       <button class="${t === 'lista' ? 'on' : ''}" onclick="C2.empId=null;C2.empTab='lista';C2.render()"><span>👥 Empleados</span></button>
       <button class="${t === 'cal' ? 'on' : ''}" onclick="C2.empId=null;C2.empTab='cal';C2.render()"><span>📅 Calendario</span></button>${manEsAdmin() ? `
-      <button class="${t === 'man' ? 'on' : ''}" onclick="C2.empId=null;C2.empTab='man';C2.render()"><span>📚 Manuales</span></button>` : ''}</div>`;
+      <button class="${t === 'man' ? 'on' : ''}" onclick="C2.empId=null;C2.empTab='man';C2.render()"><span>📚 Manuales</span></button>
+      <button onclick="showV('usuarios')"><span>🔐 Usuarios y permisos</span></button>` : ''}</div>`;
   }
   const nomCorto = e => { const p = String(e.nombre || '').trim().split(/\s+/); return p[0] || '—'; };
   const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
