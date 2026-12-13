@@ -7304,7 +7304,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   // ── entrada ──
   C2.init = function () {
     C2.solo = window._c2Solo || null; window._c2Solo = null;   // v3.9.168: 'empleados' = se abrió desde el Panel → Administración → Empleados (solo esa pantalla)
-    if (C2.solo === 'empleados') { if (!C2.puedeEmpleados()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; } C2.seccion = 'empleados'; C2.empId = null; }
+    if (C2.solo === 'empleados') { if (!C2.puedeEmpleados()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; } C2.seccion = 'empleados'; C2.empId = null; if (window._c2EmpTab) { C2.empTab = window._c2EmpTab; window._c2EmpTab = null; } }
     else if (!C2.puede()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
     C2.render();
     C2.cargar(true);
@@ -7808,7 +7808,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   function vistaManuales() {
     return `<div class="c2-card" style="padding:18px">
       <div style="font-weight:800;font-size:var(--c2-fs-lg,16px)">📚 Manuales por área</div>
-      <div class="c2-sub" style="margin:4px 0 14px">Un manual paso a paso de cada área, con imágenes y datos inventados. Los administradores ven todos. A cada empleado le tildás los suyos en su ficha → 🔐 Acceso, y los ve en Mi cuenta → 📚 Mis manuales.</div>
+      <div class="c2-sub" style="margin:4px 0 14px">Un manual paso a paso de cada área, con imágenes y datos inventados. Los administradores ven todos. A cada empleado le tildás los suyos en su ficha → 🔐 Acceso, y los ve en su tarjeta 🙋 Mi espacio del Panel.</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px">
       ${MANUALES.map(([k, ic, t, d]) => `<button class="c2-btn" style="display:flex;gap:10px;align-items:center;text-align:left;padding:12px 14px;height:auto" onclick="C2.manAbrir('${k}')">
         <span style="font-size:22px">${ic}</span><span><b>${esc(t)}</b><br><span class="c2-f" style="font-size:var(--c2-fs-xs,12px);font-weight:400">${esc(d)}</span></span></button>`).join('')}
@@ -7825,9 +7825,10 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     if (!C2.sue.ok) return head + (C2.sue.err ? avisoCarga('los empleados', C2.sue.err) : '');
     if (!C2.vac.ok && C2.vac.err) return head + (/c2_vacaciones/.test(errTxt(C2.vac.err)) ? avisoSQL('Empleados', 'cancelacion_empleados.sql') : avisoCarga('las vacaciones', C2.vac.err));
     if (C2.empId) return vistaEmpleado(C2.empId);
-    const tabs = solo ? '' : `<div class="c2-tabs" style="margin:4px 0 12px">${[['lista', '👥 Empleados'], ['cal', '📅 Calendario']].concat(manEsAdmin() ? [['man', '📚 Manuales'], ['usr', '🔐 Usuarios y permisos']] : []).map(([k, t]) => `<button class="${(C2.empTab || 'lista') === k ? 'on' : ''}" onclick="${k === 'usr' ? "showV('usuarios')" : `C2.empTab='${k}';C2.render()`}">${t}</button>`).join('')}</div>`;
+    const tabs = solo ? '' : `<div class="c2-tabs" style="margin:4px 0 12px">${[['lista', '👥 Empleados'], ['cal', '📅 Calendario']].concat(manEsAdmin() ? [['ped', '📥 Pedidos' + pedBadge()], ['man', '📚 Manuales'], ['usr', '🔐 Usuarios y permisos']] : []).map(([k, t]) => `<button class="${(C2.empTab || 'lista') === k ? 'on' : ''}" onclick="${k === 'usr' ? "showV('usuarios')" : `C2.empTab='${k}';C2.render()`}">${t}</button>`).join('')}</div>`;
     if (C2.empTab === 'cal') return head + tabs + vistaCalEmpleados();
     if (C2.empTab === 'man' && manEsAdmin()) return head + tabs + vistaManuales();
+    if (C2.empTab === 'ped' && manEsAdmin()) return head + tabs + vistaPedidos();   // v3.9.218
     const f = C2.empF;
     const L = C2.sue.empl.filter(e => f.inact || e.activo !== false).filter(e => !f.q || [e.nombre, e.dni, e.cuil, e.puesto].join(' ').toLowerCase().includes(f.q.toLowerCase())).map(C2.empCalc)
       .sort((a, b) => (b.e.activo !== false) - (a.e.activo !== false) || String(a.e.nombre).localeCompare(String(b.e.nombre), 'es'));
@@ -7904,6 +7905,79 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       </div>
       ${tabsF}${ft === 'trabajo' ? secTrabajo : ft === 'vac' ? secVac : ft === 'pagos' ? secPagos : ft === 'acceso' && manEsAdmin() ? accesoFicha(e) : secDatos}`;
   }
+
+  // ══ v3.9.218: 📥 PEDIDOS de los empleados (solo admins) — SQL pedidos_empleados.sql ══
+  // Cada empleado pide desde 🙋 Mi espacio. Acá se contesta (chat), se aprueba o se rechaza.
+  // Al aprobar vacaciones o un día, la base los carga solos en la ficha y en el calendario.
+  C2.ped = { ok: false, cargando: false, err: null, items: [], msj: {}, filtro: 'pend', abierto: null };
+  const pedNecesita = p => p.estado === 'pendiente' || (p.ult_emp_at && (!p.visto_adm_at || p.ult_emp_at > p.visto_adm_at));
+  function pedBadge() { const n = C2.ped.ok ? C2.ped.items.filter(pedNecesita).length : (window._pedPend || 0); return n ? ` <span style="background:#dc2626;color:#fff;border-radius:10px;padding:0 7px;font-size:11px;font-weight:800">${n}</span>` : ''; }
+  async function cargarPedidos() {
+    if (C2.ped.cargando) return; C2.ped.cargando = true;
+    try {
+      const r = await SB.from('emp_pedidos').select('*').order('creado_at', { ascending: false }).limit(300);
+      if (r.error) throw r.error;
+      C2.ped.items = r.data || []; C2.ped.msj = {};
+      if (C2.ped.items.length) { const m = await SB.from('emp_pedidos_msj').select('*').in('pedido_id', C2.ped.items.map(p => p.id)).order('creado_at'); (m.data || []).forEach(x => (C2.ped.msj[x.pedido_id] = C2.ped.msj[x.pedido_id] || []).push(x)); }
+      C2.ped.ok = true; C2.ped.err = null;
+      window._pedPend = C2.ped.items.filter(pedNecesita).length; if (typeof miEspBadges === 'function') miEspBadges();
+    } catch (e) { C2.ped.err = e; C2.ped.ok = false; }
+    C2.ped.cargando = false;
+  }
+  C2.pedAlAviso = async function () { await cargarPedidos(); if (C2.solo === 'empleados' && C2.empTab === 'ped') C2.render(); };
+  function vistaPedidos() {
+    if (!C2.ped.ok) { if (!C2.ped.cargando && !C2.ped.err) cargarPedidos().then(() => C2.render()); return C2.ped.err ? (/emp_pedidos/.test(errTxt(C2.ped.err)) ? avisoSQL('Pedidos', 'pedidos_empleados.sql') : avisoCarga('los pedidos', C2.ped.err)) : '<div class="c2-card c2-empty">⏳ Cargando pedidos…</div>'; }
+    const f = C2.ped.filtro, todos = C2.ped.items, nec = todos.filter(pedNecesita);
+    const L = f === 'pend' ? nec : f === 'res' ? todos.filter(p => !pedNecesita(p)) : todos;
+    const nomE = id => { const e = sEmpl(id); return e ? e.nombre : 'Empleado #' + id; };
+    const filtros = [['pend', '🔴 Para resolver (' + nec.length + ')'], ['res', '✔️ Resueltos'], ['todos', 'Todos']].map(([k, t]) => `<button class="c2-btn${f === k ? ' pri' : ''}" onclick="C2.ped.filtro='${k}';C2.render()">${t}</button>`).join(' ');
+    const card = p => {
+      const st = PED_EST[p.estado] || [p.estado, '#334155', '#e2e8f0'], ab = C2.ped.abierto === p.id, msjs = C2.ped.msj[p.id] || [];
+      const msjNuevo = p.ult_emp_at && (!p.visto_adm_at || p.ult_emp_at > p.visto_adm_at) && msjs.some(m => !m.de_admin);
+      const e = sEmpl(p.empleado_id), q = e ? C2.empCalc(e).quedan : null;
+      return `<div class="c2-card" style="margin-bottom:10px;${pedNecesita(p) ? 'border:2px solid #f59e0b' : ''}">
+        <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;cursor:pointer" onclick="C2.pedAbrir(${p.id})">
+          <div><div style="font-weight:900">${esc(nomE(p.empleado_id))}</div>
+            <div style="font-weight:700;margin-top:2px">${esc(pedResumen(p))}</div>
+            <div class="c2-f" style="font-size:var(--c2-fs-xs);margin-top:2px">Pedido el ${fD(String(p.creado_at).slice(0, 10))}${msjs.length ? ' · 💬 ' + msjs.length : ''}${msjNuevo ? ' · <b style="color:#dc2626">mensaje nuevo</b>' : ''}${p.resuelto_por ? ' · resolvió ' + esc(p.resuelto_por) : ''}</div>
+            ${p.motivo ? `<div style="margin-top:6px">${esc(p.motivo)}</div>` : ''}
+            ${p.tipo === 'vacaciones' ? `<div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:6px;${p.excede ? 'color:#b45309;font-weight:700' : ''}">${p.excede ? '⚠️ Pide más días de los que le quedaban (' + (p.quedaban ?? 0) + ').' : 'Le quedaban ' + (p.quedaban ?? '—') + ' días al pedir.'}${q !== null ? ' Hoy le quedan ' + q + ' de ' + new Date().getFullYear() + '.' : ''}</div>` : ''}</div>
+          <span style="white-space:nowrap;font-size:12px;font-weight:700;color:${st[1]};background:${st[2]};border-radius:10px;padding:3px 9px">${st[0]}</span></div>
+        ${ab ? pedChatHTML(p, msjs, ME.usr, 'C2.pedEnviar') + (p.estado === 'pendiente' ? `<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="c2-btn" onclick="C2.pedResolver(${p.id},false)">❌ Rechazar</button><button class="c2-btn pri" onclick="C2.pedResolver(${p.id},true)">✅ Aprobar${p.tipo === 'vacaciones' ? ' y cargar vacaciones' : p.tipo === 'dia' ? ' y cargar el día' : ''}</button></div>` : '') : `<div style="font-size:var(--c2-fs-sm);color:var(--c2-acc,#1d6fce);margin-top:6px;cursor:pointer" onclick="C2.pedAbrir(${p.id})">${p.estado === 'pendiente' ? 'Responder / aprobar ›' : 'Ver conversación ›'}</div>`}</div>`;
+    };
+    return `<div class="c2-card" style="padding:14px 16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <div><b>📥 Pedidos de los empleados</b><div class="c2-sub">Los piden desde 🙋 Mi espacio. Vacaciones y días: con una semana de anticipación. Al aprobar, se cargan solos en la ficha y en el calendario. Los adelantos se pagan después en Sueldos, como siempre.</div></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">${filtros} <button class="c2-btn" onclick="C2.ped.ok=false;C2.render()">🔄</button></div></div></div>
+      ${L.length ? L.map(card).join('') : `<div class="c2-card c2-empty">${f === 'pend' ? 'No hay pedidos para resolver 🎉' : 'No hay pedidos.'}</div>`}`;
+  }
+  C2.pedAbrir = async function (id) {
+    C2.ped.abierto = C2.ped.abierto === id ? null : id; C2.render();
+    const p = C2.ped.items.find(x => x.id === id);
+    if (C2.ped.abierto && p && p.ult_emp_at && (!p.visto_adm_at || p.ult_emp_at > p.visto_adm_at)) {
+      await SB.rpc('pedido_visto', { p_id: id }); p.visto_adm_at = new Date().toISOString();
+      window._pedPend = C2.ped.items.filter(pedNecesita).length; if (typeof miEspBadges === 'function') miEspBadges(); C2.render();
+    }
+  };
+  C2.pedEnviar = async function (id) {
+    const i = document.getElementById('ped-txt-' + id); const t = (i && i.value || '').trim(); if (!t) return;
+    const p = C2.ped.items.find(x => x.id === id); i.disabled = true;
+    const { error } = await SB.rpc('pedido_msj', { p_id: id, p_texto: t });
+    if (error) { i.disabled = false; toast('No se pudo enviar: ' + error.message, 'er'); return; }
+    if (p) pedAvisar(p.usr);
+    C2.ped.abierto = id; await cargarPedidos(); C2.render();
+  };
+  C2.pedResolver = async function (id, aprobar) {
+    const p = C2.ped.items.find(x => x.id === id); if (!p) return;
+    let nota = null;
+    if (aprobar) { if (!confirm('¿Aprobar: ' + pedResumen(p) + '?' + (p.tipo === 'vacaciones' || p.tipo === 'dia' ? '\nSe carga solo en su ficha y en el calendario.' : ''))) return; nota = prompt('Mensaje para el empleado (opcional):', '') || null; }
+    else { nota = prompt('¿Por qué lo rechazás? (lo va a leer el empleado)', ''); if (nota === null) return; if (!nota.trim()) { toast('Escribí el motivo del rechazo', 'warn'); return; } }
+    const { error } = await SB.rpc('pedido_resolver', { p_id: id, p_aprobar: aprobar, p_nota: nota });
+    if (error) { toast(error.message, 'er'); return; }
+    if (typeof registrarHistorial === 'function') registrarHistorial('emp_pedidos', id, [{ campo: 'Pedido', ant: 'pendiente', nuevo: (aprobar ? 'aprobado' : 'rechazado') + ' · ' + pedResumen(p) }]);
+    pedAvisar(p.usr);
+    toast(aprobar ? 'Pedido aprobado ✓' + (p.tipo === 'vacaciones' || p.tipo === 'dia' ? ' Ya está en su ficha y en el calendario.' : '') : 'Pedido rechazado', 'ok');
+    await cargarPedidos(); if (p.tipo === 'vacaciones' || p.tipo === 'dia') { try { await cargarVacaciones(); } catch (e) {} } C2.render();
+  };
   // v3.9.217: 🔐 Acceso en la ficha (solo admins): su usuario, sus permisos y qué manuales ve
   function accesoFicha(e) {
     const u = e.usr ? (C2.usrs.items || []).find(x => x.usr === e.usr) : null;
@@ -7914,7 +7988,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         <div class="c2-f" style="font-size:var(--c2-fs-xs);margin-top:6px">Para crear usuarios, cambiar la clave o borrarlos: <a href="#" onclick="showV('usuarios');return false">Usuarios y permisos ›</a></div>`
       : `<div class="c2-sub" style="margin-top:6px">Este empleado no tiene usuario asignado. Elegilo en ✏️ Editar ficha (abajo de todo), o crealo primero en <a href="#" onclick="showV('usuarios');return false">Usuarios y permisos ›</a></div>`}</div>`;
     const manCard = `<div class="c2-card" style="margin-top:12px"><h3>📚 Manuales que ve</h3>
-      <div class="c2-sub" style="margin:4px 0 10px">Tildá los de su trabajo. Los ve en Mi cuenta → 📚 Mis manuales${e.usr ? '' : ' (necesita tener usuario)'}.</div>
+      <div class="c2-sub" style="margin:4px 0 10px">Tildá los de su trabajo. Los ve en su tarjeta 🙋 Mi espacio del Panel${e.usr ? '' : ' (necesita tener usuario)'}.</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 14px">${MANUALES.map(([k, ic, t]) => `<label style="display:flex;gap:8px;align-items:center;font-size:var(--c2-fs-sm)"><input type="checkbox" class="c2-empman" value="${k}"${tiene.has(k) ? ' checked' : ''}> ${ic} ${esc(t)}</label>`).join('')}</div>
       <div style="margin-top:12px"><button class="c2-btn pri" onclick="C2.empManGuardar(${e.id})">Guardar manuales</button></div></div>`;
     return usrCard + manCard;
@@ -8112,6 +8186,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     return `<div class="c2-ng"><button onclick="volverAlPanelPrincipal()"><span>← Panel</span></button>
       <button class="${t === 'lista' ? 'on' : ''}" onclick="C2.empId=null;C2.empTab='lista';C2.render()"><span>👥 Empleados</span></button>
       <button class="${t === 'cal' ? 'on' : ''}" onclick="C2.empId=null;C2.empTab='cal';C2.render()"><span>📅 Calendario</span></button>${manEsAdmin() ? `
+      <button class="${t === 'ped' ? 'on' : ''}" onclick="C2.empId=null;C2.empTab='ped';C2.render()"><span>📥 Pedidos${pedBadge()}</span></button>
       <button class="${t === 'man' ? 'on' : ''}" onclick="C2.empId=null;C2.empTab='man';C2.render()"><span>📚 Manuales</span></button>
       <button onclick="showV('usuarios')"><span>🔐 Usuarios y permisos</span></button>` : ''}</div>`;
   }

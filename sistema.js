@@ -687,6 +687,7 @@ async function enterApp() {
   document.getElementById('tb-uname').textContent = ME.nom;
   iniciarAutoActualizacion();
   iniciarLogoutInactividad();
+  setTimeout(() => { try { pedInicio(); } catch (e) {} }, 2000);   // v3.9.218: Mi espacio + pedidos pendientes
   document.getElementById('tb-role').textContent = ME.rol === 'admin' ? '⚡ Admin' : ME.rol === 'invitado' ? '👁️ Invitado' : ME.rol === 'presupuestos' ? '📄 Presupuestos' : ME.rol === 'usuario_presupuestos' ? '👤+ Presupuestos' : ME.rol === 'administracion' ? '🏢 Administración' : ME.rol === 'usuario_administracion' ? '👤+ Administración' : '👤 Usuario';
   if (ME.rol === 'admin') {
     document.getElementById('sb-usuarios').style.display = '';
@@ -1775,6 +1776,7 @@ function _olyarSyncInit() {
       }, 400);
     })
     .on('broadcast', { event: 'permisos' }, (m) => { try { permAlAviso((m && m.payload) || {}); } catch(e) {} })   // v3.9.97
+    .on('broadcast', { event: 'pedidos' }, (m) => { try { pedAlAviso((m && m.payload) || {}); } catch(e) {} })   // v3.9.218
     .on('broadcast', { event: 'cba' }, () => { try { if (window.CBA && typeof window.CBA.alAviso === 'function') window.CBA.alAviso(); } catch(e) {} })
     .on('broadcast', { event: 'presup' }, () => {
       clearTimeout(_presupRtTimer);
@@ -11329,17 +11331,222 @@ async function abrirManual(k) {
     toast(/not found/i.test(m) ? 'Ese manual no está disponible para tu usuario' : 'No se pudo abrir el manual: ' + m, 'er');
   }
 }
-// Mi cuenta → 📚 Mis manuales
-async function cargarMisManuales() {
-  const card = document.getElementById('mis-manuales-card'), box = document.getElementById('mis-manuales');
-  if (!card || !box || !ME) return;
-  let ks = null;
-  if (ME.rol === 'admin') ks = OLYAR_MANUALES.map(m => m[0]);
-  else { try { const { data, error } = await SB.rpc('mis_manuales'); if (!error && Array.isArray(data)) ks = data; } catch (e) {} }
-  const L = OLYAR_MANUALES.filter(m => (ks || []).includes(m[0]));
-  card.style.display = L.length ? '' : 'none';
-  box.innerHTML = L.map(([k, ic, t, d]) => `<button class="btn btn-s" style="display:flex;gap:10px;align-items:center;text-align:left;padding:12px 14px;height:auto;width:100%" onclick="abrirManual('${k}')">
-    <span style="font-size:22px">${ic}</span><span><b>${t}</b><br><span style="font-size:12px;color:var(--muted);font-weight:400">${d}</span></span></button>`).join('');
+// ══════════════════════════════════════════════════════════════
+// v3.9.218: 🙋 MI ESPACIO del empleado (decisiones del dueño 13/12/2026)
+// Tarjeta en el Panel. Pestañas: 📝 Pedidos (con chat), 🏖️ Mis vacaciones, 📚 Manuales.
+// Pide: vacaciones, un día (examen, mudanza, trámite/personal, sin goce), adelanto de sueldo u otra cosa.
+// Vacaciones y días: con una semana de anticipación (lo controla la base). Solo los admins aprueban y contestan.
+// SQL: sql/pedidos_empleados.sql
+// ══════════════════════════════════════════════════════════════
+const PED_TIPOS = { vacaciones: ['🏖️', 'Vacaciones'], dia: ['📅', 'Día'], adelanto: ['💵', 'Adelanto de sueldo'], otro: ['💬', 'Otro pedido'] };
+const PED_DIA = { examen: '📝 Examen', mudanza: '📦 Mudanza', permiso: '🗂️ Trámite o motivo personal', sin_goce: '💤 Día sin goce de sueldo' };
+const PED_EST = { pendiente: ['⏳ Esperando respuesta', '#92400e', '#fef3c7'], aprobado: ['✅ Aprobado', '#166534', '#dcfce7'], rechazado: ['❌ Rechazado', '#991b1b', '#fee2e2'], cancelado: ['🚫 Anulado', '#475569', '#e2e8f0'] };
+window.PED_TIPOS = PED_TIPOS; window.PED_DIA = PED_DIA; window.PED_EST = PED_EST;
+const _h = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const _fD = f => { const p = String(f || '').slice(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : ''; };
+const _fDH = t => { try { const d = new Date(t); return d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
+const _ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const _pedMin = () => { const d = new Date(); d.setDate(d.getDate() + 7); return _ymd(d); };
+// qué se pidió, en una línea
+function pedResumen(p) {
+  const t = PED_TIPOS[p.tipo] || ['•', p.tipo];
+  if (p.tipo === 'vacaciones') return `${t[0]} Vacaciones del ${_fD(p.desde)} al ${_fD(p.hasta)} · ${p.dias} día${p.dias === 1 ? '' : 's'}`;
+  if (p.tipo === 'dia') return `${PED_DIA[p.subtipo] || '📅 Día'} · ${p.dias > 1 ? 'del ' + _fD(p.desde) + ' al ' + _fD(p.hasta) + ' · ' + p.dias + ' días' : _fD(p.desde) + (p.medio_dia ? ' · medio día' : '')}`;
+  if (p.tipo === 'adelanto') return `${t[0]} Adelanto de sueldo · $ ${Number(p.monto || 0).toLocaleString('es-AR')}`;
+  return `${t[0]} Otro pedido`;
+}
+window.pedResumen = pedResumen;
+// aviso en vivo (sin datos: solo "hay algo nuevo para ...")
+function pedAvisar(para) { try { if (window._olyarSync) window._olyarSync.send({ type: 'broadcast', event: 'pedidos', payload: { para, t: Date.now() } }); } catch (e) {} }
+window.pedAvisar = pedAvisar;
+function pedAlAviso(p) {
+  if (!ME || !p) return;
+  if (p.para === 'admin' && ME.rol === 'admin') {
+    toast('📥 Un empleado hizo un pedido o te escribió. Lo ves en Empleados → Pedidos.', 'in');
+    pedContarAdmin();
+    try { if (window.C2 && typeof C2.pedAlAviso === 'function') C2.pedAlAviso(); } catch (e) {}
+  } else if (p.para && String(p.para).toLowerCase() === String(ME.usr).toLowerCase()) {
+    toast('🙋 Te respondieron un pedido. Miralo en Mi espacio.', 'in');
+    miEspCargar().then(() => { if (_miEspVisible()) miEspPedidos().then(miEspRender); });
+  }
+}
+let MIESP = null, MIESP_PED = [], MIESP_MSJ = {}, MIESP_TAB = 'pedidos', MIESP_ABIERTO = null, MIESP_NUEVO = false;
+const _miEspVisible = () => { const v = document.getElementById('v-miespacio'); return v && v.style.display !== 'none'; };
+async function miEspCargar() {
+  try { const { data, error } = await SB.rpc('mi_espacio'); MIESP = error ? null : data; } catch (e) { MIESP = null; }
+  miEspBadges(); return MIESP;
+}
+async function pedContarAdmin() {
+  if (!ME || ME.rol !== 'admin') return 0;
+  let n = 0; try { const { data, error } = await SB.rpc('pedidos_pendientes'); if (!error) n = Number(data) || 0; } catch (e) {}
+  window._pedPend = n; miEspBadges(); return n;
+}
+function _badge(card, n) {
+  if (!card) return;
+  card.style.position = 'relative';
+  let b = card.querySelector('.ped-badge');
+  if (!n) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.className = 'ped-badge'; b.style.cssText = 'position:absolute;top:10px;right:10px;min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:#dc2626;color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(220,38,38,.4)'; card.appendChild(b); }
+  b.textContent = n > 99 ? '99+' : String(n);
+}
+function miEspBadges() {
+  const c = document.getElementById('pp-card-miespacio');
+  if (c) { c.style.display = MIESP && MIESP.empleado ? '' : 'none'; _badge(c, MIESP && MIESP.novedades || 0); }
+  _badge(document.getElementById('pp-card-empleados'), ME && ME.rol === 'admin' ? window._pedPend || 0 : 0);
+}
+// Al entrar: carga Mi espacio y, a los admins, el cartel de pedidos pendientes
+async function pedInicio() {
+  await miEspCargar();
+  const n = await pedContarAdmin();
+  if (n > 0) pedCartel(n);
+  else if (MIESP && MIESP.novedades) toast('🙋 Tenés ' + MIESP.novedades + ' respuesta' + (MIESP.novedades === 1 ? '' : 's') + ' nueva' + (MIESP.novedades === 1 ? '' : 's') + ' en Mi espacio', 'in');
+}
+function pedCartel(n) {
+  document.getElementById('ped-cartel')?.remove();
+  const d = document.createElement('div'); d.id = 'ped-cartel';
+  d.style.cssText = 'position:fixed;top:70px;right:20px;z-index:9998;background:#fff;border:2px solid #dc2626;border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.18);max-width:340px;font-family:Inter,sans-serif';
+  d.innerHTML = `<div style="font-weight:800;font-size:15px">📥 Pedidos de empleados</div>
+    <div style="font-size:13px;color:#475569;margin:4px 0 10px">Tenés ${n} pedido${n === 1 ? '' : 's'} para resolver.</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-s" onclick="document.getElementById('ped-cartel').remove()">Después</button>
+    <button class="btn btn-p" onclick="document.getElementById('ped-cartel').remove();pedIrAdmin()">Ver pedidos</button></div>`;
+  document.body.appendChild(d);
+}
+function pedIrAdmin() { window._c2EmpTab = 'ped'; abrirEmpleados(); try { if (window.C2) { C2.empTab = 'ped'; C2.empId = null; C2.render(); } } catch (e) {} }
+async function abrirMiEspacio(tab) {
+  if (tab) MIESP_TAB = tab;
+  window._modoPrincipal = 'empleados'; aplicarModoSidebar('empleados');
+  showV('miespacio');
+  const root = document.getElementById('v-miespacio'); if (root && !MIESP) root.innerHTML = '<div style="padding:60px;text-align:center;color:var(--muted)">⏳ Cargando…</div>';
+  await miEspCargar(); await miEspPedidos(); miEspRender();
+}
+async function miEspPedidos() {
+  MIESP_PED = []; MIESP_MSJ = {};
+  if (!MIESP || !MIESP.empleado) return;
+  try {
+    const r = await SB.from('emp_pedidos').select('*').eq('empleado_id', MIESP.empleado.id).order('creado_at', { ascending: false }).limit(100);
+    if (r.error) throw r.error; MIESP_PED = r.data || [];
+    if (MIESP_PED.length) { const m = await SB.from('emp_pedidos_msj').select('*').in('pedido_id', MIESP_PED.map(p => p.id)).order('creado_at'); (m.data || []).forEach(x => (MIESP_MSJ[x.pedido_id] = MIESP_MSJ[x.pedido_id] || []).push(x)); }
+  } catch (e) { MIESP_PED = null; }
+}
+// chat de un pedido (lo usan Mi espacio y Empleados → Pedidos)
+function pedChatHTML(p, msjs, miUsr, enviarFn) {
+  const L = (msjs || []).map(m => { const mio = String(m.usr).toLowerCase() === String(miUsr).toLowerCase();
+    return `<div style="display:flex;justify-content:${mio ? 'flex-end' : 'flex-start'};margin:4px 0"><div style="max-width:78%;background:${mio ? '#dbeafe' : '#f1f5f9'};border-radius:12px;padding:7px 11px;font-size:13px">
+      <div style="font-size:11px;color:#64748b;margin-bottom:2px">${m.de_admin ? '🛡️ ' : ''}${_h(m.usr)} · ${_fDH(m.creado_at)}</div>${_h(m.texto).replace(/\n/g, '<br>')}</div></div>`; }).join('');
+  const abierto = p.estado !== 'cancelado';
+  return `<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:8px">${L || '<div style="font-size:12px;color:var(--muted)">Todavía no hay mensajes.</div>'}
+    ${abierto ? `<div style="display:flex;gap:8px;margin-top:8px"><input id="ped-txt-${p.id}" type="text" maxlength="2000" placeholder="Escribí un mensaje…" style="flex:1" onkeydown="if(event.key==='Enter'){${enviarFn}(${p.id})}">
+      <button class="btn btn-p" onclick="${enviarFn}(${p.id})">Enviar</button></div>` : ''}</div>`;
+}
+window.pedChatHTML = pedChatHTML;
+function miEspRender() {
+  const root = document.getElementById('v-miespacio'); if (!root) return;
+  const E = MIESP && MIESP.empleado;
+  const head = `<div class="ph"><div style="display:flex;align-items:center;gap:12px"><button class="btn btn-s" onclick="volverAlPanelPrincipal()" style="padding:6px 12px">← Panel</button>
+    <div><div class="ph-t">🙋 Mi espacio</div><div class="ph-s">${E ? _h(E.nombre) + ' · ' : ''}tus pedidos, tus vacaciones y tus manuales</div></div></div>
+    ${E ? '<button class="btn btn-p" onclick="miEspNuevo()">＋ Nuevo pedido</button>' : ''}</div>`;
+  if (!E) { root.innerHTML = head + '<div class="card">Tu usuario no está unido a una ficha de empleado. Pedile a un administrador que lo una (Empleados → ficha → ✏️ Editar → Usuario del sistema).</div>'; return; }
+  const nov = MIESP.novedades || 0;
+  const tabs = `<div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">${[['pedidos', '📝 Mis pedidos' + (nov ? ` <span style="background:#dc2626;color:#fff;border-radius:10px;padding:0 7px;font-size:11px">${nov}</span>` : '')], ['vac', '🏖️ Mis vacaciones'], ['man', '📚 Mis manuales']]
+    .map(([k, t]) => `<button class="btn ${MIESP_TAB === k ? 'btn-p' : 'btn-s'}" onclick="MIESP_TAB='${k}';miEspRender()">${t}</button>`).join('')}</div>`;
+  let body = '';
+  if (MIESP_TAB === 'vac') {
+    const v = MIESP.vac || {};
+    const lv = (v.lista || []).map(x => `<tr><td>${_fD(x.desde)} → ${_fD(x.hasta)}</td><td style="text-align:right">${x.dias}</td><td>${x.periodo || String(x.desde).slice(0, 4)}</td></tr>`).join('');
+    const la = (MIESP.ausencias || []).map(x => `<tr><td>${_fD(x.desde)}${x.hasta !== x.desde ? ' → ' + _fD(x.hasta) : ''}</td><td style="text-align:right">${x.dias}</td><td>${_h(x.tipo)}</td></tr>`).join('');
+    body = `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:720px">
+        ${[['Te corresponden ' + v.periodo, v.corresponden], ['Ya tomaste', v.tomados], ['Te quedan', v.quedan]].map(([t, n]) => `<div class="card" style="margin:0;text-align:center"><div style="font-size:12px;color:var(--muted)">${t}</div><div style="font-size:28px;font-weight:900">${n}</div></div>`).join('')}</div>
+      <div class="card" style="max-width:720px;margin-top:14px"><div class="card-t">Vacaciones cargadas</div><table style="width:100%;font-size:13px">${lv || '<tr><td style="color:var(--muted)">Todavía no hay.</td></tr>'}</table></div>
+      <div class="card" style="max-width:720px"><div class="card-t">Días y licencias de este año</div><table style="width:100%;font-size:13px">${la || '<tr><td style="color:var(--muted)">No hay.</td></tr>'}</table></div>
+      <div style="font-size:12px;color:var(--muted);max-width:720px">Las vacaciones son días corridos. Para pedir, tocá ＋ Nuevo pedido.</div>`;
+  } else if (MIESP_TAB === 'man') {
+    const L = OLYAR_MANUALES.filter(m => (ME.rol === 'admin' ? OLYAR_MANUALES.map(x => x[0]) : (MIESP.manuales || [])).includes(m[0]));
+    body = `<div class="card" style="max-width:860px"><div class="card-t">📚 Mis manuales</div><div class="card-s">El paso a paso de tu trabajo en el sistema. Se abre en otra pestaña.</div>
+      ${L.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px">${L.map(([k, ic, t, d]) => `<button class="btn btn-s" style="display:flex;gap:10px;align-items:center;text-align:left;padding:12px 14px;height:auto;width:100%" onclick="abrirManual('${k}')">
+        <span style="font-size:22px">${ic}</span><span><b>${t}</b><br><span style="font-size:12px;color:var(--muted);font-weight:400">${d}</span></span></button>`).join('')}</div>` : '<div style="color:var(--muted);font-size:13px">Todavía no tenés manuales asignados.</div>'}</div>`;
+  } else {
+    const nuevo = MIESP_NUEVO ? miEspFormHTML() : '';
+    const L = MIESP_PED === null ? '<div class="card" style="color:#b91c1c">No se pudieron cargar tus pedidos. Recargá la página.</div>'
+      : MIESP_PED.length ? MIESP_PED.map(p => {
+        const st = PED_EST[p.estado] || [p.estado, '#334155', '#e2e8f0'], ab = MIESP_ABIERTO === p.id;
+        const nuevoMsj = p.ult_adm_at && (!p.visto_emp_at || p.ult_adm_at > p.visto_emp_at);
+        return `<div class="card" style="max-width:860px;margin-bottom:10px;${nuevoMsj ? 'border:2px solid #dc2626' : ''}">
+          <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;cursor:pointer" onclick="miEspAbrir(${p.id})">
+            <div><div style="font-weight:800">${_h(pedResumen(p))}</div>
+              <div style="font-size:12px;color:var(--muted);margin-top:2px">Pedido el ${_fDH(p.creado_at)}${(MIESP_MSJ[p.id] || []).length ? ' · 💬 ' + MIESP_MSJ[p.id].length : ''}${nuevoMsj ? ' · <b style="color:#dc2626">respuesta nueva</b>' : ''}</div>
+              ${p.motivo ? `<div style="font-size:13px;margin-top:6px">${_h(p.motivo)}</div>` : ''}</div>
+            <span style="white-space:nowrap;font-size:12px;font-weight:700;color:${st[1]};background:${st[2]};border-radius:10px;padding:3px 9px">${st[0]}</span></div>
+          ${p.excede ? `<div style="font-size:12px;color:#92400e;margin-top:6px">⚠️ Pediste más días de los que te quedaban (${p.quedaban ?? 0}).</div>` : ''}
+          ${ab ? pedChatHTML(p, MIESP_MSJ[p.id], ME.usr, 'miEspEnviar') + (p.estado === 'pendiente' ? `<div style="text-align:right;margin-top:8px"><button class="btn btn-s" onclick="miEspAnular(${p.id})">Anular pedido</button></div>` : '') : `<div style="font-size:12px;color:var(--blue);margin-top:6px;cursor:pointer" onclick="miEspAbrir(${p.id})">Ver conversación ›</div>`}</div>`; }).join('')
+      : '<div class="card" style="max-width:860px;color:var(--muted)">Todavía no hiciste pedidos. Tocá ＋ Nuevo pedido.</div>';
+    body = nuevo + L;
+  }
+  root.innerHTML = head + tabs + body;
+}
+function miEspNuevo() { MIESP_TAB = 'pedidos'; MIESP_NUEVO = true; miEspRender(); miEspTipo(); }
+function miEspFormHTML() {
+  const min = _pedMin();
+  return `<div class="card" style="max-width:860px;border:2px solid var(--blue)"><div class="card-t">＋ Nuevo pedido</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+      <div class="fc" style="grid-column:1/-1"><label>¿Qué necesitás?</label><select id="mp-tipo" onchange="miEspTipo()">${Object.entries(PED_TIPOS).map(([k, [ic, t]]) => `<option value="${k}">${ic} ${t}</option>`).join('')}</select></div>
+      <div class="fc mp-dia" style="grid-column:1/-1"><label>Motivo del día</label><select id="mp-sub">${Object.entries(PED_DIA).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></div>
+      <div class="fc mp-fec"><label id="mp-dl">Desde</label><input type="date" id="mp-d" min="${min}" onchange="miEspDias()"></div>
+      <div class="fc mp-fec"><label>Hasta</label><input type="date" id="mp-hh" min="${min}" onchange="miEspDias()"></div>
+      <label class="mp-dia" style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="mp-medio"> Solo medio día</label>
+      <div class="fc mp-ade"><label>Monto ($)</label><input type="text" inputmode="numeric" id="mp-monto" placeholder="Ej.: 50000"></div>
+      <div class="fc" style="grid-column:1/-1"><label id="mp-ml">Comentario (opcional)</label><textarea id="mp-mot" rows="2" maxlength="1000" style="width:100%"></textarea></div>
+    </div>
+    <div id="mp-info" style="font-size:12px;color:var(--muted);margin-top:6px"></div>
+    <div id="mp-err" style="display:none;font-size:13px;color:#b91c1c;background:#fee2e2;border-radius:8px;padding:8px 10px;margin-top:8px"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn btn-s" onclick="MIESP_NUEVO=false;miEspRender()">Cancelar</button><button class="btn btn-p" id="mp-btn" onclick="miEspPedir()">Enviar pedido</button></div></div>`;
+}
+function miEspTipo() {
+  const t = document.getElementById('mp-tipo')?.value; if (!t) return;
+  const sh = (c, v) => document.querySelectorAll('.' + c).forEach(x => x.style.display = v ? '' : 'none');
+  sh('mp-dia', t === 'dia'); sh('mp-fec', t === 'vacaciones' || t === 'dia'); sh('mp-ade', t === 'adelanto');
+  document.getElementById('mp-ml').textContent = t === 'otro' ? '¿Qué necesitás? *' : t === 'adelanto' ? 'Motivo (opcional)' : 'Comentario (opcional)';
+  miEspDias();
+}
+function miEspDias() {
+  const t = document.getElementById('mp-tipo')?.value, d = document.getElementById('mp-d')?.value, h = document.getElementById('mp-hh');
+  const info = document.getElementById('mp-info'); if (!info) return;
+  if (t === 'dia' && d && h && !h.value) h.value = d;
+  if (t === 'vacaciones' || t === 'dia') {
+    let txt = 'Se pide con una semana de anticipación como mínimo (desde el ' + _fD(_pedMin()) + '). Para algo más cercano, hablá con un administrador. Si estás enfermo, avisá como siempre: eso no se pide por acá.';
+    if (d && h && h.value >= d) { const n = Math.round((new Date(h.value + 'T12:00:00') - new Date(d + 'T12:00:00')) / 86400000) + 1; txt = `<b>${n} día${n === 1 ? '' : 's'} corridos.</b> ` + txt;
+      if (t === 'vacaciones' && MIESP && MIESP.vac && n > MIESP.vac.quedan) txt = `<span style="color:#92400e">⚠️ Te quedan ${MIESP.vac.quedan} días y pedís ${n}. Podés pedirlo igual; lo decide un administrador.</span><br>` + txt; }
+    info.innerHTML = txt;
+  } else info.innerHTML = t === 'adelanto' ? 'Si te lo aprueban, se paga con el sueldo como siempre.' : '';
+}
+async function miEspPedir() {
+  const g = id => document.getElementById(id), err = t => { const e = g('mp-err'); e.textContent = t; e.style.display = t ? '' : 'none'; };
+  const t = g('mp-tipo').value, d = g('mp-d').value || null, h = g('mp-hh').value || null;
+  const monto = t === 'adelanto' ? Number(String(g('mp-monto').value || '').replace(/\./g, '').replace(',', '.')) : null;
+  if ((t === 'vacaciones' || t === 'dia') && !d) return err('Poné la fecha');
+  if (t === 'adelanto' && !(monto > 0)) return err('Poné el monto');
+  const b = g('mp-btn'); b.disabled = true; err('');
+  const { error } = await SB.rpc('pedido_crear', { p_tipo: t, p_subtipo: t === 'dia' ? g('mp-sub').value : null, p_desde: d, p_hasta: t === 'dia' ? (h || d) : h, p_medio: t === 'dia' && g('mp-medio').checked, p_monto: monto, p_motivo: g('mp-mot').value || null });
+  if (error) { b.disabled = false; return err(/function|schema cache/i.test(error.message || '') ? 'Falta correr pedidos_empleados.sql en Supabase' : error.message); }
+  pedAvisar('admin');
+  MIESP_NUEVO = false; toast('Pedido enviado ✓ Te avisamos cuando lo respondan.', 'ok');
+  await miEspCargar(); await miEspPedidos(); miEspRender();
+}
+async function miEspAbrir(id) {
+  MIESP_ABIERTO = MIESP_ABIERTO === id ? null : id; miEspRender();
+  if (MIESP_ABIERTO) { const p = MIESP_PED.find(x => x.id === id); if (p && p.ult_adm_at && (!p.visto_emp_at || p.ult_adm_at > p.visto_emp_at)) { await SB.rpc('pedido_visto', { p_id: id }); p.visto_emp_at = new Date().toISOString(); await miEspCargar(); miEspRender(); } }
+}
+async function miEspEnviar(id) {
+  const i = document.getElementById('ped-txt-' + id); const t = (i && i.value || '').trim(); if (!t) return;
+  i.disabled = true;
+  const { error } = await SB.rpc('pedido_msj', { p_id: id, p_texto: t });
+  if (error) { i.disabled = false; toast('No se pudo enviar: ' + error.message, 'er'); return; }
+  pedAvisar('admin'); MIESP_ABIERTO = id; await miEspPedidos(); miEspRender();
+}
+async function miEspAnular(id) {
+  if (!confirm('¿Anular este pedido?')) return;
+  const { error } = await SB.rpc('pedido_cancelar', { p_id: id });
+  if (error) { toast(error.message, 'er'); return; }
+  pedAvisar('admin'); toast('Pedido anulado', 'ok'); await miEspPedidos(); miEspRender(); pedContarAdmin();
 }
 // v3.9.217: Usuarios y permisos viven en Empleados. Al salir de Permisos se vuelve a donde se entró (lista de usuarios o ficha del empleado).
 function permVolver() {
@@ -11487,7 +11694,7 @@ function showV(v) {
       showRepTab(_TB.tab || 'tablero');
     }
   }
-  ['sol','gestores','concesionarias','prendas','prenda-edit','nueva','usuarios','config','micuenta','reportes','backup','contabilidad','contabilidad2','cordoba','formularios','escribania','creditos','bancos','datero','calendario','presupuestos','historico-presup','calculadores','codigopostal','genpdf','envios-gestor','administracion','calc-galicia-mail','sociedades','soc-nueva','soc-seguimiento','soc-seguimiento-lista','soc-presupuestos','soc-presupuesto-form','panel-principal','seguros','seguros-nueva','central-deudores','copas','copa-form','mails','permisos','prendas-finalizadas','prendas-entregadas','prendas-canceladas'].forEach(id => {
+  ['sol','gestores','concesionarias','prendas','prenda-edit','nueva','usuarios','config','micuenta','reportes','backup','contabilidad','contabilidad2','cordoba','formularios','escribania','creditos','bancos','datero','calendario','presupuestos','historico-presup','calculadores','codigopostal','genpdf','envios-gestor','administracion','calc-galicia-mail','sociedades','soc-nueva','soc-seguimiento','soc-seguimiento-lista','soc-presupuestos','soc-presupuesto-form','panel-principal','seguros','seguros-nueva','central-deudores','copas','copa-form','mails','permisos','prendas-finalizadas','prendas-entregadas','prendas-canceladas','miespacio'].forEach(id => {
     const el = document.getElementById('v-'+id);
     if (el) el.style.display = id===v ? '' : 'none';
 
@@ -11540,7 +11747,7 @@ function showV(v) {
     window._isEditing = false;
   }
   if (v==='usuarios') loadUsers();
-  if (v==='micuenta') cargarMisManuales();   // v3.9.217
+  if (v==='panel-principal') { try { miEspBadges(); pedContarAdmin(); } catch (e) {} }   // v3.9.218
   if (v==='config')   { loadMantenimientoStatus(); loadPorcentajes(); }
   if (v==='backup')   { loadBackupList(); _mostrarStatusBackup(); }
   if (v==='datero') {
