@@ -283,7 +283,8 @@
   const tabDe = r => canc(r) ? 'canc' : finDe(r) ? (r.pagado ? 'pag' : 'term') : (r.retiro_doc || r.entrega_prenda_agencia) ? 'entregar' : 'curso';
   const trabado = r => abierto(r) && (diasDesde(ultMov(r)) || 0) > DIAS_TRABADO;
   // v3.9.221: resumen para Reportes → 🗂️ Por área (trabados y terminados sin cobrar)
-  CBA.resumen = () => ({ abiertos: CBA.rows.filter(abierto).length, trab: CBA.rows.filter(trabado).map(r => ({ txt: [r.comprador, r.dominio].filter(Boolean).join(' · ') || ('Trámite ' + (r.nro_tramite || r.id)), sub: r.agencia || '', dias: diasDesde(ultMov(r)) })), term: CBA.rows.filter(r => tabDe(r) === 'term').length });
+  CBA.resumen = () => ({ abiertos: CBA.rows.filter(abierto).length, trab: CBA.rows.filter(trabado).map(r => ({ txt: [r.comprador, r.dominio].filter(Boolean).join(' · ') || ('Trámite ' + (r.nro_tramite || r.id)), sub: r.agencia || '', dias: diasDesde(ultMov(r)) })), term: CBA.rows.filter(r => tabDe(r) === 'term').length,
+    ab: CBA.rows.filter(abierto).map(r => ({ id: r.id, txt: [r.comprador, r.dominio].filter(Boolean).join(' · ') || ('Trámite ' + (r.nro_tramite || r.id)), sub: r.agencia || '', dias: diasDesde(ultMov(r)) })) });   // v3.9.228: abiertos con id (el Reporte por área usa su propio plazo y tildes)
   const nPasos = r => PASOS.filter(([k]) => r[k]).length;
   const efPend = r => !r.ef_no && !r.ef_cerrado && (num(r.ef_monto) || 0) > 0 && !(CBA.caja.ok && movsDe(r.id).some(m => !m.anulado && esEF(m)));
   // fechas que no cierran: un paso antes del ingreso (error) o pasos desordenados (aviso)

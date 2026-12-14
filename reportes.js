@@ -1464,36 +1464,32 @@ async function _tbExcel(t, nombre) {
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Datos'); XLSX.writeFile(wb, 'LUKAYA_' + nombre + '_' + hoyLocal() + '.xlsx');
   } catch (e) { toast('No se pudo armar el Excel: ' + (e.message || e), 'er'); }
 }
-// ══ v3.9.221: 🗂️ ESTADO POR ÁREA (solo admins) ══
-// Un vistazo de lo que está atrasado en cada área. Plazo: 15 días sin movimiento.
-// Tocá un área (o "Ir al área") y te lleva a esa pantalla del sistema.
-const EA_DIAS = 15;
-const _EA = { cargando: false, err: null, datos: null, at: null, usr: null };
-// v3.9.226: 🗂️ Por área también para los que no son admin: cada uno ve solo las áreas en las que tiene permiso
-function _eaP(key) { if (!ME) return false; if (ME.rol === 'admin') return true; const n = permNivel(key); return (n === null ? permLegacy(ME, key) : n) !== 'no'; }
-const _EA_COP_PERM = { copia: () => _puedeCopias(), empleado: () => _puedeEmpBanco(), informe: () => _puedeInfBanco(), cancelacion: () => _puedeCancel(), restopais: () => _puedeRestoPais() };
-function _eaVe(area, sub) {
+// ══ v3.9.221 · v3.9.228: 🗂️ REPORTE POR ÁREA (sección propia del inicio) ══
+// Lo que hay que mirar en cada área. Plazo: 7 días sin movimiento (decisión del dueño 14/12/2026).
+// Cada caso se puede tildar como hecho: queda tachado ese día (para todos) y, si sigue pendiente, mañana vuelve a aparecer.
+// Qué tarjetas ve cada uno: Usuarios → Permisos → Seguimiento (sin tildar nada = las áreas donde ya trabaja).
+const EA_DIAS = 7;
+const _EA = { cargando: false, err: null, datos: null, at: null, usr: null, hechos: {}, faltaSQL: false, items: [], abiertas: {} };
+const EA_AREAS = [
+  ['comercial', '🚗 Comercial', 'seg.comercial'], ['sociedades', '🏛️ Sociedades', 'seg.sociedades'], ['johndeere', '🚜 John Deere', 'seg.johndeere'],
+  ['cordoba', '📍 Córdoba', 'seg.cordoba'], ['copia', '📋 Copias Registrales', 'seg.copias'], ['empleado', '🏦 Empleado de Banco', 'seg.empbanco'],
+  ['informe', '🧾 Informes de Banco', 'seg.infbanco'], ['cancelacion', '🔓 Cancelación de Prendas', 'seg.cancel'], ['restopais', '🗺️ Resto del País', 'seg.restopais'],
+  ['contab', '💼 Contabilidad', 'seg.contab'], ['empleados', '👥 Empleados', 'seg.empleados']];
+const EA_COP = ['copia', 'empleado', 'informe', 'cancelacion', 'restopais'];
+function _eaVe(area) {
   if (!ME) return false; if (ME.rol === 'admin') return true;
-  try {
-    if (area === 'prendas') return _eaP('comercial.prendas_curso');
-    if (area === 'solicitudes') return _eaP('comercial.solicitudes');
-    if (area === 'datero') return _eaP('comercial.datero');
-    if (area === 'copias') return sub ? !!(_EA_COP_PERM[sub] && _EA_COP_PERM[sub]()) : Object.keys(_EA_COP_PERM).some(t => _EA_COP_PERM[t]());
-    if (area === 'sociedades') return sub === 'johndeere' ? _eaP('soc.johndeere') : sub ? _eaP('soc.sociedades') : (_eaP('soc.sociedades') || _eaP('soc.johndeere'));
-    if (area === 'cordoba') return _puedeCordoba();
-    if (area === 'contab') return _puedeContabilidad2();
-    if (area === 'creditos') return _eaP('comercial.creditos');
-    if (area === 'empleados') return _puedeEmpleados();
-  } catch (e) { console.warn('estado por área · permiso ' + area + ':', e); }
-  return false;
+  const a = EA_AREAS.find(x => x[0] === area); if (!a) return false;
+  try { const n = permNivel(a[2]); return (n === null ? permLegacy(ME, a[2]) : n) !== 'no'; } catch (e) { console.warn('reporte por área · permiso ' + area + ':', e); return false; }
 }
-function _eaVeAlguna() { return ['prendas', 'solicitudes', 'datero', 'copias', 'sociedades', 'cordoba', 'contab', 'creditos', 'empleados'].some(a => _eaVe(a)); }
+function _eaVeAlguna() { return EA_AREAS.some(a => _eaVe(a[0])); }
 const _eaDias = f => {
   if (!f) return null; let s = String(f).trim();
   const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) s = m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
   const d = new Date(s.slice(0, 10) + 'T12:00:00'); if (isNaN(d)) return null;
   return Math.max(0, Math.round((new Date(hoyLocal() + 'T12:00:00') - d) / 86400000));
 };
+const _eaYmd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const _eaF = f => { if (!f) return ''; let s = String(f).trim(); const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : s.slice(0, 10); };
 // carga un módulo que se baja aparte (cordoba.js, contabilidad2.js) sin abrir su pantalla
 function _eaScript(id, archivo, listo, vista) {
   return new Promise(res => {
@@ -1513,84 +1509,102 @@ function _eaScript(id, archivo, listo, vista) {
 }
 const _eaEspera = async (fn, ms) => { const t0 = Date.now(); while (!fn() && Date.now() - t0 < (ms || 20000)) await new Promise(r => setTimeout(r, 250)); return fn(); };
 // lleva a una pantalla y, cuando el módulo está listo, ejecuta fn
-function _eaCuando(cond, fn) { _eaEspera(cond, 8000).then(ok => { if (ok) { try { fn(); } catch (e) { console.warn('estado por área:', e); } } }); }
+function _eaCuando(cond, fn) { _eaEspera(cond, 8000).then(ok => { if (ok) { try { fn(); } catch (e) { console.warn('reporte por área:', e); } } }); }
+
+// tildes de hoy (tabla seg_hechos, ver sql/seguimiento_hechos.sql)
+async function _eaHechos() {
+  try {
+    const r = await SB.from('seg_hechos').select('area,clave,usr,creado_at').eq('dia', hoyLocal());
+    if (r.error) throw r.error;
+    const H = {}; (r.data || []).forEach(x => { H[x.area + '|' + x.clave] = x; }); _EA.hechos = H; _EA.faltaSQL = false;
+  } catch (e) { _EA.hechos = {}; _EA.faltaSQL = /seg_hechos|does not exist|schema cache/i.test(String(e.message || e)); if (!_EA.faltaSQL) console.warn('reporte por área · tildes:', e); }
+}
+async function _eaTilde(i) {
+  const it = _EA.items[i]; if (!it) return;
+  if (_EA.faltaSQL) { toast('Falta preparar la base para los tildes (seguimiento_hechos.sql)', 'warn'); return; }
+  const k = it.area + '|' + it.k, ya = !!_EA.hechos[k];
+  try {
+    const r = await SB.rpc('seg_tildar', { p_area: it.area, p_clave: it.k, p_hecho: !ya });
+    if (r.error) throw r.error;
+    if (ya) delete _EA.hechos[k]; else _EA.hechos[k] = { area: it.area, clave: it.k, usr: ME && ME.usr, creado_at: new Date().toISOString() };
+    renderEstadoAreas();
+  } catch (e) { toast('No se pudo guardar el tilde: ' + (e.message || e), 'er'); }
+}
+function _eaVerTodos(id) { _EA.abiertas[id] = !_EA.abiertas[id]; renderEstadoAreas(); }
 
 async function _eaCargar() {
   if (_EA.cargando) return; _EA.cargando = true; _EA.err = null;
-  const A = {}, prueba = async (k, fn) => { if (!_eaVe(k)) { A[k] = { sinPermiso: true }; return; } try { A[k] = await fn(); } catch (e) { console.warn('estado por área · ' + k + ':', e); A[k] = { err: String(e.message || e) }; } };
+  const A = {}, prueba = async (k, fn) => { if (!_eaVe(k)) { A[k] = { sinPermiso: true }; return; } try { A[k] = await fn(); } catch (e) { console.warn('reporte por área · ' + k + ':', e); A[k] = { err: String(e.message || e) }; } };
   try {
-    if (!RECORDS.length) await _eaEspera(() => RECORDS.length, 15000);
-    if (_avanzaFechas === null) { try { await _cargarFechasAvanza(); } catch (e) {} }
+    await _eaHechos();
+    if (_eaVe('comercial') && !RECORDS.length) await _eaEspera(() => RECORDS.length, 15000);
+    if (_eaVe('comercial') && _avanzaFechas === null) { try { await _cargarFechasAvanza(); } catch (e) {} }
 
-    // 📌 Prendas: en Avanza, prenda no entregada, sin canceladas ni reversadas (igual que la pestaña Prendas)
-    await prueba('prendas', async () => {
-      const L = RECORDS.filter(r => _tbEst(r) === 'AVANZA' && r.creditoEstado !== 'Cancelado' && r.creditoEstado !== 'Reversado' && prendaEstadoNuevo(r) !== 'entregada').map(r => {
+    // 🚗 Comercial: cuotas que vencen hoy, solicitudes del día hábil anterior y prendas en curso sin movimiento
+    await prueba('comercial', async () => {
+      const hoy = hoyLocal(), err = {};
+      let cuotas = [];
+      try {
+        if (!CUOTAS_CACHE.length && !CREDITOS_CACHE.length) await loadCreditos();
+        const cred = {}; CREDITOS_CACHE.forEach(c => cred[c.id] = c);
+        cuotas = CUOTAS_CACHE.filter(q => q.estado !== 'Pagada' && _eaF(q.vencimiento) === hoy && (cred[q.creditoId] || {}).estado !== 'Cancelado')
+          .map(q => ({ k: 'q' + q.id, txt: (cred[q.creditoId] || {}).cliente || '—', sub: 'Cuota ' + (q.nro || '') + ' · ' + _tbPesos(Number(q.monto) || 0) }));
+      } catch (e) { err.cuotas = String(e.message || e); }
+      // mismo rango que "Solicitudes del día anterior": del día hábil anterior hasta ayer (el lunes agarra viernes a domingo)
+      const ay = new Date(); ay.setDate(ay.getDate() - 1); const pb = new Date(); pb.setDate(pb.getDate() - 1);
+      while (pb.getDay() === 0 || pb.getDay() === 6) pb.setDate(pb.getDate() - 1);
+      const desde = _eaYmd(pb), hasta = _eaYmd(ay);
+      const sols = RECORDS.filter(r => [r.fechaReg, r.fecha].filter(Boolean).map(_eaF).some(d => d >= desde && d <= hasta))
+        .map(r => ({ k: 's' + r.id, id: r.id, abre: 'sol', txt: r.nombrecliente || '—', sub: [r.banco, _tbEst(r) || 'CARGADO'].filter(Boolean).join(' · ') }));
+      const pren = RECORDS.filter(r => _tbEst(r) === 'AVANZA' && r.creditoEstado !== 'Cancelado' && r.creditoEstado !== 'Reversado' && prendaEstadoNuevo(r) !== 'entregada').map(r => {
         const i = etUltimoPaso(r), fp = i >= 0 ? etFechaPaso(r, ET_PASOS[i][0]) : '', d = _eaDias(fp || _tbFechaAvanza(r));
-        return { id: r.id, txt: r.nombrecliente || '—', sub: (i >= 0 ? ET_PASOS[i][1] : 'Sin iniciar'), gestor: String(r.gestorAsignado || '').trim(), dias: d, rech: !!r.prendaRechazada };
+        return { k: 'p' + r.id, id: r.id, abre: 'sol', txt: r.nombrecliente || '—', sub: (r.prendaRechazada ? 'Rechazada · ' : '') + (i >= 0 ? ET_PASOS[i][1] : 'Sin iniciar'), dias: d, rech: !!r.prendaRechazada };
+      }).filter(x => x.rech || (x.dias || 0) > EA_DIAS);
+      return { secs: [
+        { t: '💳 Cuotas que vencen hoy', L: cuotas, vacio: 'No vence ninguna cuota hoy.', err: err.cuotas, peso: 'amarillo' },
+        { t: '📋 Solicitudes del ' + (desde === hasta ? desde.split('-').reverse().join('/') : desde.split('-').reverse().join('/') + ' al ' + hasta.split('-').reverse().join('/')) + ' para ver', L: sols, vacio: 'No hay solicitudes de ese día.', peso: 'amarillo' },
+        { t: '📌 Prendas en curso sin movimiento (más de ' + EA_DIAS + ' días)', L: pren, vacio: 'Ninguna prenda trabada.', peso: 'rojo' }] };
+    });
+
+    // 🏛️ Sociedades y 🚜 John Deere: abiertas sin movimiento
+    if (_eaVe('sociedades') || _eaVe('johndeere')) {
+      try { if (!SOC_TODAS.length) { const m = SOC_MODO; await loadSociedades(); try { socModo(m); } catch (e) {} } } catch (e) { console.warn('reporte por área · sociedades:', e); }
+      ['sociedades', 'johndeere'].forEach(t => {
+        if (!_eaVe(t)) { A[t] = { sinPermiso: true }; return; }
+        try {
+          const ST = SOC_TODAS.filter(r => (r.tipo === 'johndeere') === (t === 'johndeere'));
+          const ab = ST.filter(_socAbierta);
+          const L = ab.map(r => ({ k: 'so' + r.id, txt: r.nombreSociedad || '—', sub: [r.nroTramite, r.gestor].filter(Boolean).join(' · '), dias: _socDias(_socUltMov(r)) })).filter(x => (x.dias || 0) > EA_DIAS);
+          A[t] = { abiertos: ab.length, sinCobrar: ST.filter(r => _socFin(r) && !r.pagado).length, secs: [{ t: 'Sin movimiento hace más de ' + EA_DIAS + ' días', L, vacio: 'Ninguna trabada.', peso: 'rojo' }] };
+        } catch (e) { A[t] = { err: String(e.message || e) }; }
       });
-      return { abiertos: L.length, atr: L.filter(x => x.rech || (x.dias || 0) > EA_DIAS) };
-    });
+    } else { A.sociedades = { sinPermiso: true }; A.johndeere = { sinPermiso: true }; }
 
-    // 📋 Solicitudes: cargadas hace más de 15 días que siguen en CARGADO (sin respuesta del banco)
-    await prueba('solicitudes', async () => {
-      const L = RECORDS.filter(r => { const e = _tbEst(r); return !e || e === 'CARGADO'; }).map(r => ({ id: r.id, txt: r.nombrecliente || '—', sub: r.banco || '', dias: _eaDias(r.fecha) }));
-      return { abiertos: L.length, atr: L.filter(x => (x.dias || 0) > EA_DIAS) };
-    });
-
-    // 📇 Datero: datos de hace 15 a 90 días cuyo DNI no aparece en ninguna solicitud (supuesto: el Datero no marca "procesado")
-    await prueba('datero', async () => {
-      if (!DATERO_CACHE.length) { try { await loadDatero(); } catch (e) {} }   // v3.9.226: si nadie abrió el Datero, lo baja (antes esperaba 8 s y quedaba vacío)
-      const dnis = new Set(RECORDS.map(r => String(r.dni || '').replace(/\D/g, '')).filter(Boolean));
-      const L = DATERO_CACHE.map(d => ({ txt: d.solicitante || '—', sub: d.concesionaria || '', dias: _eaDias(d.fecha), dni: String(d.dni || '').replace(/\D/g, '') }))
-        .filter(x => x.dias !== null && x.dias <= 90);
-      return { abiertos: L.length, atr: L.filter(x => x.dias > EA_DIAS && (!x.dni || !dnis.has(x.dni))) };
-    });
-
-    // 📄 Copias registrales y demás trámites de banco
-    await prueba('copias', async () => {
-      if (!COPAS_CACHE.length) await loadCopas();
-      const nom = { copia: 'Copias registrales', empleado: 'Empleado de banco', informe: 'Informes banco', cancelacion: 'Cancelaciones de prenda', restopais: 'Resto del país' };
-      const okT = c => _eaVe('copias', c.tipo || 'copia'), CP = COPAS_CACHE.filter(okT);   // v3.9.226: solo los tipos que puede ver
-      const ab = CP.filter(c => !c.fechaEntregada && !c.cancelado);
-      const atr = ab.map(c => { const u = copaUltimoEstado(c); return { tipo: c.tipo || 'copia', txt: c.nombre || '—', sub: (nom[c.tipo || 'copia'] || '') + (u.estado ? ' · ' + u.estado : ''), gestor: String(c.gestor || '').trim(), dias: _eaDias(u.fecha || c.fechaPedido) }; }).filter(x => (x.dias || 0) > EA_DIAS);
-      const porTipo = {}; atr.forEach(x => porTipo[x.tipo] = (porTipo[x.tipo] || 0) + 1);
-      const sinCobrar = CP.filter(c => c.fechaEntregada && !c.pagado).length;
-      return { abiertos: ab.length, atr, porTipo, nom, sinCobrar };
-    });
-
-    // 🏛️ Sociedades y John Deere
-    await prueba('sociedades', async () => {
-      if (!SOC_TODAS.length) { const m = SOC_MODO; await loadSociedades(); try { socModo(m); } catch (e) {} }
-      const ST = SOC_TODAS.filter(r => _eaVe('sociedades', r.tipo === 'johndeere' ? 'johndeere' : 'sociedad'));   // v3.9.226
-      const ab = ST.filter(_socAbierta);
-      const atr = ST.filter(_socTrab).map(r => ({ tipo: r.tipo || 'sociedad', txt: r.nombreSociedad || '—', sub: (r.tipo === 'johndeere' ? 'John Deere' : 'Sociedad'), gestor: String(r.gestor || '').trim(), dias: _socDias(_socUltMov(r)) }));
-      const sinCobrar = ST.filter(r => _socFin(r) && !r.pagado).length;
-      return { abiertos: ab.length, atr, sinCobrar };
-    });
-
-    // 🚗 Córdoba (cordoba.js)
+    // 📍 Córdoba (cordoba.js)
     await prueba('cordoba', async () => {
-      if (typeof _puedeCordoba === 'function' && !_puedeCordoba()) return { sinPermiso: true };
       const ok = await _eaScript('cba-script', 'cordoba.js', () => window.CBA && typeof CBA.resumen === 'function', 'v-cordoba');
       if (!ok) throw new Error('No se pudo cargar cordoba.js');
       if (!CBA.ok) { if (CBA.cargando) await _eaEspera(() => !CBA.cargando); else await CBA.cargar(true); }
       if (!CBA.ok) throw new Error(CBA.err === 'faltaSQL' ? 'falta la tabla de Córdoba' : (CBA.err || 'no cargó'));
-      return CBA.resumen();
+      const R = CBA.resumen(), ab = R.ab || [];
+      const L = ab.map(x => ({ k: 'cb' + x.id, txt: x.txt, sub: x.sub, dias: x.dias })).filter(x => (x.dias || 0) > EA_DIAS);
+      return { abiertos: R.abiertos, sinCobrar: R.term, secs: [{ t: 'Sin movimiento hace más de ' + EA_DIAS + ' días', L, vacio: 'Ningún trámite trabado.', peso: 'rojo' }] };
     });
 
-    // 💳 Créditos: cuotas vencidas sin pagar
-    await prueba('creditos', async () => {
-      if (!CUOTAS_CACHE.length && !CREDITOS_CACHE.length) await loadCreditos();
-      const cred = {}; CREDITOS_CACHE.forEach(c => cred[c.id] = c);
-      const hoy = hoyLocal();
-      const venc = CUOTAS_CACHE.filter(q => q.estado !== 'Pagada' && q.vencimiento && String(q.vencimiento).slice(0, 10) < hoy && (cred[q.creditoId] || {}).estado !== 'Cancelado')
-        .map(q => ({ txt: (cred[q.creditoId] || {}).cliente || '—', sub: 'Cuota ' + (q.nro || '') + ' · ' + _tbPesos(Number(q.monto) || 0), dias: _eaDias(q.vencimiento), monto: Number(q.monto) || 0 }));
-      return { abiertos: venc.length, atr: venc.filter(x => (x.dias || 0) > EA_DIAS), venc, total: venc.reduce((s, x) => s + x.monto, 0) };
-    });
+    // 📋 Copias, Empleado de Banco, Informes, Cancelación y Resto del País (una tarjeta por tipo)
+    if (EA_COP.some(t => _eaVe(t))) {
+      let errC = null; try { if (!COPAS_CACHE.length) await loadCopas(); } catch (e) { errC = String(e.message || e); }
+      EA_COP.forEach(t => {
+        if (!_eaVe(t)) { A[t] = { sinPermiso: true }; return; }
+        if (errC) { A[t] = { err: errC }; return; }
+        const CP = COPAS_CACHE.filter(c => (c.tipo || 'copia') === t), ab = CP.filter(c => !c.fechaEntregada && !c.cancelado);
+        const L = ab.map(c => { const u = copaUltimoEstado(c); return { k: 'c' + c.id, txt: c.nombre || '—', sub: [u.estado, String(c.gestor || '').trim()].filter(Boolean).join(' · '), dias: _eaDias(u.fecha || c.fechaPedido) }; }).filter(x => (x.dias || 0) > EA_DIAS);
+        A[t] = { abiertos: ab.length, sinCobrar: CP.filter(c => c.fechaEntregada && !c.pagado).length, secs: [{ t: 'Sin movimiento hace más de ' + EA_DIAS + ' días', L, vacio: 'Nada trabado.', peso: 'rojo' }] };
+      });
+    } else EA_COP.forEach(t => A[t] = { sinPermiso: true });
 
     // 💼 Contabilidad (contabilidad2.js): facturas a cobrar, facturas vencidas, pagos y vencimientos atrasados
     await prueba('contab', async () => {
-      if (typeof _puedeContabilidad2 === 'function' && !_puedeContabilidad2()) return { sinPermiso: true };
       const ok = await _eaScript('c2-script', 'contabilidad2.js', () => window.C2 && typeof C2.resumenPend === 'function', 'v-contabilidad2');
       if (!ok) throw new Error('No se pudo cargar contabilidad2.js');
       if (!C2.cargado) { if (C2.cargando) await _eaEspera(() => !C2.cargando, 60000); else await C2.cargar(); }
@@ -1603,7 +1617,7 @@ async function _eaCargar() {
       const r = await SB.from('emp_pedidos').select('id,estado,tipo,empleado_id,creado_at,ult_emp_at,visto_adm_at').order('creado_at', { ascending: false }).limit(300);
       if (r.error) throw r.error;
       const nec = (r.data || []).filter(p => p.estado === 'pendiente' || (p.ult_emp_at && (!p.visto_adm_at || p.ult_emp_at > p.visto_adm_at)));
-      return { abiertos: nec.length, atr: nec.filter(p => (_eaDias(p.creado_at) || 0) > EA_DIAS).map(p => ({ txt: 'Pedido de ' + (p.tipo || 'empleado'), dias: _eaDias(p.creado_at) })), nec };
+      return { secs: [{ t: 'Pedidos para resolver', L: nec.map(p => ({ k: 'e' + p.id, txt: 'Pedido de ' + (p.tipo || 'empleado'), dias: _eaDias(p.creado_at) })), vacio: 'No hay pedidos.', peso: 'amarillo' }] };
     });
 
     _EA.datos = A; _EA.at = new Date();
@@ -1612,99 +1626,119 @@ async function _eaCargar() {
 }
 
 // a dónde lleva cada área
+// v3.9.227: el reporte está en su propia sección; antes de ir a una pantalla de Comercializadora se pasa a ese módulo (menú y barra de arriba)
+function _eaCom() { if (window._modoPrincipal !== 'comercializadora') { window._modoPrincipal = 'comercializadora'; try { aplicarModoSidebar('comercializadora'); } catch (e) {} } }
 const _EA_IR = {
-  prendas: () => { _eaCom(); if (_puedeReportes()) { _repModo = 'full'; showV('reportes'); showRepTab('trabadas'); } else openPrendas(); },   // v3.9.226: el que no ve Reportes completo va a Prendas en curso
-  solicitudes: () => { _eaCom(); showV('sol'); setTimeout(() => { const s = document.getElementById('f-est'); if (s) { s.value = 'CARGADO'; try { renderTable(); } catch (e) {} } }, 50); },
-  datero: () => { _eaCom(); showV('datero'); },
-  copias: t => abrirCopas('curso', t || Object.keys(_EA_COP_PERM).find(k => _eaVe('copias', k)) || 'copia'),
-  sociedades: t => { if (!t && !_eaVe('sociedades', 'sociedad')) t = 'johndeere'; { const m = t === 'johndeere' ? 'johndeere' : 'sociedades'; window._modoPrincipal = m; try { aplicarModoSidebar(m); } catch (e) {} } socModo(t === 'johndeere' ? 'johndeere' : 'sociedad'); window._socTab2 = 'trab'; showV('sociedades'); loadSociedades().then(() => { socModo(t === 'johndeere' ? 'johndeere' : 'sociedad'); setSocTab('todas'); }); },
-  cordoba: t => { abrirCordoba(); _eaCuando(() => window.CBA && typeof CBA.irTab === 'function' && CBA.ok, () => CBA.irTab(t || 'trab')); },
+  prendas: () => { _eaCom(); if (_puedeReportes()) { _repModo = 'full'; showV('reportes'); showRepTab('trabadas'); } else openPrendas(); },
+  solicitudes: () => { _eaCom(); showRepDia(); },
   creditos: () => { _eaCom(); showV('creditos'); try { showCredTab('cuotas'); } catch (e) {} },
+  comercial: () => irAModoPrincipal('comercializadora'),
+  sociedades: () => { window._socTab2 = 'trab'; irAModoPrincipal('sociedades'); },
+  johndeere: () => { window._socTab2 = 'trab'; irAModoPrincipal('johndeere'); },
+  cordoba: t => { abrirCordoba(); _eaCuando(() => window.CBA && typeof CBA.irTab === 'function' && CBA.ok, () => CBA.irTab(t || 'trab')); },
+  copia: () => abrirCopas('curso', 'copia'), empleado: () => abrirCopas('curso', 'empleado'), informe: () => abrirCopas('curso', 'informe'),
+  cancelacion: () => abrirCopas('curso', 'cancelacion'), restopais: () => abrirCopas('curso', 'restopais'),
   contab: sec => { abrirContabilidad2(); _eaCuando(() => window.C2 && typeof C2.ir === 'function', () => C2.ir(sec || 'facturas')); },
   empleados: () => { window._c2EmpTab = 'ped'; abrirEmpleados(); }
 };
-// v3.9.227: el reporte está en su propia sección; antes de ir a una pantalla de Comercializadora se pasa a ese módulo (menú y barra de arriba)
-function _eaCom() { if (window._modoPrincipal !== 'comercializadora') { window._modoPrincipal = 'comercializadora'; try { aplicarModoSidebar('comercializadora'); } catch (e) {} } }
+function showRepDia() { _repModo = _puedeReportes() ? 'full' : 'deldia'; showV('reportes'); try { showRepTab('solicitudes-ayer'); } catch (e) {} }
 function _eaIr(area, sub) { try { _EA_IR[area](sub); } catch (e) { toast('No se pudo abrir esa área: ' + (e.message || e), 'er'); } }
 
 async function renderEstadoAreas(forzar) {
   const el = document.getElementById('rep-areas'); if (!el) return;
   if (!_eaVeAlguna()) { el.innerHTML = '<div class="card" style="color:var(--muted)">No tenés permiso en ninguna de las áreas de este reporte.</div>'; return; }
-  if (_EA.usr !== (ME && ME.usr)) { _EA.datos = null; _EA.usr = ME && ME.usr; }   // v3.9.226: otro usuario, otro reporte
+  if (_EA.usr !== (ME && ME.usr)) { _EA.datos = null; _EA.usr = ME && ME.usr; }   // otro usuario, otro reporte
+  if (_EA.datos && _EA.at && _eaYmd(_EA.at) !== hoyLocal()) _EA.datos = null;   // cambió el día: los tildes de ayer ya no valen
   if (forzar || (!_EA.datos && !_EA.cargando)) {
-    el.innerHTML = '<div class="card" style="color:var(--muted)">⏳ Revisando todas las áreas… (Contabilidad puede tardar unos segundos)</div>';
+    el.innerHTML = '<div class="card" style="color:var(--muted)">⏳ Revisando las áreas… (Contabilidad puede tardar unos segundos)</div>';
     await _eaCargar();
-  } else if (_EA.cargando) { el.innerHTML = '<div class="card" style="color:var(--muted)">⏳ Revisando todas las áreas…</div>'; return; }
+  } else if (_EA.cargando) { el.innerHTML = '<div class="card" style="color:var(--muted)">⏳ Revisando las áreas…</div>'; return; }
   const vis = document.getElementById('v-areas'); if (!vis || vis.style.display === 'none') return;   // v3.9.227: sección propia
   if (_EA.err) { el.innerHTML = `<div class="card" style="color:var(--red)">No se pudo armar el reporte: ${_tbEsc(_EA.err)} <button class="btn btn-s" onclick="renderEstadoAreas(true)">🔄 Reintentar</button></div>`; return; }
-  const A = _EA.datos || {}, E = _tbEsc;
+  const A = _EA.datos || {}, E = _tbEsc, H = _EA.hechos || {};
+  _EA.items = [];
   const col = { rojo: ['#dc2626', '#fee2e2'], amarillo: ['#d97706', '#fef3c7'], verde: ['#059669', '#dcfce7'], gris: ['#64748b', '#f1f5f9'] };
   const diasTxt = d => d === null || d === undefined ? '' : d === 0 ? 'hoy' : d + ' día' + (d === 1 ? '' : 's');
-  const lista = (L, onclick) => {
-    const top = (L || []).slice().sort((a, b) => (b.dias ?? -1) - (a.dias ?? -1)).slice(0, 5);
-    if (!top.length) return '<div class="tb-sub" style="margin:6px 0 0">Nada atrasado.</div>';
-    return `<table class="tb-t" style="margin-top:6px"><tbody>${top.map(x => `<tr${onclick && x.id ? ` style="cursor:pointer" onclick="event.stopPropagation();${onclick(x)}"` : ''}><td><b>${E(x.txt)}</b>${x.sub ? `<div class="tb-sub" style="margin:0">${E(x.sub)}</div>` : ''}</td><td class="n" style="white-space:nowrap">${x.rech ? 'rechazada' : diasTxt(x.dias)}</td></tr>`).join('')}${L.length > 5 ? `<tr><td colspan="2" class="tb-sub">y ${L.length - 5} más…</td></tr>` : ''}</tbody></table>`;
+  const hora = d => { const x = new Date(d); return isNaN(x) ? '' : String(x.getHours()).padStart(2, '0') + ':' + String(x.getMinutes()).padStart(2, '0'); };
+  // una lista con casilla para tildar cada caso; los tildados van al final, tachados
+  const lista = (area, s, idL) => {
+    if (s.err) return `<div class="tb-sub" style="margin:6px 0 0;color:var(--red)">No se pudo leer: ${E(s.err)}</div>`;
+    const L = (s.L || []).map(x => Object.assign({}, x, { h: H[area + '|' + x.k] }));
+    if (!L.length) return `<div class="tb-sub" style="margin:4px 0 0">${E(s.vacio || 'Nada.')}</div>`;
+    L.sort((a, b) => (!!a.h - !!b.h) || ((b.dias ?? -1) - (a.dias ?? -1)));
+    const todos = !!_EA.abiertas[idL], ver = todos ? L : L.slice(0, 6);
+    const filas = ver.map(x => {
+      const i = _EA.items.push({ area, k: x.k }) - 1;
+      const abre = x.abre === 'sol' && x.id ? ` style="cursor:pointer" onclick="event.stopPropagation();openPanel('${E(x.id)}')"` : '';
+      return `<tr${x.h ? ' style="opacity:.55"' : ''}><td style="width:26px;padding-right:0"><input type="checkbox" ${x.h ? 'checked' : ''} title="Marcar como hecho por hoy" onclick="event.stopPropagation();_eaTilde(${i})" style="width:17px;height:17px;cursor:pointer"></td>
+        <td${abre}><b${x.h ? ' style="text-decoration:line-through"' : ''}>${E(x.txt)}</b>${x.sub ? `<div class="tb-sub" style="margin:0">${E(x.sub)}</div>` : ''}${x.h ? `<div class="tb-sub" style="margin:0;color:#059669">✓ hecho por ${E(x.h.usr || '')} ${hora(x.h.creado_at)}</div>` : ''}</td>
+        <td class="n" style="white-space:nowrap">${x.rech ? 'rechazada' : diasTxt(x.dias)}</td></tr>`;
+    }).join('');
+    const mas = L.length > 6 ? `<tr><td colspan="3" class="tb-sub"><a href="#" onclick="event.preventDefault();event.stopPropagation();_eaVerTodos('${idL}')">${todos ? 'Ver menos' : 'Ver los ' + L.length}</a></td></tr>` : '';
+    return `<table class="tb-t" style="margin-top:4px"><tbody>${filas}${mas}</tbody></table>`;
   };
   const link = (area, sub, t) => `<button class="btn btn-s" style="margin:4px 6px 0 0" onclick="event.stopPropagation();_eaIr('${area}'${sub ? `,'${sub}'` : ''})">${t} ›</button>`;
   const cards = [];
-  const card = (o) => {
-    if ((A[o.area] || {}).sinPermiso) return;   // v3.9.226: áreas sin permiso no se muestran
-    const c = col[o.color] || col.gris;
-    cards.push({ o, html: `<div class="card tb-card" style="border-left:5px solid ${c[0]};cursor:pointer" onclick="_eaIr('${o.area}')">
+  const card = (area, o) => {
+    const x = A[area] || {}; if (x.sinPermiso) return;
+    const tit = (EA_AREAS.find(a => a[0] === area) || [, area])[1];
+    const secs = x.secs || [];
+    // pendientes = sin tildar; el color sale de la sección más grave con pendientes
+    let n = 0, color = 'verde';
+    secs.forEach(s => { const p = (s.L || []).filter(y => !H[area + '|' + y.k]).length; n += p; if (p && s.peso === 'rojo') color = 'rojo'; else if (p && color === 'verde') color = 'amarillo'; });
+    if (o && o.color) color = o.color;
+    if (o && o.n !== undefined) n = o.n;
+    if (x.err) color = 'gris';
+    const c = col[color] || col.gris;
+    cards.push({ color, n, err: !!x.err, html: `<div class="card tb-card" style="border-left:5px solid ${c[0]}">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
-        <h3 style="margin:0">${o.titulo}</h3>
-        <span style="background:${c[1]};color:${c[0]};border-radius:999px;padding:2px 10px;font-weight:800;font-size:13px;white-space:nowrap">${o.err ? '⚠️' : o.n}</span>
+        <h3 style="margin:0;cursor:pointer" onclick="_eaIr('${area}')">${tit}</h3>
+        <span style="background:${c[1]};color:${c[0]};border-radius:999px;padding:2px 10px;font-weight:800;font-size:13px;white-space:nowrap">${x.err ? '⚠️' : n}</span>
       </div>
-      <div class="tb-sub" style="margin:4px 0 0">${o.err ? 'No se pudo leer: ' + E(o.err) : o.txt}</div>
-      ${o.err ? '' : (o.extra || '')}
-      ${o.err ? '' : lista(o.lista, o.onclick)}
-      <div style="margin-top:8px">${o.links || link(o.area, '', 'Ir al área')}</div>
+      ${x.err ? `<div class="tb-sub" style="margin:4px 0 0">No se pudo leer: ${E(x.err)}</div>` : ''}
+      ${!x.err && o && o.txt ? `<div class="tb-sub" style="margin:4px 0 0">${o.txt}</div>` : ''}
+      ${x.err ? '' : (o && o.extra || '')}
+      ${x.err ? '' : secs.map((s, j) => `<div style="margin-top:10px"><div style="font-size:12px;font-weight:700;color:var(--ink)">${E(s.t)}</div>${lista(area, s, area + j)}</div>`).join('')}
+      <div style="margin-top:10px">${(o && o.links) || link(area, '', 'Ir al área')}</div>
     </div>` });
   };
-  const sem = (nAtr, nAm) => nAtr ? 'rojo' : nAm ? 'amarillo' : 'verde';
-  { const x = A.prendas || {}; card({ area: 'prendas', titulo: '📌 Prendas', err: x.err, n: (x.atr || []).length, color: sem((x.atr || []).length), txt: `De ${_tbN(x.abiertos || 0)} prendas en curso, <b>${_tbN((x.atr || []).length)}</b> llevan más de ${EA_DIAS} días sin movimiento o fueron rechazadas.`, lista: x.atr, onclick: r => `openPanel('${E(r.id)}')`, links: link('prendas', '', 'Ver Prendas trabadas') }); }
-  { const x = A.solicitudes || {}; card({ area: 'solicitudes', titulo: '📋 Solicitudes', err: x.err, n: (x.atr || []).length, color: sem(0, (x.atr || []).length), txt: `<b>${_tbN((x.atr || []).length)}</b> siguen en CARGADO hace más de ${EA_DIAS} días (sin respuesta del banco).`, lista: x.atr, onclick: r => `openPanel('${E(r.id)}')`, links: link('solicitudes', '', 'Ver las cargadas') }); }
-  { const x = A.datero || {}; card({ area: 'datero', titulo: '📇 Datero', err: x.err, n: (x.atr || []).length, color: sem(0, (x.atr || []).length), txt: `<b>${_tbN((x.atr || []).length)}</b> datos de hace más de ${EA_DIAS} días (últimos 90) cuyo DNI todavía no aparece en ninguna solicitud.`, lista: x.atr }); }
-  { const x = A.copias || {}; const pt = x.porTipo || {};
-    card({ area: 'copias', titulo: '📄 Copias e informes de banco', err: x.err, n: (x.atr || []).length, color: sem((x.atr || []).length, x.sinCobrar), txt: `De ${_tbN(x.abiertos || 0)} en curso, <b>${_tbN((x.atr || []).length)}</b> sin movimiento hace más de ${EA_DIAS} días.${x.sinCobrar ? ` Terminadas sin cobrar: <b>${_tbN(x.sinCobrar)}</b>.` : ''}`, lista: x.atr,
-      links: Object.keys(x.nom || {}).filter(t => pt[t]).map(t => link('copias', t, x.nom[t] + ' (' + pt[t] + ')')).join('') || link('copias', 'copia', 'Ir al área') }); }
-  { const x = A.sociedades || {}; const jd = (x.atr || []).filter(r => r.tipo === 'johndeere').length, so = (x.atr || []).length - jd;
-    card({ area: 'sociedades', titulo: '🏛️ Sociedades y John Deere', err: x.err, n: (x.atr || []).length, color: sem((x.atr || []).length, x.sinCobrar), txt: `De ${_tbN(x.abiertos || 0)} abiertas, <b>${_tbN((x.atr || []).length)}</b> trabadas (más de ${EA_DIAS} días sin movimiento).${x.sinCobrar ? ` Finalizadas sin cobrar: <b>${_tbN(x.sinCobrar)}</b>.` : ''}`, lista: x.atr,
-      links: (_eaVe('sociedades', 'sociedad') ? link('sociedades', 'sociedad', 'Sociedades trabadas' + (so ? ' (' + so + ')' : '')) : '') + (_eaVe('sociedades', 'johndeere') ? link('sociedades', 'johndeere', 'John Deere trabadas' + (jd ? ' (' + jd + ')' : '')) : '') }); }
-  { const x = A.cordoba || {};
-    if (!x.sinPermiso) card({ area: 'cordoba', titulo: '🚗 Córdoba', err: x.err, n: (x.trab || []).length, color: sem((x.trab || []).length, (x.term || 0)), txt: `De ${_tbN(x.abiertos || 0)} trámites abiertos, <b>${_tbN((x.trab || []).length)}</b> trabados (más de ${EA_DIAS} días sin movimiento).${x.term ? ` Terminados sin cobrar: <b>${_tbN(x.term)}</b>.` : ''}`, lista: x.trab,
-      links: link('cordoba', 'trab', 'Ver trabados') + (x.term ? link('cordoba', 'term', 'Pendientes de pago') : '') }); }
+  const cobrar = (x, t) => x.sinCobrar ? ` ${t} sin cobrar: <b>${_tbN(x.sinCobrar)}</b>.` : '';
+  card('comercial', { links: link('solicitudes', '', 'Solicitudes del día anterior') + link('prendas', '', 'Prendas') + link('creditos', '', 'Cuotas') });
+  ['sociedades', 'johndeere'].forEach(t => { const x = A[t] || {}; card(t, { txt: `Abiertas: <b>${_tbN(x.abiertos || 0)}</b>.${cobrar(x, 'Finalizadas')}` }); });
+  { const x = A.cordoba || {}; card('cordoba', { txt: `Trámites abiertos: <b>${_tbN(x.abiertos || 0)}</b>.${cobrar(x, 'Terminados')}`, links: link('cordoba', 'trab', 'Ver trabados') + (x.sinCobrar ? link('cordoba', 'term', 'Pendientes de pago') : '') }); }
+  EA_COP.forEach(t => { const x = A[t] || {}; card(t, { txt: `En curso: <b>${_tbN(x.abiertos || 0)}</b>.${cobrar(x, 'Terminadas')}` }); });
   { const x = A.contab || {};
-    if (!x.sinPermiso) {
+    if (!x.sinPermiso && !x.err) {
       const nv = x.nav || {}, fac = x.fac || [], venc = fac.filter(f => f.vencida), saldo = fac.reduce((s, f) => s + (f.saldo || 0), 0), saldoV = venc.reduce((s, f) => s + (f.saldo || 0), 0);
-      const n = k => (nv[k] && nv[k].n) || 0;
+      const nn = k => (nv[k] && nv[k].n) || 0;
+      x.secs = [{ t: '🧾 Facturas vencidas sin cobrar', L: venc.map(f => ({ k: 'f' + (f.id || f.numero || ''), txt: (f.cliente || '—') + (f.numero ? ' · Fact. ' + f.numero : ''), sub: (f.area || '') + ' · ' + _tbPesos(f.saldo || 0), dias: f.diasVenc })), vacio: 'Ninguna vencida.', peso: 'rojo' }];
+      const pv = x.secs[0].L.filter(y => !H['contab|' + y.k]).length;
       const fila = (t, v, sec) => `<div class="tb-fr" style="cursor:pointer" onclick="event.stopPropagation();_eaIr('contab','${sec}')"><div class="tb-fl">${t}</div><div class="tb-fn"><b>${v}</b></div></div>`;
-      card({ area: 'contab', titulo: '💼 Contabilidad', err: x.err, n: venc.length + n('pagos') + n('acuerdos'), color: sem(venc.length + n('pagos') + n('calendario') + n('acuerdos'), fac.length),
-        txt: `Facturas a cobrar: <b>${_tbN(fac.length)}</b> por <b>${_tbPesos(saldo)}</b>.`,
+      card('contab', { n: pv + nn('pagos') + nn('acuerdos'), color: (pv + nn('pagos') + nn('calendario') + nn('acuerdos')) ? 'rojo' : fac.length ? 'amarillo' : 'verde',
+        txt: `Facturas a cobrar: <b>${_tbN(fac.length)}</b> por <b>${_tbPesos(saldo)}</b>${venc.length ? ` (vencidas: ${_tbPesos(saldoV)})` : ''}.`,
         extra: `<div style="margin-top:8px">
-          ${fila('🧾 Facturas vencidas sin cobrar', _tbN(venc.length) + (venc.length ? ' · ' + _tbPesos(saldoV) : ''), 'facturas')}
-          ${fila('🗓️ Pagos de hoy o vencidos sin pagar', _tbN(n('pagos')), 'pagos')}
-          ${fila('📅 Vencimientos pasados sin pagar', _tbN(n('calendario')), 'calendario')}
-          ${fila('🤝 Cuotas de acuerdos vencidas', _tbN(n('acuerdos')), 'acuerdos')}
-          ${fila('⚖️ Cosas pendientes de cobrar o pagar', _tbN(n('cobrarpagar')), 'cobrarpagar')}
+          ${fila('🗓️ Pagos de hoy o vencidos sin pagar', _tbN(nn('pagos')), 'pagos')}
+          ${fila('📅 Vencimientos pasados sin pagar', _tbN(nn('calendario')), 'calendario')}
+          ${fila('🤝 Cuotas de acuerdos vencidas', _tbN(nn('acuerdos')), 'acuerdos')}
+          ${fila('⚖️ Cosas pendientes de cobrar o pagar', _tbN(nn('cobrarpagar')), 'cobrarpagar')}
         </div>`,
-        lista: venc.map(f => ({ txt: (f.cliente || '—') + (f.numero ? ' · Fact. ' + f.numero : ''), sub: (f.area || '') + ' · ' + _tbPesos(f.saldo || 0), dias: f.diasVenc })),
-        links: link('contab', 'facturas', 'Facturas') + link('contab', 'pagos', 'Pagos del día') + link('contab', 'cobrarpagar', 'Cobrar y pagar') }); } }
-  { const x = A.creditos || {}; card({ area: 'creditos', titulo: '💳 Créditos', err: x.err, n: (x.venc || []).length, color: sem((x.atr || []).length, (x.venc || []).length), txt: `<b>${_tbN((x.venc || []).length)}</b> cuotas vencidas sin pagar por <b>${_tbPesos(x.total || 0)}</b>; ${_tbN((x.atr || []).length)} con más de ${EA_DIAS} días de atraso.`, lista: x.venc, links: link('creditos', '', 'Ver cuotas') }); }
-  { const x = A.empleados || {}; const faltaSQL = x.err && /emp_pedidos|does not exist|schema cache/i.test(x.err);
-    card({ area: 'empleados', titulo: '👥 Empleados', err: faltaSQL ? null : x.err, n: (x.nec || []).length, color: faltaSQL ? 'gris' : sem((x.atr || []).length, (x.nec || []).length), txt: faltaSQL ? 'Todavía no está la tabla de pedidos (falta correr pedidos_empleados.sql).' : `<b>${_tbN((x.nec || []).length)}</b> pedidos de empleados para resolver; ${_tbN((x.atr || []).length)} con más de ${EA_DIAS} días.`, lista: x.atr, links: link('empleados', '', 'Ver pedidos') }); }
+        links: link('contab', 'facturas', 'Facturas') + link('contab', 'pagos', 'Pagos del día') + link('contab', 'cobrarpagar', 'Cobrar y pagar') });
+    } else card('contab', {});
+  }
+  { const x = A.empleados || {}; if (x.err && /emp_pedidos|does not exist|schema cache/i.test(x.err)) x.err = 'todavía no está la tabla de pedidos'; card('empleados', { links: link('empleados', '', 'Ver pedidos') }); }
 
-  const rojas = cards.filter(c => c.o.color === 'rojo' && !c.o.err), totAtr = rojas.reduce((s, c) => s + (c.o.n || 0), 0);
-  const ord = { rojo: 0, amarillo: 1, verde: 2, gris: 3 };
-  cards.sort((a, b) => (ord[a.o.color] ?? 3) - (ord[b.o.color] ?? 3));
-  const hora = _EA.at ? String(_EA.at.getHours()).padStart(2, '0') + ':' + String(_EA.at.getMinutes()).padStart(2, '0') : '';
+  const ord = { rojo: 0, amarillo: 1, gris: 2, verde: 3 };
+  cards.sort((a, b) => (ord[a.color] ?? 2) - (ord[b.color] ?? 2));
+  const pend = cards.filter(c => !c.err).reduce((s, c) => s + (c.n || 0), 0), conPend = cards.filter(c => !c.err && c.n).length;
+  const hecho = Object.keys(H).length;
   el.innerHTML = `<div class="tb">
-    <div class="tb-top"><div class="tb-nota">${rojas.length ? `Hoy hay <b>${_tbN(totAtr)}</b> casos atrasados en <b>${rojas.length}</b> de ${cards.length} áreas.` : 'No hay casos atrasados.'} Plazo: <b>${EA_DIAS} días</b> sin movimiento. Tocá un área para ir a esa pantalla.</div>
-      <div><span class="tb-sub" style="margin-right:8px">Revisado ${hora}</span><button class="btn btn-s" onclick="renderEstadoAreas(true)">🔄 Actualizar</button></div></div>
+    ${_EA.faltaSQL ? '<div class="card" style="border-left:5px solid #d97706;color:#92400e">Para poder tildar casos como hechos falta preparar la base (archivo <b>seguimiento_hechos.sql</b>). Mientras tanto el reporte se ve igual, sin tildes.</div>' : ''}
+    <div class="tb-top"><div class="tb-nota">${pend ? `Hoy hay <b>${_tbN(pend)}</b> casos para mirar en <b>${conPend}</b> de ${cards.length} áreas.` : 'No hay nada pendiente.'}${hecho ? ` Ya tildaron <b>${_tbN(hecho)}</b> hoy.` : ''} Plazo: <b>${EA_DIAS} días</b> sin movimiento. Tildá ☑ lo que ya hiciste: queda tachado hoy y, si sigue pendiente, mañana vuelve.</div>
+      <div><span class="tb-sub" style="margin-right:8px">Revisado ${_EA.at ? hora(_EA.at) : ''}</span><button class="btn btn-s" onclick="renderEstadoAreas(true)">🔄 Actualizar</button></div></div>
     <div class="tb-sems">
-      <span class="tb-sem" style="--c:${col.rojo[0]};--b:${col.rojo[1]}"><b>${cards.filter(c => c.o.color === 'rojo').length}</b><span>Áreas con casos de más de ${EA_DIAS} días</span></span>
-      <span class="tb-sem" style="--c:${col.amarillo[0]};--b:${col.amarillo[1]}"><b>${cards.filter(c => c.o.color === 'amarillo').length}</b><span>Áreas con cosas para mirar</span></span>
-      <span class="tb-sem" style="--c:${col.verde[0]};--b:${col.verde[1]}"><b>${cards.filter(c => c.o.color === 'verde').length}</b><span>Áreas al día</span></span>
+      <span class="tb-sem" style="--c:${col.rojo[0]};--b:${col.rojo[1]}"><b>${cards.filter(c => c.color === 'rojo').length}</b><span>Áreas con casos de más de ${EA_DIAS} días</span></span>
+      <span class="tb-sem" style="--c:${col.amarillo[0]};--b:${col.amarillo[1]}"><b>${cards.filter(c => c.color === 'amarillo').length}</b><span>Áreas con cosas para mirar</span></span>
+      <span class="tb-sem" style="--c:${col.verde[0]};--b:${col.verde[1]}"><b>${cards.filter(c => c.color === 'verde').length}</b><span>Áreas al día</span></span>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px">${cards.map(c => c.html).join('')}</div>
   </div>`;

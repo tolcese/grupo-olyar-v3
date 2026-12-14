@@ -4766,7 +4766,7 @@ async function saveNuevoCredito() {
 // ══════════════════════════════════════════════════════════════
 const PERM_MODULOS = [
   ['comercial', 'Comercializadora'], ['presup', 'Presupuestos'], ['soc', 'Sociedades'], ['contab', 'Contabilidad'],
-  ['cordoba', 'Córdoba'], ['copias', 'Copias Registrales'], ['empbanco', 'Empleado de Banco'], ['infbanco', 'Informes Banco'], ['cancel', 'Cancelación de Prendas'], ['restopais', 'Resto del País'], ['form', 'Formularios'], ['esc', 'Escribanía'], ['admin', 'Administración'], ['seguros', 'Seguros'], ['sistema', 'Sistema']
+  ['cordoba', 'Córdoba'], ['copias', 'Copias Registrales'], ['empbanco', 'Empleado de Banco'], ['infbanco', 'Informes Banco'], ['cancel', 'Cancelación de Prendas'], ['restopais', 'Resto del País'], ['form', 'Formularios'], ['esc', 'Escribanía'], ['admin', 'Administración'], ['seguros', 'Seguros'], ['sistema', 'Sistema'], ['seg', 'Seguimiento (Reporte por área)']
 ];
 const PERM_SECCIONES = [
   ['comercial.solicitudes', 'Solicitudes (Inicio)'], ['comercial.nueva', 'Nueva solicitud'], ['comercial.datero', 'Datero y link de Datero'],
@@ -4789,7 +4789,11 @@ const PERM_SECCIONES = [
   ['form.formularios', 'Formularios (stock y uso; los costos están en Contabilidad)'],
   ['esc.escribania', 'Escribanía (envíos y actos; los precios están en Contabilidad)'],
   ['admin.administracion', 'Administración'], ['admin.empleados', 'Empleados (fichas, vacaciones y pagos)'], ['seguros.seguros', 'Seguros (hoy oculto)'],
-  ['sistema.micuenta', 'Mi cuenta'], ['sistema.config', 'Configuración'], ['sistema.usuarios', 'Usuarios y permisos'], ['sistema.backup', 'Backup']
+  ['sistema.micuenta', 'Mi cuenta'], ['sistema.config', 'Configuración'], ['sistema.usuarios', 'Usuarios y permisos'], ['sistema.backup', 'Backup'],
+  // v3.9.228: qué tarjetas ve cada uno en 🗂️ Reporte por área (sin tildar = las áreas donde ya trabaja)
+  ['seg.comercial', 'Comercial (cuotas de hoy, solicitudes del día anterior, prendas trabadas)'], ['seg.sociedades', 'Sociedades'], ['seg.johndeere', 'John Deere'], ['seg.cordoba', 'Córdoba'],
+  ['seg.copias', 'Copias Registrales'], ['seg.empbanco', 'Empleado de Banco'], ['seg.infbanco', 'Informes de Banco'], ['seg.cancel', 'Cancelación de Prendas'], ['seg.restopais', 'Resto del País'],
+  ['seg.contab', 'Contabilidad'], ['seg.empleados', 'Empleados']
 ];
 // vista (showV) → sección
 const PERM_VISTAS = {
@@ -4837,6 +4841,10 @@ let PERM_PERFILES = [], PERM_PERFILES_OK = false;
 const _permMod = k => String(k).split('.')[0];
 
 // Lo que el usuario veía con las reglas viejas (para arrancar la grilla "como hoy")
+// v3.9.228: cada tarjeta del Reporte por área arranca igual que el permiso del área (si no se tildó nada en Seguimiento)
+const SEG_BASE = { 'seg.comercial': 'comercial.prendas_curso', 'seg.sociedades': 'soc.sociedades', 'seg.johndeere': 'soc.johndeere', 'seg.cordoba': 'cordoba.tramites',
+  'seg.copias': 'copias.curso', 'seg.empbanco': 'empbanco.curso', 'seg.infbanco': 'infbanco.curso', 'seg.cancel': 'cancel.curso', 'seg.restopais': 'restopais.curso',
+  'seg.contab': 'contab.facturas', 'seg.empleados': 'admin.empleados' };
 function permLegacy(u, key) {
   const usr = String(u?.usr || ''), rol = u?.rol || 'user';
   const esAdmin = rol === 'admin';
@@ -4868,6 +4876,8 @@ function permLegacy(u, key) {
     n = 'editar';
   } else if (m === 'admin') {
     n = ['admin', 'administracion', 'usuario_administracion'].includes(rol) && !['abarco', 'yohanavarro', 'rrodriguez'].includes(usr) ? 'editar' : 'no';
+  } else if (m === 'seg') {   // v3.9.228: Reporte por área → igual que el área
+    const b = SEG_BASE[key]; n = b ? permLegacy(u, b) : 'no';
   } else if (m === 'seguros') {
     n = 'no';
   } else if (m === 'sistema') {
@@ -4897,6 +4907,7 @@ function permEfectivos(u) {
   if (e['contab.empbanco'] === undefined) e['contab.empbanco'] = e['contab.copias'];
   if (e['contab.infbanco'] === undefined) e['contab.infbanco'] = e['contab.copias'];
   if (e['contab.restopais'] === undefined) e['contab.restopais'] = e['contab.copias'];   // v3.9.186
+  Object.keys(SEG_BASE).forEach(k => { if (e[k] === undefined) { const b = SEG_BASE[k]; if (e[b] !== undefined) e[k] = e[b]; } });   // v3.9.228: Seguimiento sin tildar = como el área
   if (e['contab.cancel'] === undefined) e['contab.cancel'] = e['contab.copias'];   // v3.9.168   // v3.9.141   // v3.9.123   // v3.9.120   // v3.9.113: sección nueva sin valor guardado = regla de siempre
   return e;
 }
