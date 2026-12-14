@@ -5,7 +5,7 @@ let chartBarras = null;
 
 function showRepTab(tab) {
   if (!['solicitudes-hoy', 'solicitudes-ayer'].includes(tab)) _TB.tab = tab;   // v3.9.155
-  ['tablero','bancosconc','trabadas','areas','torta','barras','comisiones','prendas-pend','solicitudes-hoy','solicitudes-ayer','conversion-conc','listado-prendas','financiamiento','brecha'].forEach(t => {
+  ['tablero','bancosconc','trabadas','torta','barras','comisiones','prendas-pend','solicitudes-hoy','solicitudes-ayer','conversion-conc','listado-prendas','financiamiento','brecha'].forEach(t => {
     document.getElementById('rep-'+t).style.display = t===tab ? '' : 'none';
     const btn = document.getElementById('tab-'+t);
     if (btn) {
@@ -17,7 +17,6 @@ function showRepTab(tab) {
   if (tab === 'tablero') renderTablero();
   else if (tab === 'bancosconc') renderBancosConc();
   else if (tab === 'trabadas') renderPrendasTrabadas();
-  else if (tab === 'areas') renderEstadoAreas();   // v3.9.221
   else if (tab === 'prendas-pend') renderPrendasPendientes();
   else if (tab === 'solicitudes-hoy') renderSolicitudesHoy();
   else if (tab === 'solicitudes-ayer') renderSolicitudesAyer();
@@ -1614,16 +1613,18 @@ async function _eaCargar() {
 
 // a dónde lleva cada área
 const _EA_IR = {
-  prendas: () => { if (_puedeReportes()) showRepTab('trabadas'); else openPrendas(); },   // v3.9.226: el que no ve Reportes completo va a Prendas en curso
-  solicitudes: () => { showV('sol'); setTimeout(() => { const s = document.getElementById('f-est'); if (s) { s.value = 'CARGADO'; try { renderTable(); } catch (e) {} } }, 50); },
-  datero: () => showV('datero'),
+  prendas: () => { _eaCom(); if (_puedeReportes()) { _repModo = 'full'; showV('reportes'); showRepTab('trabadas'); } else openPrendas(); },   // v3.9.226: el que no ve Reportes completo va a Prendas en curso
+  solicitudes: () => { _eaCom(); showV('sol'); setTimeout(() => { const s = document.getElementById('f-est'); if (s) { s.value = 'CARGADO'; try { renderTable(); } catch (e) {} } }, 50); },
+  datero: () => { _eaCom(); showV('datero'); },
   copias: t => abrirCopas('curso', t || Object.keys(_EA_COP_PERM).find(k => _eaVe('copias', k)) || 'copia'),
-  sociedades: t => { if (!t && !_eaVe('sociedades', 'sociedad')) t = 'johndeere'; socModo(t === 'johndeere' ? 'johndeere' : 'sociedad'); window._socTab2 = 'trab'; showV('sociedades'); loadSociedades().then(() => { socModo(t === 'johndeere' ? 'johndeere' : 'sociedad'); setSocTab('todas'); }); },
+  sociedades: t => { if (!t && !_eaVe('sociedades', 'sociedad')) t = 'johndeere'; { const m = t === 'johndeere' ? 'johndeere' : 'sociedades'; window._modoPrincipal = m; try { aplicarModoSidebar(m); } catch (e) {} } socModo(t === 'johndeere' ? 'johndeere' : 'sociedad'); window._socTab2 = 'trab'; showV('sociedades'); loadSociedades().then(() => { socModo(t === 'johndeere' ? 'johndeere' : 'sociedad'); setSocTab('todas'); }); },
   cordoba: t => { abrirCordoba(); _eaCuando(() => window.CBA && typeof CBA.irTab === 'function' && CBA.ok, () => CBA.irTab(t || 'trab')); },
-  creditos: () => { showV('creditos'); try { showCredTab('cuotas'); } catch (e) {} },
+  creditos: () => { _eaCom(); showV('creditos'); try { showCredTab('cuotas'); } catch (e) {} },
   contab: sec => { abrirContabilidad2(); _eaCuando(() => window.C2 && typeof C2.ir === 'function', () => C2.ir(sec || 'facturas')); },
   empleados: () => { window._c2EmpTab = 'ped'; abrirEmpleados(); }
 };
+// v3.9.227: el reporte está en su propia sección; antes de ir a una pantalla de Comercializadora se pasa a ese módulo (menú y barra de arriba)
+function _eaCom() { if (window._modoPrincipal !== 'comercializadora') { window._modoPrincipal = 'comercializadora'; try { aplicarModoSidebar('comercializadora'); } catch (e) {} } }
 function _eaIr(area, sub) { try { _EA_IR[area](sub); } catch (e) { toast('No se pudo abrir esa área: ' + (e.message || e), 'er'); } }
 
 async function renderEstadoAreas(forzar) {
@@ -1634,7 +1635,7 @@ async function renderEstadoAreas(forzar) {
     el.innerHTML = '<div class="card" style="color:var(--muted)">⏳ Revisando todas las áreas… (Contabilidad puede tardar unos segundos)</div>';
     await _eaCargar();
   } else if (_EA.cargando) { el.innerHTML = '<div class="card" style="color:var(--muted)">⏳ Revisando todas las áreas…</div>'; return; }
-  const vis = document.getElementById('rep-areas'); if (!vis || vis.style.display === 'none') return;
+  const vis = document.getElementById('v-areas'); if (!vis || vis.style.display === 'none') return;   // v3.9.227: sección propia
   if (_EA.err) { el.innerHTML = `<div class="card" style="color:var(--red)">No se pudo armar el reporte: ${_tbEsc(_EA.err)} <button class="btn btn-s" onclick="renderEstadoAreas(true)">🔄 Reintentar</button></div>`; return; }
   const A = _EA.datos || {}, E = _tbEsc;
   const col = { rojo: ['#dc2626', '#fee2e2'], amarillo: ['#d97706', '#fef3c7'], verde: ['#059669', '#dcfce7'], gris: ['#64748b', '#f1f5f9'] };

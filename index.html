@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.226</title>
+<title>Grupo Olyar — Solicitudes v3.9.227</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.226';
+    var APP_VER='v3.9.227';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -766,7 +766,17 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
           <div style="font-size:14px;color:rgba(255,255,255,.82)">Elegí una sección para continuar</div>
         </div>
         <div id="pp-borrados" style="display:none;margin-bottom:18px"></div>   <!-- v3.9.165: pedidos de borrado (solo admin) -->
-        <div id="pp-grid">   <!-- v3.9.143: tarjetas agrupadas por tema; un grupo sin tarjetas visibles se oculta solo (ppGrupos) -->
+        <div id="pp-grid">
+          <div class="pp-grupo" id="pp-grupo-areas">   <!-- v3.9.227 -->
+          <div class="pp-grupo-t">🗂️ Seguimiento</div>
+          <div class="pp-sub">
+          <div class="pp-card" id="pp-card-areas" onclick="abrirReporteAreas()" style="display:none;cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:34px 22px;text-align:center;transition:all .15s;background:#fff" onmouseenter="this.style.borderColor='var(--blue)';this.style.boxShadow='0 8px 24px rgba(29,111,206,.12)';this.style.transform='translateY(-3px)'" onmouseleave="this.style.borderColor='var(--line)';this.style.boxShadow='none';this.style.transform='none'">
+            <div style="font-size:46px;margin-bottom:14px">🗂️</div>
+            <div style="font-size:16px;font-weight:800;color:var(--ink)">Reporte por área</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px">Lo atrasado de cada área</div>
+          </div>
+          </div>
+          </div>   <!-- v3.9.143: tarjetas agrupadas por tema; un grupo sin tarjetas visibles se oculta solo (ppGrupos) -->
           <div class="pp-grupo">
           <div class="pp-grupo-t">🏦 Banco</div>
           <div class="pp-sub">
@@ -1912,56 +1922,58 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
     </div>
 
     <style>/* v3.9.155: tablero comercial */
-    #v-reportes .tb{display:flex;flex-direction:column;gap:14px}
-    #v-reportes .tb-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-    #v-reportes .tb-per{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-    #v-reportes .tb-per select{font-size:14px;font-weight:700;padding:7px 10px;border:1.5px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);text-transform:none}
-    #v-reportes .tb-nota{font-size:13px;color:var(--muted)}
-    #v-reportes .tb-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
-    #v-reportes .tb-kpi{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:14px 16px}
-    #v-reportes .tb-kl{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-    #v-reportes .tb-kv{font-size:26px;font-weight:800;color:var(--ink);margin:4px 0 2px;font-variant-numeric:tabular-nums}
-    #v-reportes .tb-ks{font-size:12px;color:var(--muted)}
-    #v-reportes .tb-var{font-weight:700;color:var(--muted)}
-    #v-reportes .tb-var.up{color:#059669}#v-reportes .tb-var.dn{color:#dc2626}
-    #v-reportes .tb-q{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;background:var(--line);color:var(--muted);font-size:10px;cursor:help;text-transform:none;vertical-align:1px}
-    #v-reportes .tb-dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px}
-    #v-reportes .tb-card{margin:0}
-    #v-reportes .tb-card h3{font-size:15px;font-weight:800;margin:0 0 4px;color:var(--ink)}
-    #v-reportes .tb-sub{font-size:12px;color:var(--muted);margin-bottom:12px}
-    #v-reportes .tb-fr{display:grid;grid-template-columns:150px 1fr 120px;align-items:center;gap:10px;padding:6px 0}
-    #v-reportes .tb-fl{font-size:13px;font-weight:600;color:var(--ink)}
-    #v-reportes .tb-fb{height:14px;background:#f1f5f9;border-radius:4px;overflow:hidden}
-    #v-reportes .tb-fb i{display:block;height:100%;border-radius:0 4px 4px 0}
-    #v-reportes .tb-fn{font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
-    #v-reportes .tb-fn small{display:block;font-size:11px;color:var(--muted)}
-    #v-reportes .tb-concl{margin-top:10px;padding:10px 12px;background:#f8fafc;border-radius:10px;font-size:13px;color:var(--ink)}
-    #v-reportes .tb-t{width:100%;border-collapse:collapse;font-size:13px}
-    #v-reportes .tb-t th{text-align:left;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;padding:7px 8px;border-bottom:1.5px solid var(--line);white-space:nowrap}
-    #v-reportes .tb-t td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
-    #v-reportes .tb-t .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-    #v-reportes .tb-t tr.on td{background:#eff6ff;font-weight:700}
-    #v-reportes .tb-t tbody tr:hover td{background:#f8fafc}
-    #v-reportes .tb-t tr.tot td{font-weight:800;background:#f8fafc;border-top:1.5px solid var(--line)}
-    #v-reportes .tb-gr{color:var(--muted);font-size:11px}
-    #v-reportes .tb-mini{display:flex;align-items:center;gap:8px}
-    #v-reportes .tb-mini i{display:block;height:8px;background:#94a3b8;border-radius:0 4px 4px 0;min-width:2px;max-width:110px}
-    #v-reportes .tb-pbar{display:flex;align-items:center;gap:8px;min-width:120px}
-    #v-reportes .tb-pbar i{display:block;height:8px;border-radius:0 4px 4px 0;max-width:80px;flex:none}
-    #v-reportes .tb-pbar span{font-weight:700;font-size:12px}
-    #v-reportes .tb-acc{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
-    #v-reportes .tb-fil input{width:100%;max-width:360px;padding:8px 12px;border:1.5px solid var(--line);border-radius:9px;font-size:13px;margin-bottom:8px}
-    #v-reportes .tb-alerta{border-left:4px solid #dc2626}
-    #v-reportes .tb-chips{display:flex;flex-wrap:wrap;gap:6px}
-    #v-reportes .tb-chips span{background:#fef2f2;border:1px solid #fecaca;border-radius:999px;padding:4px 10px;font-size:12px}
-    #v-reportes .tb-sems{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
-    #v-reportes .tb-sem{display:flex;align-items:center;gap:12px;text-align:left;background:#fff;border:1.5px solid var(--line);border-left:5px solid var(--c);border-radius:12px;padding:12px 14px;cursor:pointer}
-    #v-reportes .tb-sem.on{background:var(--b)}
-    #v-reportes .tb-sem b{font-size:24px;color:var(--c)}#v-reportes .tb-sem span{font-size:12px;color:var(--ink)}
-    #v-reportes .tb-dot{display:inline-block;width:10px;height:10px;border-radius:50%}
-    #v-reportes .tb-rech{font-size:10px;background:#fee2e2;color:#dc2626;padding:2px 6px;border-radius:4px;font-weight:700}
-    #v-reportes .tb-como{font-size:12px;color:var(--muted)}#v-reportes .tb-como summary{cursor:pointer;font-weight:700}
-    @media (max-width:700px){#v-reportes .tb-dos{grid-template-columns:1fr}#v-reportes .tb-fr{grid-template-columns:110px 1fr 90px}#v-reportes .tb-card{overflow-x:auto}}
+    :is(#v-reportes,#v-areas) .tb{display:flex;flex-direction:column;gap:14px}
+    :is(#v-reportes,#v-areas) .tb-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+    :is(#v-reportes,#v-areas) .tb-per{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+    :is(#v-reportes,#v-areas) .tb-per select{font-size:14px;font-weight:700;padding:7px 10px;border:1.5px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);text-transform:none}
+    :is(#v-reportes,#v-areas) .tb-nota{font-size:13px;color:var(--muted)}
+    :is(#v-reportes,#v-areas) .tb-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+    :is(#v-reportes,#v-areas) .tb-kpi{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:14px 16px}
+    :is(#v-reportes,#v-areas) .tb-kl{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+    :is(#v-reportes,#v-areas) .tb-kv{font-size:26px;font-weight:800;color:var(--ink);margin:4px 0 2px;font-variant-numeric:tabular-nums}
+    :is(#v-reportes,#v-areas) .tb-ks{font-size:12px;color:var(--muted)}
+    :is(#v-reportes,#v-areas) .tb-var{font-weight:700;color:var(--muted)}
+    :is(#v-reportes,#v-areas) .tb-var.up{color:#059669}:is(#v-reportes,#v-areas) .tb-var.dn{color:#dc2626}
+    :is(#v-reportes,#v-areas) .tb-q{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;background:var(--line);color:var(--muted);font-size:10px;cursor:help;text-transform:none;vertical-align:1px}
+    :is(#v-reportes,#v-areas) .tb-dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px}
+    :is(#v-reportes,#v-areas) .tb-card{margin:0}
+    :is(#v-reportes,#v-areas) .tb-card h3{font-size:15px;font-weight:800;margin:0 0 4px;color:var(--ink)}
+    :is(#v-reportes,#v-areas) .tb-sub{font-size:12px;color:var(--muted);margin-bottom:12px}
+    :is(#v-reportes,#v-areas) .tb-fr{display:grid;grid-template-columns:150px 1fr 120px;align-items:center;gap:10px;padding:6px 0}
+    :is(#v-reportes,#v-areas) .tb-fl{font-size:13px;font-weight:600;color:var(--ink)}
+    :is(#v-reportes,#v-areas) .tb-fb{height:14px;background:#f1f5f9;border-radius:4px;overflow:hidden}
+    :is(#v-reportes,#v-areas) .tb-fb i{display:block;height:100%;border-radius:0 4px 4px 0}
+    :is(#v-reportes,#v-areas) .tb-fn{font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+    :is(#v-reportes,#v-areas) .tb-fn small{display:block;font-size:11px;color:var(--muted)}
+    :is(#v-reportes,#v-areas) .tb-concl{margin-top:10px;padding:10px 12px;background:#f8fafc;border-radius:10px;font-size:13px;color:var(--ink)}
+    :is(#v-reportes,#v-areas) .tb-t{width:100%;border-collapse:collapse;font-size:13px}
+    #rep-areas table{min-width:0}   /* v3.9.227: las listas de Por área entran en la tarjeta (la regla general pone 1400px) */
+    #v-areas .ph{margin-bottom:14px}
+    :is(#v-reportes,#v-areas) .tb-t th{text-align:left;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;padding:7px 8px;border-bottom:1.5px solid var(--line);white-space:nowrap}
+    :is(#v-reportes,#v-areas) .tb-t td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+    :is(#v-reportes,#v-areas) .tb-t .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+    :is(#v-reportes,#v-areas) .tb-t tr.on td{background:#eff6ff;font-weight:700}
+    :is(#v-reportes,#v-areas) .tb-t tbody tr:hover td{background:#f8fafc}
+    :is(#v-reportes,#v-areas) .tb-t tr.tot td{font-weight:800;background:#f8fafc;border-top:1.5px solid var(--line)}
+    :is(#v-reportes,#v-areas) .tb-gr{color:var(--muted);font-size:11px}
+    :is(#v-reportes,#v-areas) .tb-mini{display:flex;align-items:center;gap:8px}
+    :is(#v-reportes,#v-areas) .tb-mini i{display:block;height:8px;background:#94a3b8;border-radius:0 4px 4px 0;min-width:2px;max-width:110px}
+    :is(#v-reportes,#v-areas) .tb-pbar{display:flex;align-items:center;gap:8px;min-width:120px}
+    :is(#v-reportes,#v-areas) .tb-pbar i{display:block;height:8px;border-radius:0 4px 4px 0;max-width:80px;flex:none}
+    :is(#v-reportes,#v-areas) .tb-pbar span{font-weight:700;font-size:12px}
+    :is(#v-reportes,#v-areas) .tb-acc{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+    :is(#v-reportes,#v-areas) .tb-fil input{width:100%;max-width:360px;padding:8px 12px;border:1.5px solid var(--line);border-radius:9px;font-size:13px;margin-bottom:8px}
+    :is(#v-reportes,#v-areas) .tb-alerta{border-left:4px solid #dc2626}
+    :is(#v-reportes,#v-areas) .tb-chips{display:flex;flex-wrap:wrap;gap:6px}
+    :is(#v-reportes,#v-areas) .tb-chips span{background:#fef2f2;border:1px solid #fecaca;border-radius:999px;padding:4px 10px;font-size:12px}
+    :is(#v-reportes,#v-areas) .tb-sems{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+    :is(#v-reportes,#v-areas) .tb-sem{display:flex;align-items:center;gap:12px;text-align:left;background:#fff;border:1.5px solid var(--line);border-left:5px solid var(--c);border-radius:12px;padding:12px 14px;cursor:pointer}
+    :is(#v-reportes,#v-areas) .tb-sem.on{background:var(--b)}
+    :is(#v-reportes,#v-areas) .tb-sem b{font-size:24px;color:var(--c)}:is(#v-reportes,#v-areas) .tb-sem span{font-size:12px;color:var(--ink)}
+    :is(#v-reportes,#v-areas) .tb-dot{display:inline-block;width:10px;height:10px;border-radius:50%}
+    :is(#v-reportes,#v-areas) .tb-rech{font-size:10px;background:#fee2e2;color:#dc2626;padding:2px 6px;border-radius:4px;font-weight:700}
+    :is(#v-reportes,#v-areas) .tb-como{font-size:12px;color:var(--muted)}:is(#v-reportes,#v-areas) .tb-como summary{cursor:pointer;font-weight:700}
+    @media (max-width:700px){:is(#v-reportes,#v-areas) .tb-dos{grid-template-columns:1fr}:is(#v-reportes,#v-areas) .tb-fr{grid-template-columns:110px 1fr 90px}:is(#v-reportes,#v-areas) .tb-card{overflow-x:auto}}
     </style>
     <div id="v-reportes" style="display:none">
       <div class="ph">
@@ -1972,7 +1984,6 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
         <button id="tab-tablero" onclick="showRepTab('tablero')" style="padding:10px 18px;border:none;border-bottom:3px solid transparent;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:-2px;white-space:nowrap">🧭 Resumen</button>
         <button id="tab-bancosconc" onclick="showRepTab('bancosconc')" style="padding:10px 18px;border:none;border-bottom:3px solid transparent;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:-2px;white-space:nowrap">🏦 Bancos y concesionarias</button>
         <button id="tab-trabadas" onclick="showRepTab('trabadas')" style="padding:10px 18px;border:none;border-bottom:3px solid transparent;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:-2px;white-space:nowrap">📌 Prendas</button>
-        <button id="tab-areas" onclick="showRepTab('areas')" style="padding:10px 18px;border:none;border-bottom:3px solid transparent;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:-2px;white-space:nowrap">🗂️ Por área</button>
         <button id="tab-mas" onclick="_repMasToggle()" style="padding:10px 18px;border:none;border-bottom:3px solid transparent;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:-2px;white-space:nowrap;margin-left:auto">➕ Más reportes</button>
       </div>
       <div id="rep-mas-row" style="display:none;flex-wrap:wrap;gap:4px;margin:-8px 0 18px;padding:6px;background:var(--surface,#f8fafc);border-radius:10px">
@@ -1991,7 +2002,6 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
       <div id="rep-tablero" style="display:none"></div>
       <div id="rep-bancosconc" style="display:none"></div>
       <div id="rep-trabadas" style="display:none"></div>
-      <div id="rep-areas" style="display:none"></div>
 
       <!-- TAB 1: ESTADOS TOTALES -->
       <div id="rep-torta" class="card">
@@ -3649,6 +3659,11 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
     <div id="v-formularios" style="display:none"></div>
     <!-- ESCRIBANÍA (v3.9.160): también en formularios.js -->
     <div id="v-escribania" style="display:none"></div>
+    <!-- v3.9.227: 🗂️ REPORTE POR ÁREA (sección propia; el código está en reportes.js) -->
+    <div id="v-areas" style="display:none">
+      <div class="ph"><div><div class="ph-t">🗂️ Reporte por área</div><div class="ph-s">Lo atrasado de cada área en la que trabajás</div></div><button class="btn btn-s" onclick="volverAlPanelPrincipal()">← Volver al inicio</button></div>
+      <div id="rep-areas"></div>
+    </div>
 
     <!-- CONTABILIDAD -->
     <!-- v3.9.121: DOCUMENTACIÓN RECIBIDA (CAT) -->

@@ -5007,6 +5007,7 @@ function permRefrescarPantalla() {
   if (v === 'cordoba' && typeof _puedeCordoba === 'function' && !_puedeCordoba()) fuera = true;
   if (v === 'formularios' && typeof _puedeFormularios === 'function' && !_puedeFormularios()) fuera = true;
   if (v === 'escribania' && typeof _puedeEscribania === 'function' && !_puedeEscribania()) fuera = true;
+  if (v === 'areas' && typeof _eaVeAlguna === 'function' && !_eaVeAlguna()) fuera = true;   // v3.9.227
   if (v === 'contabilidad2' && typeof _puedeContabilidad2 === 'function' && !_puedeContabilidad2() && !(window.C2 && C2.solo === 'empleados' && _puedeEmpleados())) fuera = true;
   if (fuera) { try { volverAlPanelPrincipal(); } catch (e) { showV('panel-principal'); } return; }
   // la pantalla sigue permitida: se redibuja con los permisos nuevos (botones de cargar, secciones de Contabilidad…)
@@ -11099,6 +11100,11 @@ function abrirEscribania() {
   if (!window.FRM && cont) cont.innerHTML = '<div style="text-align:center;color:var(--muted);padding:60px">⏳ Cargando Escribanía…</div>';
   _frmCargarJs(() => { if (window.FRM && typeof FRM.initEsc === 'function') FRM.initEsc(); }, cont);
 }
+// v3.9.227: 🗂️ Reporte por área, sección propia (tarjeta del inicio); cada uno ve solo sus áreas (reportes.js)
+function abrirReporteAreas() {
+  if (typeof _eaVeAlguna !== 'function' || !_eaVeAlguna()) { toast('No tenés permiso en ninguna de las áreas de este reporte', 'warn'); return; }
+  showV('areas'); renderEstadoAreas();
+}
 function abrirFormularios() {
   if (!_puedeFormularios()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
   showV('formularios');
@@ -11650,7 +11656,7 @@ function showV(v) {
   const hb = document.getElementById('hamburger-btn');
   if (hb) hb.style.display = v === 'panel-principal' ? 'none' : '';
   const tbNav = document.querySelector('.tb-nav');
-  if (tbNav) tbNav.style.display = (v === 'panel-principal' || v === 'cordoba' || v === 'formularios' || v === 'escribania') ? 'none' : ''; // v3.9.61: Córdoba sin la barra de accesos de arriba
+  if (tbNav) tbNav.style.display = (v === 'panel-principal' || v === 'cordoba' || v === 'formularios' || v === 'escribania' || v === 'areas') ? 'none' : ''; // v3.9.61: Córdoba sin la barra de accesos de arriba
   if (v === 'panel-principal') closeSidebar();
   document.body.classList.toggle('pp-bg', v === 'panel-principal');
 
@@ -11666,7 +11672,6 @@ function showV(v) {
     if (!_avanzaFechasCargando) _avanzaFechas = null; // v3.9.30: recargar fechas de paso a AVANZA al entrar
     const isAdmin = _repModo !== 'deldia';
     document.querySelectorAll('#v-reportes [id^="tab-"]').forEach(b => { if (b.tagName === 'BUTTON') b.style.display = isAdmin ? '' : 'none'; });
-    { const _ta = document.getElementById('tab-areas'); if (_ta) _ta.style.display = (typeof _eaVeAlguna === 'function' && _eaVeAlguna()) ? '' : 'none'; }   // v3.9.226: 🗂️ Por área para todos, cada uno con sus áreas
     const _rt = document.querySelector('#v-reportes .ph-t'), _rs = document.querySelector('#v-reportes .ph-s');
     if (_rt) _rt.textContent = isAdmin ? 'Reportes' : 'Solicitudes del día';
     if (_rs) _rs.textContent = isAdmin ? 'Estadísticas visuales' : 'Lo que entró hoy y el día anterior';
@@ -11697,7 +11702,7 @@ function showV(v) {
       showRepTab(_TB.tab || 'tablero');
     }
   }
-  ['sol','gestores','concesionarias','prendas','prenda-edit','nueva','usuarios','config','micuenta','reportes','backup','contabilidad','contabilidad2','cordoba','formularios','escribania','creditos','bancos','datero','calendario','presupuestos','historico-presup','calculadores','codigopostal','genpdf','envios-gestor','administracion','calc-galicia-mail','sociedades','soc-nueva','soc-seguimiento','soc-seguimiento-lista','soc-presupuestos','soc-presupuesto-form','panel-principal','seguros','seguros-nueva','central-deudores','copas','copa-form','mails','permisos','prendas-finalizadas','prendas-entregadas','prendas-canceladas','miespacio'].forEach(id => {
+  ['sol','gestores','concesionarias','prendas','prenda-edit','nueva','usuarios','config','micuenta','reportes','backup','contabilidad','contabilidad2','cordoba','formularios','escribania','areas','creditos','bancos','datero','calendario','presupuestos','historico-presup','calculadores','codigopostal','genpdf','envios-gestor','administracion','calc-galicia-mail','sociedades','soc-nueva','soc-seguimiento','soc-seguimiento-lista','soc-presupuestos','soc-presupuesto-form','panel-principal','seguros','seguros-nueva','central-deudores','copas','copa-form','mails','permisos','prendas-finalizadas','prendas-entregadas','prendas-canceladas','miespacio'].forEach(id => {
     const el = document.getElementById('v-'+id);
     if (el) el.style.display = id===v ? '' : 'none';
 
@@ -11717,8 +11722,8 @@ function showV(v) {
   if (v==='copas' || v==='copa-form') aplicarSidebarCopas();   // v3.9.84: sidebar con en curso / finalizadas
   else ['sb-copas-curso','sb-copas-fin'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = 'none'; });
   document.body.classList.toggle('in-copas', v === 'copas' || v === 'copa-form');
-  document.body.classList.toggle('in-simple', v === 'cordoba' || v === 'formularios' || v === 'escribania');   // v3.9.165: menú propio (solo Panel y la cuenta)
-  if (v === 'cordoba' || v === 'formularios' || v === 'escribania') { window._modoPrincipal = null; aplicarSidebarSimple(); }
+  document.body.classList.toggle('in-simple', v === 'cordoba' || v === 'formularios' || v === 'escribania' || v === 'areas');   // v3.9.165: menú propio (solo Panel y la cuenta)
+  if (v === 'cordoba' || v === 'formularios' || v === 'escribania' || v === 'areas') { window._modoPrincipal = null; aplicarSidebarSimple(); }
   _socTopbar(v);   // v3.9.108
   if (v==='panel-principal') {
     try { borrPanel(); } catch (e) {}   // v3.9.165
@@ -11731,6 +11736,7 @@ function showV(v) {
     const _pc=document.getElementById('pp-card-cordoba'); if(_pc) _pc.style.display=_puedeCordoba()?'':'none';
     const _pfo=document.getElementById('pp-card-formularios'); if(_pfo) _pfo.style.display=_puedeFormularios()?'':'none';   // v3.9.156
     const _pes=document.getElementById('pp-card-escribania'); if(_pes) _pes.style.display=_puedeEscribania()?'':'none';   // v3.9.160
+    const _par=document.getElementById('pp-card-areas'); if(_par) _par.style.display=(typeof _eaVeAlguna==='function' && _eaVeAlguna())?'':'none';   // v3.9.227: 🗂️ Reporte por área
     if (ME?.usr==='rrodriguez') aplicarMenuRrodriguez();
   }
   if (v==='seguros')  loadSeguros();
