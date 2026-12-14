@@ -604,8 +604,8 @@
     const out = {}, prueba = (k, fn) => { try { const v = fn(); if (v && v.n) out[k] = v; } catch (e) { /* si algo no cargó, no muestra número */ } };
     prueba('cobrarpagar', () => C2.caja.ok ? { n: C2.pendTodo().length, t: 'cosas pendientes de cobrar o pagar en todo el negocio', c: 'gy' } : null);   // v3.9.138: todo el negocio
     prueba('johndeere', () => C2.soc.ok ? { n: C2.soc.socs.filter(s => socTipo(s) === 'johndeere').filter(socEnContab).map(C2.socCalc).filter(x => x.estado === 'sin' && x.fin).length, t: 'operaciones de John Deere finalizadas sin facturar', c: 'am' } : null);
-    prueba('pagos', () => C2.pg.ok ? { n: C2.pg.items.filter(p => p.estado !== 'descartado' && String(p.fecha) <= hoy()).map(C2.pgCalc).filter(x => x.falta >= 0.5).length, t: 'pagos de hoy o vencidos sin pagar', c: 'rj' } : null);   // v3.9.167
-    prueba('calendario', () => C2.pg.ok ? { n: C2.pg.items.filter(p => p.estado !== 'descartado' && String(p.fecha) < hoy()).map(C2.pgCalc).filter(x => x.falta >= 0.5).length, t: 'vencimientos pasados sin pagar', c: 'rj' } : null);
+    prueba('pagos', () => C2.pg.ok ? { n: C2.pg.items.filter(p => p.estado !== 'descartado' && String(p.fecha) <= hoy()).map(C2.pgCalc).filter(x => x.falta >= 0.5).length + C2.progPend().filter(x => x.f <= hoy()).length, t: 'pagos de hoy o vencidos sin pagar', c: 'rj' } : null);   // v3.9.167
+    prueba('calendario', () => C2.pg.ok ? { n: C2.pg.items.filter(p => p.estado !== 'descartado' && String(p.fecha) < hoy()).map(C2.pgCalc).filter(x => x.falta >= 0.5).length + C2.progPend().filter(x => x.f < hoy()).length, t: 'vencimientos pasados sin pagar', c: 'rj' } : null);
     prueba('acuerdos', () => C2.acu.ok ? { n: C2.acu.acs.filter(a => !a.cancelado).map(C2.acuCalc).reduce((s, x) => s + x.venc.length, 0), t: 'cuotas de acuerdos vencidas sin pagar', c: 'rj' } : null);
     prueba('socios', () => C2.sg.ok && C2.puedeSeccion('socios') ? { n: C2.sg.items.filter(g => !g.anulado && g.socio !== 'oficina' && g.periodo <= hoy().slice(0, 7)).map(C2.sgCalc).filter(x => !x.ok).length, t: 'retiros o pagos de socios sin pagar', c: 'am' } : null);
     prueba('cancel', () => C2.cop.ok ? { n: C2.cop.copias.filter(c => copTipo(c) === 'cancelacion').filter(copEnContab).map(C2.copCalc).filter(x => x.estado === 'sin' && x.c.fecha_entregada).length, t: 'cancelaciones de prendas finalizadas sin facturar', c: 'am' } : null);   // v3.9.168
@@ -7119,7 +7119,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     // Comer
     try {
       C2.pendientes().filter(p => p.tab !== 'pasar').forEach(p => add('Comer', p.vinculo === 'retribucion' || p.vinculo === 'liquidacion' ? 'cobrar' : 'pagar', p.grupo,
-        (VINC[p.vinculo] ? VINC[p.vinculo].t : p.vinculo) + ' · ' + (p.x.r.nombrecliente || '—'), p.monto, p.desde, `C2.ir('liquidacion','${q(p.x.r.id)}')`));
+        (VINC[p.vinculo] ? VINC[p.vinculo].t : p.vinculo) + ' · ' + (p.x.r.nombrecliente || '—'), p.monto, p.desde, `C2.ir('liquidacion','${q(p.x.r.id)}')`, { pk: 'com|' + p.x.r.id + '|' + p.vinculo }));
     } catch (e) { console.warn('pendTodo comer', e); }
     // Copias Registrales y Empleado de Banco
     if (C2.cop.ok) {
@@ -7159,18 +7159,20 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     // Sueldos
     if (C2.sue.ok) {
       try {
-        C2.sue.liq.filter(l => !l.anulado).map(liqCalc).filter(x => x.saldo !== null && x.saldo >= 0.5).forEach(x => add('Sueldos', 'pagar', sueNom(x), 'Sueldo ' + nomMes(x.l.periodo), x.saldo, finMes(x.l.periodo), `C2.sueTab='liquidaciones';C2.ir('sueldos')`));
+        C2.sue.liq.filter(l => !l.anulado).map(liqCalc).filter(x => x.saldo !== null && x.saldo >= 0.5).forEach(x => add('Sueldos', 'pagar', sueNom(x), 'Sueldo ' + nomMes(x.l.periodo), x.saldo, finMes(x.l.periodo), `C2.sueTab='liquidaciones';C2.ir('sueldos')`, { pk: 'sue|' + x.l.id }));
       } catch (e) { console.warn('pendTodo sueldos', e); }
     }
     // Acuerdos de deudas
     if (C2.acu.ok) {
-      C2.acu.acs.filter(a => !a.cancelado).map(C2.acuCalc).forEach(x => x.cs.filter(c => !c.pagada).forEach(c => add('Acuerdos', 'pagar', x.a.acreedor, 'Cuota ' + c.q.nro + '/' + x.cs.length + (x.a.concepto ? ' · ' + x.a.concepto : ''), c.saldo, c.q.vence, `C2.acuId=${x.a.id};C2.ir('acuerdos')`, { vence: true })));
+      C2.acu.acs.filter(a => !a.cancelado).map(C2.acuCalc).forEach(x => x.cs.filter(c => !c.pagada).forEach(c => add('Acuerdos', 'pagar', x.a.acreedor, 'Cuota ' + c.q.nro + '/' + x.cs.length + (x.a.concepto ? ' · ' + x.a.concepto : ''), c.saldo, c.q.vence, `C2.acuId=${x.a.id};C2.ir('acuerdos')`, { vence: true, pk: 'acu|' + c.q.id })));
     }
     // Oficina (Gastos → Oficina) y Socios · v3.9.142: separados
     if (C2.sg.ok) {
-      C2.sg.items.filter(g => !g.anulado && (g.socio === 'oficina' ? C2.puedeSeccion('gastos') : C2.puedeSeccion('socios'))).map(C2.sgCalc).filter(x => !x.ok).forEach(x => add(x.g.socio === 'oficina' ? 'Oficina' : 'Socios', 'pagar', SOCIO_NOM[x.g.socio], x.g.rubro + (x.g.detalle ? ' · ' + x.g.detalle : '') + ' · ' + nomMes(x.g.periodo), x.falta, x.g.vence || (x.g.periodo + '-01'), (x.g.socio === 'oficina' ? `C2.sgMes='${x.g.periodo}';C2.gastTab='oficina';C2.ir('gastos')` : `C2.sgMes='${x.g.periodo}';C2.sgTab='gastos';C2.ir('socios')`), { vence: !!x.g.vence }));
+      C2.sg.items.filter(g => !g.anulado && (g.socio === 'oficina' ? C2.puedeSeccion('gastos') : C2.puedeSeccion('socios'))).map(C2.sgCalc).filter(x => !x.ok).forEach(x => add(x.g.socio === 'oficina' ? 'Oficina' : 'Socios', 'pagar', SOCIO_NOM[x.g.socio], x.g.rubro + (x.g.detalle ? ' · ' + x.g.detalle : '') + ' · ' + nomMes(x.g.periodo), x.falta, x.g.vence || (x.g.periodo + '-01'), (x.g.socio === 'oficina' ? `C2.sgMes='${x.g.periodo}';C2.gastTab='oficina';C2.ir('gastos')` : `C2.sgMes='${x.g.periodo}';C2.sgTab='gastos';C2.ir('socios')`), { vence: !!x.g.vence, pk: 'sg|' + x.g.id }));
     }
     out.forEach(p => { p.vencido = p.tipo === 'pagar' && p.vence && p.fecha && p.fecha < hoy(); });
+    // v3.9.231: clave de cada "a pagar" (para programarle fecha de pago) y su fecha programada
+    out.forEach(p => { if (p.tipo !== 'pagar') { delete p.pk; return; } if (!p.pk && p.pg) p.pk = p.pg; const pr = p.pk && progDe(p.pk); if (pr) { p.prog = String(pr.fecha).slice(0, 10); p.progVenc = p.prog < hoy(); } });
     return out;
   };
 
@@ -7211,6 +7213,50 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     C2.cerrarModal(); C2.cpPgSel = {}; toast(xs.length + ' pago' + (xs.length !== 1 ? 's' : '') + ' registrado' + (xs.length !== 1 ? 's' : '') + ' en Caja ✓', 'ok');
     await cargarCaja(); C2.render();
   };
+  // v3.9.231: 📅 programar fecha de pago a lo tildado (queda en Pagos del día y en el Calendario ese día)
+  C2.cpProgramar = function (claves) {
+    if (!C2.puedeEscribir()) return;
+    if (!C2.pp.ok) { toast(C2.pp.err === 'faltaSQL' ? 'Falta correr pagos_programados.sql en Supabase' : 'No se pudieron leer los pagos programados', 'warn'); return; }
+    const ks = claves || Object.keys(C2.cpPgSel), T = C2.pendTodo().filter(p => p.pk && ks.includes(p.pk));
+    if (!T.length) { toast('Tildá lo que querés programar', 'warn'); return; }
+    C2._progKs = T.map(p => p.pk);
+    const f0 = T.length === 1 && T[0].prog ? T[0].prog : manana();
+    C2.modal('📅 Programar pago · ' + T.length + (T.length !== 1 ? ' pendientes' : ' pendiente'), `
+      <label class="c2m-l" style="max-width:220px">Fecha en que se va a pagar<input type="date" id="c2pr-f" value="${f0}"></label>
+      <div style="overflow-x:auto"><table class="c2-t" style="margin-top:12px"><thead><tr><th>Área</th><th>A quién / qué</th><th class="n">Monto</th><th>Hoy</th></tr></thead><tbody>
+        ${T.map(p => `<tr><td>${esc(p.area)}</td><td><b>${esc(p.quien)}</b><div class="c2-l2">${esc(p.det)}</div></td><td class="n">${$c(p.monto)}</td><td style="white-space:nowrap">${p.prog ? fD(p.prog) : '—'}</td></tr>`).join('')}
+        <tr class="tot"><td colspan="2">Total</td><td class="n">${$c(T.reduce((a, p) => a + p.monto, 0))}</td><td></td></tr></tbody></table></div>
+      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Ese día aparecen en <b>Pagos del día</b> y en el <b>Calendario de pagos</b>. Los de Banco, Sociedades y John Deere se pagan ahí mismo; los demás (sueldos, acuerdos, oficina, Comer) te llevan a su pantalla para pagarlos. Si pasa la fecha y no se pagan, siguen en Cobrar y pagar con una alerta.</div>`,
+      `<button class="c2-btn pri" onclick="C2.cpProgGuardar()">📅 Programar</button>`);
+  };
+  C2.cpProgGuardar = async function () {
+    if (!C2.puedeEscribir()) return;
+    const fecha = val('c2pr-f'); if (!fecha) return mErr('Poné la fecha');
+    const ks = C2._progKs || [], T = C2.pendTodo().filter(p => p.pk && ks.includes(p.pk)); if (!T.length) return mErr('No hay pendientes para programar');
+    bloquear(true); mErr('');
+    const ahora = new Date().toISOString();
+    const rows = T.map(p => ({ clave: p.pk, fecha, area: p.area, quien: p.quien, detalle: p.det, monto: r2(p.monto), creado_por: quien(), actualizado_por: quien(), updated_at: ahora }));
+    const r = await SB.from('c2_pagos_prog').upsert(rows, { onConflict: 'clave' });
+    if (r.error) { bloquear(false); return mErr(/c2_pagos_prog/.test(errTxt(r.error)) ? 'Falta correr pagos_programados.sql en Supabase' : 'Error: ' + errTxt(r.error)); }
+    if (typeof registrarHistorial === 'function') T.forEach(p => registrarHistorial('c2_pagos_prog', p.pk, [{ campo: 'pago programado', ant: p.prog || null, nuevo: fecha + ' · ' + p.area + ' · ' + p.det + ' · ' + r2(p.monto) }]));
+    C2.cerrarModal(); C2.cpPgSel = {}; toast(T.length + (T.length !== 1 ? ' pagos programados' : ' pago programado') + ' para el ' + fD(fecha) + ' ✓', 'ok');
+    await cargarProg(); C2.render();
+  };
+  C2.cpDesprogramar = async function (claves) {
+    if (!C2.puedeEscribir() || !C2.pp.ok) return;
+    const ks = (claves || Object.keys(C2.cpPgSel)).filter(k => progDe(k)); if (!ks.length) return;
+    if (!confirm('¿Sacarle la fecha de pago a ' + ks.length + (ks.length !== 1 ? ' pendientes' : ' pendiente') + '? Siguen en Cobrar y pagar.')) return;
+    const r = await SB.from('c2_pagos_prog').delete().in('clave', ks);
+    if (r.error) { toast('Error: ' + errTxt(r.error), 'er'); return; }
+    if (typeof registrarHistorial === 'function') ks.forEach(k => registrarHistorial('c2_pagos_prog', k, [{ campo: 'pago programado · sin fecha', ant: (progDe(k) || {}).fecha || null, nuevo: null }]));
+    if (!claves) C2.cpPgSel = {}; toast('Listo, sin fecha de pago', 'ok'); await cargarProg(); C2.render();
+  };
+  // pagar uno programado desde Pagos del día / Calendario: Banco, Sociedades y John Deere se pagan ahí; el resto va a su pantalla
+  C2.progPagar = function (k) {
+    const x = progPend().find(z => z.r.clave === k); if (!x) { toast('Ya no está pendiente', 'ok'); cargarProg().then(() => C2.render()); return; }
+    if (x.p.pg) { C2.cpPgSel = {}; C2.cpPgSel[x.p.pg] = true; C2.cpPagarVarios(); return; }
+    try { (new Function(x.p.ir))(); } catch (e) { toast('No se pudo abrir: ' + (e.message || e), 'er'); }
+  };
   function vistaCPTodo() {
     const todos = C2.pendTodo(), f = C2.cpF2;
     const fil = todos.filter(p => (!f.tipo || p.tipo === f.tipo) && (!f.area || p.area === f.area) && (!f.venc || p.vencido)
@@ -7223,13 +7269,13 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const colDias = p => p.dias === null ? '<span class="c2-f">—</span>' : p.vence ? (p.dias > 0 ? `<span class="c2-b re">vencido ${p.dias} d</span>` : `<span class="c2-b gy">en ${-p.dias} d</span>`) : `<span class="c2-b ${p.dias > 30 ? 're' : p.dias > 10 ? 'am' : 'gy'}">${p.dias} d</span>`;
     const lista = fil.slice().sort((a, b) => (b.vencido - a.vencido) || String(a.fecha || '9').localeCompare(String(b.fecha || '9')));
     const MAX = 300;
-    const wPg = C2.puedeEscribir() && C2.caja.ok, hayPg = wPg && lista.some(p => p.pg);
-    const vivos = new Set(todos.filter(p => p.pg).map(p => p.pg)); Object.keys(C2.cpPgSel).forEach(k => { if (!vivos.has(k)) delete C2.cpPgSel[k]; });
-    const selPg = todos.filter(p => p.pg && C2.cpPgSel[p.pg]);
-    const filas = lista.slice(0, MAX).map(p => `<tr class="click" onclick="${esc(p.ir)}">${hayPg ? `<td onclick="event.stopPropagation()" style="width:28px">${p.pg ? `<input type="checkbox"${C2.cpPgSel[p.pg] ? ' checked' : ''} onchange="C2.cpPgTildar('${esc(p.pg)}',this.checked)" title="Tildar para pagar junto con otros" style="width:17px;height:17px">` : ''}</td>` : ''}
+    const wPg = C2.puedeEscribir() && C2.caja.ok, hayPg = wPg && lista.some(p => p.pk);   // v3.9.231: se tilda todo lo «a pagar» (para pagar juntos o programar fecha)
+    const vivos = new Set(todos.filter(p => p.pk).map(p => p.pk)); Object.keys(C2.cpPgSel).forEach(k => { if (!vivos.has(k)) delete C2.cpPgSel[k]; });
+    const selPg = todos.filter(p => p.pk && C2.cpPgSel[p.pk]), selPagables = selPg.filter(p => p.pg), progVenc = todos.filter(p => p.progVenc);
+    const filas = lista.slice(0, MAX).map(p => `<tr class="click" onclick="${esc(p.ir)}">${hayPg ? `<td onclick="event.stopPropagation()" style="width:28px">${p.pk ? `<input type="checkbox"${C2.cpPgSel[p.pk] ? ' checked' : ''} onchange="C2.cpPgTildar('${esc(p.pk)}',this.checked)" title="Tildar para pagar junto con otros o programarle fecha de pago" style="width:17px;height:17px">` : ''}</td>` : ''}
         <td style="white-space:nowrap">${fD(p.fecha)}</td><td>${colDias(p)}</td>
         <td><span class="c2-b ${p.tipo === 'cobrar' ? 'gr' : 're'}">${p.tipo === 'cobrar' ? (p.facturar ? 'a facturar' : 'a cobrar') : 'a pagar'}</span></td>
-        <td>${esc(p.area)}</td><td style="font-weight:700">${esc(p.quien)}</td><td>${esc(p.det)}</td>
+        <td>${esc(p.area)}</td><td style="font-weight:700">${esc(p.quien)}</td><td>${esc(p.det)}${p.prog ? (p.progVenc ? `<div><span class="c2-b re" title="Se programó para pagar ese día y todavía no se pagó">⚠️ Programado ${fD(p.prog)} · no se pagó</span></div>` : `<div><span class="c2-b gy" title="Fecha de pago programada">📅 Se paga el ${fD(p.prog)}</span></div>`) : ''}</td>
         <td class="n ${p.tipo === 'cobrar' ? 'pos' : 'neg'}" style="font-weight:700">${$c(p.monto)}</td><td style="text-align:right;color:var(--c2-info)">ver ›</td></tr>`).join('');
     const areas = [...new Set(todos.map(p => p.area))].sort();
     const limpiar = `C2.cpF2={tipo:'',area:'',q:'',venc:false};C2.render()`;
@@ -7254,7 +7300,9 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
           <span class="c2-kick">${lista.length} pendiente${lista.length !== 1 ? 's' : ''} · cobrar ${$c(S(fil.filter(p => p.tipo === 'cobrar')))} · pagar ${$c(S(fil.filter(p => p.tipo === 'pagar')))}</span>
         </div>
         <div class="c2-sub" style="margin-bottom:8px">Tocá una fila para ir a cargarlo en su sección. Días = desde la fecha (liquidado, factura, entrega) o hasta el vencimiento.</div>
-        ${hayPg ? `<div class="c2-note" style="margin:0 0 8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">${selPg.length ? `<b>${selPg.length} gasto${selPg.length !== 1 ? 's' : ''} tildado${selPg.length !== 1 ? 's' : ''} · ${$c(S(selPg))}</b><button class="c2-btn pri" onclick="C2.cpPagarVarios()">💸 Pagar tildados</button><button class="c2-btn" onclick="C2.cpPgSel={};C2.render()">Destildar</button>` : `<span>Para <b>pagar varios gastos juntos</b> (gestor, registro, envío… de Banco, Sociedades y John Deere), tildalos en la lista y tocá «Pagar tildados».</span>`}</div>` : ''}
+        ${progVenc.length ? `<div class="c2-note" style="background:var(--c2-neg-bg);margin:0 0 8px">⚠️ <b>${progVenc.length} pago${progVenc.length !== 1 ? 's' : ''} programado${progVenc.length !== 1 ? 's' : ''} que no se pag${progVenc.length !== 1 ? 'aron' : 'ó'}</b> (${$c(S(progVenc))}). Están marcados en la lista: pagalos o cambiales la fecha.</div>` : ''}
+        ${C2.pp.err === 'faltaSQL' && hayPg ? `<div class="c2-note" style="margin:0 0 8px">Para programar fechas de pago falta correr <b>sql/pagos_programados.sql</b>.</div>` : ''}
+        ${hayPg ? `<div class="c2-note" style="margin:0 0 8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">${selPg.length ? `<b>${selPg.length} tildado${selPg.length !== 1 ? 's' : ''} · ${$c(S(selPg))}</b>${C2.pp.ok ? `<button class="c2-btn pri" onclick="C2.cpProgramar()">📅 Programar pago</button>` : ''}${selPagables.length ? `<button class="c2-btn${C2.pp.ok ? '' : ' pri'}" onclick="C2.cpPagarVarios()" title="Paga ahora los gastos de Banco, Sociedades y John Deere tildados">💸 Pagar ahora${selPagables.length !== selPg.length ? ' (' + selPagables.length + ')' : ''}</button>` : ''}${selPg.some(p => p.prog) ? `<button class="c2-btn" onclick="C2.cpDesprogramar()">✕ Sacar fecha</button>` : ''}<button class="c2-btn" onclick="C2.cpPgSel={};C2.render()">Destildar</button>` : `<span>Tildá lo que vas a pagar y tocá <b>📅 Programar pago</b> para que figure en Pagos del día y en el Calendario ese día. Los gastos de Banco, Sociedades y John Deere también se pueden <b>pagar ahora</b> todos juntos.</span>`}</div>` : ''}
         <div style="overflow-x:auto">${lista.length ? `<table class="c2-t ancha"><thead><tr>${hayPg ? '<th></th>' : ''}<th>Fecha</th><th>Días</th><th></th><th>Área</th><th>Quién</th><th>Detalle</th><th class="n">Monto</th><th></th></tr></thead><tbody>${filas}</tbody></table>${lista.length > MAX ? `<div class="c2-sub" style="margin-top:8px">Se muestran los primeros ${MAX}. Usá los filtros para ver el resto.</div>` : ''}`
           : `<div class="c2-empty">✅ No hay nada pendiente${f.tipo || f.area || f.q || f.venc ? ' con estos filtros. <a href="#" onclick="' + limpiar + ';return false">✕ Limpiar</a>' : '.'}</div>`}</div>
       </div>`;
@@ -7332,6 +7380,21 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   // c2_iva: comprobantes de ventas y compras. SQL: pagos_iva.sql
   // ══════════════════════════════════════════════════════════════
   C2.pg = { ok: false, err: null, items: [], nt: [], iva: [], dia: null, cal: null, ivaMes: null };
+  // v3.9.231: 📅 pagos programados desde Cobrar y pagar (tabla c2_pagos_prog, ver sql/pagos_programados.sql)
+  C2.pp = { ok: false, err: null, items: [] };
+  async function cargarProg() {
+    try { const r = await SB.from('c2_pagos_prog').select('*').order('fecha'); if (r.error) throw r.error; C2.pp.items = r.data || []; C2.pp.ok = true; C2.pp.err = null; }
+    catch (e) { C2.pp.ok = false; C2.pp.err = /c2_pagos_prog|does not exist|schema cache/i.test(errTxt(e)) ? 'faltaSQL' : e; C2.pp.items = []; }
+  }
+  function progDe(k) { return C2.pp.ok ? C2.pp.items.find(x => x.clave === k) : null; }
+  // programados que siguen sin pagar: [{ r: fila programada, p: pendiente de Cobrar y pagar }]
+  function progPend() {
+    if (!C2.pp.ok || !C2.pp.items.length) return [];
+    let T = []; try { T = C2.pendTodo(); } catch (e) { return []; }
+    const by = {}; T.forEach(p => { if (p.pk) by[p.pk] = p; });
+    return C2.pp.items.map(r => ({ r, p: by[r.clave], f: String(r.fecha).slice(0, 10) })).filter(x => x.p);
+  }
+  C2.progPend = progPend;
   async function cargarPagos() {
     const k = C2.pg;
     try {
@@ -7343,6 +7406,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       const e = a.error || b.error || c.error; if (e) throw e;
       k.items = a.data || []; k.nt = b.data || []; k.iva = c.data || []; k.ok = true; k.err = null;
     } catch (e) { k.ok = false; k.err = e; }
+    await cargarProg();   // v3.9.231
   }
   const enDias = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const manana = () => { const d = new Date(); d.setDate(d.getDate() + 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -7391,12 +7455,20 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const w = pgPuede(), dia = C2.pg.dia || (C2.pg.dia = manana());
     const L = C2.pg.items.filter(p => String(p.fecha) === dia && p.estado !== 'descartado').map(C2.pgCalc);
     const venc = C2.pg.items.filter(p => String(p.fecha) < dia && p.estado !== 'descartado').map(C2.pgCalc).filter(x => x.falta >= 0.5);
+    // v3.9.231: lo programado desde Cobrar y pagar para ese día (y lo de días anteriores que no se pagó)
+    const PR = progPend(), prDia = PR.filter(x => x.f === dia), prVenc = PR.filter(x => x.f < dia), prTot = a => a.reduce((t, x) => t + x.p.monto, 0);
     const verCaja = C2.caja.ok && C2.puedeSeccion('caja');
     const ctas = verCaja ? C2.caja.cuentas.filter(c => c.activa) : [];
     const bancos = ctas.filter(c => c.tipo !== 'efectivo').reduce((a, c) => a + C2.saldoCuenta(c), 0), efvo = ctas.filter(c => c.tipo === 'efectivo').reduce((a, c) => a + C2.saldoCuenta(c), 0);
-    const NT = C2.noTocar(), aPagar = L.concat(venc).reduce((a, x) => a + x.falta, 0);
+    const NT = C2.noTocar(), aPagar = L.concat(venc).reduce((a, x) => a + x.falta, 0) + prTot(prDia) + prTot(prVenc);
     const disp = bancos + efvo - NT.total - aPagar;
     const tot = L.reduce((a, x) => ({ m: a.m + x.monto, t: a.t + x.transf, e: a.e + x.efectivo, te: a.te + x.terce, f: a.f + x.falta }), { m: 0, t: 0, e: 0, te: 0, f: 0 });
+    tot.m += prTot(prDia); tot.f += prTot(prDia);
+    const kq = k => esc(k).replace(/'/g, "\\'");
+    const filaPr = (x, v) => `<tr${v ? ' style="background:var(--c2-neg-bg)"' : ''}><td>${v ? fD(x.f) + '<br>' : ''}<b>📅 ${esc(x.p.quien)}</b><div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(x.p.area)} · ${esc(x.p.det)} · programado en Cobrar y pagar</div></td>
+      <td class="n">${$c(x.p.monto)}</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n" style="font-weight:800">${$c(x.p.monto)}</td><td></td>
+      <td>${v ? '<span class="c2-b re">Vencido</span>' : '<span class="c2-b am">Programado</span>'}</td>
+      <td class="n" style="white-space:nowrap">${w ? `<button class="c2-btn pri" style="padding:4px 10px" onclick="C2.progPagar('${kq(x.r.clave)}')">${x.p.pg ? '💸 Pagar' : 'Ir a pagar ›'}</button> <button class="c2-btn" style="padding:4px 8px" title="Cambiar la fecha o sacarla" onclick="C2.cpProgramar(['${kq(x.r.clave)}'])">📅</button>` : ''}</td></tr>`;
     const fila = x => `<tr${x.vencido ? ' style="background:var(--c2-neg-bg)"' : ''}><td>${x.vencido ? fD(x.p.fecha) + '<br>' : ''}<b>${esc(x.p.detalle)}</b>${x.p.a_quien ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(x.p.a_quien)}</div>` : ''}${x.p.obs ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(x.p.obs)}</div>` : ''}</td>
       <td class="n">${$c(x.monto)}</td><td class="n">${x.transf ? $c(x.transf) : '—'}</td><td class="n">${x.efectivo ? $c(x.efectivo) : '—'}</td><td class="n">${x.terce ? $c(x.terce) : '—'}</td><td class="n" style="font-weight:800">${x.falta >= 0.5 ? $c(x.falta) : '—'}</td>
       <td style="font-size:var(--c2-fs-xs)">${esc(x.p.cuenta_ref || '')}</td><td>${pgBadge(x)}</td>
@@ -7413,10 +7485,10 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         <div class="c2-kpi" style="border-color:${disp < 0 ? 'var(--c2-neg)' : 'var(--c2-pos)'}"><div class="l">Disponible</div><div class="v" style="color:${disp < 0 ? 'var(--c2-neg)' : 'var(--c2-pos)'}">${$c(disp)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">bancos + efectivo − no tocar − a pagar</div></div>
       </div>` : ''}
       ${verCaja && C2.pg.verNT ? vistaNoTocar(NT, w) : ''}
-      ${venc.length ? `<div class="c2-note" style="background:var(--c2-neg-bg);margin:0 0 12px">⏰ ${venc.length} pago${venc.length === 1 ? '' : 's'} de días anteriores sin pagar (${$c(venc.reduce((a, x) => a + x.falta, 0))}). Están arriba en rojo.</div>` : ''}
+      ${venc.length + prVenc.length ? `<div class="c2-note" style="background:var(--c2-neg-bg);margin:0 0 12px">⏰ ${venc.length + prVenc.length} pago${venc.length + prVenc.length === 1 ? '' : 's'} de días anteriores sin pagar (${$c(venc.reduce((a, x) => a + x.falta, 0) + prTot(prVenc))}). Están arriba en rojo.</div>` : ''}
       <div class="c2-card"><h3>${esc(diaNom(dia))}</h3>
-        ${L.length || venc.length ? `<div style="overflow-x:auto"><table class="c2-t" style="margin-top:8px"><thead><tr><th>Gasto</th><th class="n">A abonar</th><th class="n">Transferencia</th><th class="n">Efectivo</th><th class="n">Paga Terce</th><th class="n">Falta pagar</th><th>Cuenta</th><th>Estado</th><th></th></tr></thead><tbody>
-          ${venc.map(fila).join('')}${L.map(fila).join('')}
+        ${L.length || venc.length || prDia.length || prVenc.length ? `<div style="overflow-x:auto"><table class="c2-t" style="margin-top:8px"><thead><tr><th>Gasto</th><th class="n">A abonar</th><th class="n">Transferencia</th><th class="n">Efectivo</th><th class="n">Paga Terce</th><th class="n">Falta pagar</th><th>Cuenta</th><th>Estado</th><th></th></tr></thead><tbody>
+          ${venc.map(fila).join('')}${prVenc.map(x => filaPr(x, true)).join('')}${L.map(fila).join('')}${prDia.map(x => filaPr(x, false)).join('')}
           <tr class="tot"><td>Total del día</td><td class="n">${$c(tot.m)}</td><td class="n">${$c(tot.t)}</td><td class="n">${$c(tot.e)}</td><td class="n">${$c(tot.te)}</td><td class="n">${$c(tot.f)}</td><td colspan="3"></td></tr></tbody></table></div>`
         : `<div class="c2-f" style="padding:14px 0">No hay nada cargado para este día.${w ? ' Tocá ＋ Agregar gasto.' : ''}</div>`}
       </div>`;
@@ -7551,6 +7623,9 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const delMes = C2.pg.items.filter(p => String(p.fecha).slice(0, 7) === ym && p.estado !== 'descartado').map(C2.pgCalc);
     const porDia = {}; delMes.forEach(x => { (porDia[String(x.p.fecha).slice(8, 10)] = porDia[String(x.p.fecha).slice(8, 10)] || []).push(x); });
     const tot = delMes.reduce((a, x) => ({ m: a.m + x.monto, f: a.f + x.falta }), { m: 0, f: 0 });
+    // v3.9.231: lo programado desde Cobrar y pagar (sin pagar todavía)
+    const PR = progPend(), prMes = PR.filter(x => x.f.slice(0, 7) === ym), prDia = {}, kq = k => esc(k).replace(/'/g, "\\'");
+    prMes.forEach(x => { (prDia[x.f.slice(8, 10)] = prDia[x.f.slice(8, 10)] || []).push(x); tot.m += x.p.monto; tot.f += x.p.monto; });
     // v3.9.176: los pagos fijos (todos los meses) se ven programados en los meses que todavía no están agendados
     const fijos = pgFijos(), prog = {};
     fijos.forEach(p => { let f = String(p.fecha).slice(0, 10), g = 0; while (f.slice(0, 7) < ym && g++ < 120) f = masUnMes(f); if (f.slice(0, 7) === ym && f > String(p.fecha).slice(0, 10)) (prog[f.slice(8, 10)] = prog[f.slice(8, 10)] || []).push({ p, f }); });
@@ -7563,6 +7638,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       const dd = String(d).padStart(2, '0'), f = ym + '-' + dd, xs = porDia[dd] || [];
       celdas += `<div class="c2cal-d${f === hoy() ? ' hoy' : ''}"${w ? ` ondblclick="C2.pgNuevo('${f}')"` : ''}><div class="c2cal-n"><span>${d}</span>${w ? `<a href="#" title="Agregar un pago este día" onclick="C2.pgNuevo('${f}');return false">＋</a>` : ''}</div>
         ${xs.map(x => `<div class="c2cal-i ${x.estado === 'pagado' ? 'ok' : x.vencido ? 'mal' : 'pend'}" title="${esc(x.p.detalle)} · ${$c(x.monto)}" onclick="${x.falta >= 0.5 && w ? `C2.pgPagar(${x.p.id})` : w ? `C2.pgEditar(${x.p.id})` : ''}">${x.estado === 'pagado' ? '✓ ' : ''}${x.p.repite === 'mensual' ? '🔁 ' : ''}${esc(x.p.detalle)}<b>${$c(x.monto)}</b></div>`).join('')}
+        ${(prDia[dd] || []).map(x => `<div class="c2cal-i ${x.f < hoy() ? 'mal' : 'pend'}" title="Programado en Cobrar y pagar: ${esc(x.p.area)} · ${esc(x.p.quien)} · ${esc(x.p.det)} · ${$c(x.p.monto)}"${w ? ` onclick="C2.progPagar('${kq(x.r.clave)}')"` : ''}>📅 ${esc(x.p.quien)}<b>${$c(x.p.monto)}</b></div>`).join('')}
         ${(prog[dd] || []).map(x => `<div class="c2cal-i prog" title="Pago fijo programado: ${esc(x.p.detalle)} · ${$c(num(x.p.monto))}${w ? ' · tocá para agendarlo' : ''}"${w ? ` onclick="C2.pgProgramar(${x.p.id},'${x.f}')"` : ''}>🔁 ${esc(x.p.detalle)}<b>${$c(num(x.p.monto))}</b></div>`).join('')}
         ${vacDia(f).map(e => `<div class="c2cal-v" title="${esc(e.nombre)} de vacaciones">🏖️ ${esc(String(e.nombre).split(' ')[0])}</div>`).join('')}</div>`;
     }
@@ -7572,10 +7648,10 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       <div class="c2-kpis" style="grid-template-columns:repeat(3,1fr)">
         <div class="c2-kpi"><div class="l">A pagar en ${esc(nomMes(ym))}</div><div class="v">${$c(tot.m)}</div>${totProg ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">+ ${$c(totProg)} de pagos fijos sin agendar</div>` : ''}</div>
         <div class="c2-kpi"><div class="l">Falta pagar</div><div class="v" style="color:var(--c2-pend)">${$c(tot.f)}</div></div>
-        <div class="c2-kpi"><div class="l">Próximos 7 días (y vencidos)</div><div class="v" style="color:${prox.some(x => x.vencido) ? 'var(--c2-neg)' : 'inherit'}">${$c(prox.reduce((a, x) => a + x.falta, 0))}</div></div>
+        <div class="c2-kpi"><div class="l">Próximos 7 días (y vencidos)</div><div class="v" style="color:${prox.some(x => x.vencido) || PR.some(x => x.f < hoy()) ? 'var(--c2-neg)' : 'inherit'}">${$c(prox.reduce((a, x) => a + x.falta, 0) + PR.filter(x => x.f <= enDias(7)).reduce((a, x) => a + x.p.monto, 0))}</div></div>
       </div>
       <div class="c2-card"><div class="c2cal">${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(d => `<div class="c2cal-h">${d}</div>`).join('')}${celdas}</div>
-        <div class="c2-f" style="font-size:var(--c2-fs-xs);margin-top:8px">🔁 pago fijo de todos los meses (punteado = programado, tocalo para agendarlo) · 🏖️ quién está de vacaciones ese día</div></div>
+        <div class="c2-f" style="font-size:var(--c2-fs-xs);margin-top:8px">📅 programado desde Cobrar y pagar · 🔁 pago fijo de todos los meses (punteado = programado, tocalo para agendarlo) · 🏖️ quién está de vacaciones ese día</div></div>
       <div class="c2-card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">🔁 Pagos fijos de todos los meses</h3>${w ? '<button class="c2-btn pri" onclick="C2.pgEditar(null,null,true)">＋ Pago fijo (luz, agua, alquiler…)</button>' : ''}</div>
         <div class="c2-sub" style="margin-top:4px">Se ven en el calendario todos los meses. Para cargar los meses que ya pagaste, agregalos con “Ya está pagado (histórico)”.</div>
         ${fijos.length ? `<table class="c2-t" style="margin-top:8px"><thead><tr><th>Qué es</th><th>A quién</th><th>Día</th><th class="n">Monto</th><th>Último agendado</th><th></th></tr></thead><tbody>${fijos.map(p => { const x = C2.pgCalc(p); return `<tr><td><b>${esc(p.detalle)}</b></td><td>${esc(p.a_quien || '—')}</td><td>${Number(String(p.fecha).slice(8, 10))} de cada mes</td><td class="n">${$c(num(p.monto))}</td><td style="white-space:nowrap">${fD(p.fecha)} ${pgBadge(x)}</td><td class="n">${w ? `<button class="c2-btn" style="padding:3px 9px" onclick="C2.pgEditar(${p.id})">✏️</button>` : ''}</td></tr>`; }).join('')}</tbody></table>` : '<div class="c2-empty" style="margin-top:8px">Todavía no hay pagos fijos. Cargá luz, agua, alquiler, internet… con “＋ Pago fijo”.</div>'}</div>
