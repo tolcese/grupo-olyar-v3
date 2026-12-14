@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.229</title>
+<title>Grupo Olyar — Solicitudes v3.9.230</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.229';
+    var APP_VER='v3.9.230';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -980,7 +980,7 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
     <!-- SOLICITUDES -->
     <div id="v-sol">
       <div class="ph">
-        <div><div class="ph-t">Solicitudes</div><div class="ph-s" id="ph-count">—</div></div>
+        <div><button class="btn btn-s" style="padding:5px 11px;font-size:12px;margin-bottom:8px" onclick="volverAlPanelPrincipal()">← Panel</button><div class="ph-t">Solicitudes</div><div class="ph-s" id="ph-count">—</div></div>   <!-- v3.9.230: volver al Panel -->
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-s invitado-hidden" onclick="loadRecords()">↻ Actualizar</button>
           <button class="btn btn-s invitado-hidden" onclick="exportCSV()">📊 Exportar a Excel</button>
@@ -3661,7 +3661,7 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
     <div id="v-escribania" style="display:none"></div>
     <!-- v3.9.227: 🗂️ REPORTE POR ÁREA (sección propia; el código está en reportes.js) -->
     <div id="v-areas" style="display:none">
-      <div class="ph"><div><div class="ph-t">🗂️ Reporte por área</div><div class="ph-s">Lo atrasado de cada área en la que trabajás</div></div><button class="btn btn-s" onclick="volverAlPanelPrincipal()">← Volver al inicio</button></div>
+      <div class="ph"><div><button class="btn btn-s" style="padding:5px 11px;font-size:12px;margin-bottom:8px" onclick="volverAlPanelPrincipal()">← Panel</button><div class="ph-t">🗂️ Reporte por área</div><div class="ph-s">Lo atrasado de cada área en la que trabajás</div></div></div>
       <div id="rep-areas"></div>
     </div>
 
