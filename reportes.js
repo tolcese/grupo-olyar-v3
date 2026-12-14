@@ -1469,7 +1469,26 @@ async function _tbExcel(t, nombre) {
 // Un vistazo de lo que está atrasado en cada área. Plazo: 15 días sin movimiento.
 // Tocá un área (o "Ir al área") y te lleva a esa pantalla del sistema.
 const EA_DIAS = 15;
-const _EA = { cargando: false, err: null, datos: null, at: null };
+const _EA = { cargando: false, err: null, datos: null, at: null, usr: null };
+// v3.9.226: 🗂️ Por área también para los que no son admin: cada uno ve solo las áreas en las que tiene permiso
+function _eaP(key) { if (!ME) return false; if (ME.rol === 'admin') return true; const n = permNivel(key); return (n === null ? permLegacy(ME, key) : n) !== 'no'; }
+const _EA_COP_PERM = { copia: () => _puedeCopias(), empleado: () => _puedeEmpBanco(), informe: () => _puedeInfBanco(), cancelacion: () => _puedeCancel(), restopais: () => _puedeRestoPais() };
+function _eaVe(area, sub) {
+  if (!ME) return false; if (ME.rol === 'admin') return true;
+  try {
+    if (area === 'prendas') return _eaP('comercial.prendas_curso');
+    if (area === 'solicitudes') return _eaP('comercial.solicitudes');
+    if (area === 'datero') return _eaP('comercial.datero');
+    if (area === 'copias') return sub ? !!(_EA_COP_PERM[sub] && _EA_COP_PERM[sub]()) : Object.keys(_EA_COP_PERM).some(t => _EA_COP_PERM[t]());
+    if (area === 'sociedades') return sub === 'johndeere' ? _eaP('soc.johndeere') : sub ? _eaP('soc.sociedades') : (_eaP('soc.sociedades') || _eaP('soc.johndeere'));
+    if (area === 'cordoba') return _puedeCordoba();
+    if (area === 'contab') return _puedeContabilidad2();
+    if (area === 'creditos') return _eaP('comercial.creditos');
+    if (area === 'empleados') return _puedeEmpleados();
+  } catch (e) { console.warn('estado por área · permiso ' + area + ':', e); }
+  return false;
+}
+function _eaVeAlguna() { return ['prendas', 'solicitudes', 'datero', 'copias', 'sociedades', 'cordoba', 'contab', 'creditos', 'empleados'].some(a => _eaVe(a)); }
 const _eaDias = f => {
   if (!f) return null; let s = String(f).trim();
   const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) s = m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
@@ -1499,7 +1518,7 @@ function _eaCuando(cond, fn) { _eaEspera(cond, 8000).then(ok => { if (ok) { try 
 
 async function _eaCargar() {
   if (_EA.cargando) return; _EA.cargando = true; _EA.err = null;
-  const A = {}, prueba = async (k, fn) => { try { A[k] = await fn(); } catch (e) { console.warn('estado por área · ' + k + ':', e); A[k] = { err: String(e.message || e) }; } };
+  const A = {}, prueba = async (k, fn) => { if (!_eaVe(k)) { A[k] = { sinPermiso: true }; return; } try { A[k] = await fn(); } catch (e) { console.warn('estado por área · ' + k + ':', e); A[k] = { err: String(e.message || e) }; } };
   try {
     if (!RECORDS.length) await _eaEspera(() => RECORDS.length, 15000);
     if (_avanzaFechas === null) { try { await _cargarFechasAvanza(); } catch (e) {} }
@@ -1521,7 +1540,7 @@ async function _eaCargar() {
 
     // 📇 Datero: datos de hace 15 a 90 días cuyo DNI no aparece en ninguna solicitud (supuesto: el Datero no marca "procesado")
     await prueba('datero', async () => {
-      if (!DATERO_CACHE.length) await _eaEspera(() => DATERO_CACHE.length, 8000);
+      if (!DATERO_CACHE.length) { try { await loadDatero(); } catch (e) {} }   // v3.9.226: si nadie abrió el Datero, lo baja (antes esperaba 8 s y quedaba vacío)
       const dnis = new Set(RECORDS.map(r => String(r.dni || '').replace(/\D/g, '')).filter(Boolean));
       const L = DATERO_CACHE.map(d => ({ txt: d.solicitante || '—', sub: d.concesionaria || '', dias: _eaDias(d.fecha), dni: String(d.dni || '').replace(/\D/g, '') }))
         .filter(x => x.dias !== null && x.dias <= 90);
@@ -1532,19 +1551,21 @@ async function _eaCargar() {
     await prueba('copias', async () => {
       if (!COPAS_CACHE.length) await loadCopas();
       const nom = { copia: 'Copias registrales', empleado: 'Empleado de banco', informe: 'Informes banco', cancelacion: 'Cancelaciones de prenda', restopais: 'Resto del país' };
-      const ab = COPAS_CACHE.filter(c => !c.fechaEntregada && !c.cancelado);
+      const okT = c => _eaVe('copias', c.tipo || 'copia'), CP = COPAS_CACHE.filter(okT);   // v3.9.226: solo los tipos que puede ver
+      const ab = CP.filter(c => !c.fechaEntregada && !c.cancelado);
       const atr = ab.map(c => { const u = copaUltimoEstado(c); return { tipo: c.tipo || 'copia', txt: c.nombre || '—', sub: (nom[c.tipo || 'copia'] || '') + (u.estado ? ' · ' + u.estado : ''), gestor: String(c.gestor || '').trim(), dias: _eaDias(u.fecha || c.fechaPedido) }; }).filter(x => (x.dias || 0) > EA_DIAS);
       const porTipo = {}; atr.forEach(x => porTipo[x.tipo] = (porTipo[x.tipo] || 0) + 1);
-      const sinCobrar = COPAS_CACHE.filter(c => c.fechaEntregada && !c.pagado).length;
+      const sinCobrar = CP.filter(c => c.fechaEntregada && !c.pagado).length;
       return { abiertos: ab.length, atr, porTipo, nom, sinCobrar };
     });
 
     // 🏛️ Sociedades y John Deere
     await prueba('sociedades', async () => {
       if (!SOC_TODAS.length) { const m = SOC_MODO; await loadSociedades(); try { socModo(m); } catch (e) {} }
-      const ab = SOC_TODAS.filter(_socAbierta);
-      const atr = SOC_TODAS.filter(_socTrab).map(r => ({ tipo: r.tipo || 'sociedad', txt: r.nombreSociedad || '—', sub: (r.tipo === 'johndeere' ? 'John Deere' : 'Sociedad'), gestor: String(r.gestor || '').trim(), dias: _socDias(_socUltMov(r)) }));
-      const sinCobrar = SOC_TODAS.filter(r => _socFin(r) && !r.pagado).length;
+      const ST = SOC_TODAS.filter(r => _eaVe('sociedades', r.tipo === 'johndeere' ? 'johndeere' : 'sociedad'));   // v3.9.226
+      const ab = ST.filter(_socAbierta);
+      const atr = ST.filter(_socTrab).map(r => ({ tipo: r.tipo || 'sociedad', txt: r.nombreSociedad || '—', sub: (r.tipo === 'johndeere' ? 'John Deere' : 'Sociedad'), gestor: String(r.gestor || '').trim(), dias: _socDias(_socUltMov(r)) }));
+      const sinCobrar = ST.filter(r => _socFin(r) && !r.pagado).length;
       return { abiertos: ab.length, atr, sinCobrar };
     });
 
@@ -1593,11 +1614,11 @@ async function _eaCargar() {
 
 // a dónde lleva cada área
 const _EA_IR = {
-  prendas: () => showRepTab('trabadas'),
+  prendas: () => { if (_puedeReportes()) showRepTab('trabadas'); else openPrendas(); },   // v3.9.226: el que no ve Reportes completo va a Prendas en curso
   solicitudes: () => { showV('sol'); setTimeout(() => { const s = document.getElementById('f-est'); if (s) { s.value = 'CARGADO'; try { renderTable(); } catch (e) {} } }, 50); },
   datero: () => showV('datero'),
-  copias: t => abrirCopas('curso', t || 'copia'),
-  sociedades: t => { socModo(t === 'johndeere' ? 'johndeere' : 'sociedad'); window._socTab2 = 'trab'; showV('sociedades'); loadSociedades().then(() => { socModo(t === 'johndeere' ? 'johndeere' : 'sociedad'); setSocTab('todas'); }); },
+  copias: t => abrirCopas('curso', t || Object.keys(_EA_COP_PERM).find(k => _eaVe('copias', k)) || 'copia'),
+  sociedades: t => { if (!t && !_eaVe('sociedades', 'sociedad')) t = 'johndeere'; socModo(t === 'johndeere' ? 'johndeere' : 'sociedad'); window._socTab2 = 'trab'; showV('sociedades'); loadSociedades().then(() => { socModo(t === 'johndeere' ? 'johndeere' : 'sociedad'); setSocTab('todas'); }); },
   cordoba: t => { abrirCordoba(); _eaCuando(() => window.CBA && typeof CBA.irTab === 'function' && CBA.ok, () => CBA.irTab(t || 'trab')); },
   creditos: () => { showV('creditos'); try { showCredTab('cuotas'); } catch (e) {} },
   contab: sec => { abrirContabilidad2(); _eaCuando(() => window.C2 && typeof C2.ir === 'function', () => C2.ir(sec || 'facturas')); },
@@ -1607,7 +1628,8 @@ function _eaIr(area, sub) { try { _EA_IR[area](sub); } catch (e) { toast('No se 
 
 async function renderEstadoAreas(forzar) {
   const el = document.getElementById('rep-areas'); if (!el) return;
-  if (ME?.rol !== 'admin') { el.innerHTML = '<div class="card" style="color:var(--muted)">Este reporte es solo para administradores.</div>'; return; }
+  if (!_eaVeAlguna()) { el.innerHTML = '<div class="card" style="color:var(--muted)">No tenés permiso en ninguna de las áreas de este reporte.</div>'; return; }
+  if (_EA.usr !== (ME && ME.usr)) { _EA.datos = null; _EA.usr = ME && ME.usr; }   // v3.9.226: otro usuario, otro reporte
   if (forzar || (!_EA.datos && !_EA.cargando)) {
     el.innerHTML = '<div class="card" style="color:var(--muted)">⏳ Revisando todas las áreas… (Contabilidad puede tardar unos segundos)</div>';
     await _eaCargar();
@@ -1625,6 +1647,7 @@ async function renderEstadoAreas(forzar) {
   const link = (area, sub, t) => `<button class="btn btn-s" style="margin:4px 6px 0 0" onclick="event.stopPropagation();_eaIr('${area}'${sub ? `,'${sub}'` : ''})">${t} ›</button>`;
   const cards = [];
   const card = (o) => {
+    if ((A[o.area] || {}).sinPermiso) return;   // v3.9.226: áreas sin permiso no se muestran
     const c = col[o.color] || col.gris;
     cards.push({ o, html: `<div class="card tb-card" style="border-left:5px solid ${c[0]};cursor:pointer" onclick="_eaIr('${o.area}')">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
@@ -1646,7 +1669,7 @@ async function renderEstadoAreas(forzar) {
       links: Object.keys(x.nom || {}).filter(t => pt[t]).map(t => link('copias', t, x.nom[t] + ' (' + pt[t] + ')')).join('') || link('copias', 'copia', 'Ir al área') }); }
   { const x = A.sociedades || {}; const jd = (x.atr || []).filter(r => r.tipo === 'johndeere').length, so = (x.atr || []).length - jd;
     card({ area: 'sociedades', titulo: '🏛️ Sociedades y John Deere', err: x.err, n: (x.atr || []).length, color: sem((x.atr || []).length, x.sinCobrar), txt: `De ${_tbN(x.abiertos || 0)} abiertas, <b>${_tbN((x.atr || []).length)}</b> trabadas (más de ${EA_DIAS} días sin movimiento).${x.sinCobrar ? ` Finalizadas sin cobrar: <b>${_tbN(x.sinCobrar)}</b>.` : ''}`, lista: x.atr,
-      links: link('sociedades', 'sociedad', 'Sociedades trabadas' + (so ? ' (' + so + ')' : '')) + link('sociedades', 'johndeere', 'John Deere trabadas' + (jd ? ' (' + jd + ')' : '')) }); }
+      links: (_eaVe('sociedades', 'sociedad') ? link('sociedades', 'sociedad', 'Sociedades trabadas' + (so ? ' (' + so + ')' : '')) : '') + (_eaVe('sociedades', 'johndeere') ? link('sociedades', 'johndeere', 'John Deere trabadas' + (jd ? ' (' + jd + ')' : '')) : '') }); }
   { const x = A.cordoba || {};
     if (!x.sinPermiso) card({ area: 'cordoba', titulo: '🚗 Córdoba', err: x.err, n: (x.trab || []).length, color: sem((x.trab || []).length, (x.term || 0)), txt: `De ${_tbN(x.abiertos || 0)} trámites abiertos, <b>${_tbN((x.trab || []).length)}</b> trabados (más de ${EA_DIAS} días sin movimiento).${x.term ? ` Terminados sin cobrar: <b>${_tbN(x.term)}</b>.` : ''}`, lista: x.trab,
       links: link('cordoba', 'trab', 'Ver trabados') + (x.term ? link('cordoba', 'term', 'Pendientes de pago') : '') }); }
