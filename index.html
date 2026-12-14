@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.220</title>
+<title>Grupo Olyar — Solicitudes v3.9.221</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.220';
+    var APP_VER='v3.9.221';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -1972,6 +1972,7 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
         <button id="tab-tablero" onclick="showRepTab('tablero')" style="padding:10px 18px;border:none;border-bottom:3px solid transparent;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:-2px;white-space:nowrap">🧭 Resumen</button>
         <button id="tab-bancosconc" onclick="showRepTab('bancosconc')" style="padding:10px 18px;border:none;border-bottom:3px solid transparent;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:-2px;white-space:nowrap">🏦 Bancos y concesionarias</button>
         <button id="tab-trabadas" onclick="showRepTab('trabadas')" style="padding:10px 18px;border:none;border-bottom:3px solid transparent;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:-2px;white-space:nowrap">📌 Prendas</button>
+        <button id="tab-areas" onclick="showRepTab('areas')" style="padding:10px 18px;border:none;border-bottom:3px solid transparent;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:-2px;white-space:nowrap">🗂️ Por área</button>
         <button id="tab-mas" onclick="_repMasToggle()" style="padding:10px 18px;border:none;border-bottom:3px solid transparent;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:-2px;white-space:nowrap;margin-left:auto">➕ Más reportes</button>
       </div>
       <div id="rep-mas-row" style="display:none;flex-wrap:wrap;gap:4px;margin:-8px 0 18px;padding:6px;background:var(--surface,#f8fafc);border-radius:10px">
@@ -1990,6 +1991,7 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
       <div id="rep-tablero" style="display:none"></div>
       <div id="rep-bancosconc" style="display:none"></div>
       <div id="rep-trabadas" style="display:none"></div>
+      <div id="rep-areas" style="display:none"></div>
 
       <!-- TAB 1: ESTADOS TOTALES -->
       <div id="rep-torta" class="card">

@@ -282,6 +282,8 @@
   // v3.9.168: terminado = Pendiente de pago hasta que en Contabilidad → Trámites Córdoba se marca ✓ Cobrado (cba_tramites.pagado) → Finalizado
   const tabDe = r => canc(r) ? 'canc' : finDe(r) ? (r.pagado ? 'pag' : 'term') : (r.retiro_doc || r.entrega_prenda_agencia) ? 'entregar' : 'curso';
   const trabado = r => abierto(r) && (diasDesde(ultMov(r)) || 0) > DIAS_TRABADO;
+  // v3.9.221: resumen para Reportes → 🗂️ Por área (trabados y terminados sin cobrar)
+  CBA.resumen = () => ({ abiertos: CBA.rows.filter(abierto).length, trab: CBA.rows.filter(trabado).map(r => ({ txt: [r.comprador, r.dominio].filter(Boolean).join(' · ') || ('Trámite ' + (r.nro_tramite || r.id)), sub: r.agencia || '', dias: diasDesde(ultMov(r)) })), term: CBA.rows.filter(r => tabDe(r) === 'term').length });
   const nPasos = r => PASOS.filter(([k]) => r[k]).length;
   const efPend = r => !r.ef_no && !r.ef_cerrado && (num(r.ef_monto) || 0) > 0 && !(CBA.caja.ok && movsDe(r.id).some(m => !m.anulado && esEF(m)));
   // fechas que no cierran: un paso antes del ingreso (error) o pasos desordenados (aviso)

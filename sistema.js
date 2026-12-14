@@ -11666,6 +11666,7 @@ function showV(v) {
     if (!_avanzaFechasCargando) _avanzaFechas = null; // v3.9.30: recargar fechas de paso a AVANZA al entrar
     const isAdmin = _repModo !== 'deldia';
     document.querySelectorAll('#v-reportes [id^="tab-"]').forEach(b => { if (b.tagName === 'BUTTON') b.style.display = isAdmin ? '' : 'none'; });
+    { const _ta = document.getElementById('tab-areas'); if (_ta && ME?.rol !== 'admin') _ta.style.display = 'none'; }   // v3.9.221: 🗂️ Por área, solo admins
     const _rt = document.querySelector('#v-reportes .ph-t'), _rs = document.querySelector('#v-reportes .ph-s');
     if (_rt) _rt.textContent = isAdmin ? 'Reportes' : 'Solicitudes del día';
     if (_rs) _rs.textContent = isAdmin ? 'Estadísticas visuales' : 'Lo que entró hoy y el día anterior';

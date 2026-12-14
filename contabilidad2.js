@@ -623,6 +623,8 @@
     prueba('controles', () => ({ n: C2.controles().filter(o => o.liq).length, t: 'operaciones liquidadas con diferencias para revisar', c: 'rj' }));
     return out;
   }
+  // v3.9.221: resumen para Reportes → 🗂️ Por área (los mismos números del menú + facturas a cobrar)
+  C2.resumenPend = function () { let fac = []; try { fac = C2.caja.ok ? facTodas().filter(o => o.estado === 'pendiente' || o.estado === 'parcial') : []; } catch (e) {} return { nav: pendientesNav(), fac }; };
 
   C2.ir = function (sec, opId) {
     if (!C2.puedeSeccion(sec)) { const ok = SECCIONES.find(([k]) => C2.puedeSeccion(k)); if (!ok) return; sec = ok[0]; opId = null; }   // v3.9.96
