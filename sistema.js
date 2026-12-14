@@ -12828,6 +12828,7 @@ function renderStats(data) {
   document.getElementById('st-ava').textContent=RECORDS.filter(r=>(r.estado||'').toUpperCase()==='AVANZA').length;
   const tot=RECORDS.reduce((s,r)=>s+Number(String(r.importe||0).replace(/[$,]/g,'')),0);
   document.getElementById('st-imp').textContent='$'+tot.toLocaleString('es-AR');
+  solMarcarEstado();   // v3.9.234
 }
 
 function editRec(id) {
@@ -14917,6 +14918,16 @@ function closeHistorial() {
 // ══════════════════════════════════════════════
 // STAT MODAL
 // ══════════════════════════════════════════════
+// v3.9.234: los recuadros de Solicitudes filtran la lista (tocar de nuevo el mismo vuelve a Todos)
+function solFiltrarEstado(est) {
+  const s = document.getElementById('f-est'); if (!s) return;
+  s.value = est && s.value === est ? '' : (est || '');
+  renderTable(); solMarcarEstado();
+}
+function solMarcarEstado() {
+  const v = (document.getElementById('f-est') || {}).value || '';
+  document.querySelectorAll('.sc[data-est]').forEach(c => { const on = c.dataset.est === v; c.style.outline = on ? '2.5px solid currentColor' : ''; c.style.outlineOffset = on ? '-2px' : ''; });
+}
 function openStatModal(tipo) {
   let data, title;
   if (tipo === 'todos') {

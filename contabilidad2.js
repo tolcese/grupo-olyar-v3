@@ -3929,6 +3929,7 @@
       ${sueAvisoAus(f.periodo)}
       ${rev ? `<div class="c2-note" style="background:var(--c2-neg-bg);margin-bottom:12px">⚠️ ${rev} liquidación${rev !== 1 ? 'es' : ''} para revisar: falta algún importe validado por el estudio. El costo empresa puede estar incompleto.</div>` : ''}
       ${dobles.length ? `<div class="c2-note" style="background:var(--c2-pend-bg);margin-bottom:12px">⚠️ Hay ${dobles.length} gasto${dobles.length !== 1 ? 's' : ''} con categoría de sueldos (${$c(dobles.reduce((a, m) => a + (num(m.monto) || 0), 0))}) desde que empezaste a cargar liquidaciones. Si son pagos de sueldos ya cargados acá, se cuentan dos veces en el Resultado: abrí la liquidación y usá <b>🔗 Vincular movimiento de Caja</b>.</div>` : ''}
+      ${sueAPagarMes(f, w)}
       <div class="c2-card"><h3>Liquidaciones del período</h3><div class="c2-sub">${nomMes(f.periodo)} · tocá una fila para ver liquidaciones, pagos y comprobantes del empleado</div>
         <div style="overflow-x:auto;margin-top:10px">${lista.length ? `<table class="c2-t"><thead><tr><th>Empleado</th><th>Centro de costo</th><th class="n">Neto</th><th class="n">Pagado</th><th class="n">Saldo</th><th>Estado</th></tr></thead><tbody>${filas}
           <tr class="tot"><td colspan="2">Total (${lista.length})</td><td class="n">${$c(kNeto)}</td><td class="n">${$c(kPag)}</td><td class="n">${$c(kSaldo)}</td><td></td></tr></tbody></table>`
@@ -3997,8 +3998,8 @@
     const cab = (t, sub, tipo, btn) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h3>${t}</h3><div class="c2-sub">${sub}</div></div>${w ? `<button class="c2-btn pri" onclick="C2.sueAbm('${tipo}')">${btn}</button>` : ''}</div>`;
     return `<div class="c2-card">${cab('Empleados', 'Cada empleado tiene una empresa (CUIT empleador), un centro de costo y el sueldo que cobra por mes (se usa para calcular quincenas y vacaciones). Tocá el nombre para ver sus liquidaciones.', 'empl', '+ Nuevo empleado')}
         <div style="overflow-x:auto;margin-top:10px">${S.empl.length ? `<table class="c2-t"><thead><tr><th>Empleado</th><th>CUIL</th><th>Empresa</th><th>Centro de costo</th><th class="n">Sueldo</th><th class="n">Liquidaciones</th><th>Estado</th><th></th></tr></thead><tbody>
-          ${S.empl.map(e => `<tr class="click" onclick="C2.sueAbrir(${e.id})"><td style="font-weight:700">${sueEsc(e.nombre)}</td><td class="c2-f">${sueEsc(e.cuil || '—')}</td><td>${sueEsc((sEmp(e.empresa_id) || {}).nombre || '—')}</td><td>${sueEsc((sCen(e.centro_id) || {}).nombre || '—')}</td><td class="n">${num(e.sueldo) ? $c(num(e.sueldo)) : '<span class="c2-f">sin cargar</span>'}</td><td class="n">${nLiq(e.id)}</td><td>${est(e.activo)}</td><td style="text-align:right">${ed('empl', e.id)}</td></tr>`).join('')}
-          ${(() => { const ac = S.empl.filter(e => e.activo && num(e.sueldo)); return `<tr class="tot"><td colspan="4">Total sueldos del mes <span class="c2-f" style="font-weight:400">(${ac.length} activo${ac.length !== 1 ? 's' : ''})</span></td><td class="n">${$c(ac.reduce((t, e) => t + num(e.sueldo), 0))}</td><td colspan="3"></td></tr>`; })()}
+          ${S.empl.map(e => `<tr class="click" onclick="C2.sueAbrir(${e.id})"><td style="font-weight:700">${sueEsc(e.nombre)}${e.prueba ? ' <span class="c2-b gy" title="Ficha de prueba: no cuenta en los números">🧪 prueba</span>' : ''}</td><td class="c2-f">${sueEsc(e.cuil || '—')}</td><td>${sueEsc((sEmp(e.empresa_id) || {}).nombre || '—')}</td><td>${sueEsc((sCen(e.centro_id) || {}).nombre || '—')}</td><td class="n">${num(e.sueldo) ? $c(num(e.sueldo)) : '<span class="c2-f">sin cargar</span>'}</td><td class="n">${nLiq(e.id)}</td><td>${est(e.activo)}</td><td style="text-align:right">${ed('empl', e.id)}</td></tr>`).join('')}
+          ${(() => { const ac = S.empl.filter(e => e.activo && !e.prueba && num(e.sueldo)); return `<tr class="tot"><td colspan="4">Total sueldos del mes <span class="c2-f" style="font-weight:400">(${ac.length} activo${ac.length !== 1 ? 's' : ''})</span></td><td class="n">${$c(ac.reduce((t, e) => t + num(e.sueldo), 0))}</td><td colspan="3"></td></tr>`; })()}
         </tbody></table>` : '<div class="c2-empty">Todavía no hay empleados.</div>'}</div></div>
       <div class="c2-grid2" style="grid-template-columns:1fr 1fr">
         <div class="c2-card">${cab('Empresas (CUIT empleador)', 'Quién emplea y liquida.', 'emp', '+ Nueva empresa')}
@@ -4383,6 +4384,111 @@
     C2.sueF.periodo = per;
     await Promise.all([cargarSueldos(), cargarCaja()]);
     C2.sueEmpl = Number(empl); C2.sueLiqSel = liqId;
+    C2.render();
+  };
+
+  // ══ v3.9.234: 💸 A PAGAR DEL MES (por quincenas, con el sueldo cargado en cada empleado) ══
+  // Muestra a cada empleado activo (no de prueba) con su 1ra y 2da quincena: pagada / cargada sin pagar / falta.
+  // Si tiene "mes completo" cargado, ese cubre las dos.
+  function sueQuinEstado(e, per) {
+    const L = C2.sue.liq.filter(l => !l.anulado && String(l.empleado_id) === String(e.id) && l.periodo === per).map(liqCalc);
+    const s = num(e.sueldo) || 0, mitad = r2s(s / 2);
+    const mens = L.find(x => x.l.tipo === 'mensual');
+    const q = t => {
+      const x = mens || L.find(z => z.l.tipo === t);
+      if (!x) return { st: 'falta', falta: mitad, pag: 0, monto: mitad };
+      const base = mens ? 2 : 1, n = x.n === null ? mitad * base : x.n, sal = n - x.pag;   // sin neto del estudio: se toma el sueldo cargado
+      return { st: sal <= 0.5 ? 'pagada' : 'cargada', falta: Math.max(sal, 0) / base, pag: x.pag / base, monto: n / base, x, mens: !!mens };
+    };
+    const a = q('quincena1'), b = q('quincena2');
+    return { e, s, a, b, falta: r2(a.falta + b.falta), pag: r2(a.pag + b.pag), total: r2(a.monto + b.monto) };
+  }
+  function sueAPagarMes(f, w) {
+    const per = f.periodo; if (!per || per > hoy().slice(0, 7)) return '';
+    const E = C2.sue.empl.filter(e => e.activo !== false && !e.prueba && (num(e.sueldo) || C2.sue.liq.some(l => !l.anulado && String(l.empleado_id) === String(e.id) && l.periodo === per)))
+      .filter(e => (!f.empresa || String(e.empresa_id) === String(f.empresa)) && (!f.centro || String(e.centro_id) === String(f.centro)))
+      .sort((x, y) => String(x.nombre).localeCompare(String(y.nombre), 'es'));
+    if (!E.length) return '';
+    const R = E.map(e => sueQuinEstado(e, per));
+    const T = R.reduce((t, r) => ({ total: t.total + r.total, pag: t.pag + r.pag, falta: t.falta + r.falta }), { total: 0, pag: 0, falta: 0 });
+    const cel = q => q.st === 'pagada' ? `<span class="c2-b gr">✓ pagada</span><div class="c2-f" style="font-size:var(--c2-fs-xs)">${$c(q.pag)}${q.mens ? ' · mes completo' : ''}</div>`
+      : q.st === 'cargada' ? `<span class="c2-b am">falta ${$c(q.falta)}</span><div class="c2-f" style="font-size:var(--c2-fs-xs)">cargada${q.mens ? ' (mes completo)' : ''}, sin pagar todo</div>`
+      : `<span class="c2-b gy">falta ${$c(q.falta)}</span>`;
+    const porCen = {}; R.forEach(r => { const n = (sCen(r.e.centro_id) || {}).nombre || 'Sin centro'; porCen[n] = (porCen[n] || 0) + r.total; });
+    const faltaQ = t => R.filter(r => r[t].st === 'falta').length;
+    return `<div class="c2-card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">
+        <div><h3>💸 A pagar en ${esc(nomMes(per))}</h3><div class="c2-sub">Con el sueldo cargado en cada empleado, en dos quincenas (sueldo ÷ 2). Pagado ${$c(T.pag)} de ${$c(T.total)} · <b style="color:${T.falta > 0.5 ? 'var(--c2-neg)' : 'var(--c2-pos)'}">falta ${$c(T.falta)}</b></div></div>
+        ${w ? `<div style="display:flex;gap:8px;flex-wrap:wrap">${['quincena1', 'quincena2'].map((t, i) => faltaQ(t) ? `<button class="c2-btn${i === 0 && faltaQ('quincena1') || i === 1 && !faltaQ('quincena1') ? ' pri' : ''}" onclick="C2.suePagarTodos('${t}','${per}')">💸 Pagar ${i ? '2da' : '1ra'} quincena a todos (${faltaQ(t)})</button>` : '').join('')}</div>` : ''}</div>
+      <div style="overflow-x:auto;margin-top:8px"><table class="c2-t" style="min-width:0"><thead><tr><th>Empleado</th><th>Centro de costo</th><th class="n">Sueldo</th><th>1ra quincena</th><th>2da quincena</th><th class="n">Falta</th></tr></thead><tbody>
+        ${R.map(r => `<tr class="click" onclick="C2.sueAbrir(${r.e.id})"><td style="font-weight:700">${sueEsc(r.e.nombre)}</td><td>${sueEsc((sCen(r.e.centro_id) || {}).nombre || '—')}</td><td class="n">${r.s ? $c(r.s) : '<span class="c2-f">sin cargar</span>'}</td><td>${cel(r.a)}</td><td>${cel(r.b)}</td><td class="n" style="font-weight:800">${r.falta > 0.5 ? $c(r.falta) : '—'}</td></tr>`).join('')}
+        <tr class="tot"><td colspan="2">Total (${R.length})</td><td class="n">${$c(T.total)}</td><td></td><td></td><td class="n">${$c(T.falta)}</td></tr></tbody></table></div>
+      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">🏢 Por área: ${Object.keys(porCen).sort().map(k => esc(k) + ' <b>' + $c(porCen[k]) + '</b>').join(' · ')}</div></div>`;
+  }
+  // pagar la misma quincena a varios empleados juntos: crea la liquidación de cada uno y su pago en Caja
+  C2.suePagarTodos = function (tipo, per) {
+    if (!C2.puedeEscribir() || !C2.sue.ok) return;
+    if (!sueRapOk()) { toast('Falta correr c2_sueldos_rapido.sql en Supabase', 'warn'); return; }
+    if (!C2.caja.cuentas.some(c => c.activa)) { toast('Primero cargá una cuenta en Caja y bancos', 'warn'); return; }
+    if (C2.mesCerrado(per + '-01')) { toast(msgCerrado(per + '-01'), 'warn'); return; }
+    const R = C2.sue.empl.filter(e => e.activo !== false && !e.prueba).map(e => sueQuinEstado(e, per)).filter(r => r[tipo === 'quincena1' ? 'a' : 'b'].st === 'falta')
+      .sort((x, y) => String(x.e.nombre).localeCompare(String(y.e.nombre), 'es'));
+    if (!R.length) { toast('Ya está cargada para todos', 'ok'); return; }
+    const qn = tipo === 'quincena1' ? '1ra' : '2da';
+    C2.modal(`💸 Pagar ${qn} quincena de ${nomMes(per)} a todos`, `
+      <div style="overflow-x:auto"><table class="c2-t" style="min-width:0"><thead><tr><th style="width:28px"></th><th>Empleado</th><th class="n">Sueldo</th><th class="n">A pagar</th></tr></thead><tbody>
+        ${R.map(r => { const ok = !!r.e.empresa_id; return `<tr><td><input type="checkbox" class="sue-t-chk" data-id="${r.e.id}"${ok && r.s ? ' checked' : ''}${ok ? '' : ' disabled'} style="width:17px;height:17px" onchange="C2._sueTodosTot()"></td>
+          <td><b>${sueEsc(r.e.nombre)}</b>${ok ? '' : '<div class="c2-f" style="font-size:var(--c2-fs-xs);color:var(--c2-neg)">sin empresa (CUIT): cargala en Editar</div>'}</td><td class="n">${r.s ? $c(r.s) : 'sin cargar'}</td>
+          <td class="n"><input type="text" inputmode="decimal" id="sue-t-m-${r.e.id}" value="${r.s ? montoTxt(r2s(r.s / 2)) : ''}" style="width:120px;text-align:right" oninput="C2._sueTodosTot()"${ok ? '' : ' disabled'}></td></tr>`; }).join('')}
+        <tr class="tot"><td></td><td>Total</td><td></td><td class="n" id="sue-t-tot"></td></tr></tbody></table></div>
+      <div class="c2m-g" style="margin-top:12px">
+        <label>Fecha del pago<input type="date" id="sue-t-fecha" value="${hoy()}" min="${arranque()}" max="${hoy()}"></label>
+        <label>Desde qué cuenta / banco<select id="sue-t-cuenta">${optCuentas(C2._ultCuenta)}</select></label>
+        <label>Medio<select id="sue-t-medio">${SUE_MEDIOS.map(m => `<option>${m}</option>`).join('')}</select></label>
+      </div>
+      <div class="c2-f" style="margin-top:8px">A cada tildado se le carga la ${qn} quincena de ${nomMes(per)} y su pago sale de la cuenta elegida en Caja y bancos. No envía dinero: registra pagos que ya hiciste.</div>`,
+      `<button class="c2-btn pri" onclick="C2.sueTodosGuardar('${tipo}','${per}')">💸 Registrar pagos</button>`);
+    C2._sueTodosTot();
+  };
+  C2._sueTodosTot = function () {
+    let t = 0; document.querySelectorAll('#c2-modal .sue-t-chk:checked').forEach(c => { t += numIn(val('sue-t-m-' + c.dataset.id)) || 0; });
+    const o = document.getElementById('sue-t-tot'); if (o) o.textContent = $c(t);
+  };
+  C2.sueTodosGuardar = async function (tipo, per) {
+    if (!C2.puedeEscribir()) return;
+    const ids = [...document.querySelectorAll('#c2-modal .sue-t-chk:checked')].map(c => c.dataset.id);
+    if (!ids.length) return mErr('Tildá al menos un empleado');
+    const fecha = val('sue-t-fecha'), cta = val('sue-t-cuenta'), medio = val('sue-t-medio');
+    const ef = validarFechaCuenta(fecha, cta); if (ef) return mErr(ef);
+    if (C2.mesCerrado(per + '-01')) return mErr(msgCerrado(per + '-01'));
+    const items = [];
+    for (const id of ids) {
+      const e = sEmpl(id), monto = numIn(val('sue-t-m-' + id));
+      if (!e) continue;
+      if (!monto || monto <= 0) return mErr('Falta el monto de ' + e.nombre);
+      if (!e.empresa_id) return mErr(e.nombre + ' no tiene empresa (CUIT empleador)');
+      if (C2.sue.liq.some(l => !l.anulado && String(l.empleado_id) === String(id) && l.periodo === per && l.tipo === tipo)) return mErr(e.nombre + ' ya tiene esa quincena cargada. Actualizá la pantalla.');
+      const ch = sueChoque(id, per, tipo, null); if (ch) return mErr(e.nombre + ': ' + ch);
+      items.push({ e, monto });
+    }
+    bloquear(true); mErr('');
+    const qn = sueTipo(tipo), mal = []; let ok = 0;
+    for (const { e, monto } of items) {
+      const calc = sueRapCalc(e, tipo, null, ''), manual = calc.monto && Math.abs(calc.monto - monto) > 0.5;
+      const obs = calc.obs ? calc.obs + (manual ? ' (calculado ' + montoTxt(calc.monto) + ', se pagó ' + montoTxt(monto) + ')' : '') + ' · pago de todos juntos' : 'pago de todos juntos';
+      const r = await SB.from('c2_sueldo_liq').insert({ empleado_id: Number(e.id), periodo: per, tipo, empresa_id: Number(e.empresa_id), centro_id: e.centro_id ? Number(e.centro_id) : null,
+        haberes: monto, descuentos: 0, neto: monto, cargas: 0, revision: 'ok', dias: null, observaciones: obs, creado_por: quien() }).select().single();
+      if (r.error) { mal.push(e.nombre + ' (' + errTxt(r.error) + ')'); continue; }
+      if (typeof registrarHistorial === 'function') registrarHistorial('c2_sueldo_liq', r.data.id, [{ campo: 'alta', ant: null, nuevo: e.nombre + ' · ' + per + ' · ' + qn + ' · ' + monto + ' · pago de todos juntos' }]);
+      const p = await SB.from('c2_movimientos').insert({ fecha, tipo: 'egreso', cuenta_id: Number(cta), monto, sueldo_liq_id: r.data.id, medio, comprobante: null,
+        detalle: qn + ' ' + nomMes(per) + ' · ' + e.nombre, creado_por: quien() });
+      if (p.error) { mal.push(e.nombre + ': se cargó la quincena pero NO el pago (' + errTxt(p.error) + ')'); continue; }
+      ok++;
+    }
+    C2._ultCuenta = cta;
+    C2.cerrarModal();
+    toast(ok + ' pago' + (ok !== 1 ? 's' : '') + ' registrado' + (ok !== 1 ? 's' : '') + ' ✓' + (mal.length ? ' · con problemas: ' + mal.join('; ') : ''), mal.length ? 'warn' : 'ok');
+    C2.sueF.periodo = per;
+    await Promise.all([cargarSueldos(), cargarCaja()]);
     C2.render();
   };
 
@@ -7927,7 +8033,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       ${out.map(x => lin(x.txt)).join('')}
       ${!out.length && pc ? lin(`🎂 Próximo cumpleaños: ${nom(pc.e)} el ${fD(pc.f)}`) : ''}
       ${sinCert.length ? lin(`📄 Enfermedad sin certificado: ${sinCert.map(([e, a]) => `${nom(e)} (${fD(a.desde)})`).join(' · ')}`) : ''}
-      ${incompl.length ? lin(`⚠️ Fichas incompletas: ${incompl.map(e => `${nom(e)} <span class="c2-f" style="font-size:var(--c2-fs-xs)">(falta ${esc(fichaFaltan(e).join(', '))})</span>`).join(' · ')}`) : ''}
+      ${incompl.length ? lin(`⚠️ <b>${incompl.length} ficha${incompl.length === 1 ? '' : 's'} incompleta${incompl.length === 1 ? '' : 's'}</b>${empEdita() ? ' · tocá para completar' : ''}: <span style="display:inline-flex;gap:6px;flex-wrap:wrap;vertical-align:middle">${incompl.map(e => `<button class="c2-btn" style="padding:2px 9px;font-size:var(--c2-fs-sm)" title="Falta: ${esc(fichaFaltan(e).join(', '))}" onclick="${empEdita() ? `C2.empEditar(${e.id})` : `C2.empVer(${e.id})`}">✏️ ${esc(String(e.nombre).split(' ')[0])} <span class="c2-f">(${fichaFaltan(e).length})</span></button>`).join('')}</span>`) : ''}
     </div>`;
   }
 
@@ -7962,7 +8068,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const f = C2.empF;
     const L = C2.sue.empl.filter(e => f.inact || e.activo !== false).filter(e => !f.q || [e.nombre, e.dni, e.cuil, e.puesto].join(' ').toLowerCase().includes(f.q.toLowerCase())).map(C2.empCalc)
       .sort((a, b) => (b.e.activo !== false) - (a.e.activo !== false) || String(a.e.nombre).localeCompare(String(b.e.nombre), 'es'));
-    const act = C2.sue.empl.filter(e => e.activo !== false).map(C2.empCalc);
+    const act = C2.sue.empl.filter(e => e.activo !== false && !e.prueba).map(C2.empCalc);   // v3.9.234: la ficha de prueba no cuenta
     const h = hoy(), anioAct = h.slice(0, 4), mesAct = h.slice(0, 7);
     const est = act.map(x => estadoHoy(x.e));
     const ausMes = C2.aus.items.filter(a => String(a.desde).slice(0, 7) === mesAct && act.some(x => String(x.e.id) === String(a.empleado_id)));
@@ -7979,7 +8085,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       ${L.length ? `<div style="overflow-x:auto"><table class="c2-t" style="min-width:760px"><thead><tr><th>Empleado</th><th>Antigüedad</th><th>Hoy</th><th class="n">Vacaciones ${new Date().getFullYear()}</th><th>Ausencias ${new Date().getFullYear()}</th><th>Ficha</th></tr></thead><tbody>
         ${L.map(x => { const st = estadoHoy(x.e), A = ausDe(x.e.id).filter(a => String(a.desde).slice(0, 4) === anioAct), fsa = A.filter(a => a.tipo === 'falta_sin_aviso').length, fal = fichaFaltan(x.e);
           return `<tr class="click" onclick="C2.empVer(${x.e.id})"${x.e.activo === false ? ' style="opacity:.55"' : ''}>
-          <td><b>${esc(x.e.nombre)}</b><div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(x.e.puesto || 'sin puesto')}</div></td>
+          <td><b>${esc(x.e.nombre)}</b>${x.e.prueba ? ' <span class="c2-b gy" title="Ficha de prueba: no cuenta en los números">🧪 prueba</span>' : ''}<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(x.e.puesto || 'sin puesto')}${sCen(x.e.centro_id) ? ' · <span title="Centro de costo">🏢 ' + esc(sCen(x.e.centro_id).nombre) + '</span>' : ' · <span title="Asignalo en Editar" style="color:var(--c2-pend)">sin centro de costo</span>'}</div></td>
           <td style="white-space:nowrap">${antTxt(x.e.fecha_ingreso, x.e.fecha_egreso)}<div class="c2-f" style="font-size:var(--c2-fs-xs)">${x.e.fecha_ingreso ? 'desde ' + fD(x.e.fecha_ingreso) : 'sin fecha de ingreso'}</div></td>
           <td><span class="c2-b ${st[1]}">${esc(st[0])}</span></td>
           <td class="n" style="white-space:nowrap">${x.e.activo === false ? '—' : `<b style="color:${x.quedan > 0 ? 'var(--c2-pos)' : 'var(--muted)'}">quedan ${Math.max(x.quedan, 0)}</b><div class="c2-f" style="font-size:var(--c2-fs-xs)">tomó ${x.tom} de ${x.corr}</div>`}</td>
@@ -8306,7 +8412,8 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       ${C2.usrs.ok && (e || !manEsAdmin()) ? `<label class="c2m-l" style="grid-column:1/-1">Usuario del sistema (para el calendario y el cumpleaños)<select id="c2em-usr"><option value="">— sin usuario —</option>${C2.usrs.items.map(u => `<option value="${esc(u.usr)}"${e && e.usr === u.usr ? ' selected' : ''}>${esc(u.nom || u.usr)} (${esc(u.usr)})</option>`).join('')}</select></label>` : ''}
       ${!e && manEsAdmin() ? empUsrCampos() : ''}
       <label class="c2m-l" style="grid-column:1/-1">Observaciones<input type="text" id="c2em-observaciones" value="${esc(e ? e.observaciones || '' : '')}"></label>
-      <label style="display:flex;gap:6px;align-items:center;font-size:var(--c2-fs-sm)"><input type="checkbox" id="c2em-activo"${!e || e.activo !== false ? ' checked' : ''}> Trabaja actualmente</label></div>`,
+      <label style="display:flex;gap:6px;align-items:center;font-size:var(--c2-fs-sm)"><input type="checkbox" id="c2em-activo"${!e || e.activo !== false ? ' checked' : ''}> Trabaja actualmente</label>
+      ${C2.sue.empl.some(x => 'prueba' in x) ? `<label style="display:flex;gap:6px;align-items:center;font-size:var(--c2-fs-sm)" title="Se sigue viendo en la lista pero no cuenta en activos, vacaciones, sueldos ni avisos"><input type="checkbox" id="c2em-prueba"${e && e.prueba ? ' checked' : ''}> 🧪 Ficha de prueba (no cuenta en los números)</label>` : ''}</div>`,
       `<button class="c2-btn pri" onclick="C2.empGuardar(${e ? e.id : 'null'})">Guardar</button>`);
     if (!e && manEsAdmin()) empUsrPerfiles();
   };
@@ -8318,6 +8425,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     row.centro_id = val('c2em-centro_id') ? Number(val('c2em-centro_id')) : null;
     row.observaciones = String(val('c2em-observaciones') || '').trim() || null;
     row.activo = !!val('c2em-activo');
+    if (document.getElementById('c2em-prueba')) row.prueba = !!val('c2em-prueba');   // v3.9.234
     if (document.getElementById('c2em-usr')) row.usr = val('c2em-usr') || null;   // v3.9.175
     if (!row.nombre) return mErr('Poné el nombre');
     { const m = emplNomChequeo(row.nombre, id); if (m) return mErr(m); }   // v3.9.233
@@ -8402,7 +8510,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   const cumpleEn = (nac, y) => { const [, m, d] = String(nac).slice(0, 10).split('-').map(Number); const ult = new Date(y, m, 0).getDate(); return y + '-' + String(m).padStart(2, '0') + '-' + String(Math.min(d, ult)).padStart(2, '0'); };
   function proxCumple() {
     const h = hoy(), y = Number(h.slice(0, 4));
-    const L = C2.sue.empl.filter(e => e.activo !== false && e.fecha_nacimiento).map(e => { let f = cumpleEn(e.fecha_nacimiento, y); if (f < h) f = cumpleEn(e.fecha_nacimiento, y + 1); return { e, f, dias: Math.round((new Date(f + 'T12:00:00') - new Date(h + 'T12:00:00')) / 86400000) }; });
+    const L = C2.sue.empl.filter(e => e.activo !== false && !e.prueba && e.fecha_nacimiento).map(e => { let f = cumpleEn(e.fecha_nacimiento, y); if (f < h) f = cumpleEn(e.fecha_nacimiento, y + 1); return { e, f, dias: Math.round((new Date(f + 'T12:00:00') - new Date(h + 'T12:00:00')) / 86400000) }; });
     return L.sort((a, b) => a.dias - b.dias)[0] || null;
   }
   // un color fijo por empleado (por orden de id), para reconocerlo en el calendario

@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.233</title>
+<title>Grupo Olyar — Solicitudes v3.9.234</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.233';
+    var APP_VER='v3.9.234';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -989,10 +989,10 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
         </div>
       </div>
       <div class="stats">
-        <div class="sc c-bl" style="cursor:pointer" onclick="openStatModal('todos')"><div class="sl">Total</div><div class="sv" id="st-tot">—</div></div>
-        <div class="sc c-gr" style="cursor:pointer" onclick="openStatModal('APROBADO')"><div class="sl">Aprobados</div><div class="sv" id="st-apr">—</div></div>
-        <div class="sc c-re" style="cursor:pointer" onclick="openStatModal('RECHAZADO')"><div class="sl">Rechazados</div><div class="sv" id="st-rec">—</div></div>
-        <div class="sc c-pu" style="cursor:pointer" onclick="openStatModal('AVANZA')"><div class="sl">Avanza</div><div class="sv" id="st-ava">—</div></div>
+        <div class="sc c-bl" style="cursor:pointer" onclick="solFiltrarEstado('')" data-est="" title="Ver todas"><div class="sl">Total</div><div class="sv" id="st-tot">—</div></div>
+        <div class="sc c-gr" style="cursor:pointer" onclick="solFiltrarEstado('APROBADO')" data-est="APROBADO" title="Ver solo los aprobados (tocá de nuevo para ver todos)"><div class="sl">Aprobados</div><div class="sv" id="st-apr">—</div></div>
+        <div class="sc c-re" style="cursor:pointer" onclick="solFiltrarEstado('RECHAZADO')" data-est="RECHAZADO" title="Ver solo los rechazados (tocá de nuevo para ver todos)"><div class="sl">Rechazados</div><div class="sv" id="st-rec">—</div></div>
+        <div class="sc c-pu" style="cursor:pointer" onclick="solFiltrarEstado('AVANZA')" data-est="AVANZA" title="Ver solo los que avanzan (tocá de nuevo para ver todos)"><div class="sl">Avanza</div><div class="sv" id="st-ava">—</div></div>
         <div class="sc c-am" id="sc-imp" style="display:none;cursor:pointer" onclick="openStatModal('importe')"><div class="sl">Total Importe</div><div class="sv" id="st-imp" style="font-size:16px">—</div></div>
       </div>
       <div class="toolbar">
@@ -1000,7 +1000,7 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
           <span style="color:var(--muted);font-size:15px">🔍</span>
           <input id="srch" placeholder="Buscar nombre, DNI, banco, dominio..." oninput="renderTable()">
         </div>
-        <select class="fsel" id="f-est" onchange="renderTable()">
+        <select class="fsel" id="f-est" onchange="renderTable();solMarcarEstado()">
           <option value="">Todos los estados</option>
           <option>APROBADO</option><option>RECHAZADO</option><option>AVANZA</option><option>CARGADO</option>
         </select>
