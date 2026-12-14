@@ -4415,7 +4415,7 @@
       : q.st === 'cargada' ? `<span class="c2-b am">falta ${$c(q.falta)}</span><div class="c2-f" style="font-size:var(--c2-fs-xs)">cargada${q.mens ? ' (mes completo)' : ''}, sin pagar todo</div>`
       : `<span class="c2-b gy">falta ${$c(q.falta)}</span>`;
     const porCen = {}; R.forEach(r => { const n = (sCen(r.e.centro_id) || {}).nombre || 'Sin centro'; porCen[n] = (porCen[n] || 0) + r.total; });
-    const faltaQ = t => R.filter(r => r[t].st === 'falta').length;
+    const faltaQ = t => R.filter(r => r[t === 'quincena1' ? 'a' : 'b'].st === 'falta').length;
     return `<div class="c2-card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">
         <div><h3>💸 A pagar en ${esc(nomMes(per))}</h3><div class="c2-sub">Con el sueldo cargado en cada empleado, en dos quincenas (sueldo ÷ 2). Pagado ${$c(T.pag)} de ${$c(T.total)} · <b style="color:${T.falta > 0.5 ? 'var(--c2-neg)' : 'var(--c2-pos)'}">falta ${$c(T.falta)}</b></div></div>
         ${w ? `<div style="display:flex;gap:8px;flex-wrap:wrap">${['quincena1', 'quincena2'].map((t, i) => faltaQ(t) ? `<button class="c2-btn${i === 0 && faltaQ('quincena1') || i === 1 && !faltaQ('quincena1') ? ' pri' : ''}" onclick="C2.suePagarTodos('${t}','${per}')">💸 Pagar ${i ? '2da' : '1ra'} quincena a todos (${faltaQ(t)})</button>` : '').join('')}</div>` : ''}</div>
