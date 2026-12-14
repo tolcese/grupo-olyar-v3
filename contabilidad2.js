@@ -3818,13 +3818,30 @@
     : `<span class="c2-b ${SUE_EST[x.estado][0]}">${SUE_EST[x.estado][1]}</span>${x.revision ? ' <span class="c2-b re" title="Falta algún importe validado por el estudio o se marcó para revisar">Revisar</span>' : ''}${x.saldo !== null && x.saldo < -0.5 ? ' <span class="c2-b re">pagado de más</span>' : ''}`;
   const sueNom = x => x.empl ? x.empl.nombre : '(empleado borrado)';
 
+  // v3.9.233: nombres de empleados sin repetir. Igual (sin tildes ni mayúsculas) → no deja; muy parecido → pide confirmar.
+  const nomNorm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  function nomDist(a, b) {
+    if (Math.abs(a.length - b.length) > 2) return 9;
+    let v = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) { const w = [i]; for (let j = 1; j <= b.length; j++) w[j] = Math.min(v[j] + 1, w[j - 1] + 1, v[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); v = w; }
+    return v[b.length];
+  }
+  // devuelve un texto de error si no se puede guardar, '' si está bien (y pregunta si es muy parecido a otro)
+  function emplNomChequeo(nom, id) {
+    const n = nomNorm(nom), otros = (C2.sue.empl || []).filter(o => String(o.id) !== String(id));
+    const igual = otros.find(o => nomNorm(o.nombre) === n);
+    if (igual) return 'Ya hay un empleado con ese nombre: ' + igual.nombre + (igual.activo ? '' : ' (inactivo)') + '. Editá ese en vez de crear otro.';
+    const par = otros.find(o => { const m = nomNorm(o.nombre); return m.length > 5 && nomDist(n, m) <= 2; });
+    if (par && !confirm('Ya hay un empleado con un nombre muy parecido: «' + par.nombre + '»' + (par.activo ? '' : ' (inactivo)') + '.\n¿Es otra persona? Tocá Aceptar solo si es alguien distinto.')) return 'No se guardó: revisá si es «' + par.nombre + '».';
+    return '';
+  }
   // números de un período (para la pantalla, la foto del mes y el cierre)
   function sueldosMes(ym, filtro) {
     const f = filtro || {};
     const l = C2.sue.ok ? C2.sue.liq.filter(x => !x.anulado && x.periodo === ym && (!f.empresa || String(x.empresa_id) === String(f.empresa)) && (!f.centro || String(x.centro_id) === String(f.centro))).map(liqCalc) : [];
     const s = k => Math.round(l.reduce((a, x) => a + (x[k] || 0), 0) * 100) / 100;
     const porCentro = {};
-    l.forEach(x => { const c = sCen(x.l.centro_id); const n = c ? c.nombre : 'Sin centro de costo'; porCentro[n] = (porCentro[n] || 0) + x.costo; });
+    l.forEach(x => { const c = sCen(x.l.centro_id) || (x.empl && sCen(x.empl.centro_id));   /* v3.9.233: si la liquidación no tiene, el del empleado */ const n = c ? c.nombre : 'Sin centro de costo'; porCentro[n] = (porCentro[n] || 0) + x.costo; });
     return { n: l.length, haberes: s('h'), descuentos: s('d'), cargas: s('c'), costo: s('costo'), neto: s('n'), pagado: s('pag'),
       saldo: Math.round(l.reduce((a, x) => a + Math.max(x.saldo || 0, 0), 0) * 100) / 100,
       revision: l.filter(x => x.revision).length, conSaldo: l.filter(x => x.n !== null && x.saldo > 0.5).length,
@@ -4029,6 +4046,7 @@
   C2.sueGuardarAbm = async function (tipo, id) {
     const A = SUE_ABM[tipo], nom = String(val('sue-a-nom') || '').trim().replace(/\s+/g, ' ');
     if (nom.length < 2) return mErr('Escribí el nombre');
+    if (tipo === 'empl') { const m = emplNomChequeo(nom, id); if (m) return mErr(m); }   // v3.9.233
     if (A.lista().some(o => String(o.id) !== String(id) && o.nombre.trim().toLowerCase() === nom.toLowerCase())) return mErr('Ya hay un' + (tipo === 'emp' ? 'a' : '') + ' ' + A.t + ' con ese nombre');
     const row = { nombre: nom };
     if (tipo === 'emp' || tipo === 'empl') {
@@ -4626,7 +4644,27 @@
           <tr class="tot"><td>Ganancia del mes</td><td class="n" style="font-size:var(--c2-fs-lg)">${sg(tot)}</td><td></td></tr>
         </tbody></table>
         ${F.cero ? `<div class="c2-note" style="background:var(--c2-pend-bg);margin-top:8px">🔒 Mes cerrado en $0 por excepción: ${esc(F.cero.motivo || '')}</div>` : ''}
-      </div>`;
+      </div>${F.cero ? '' : balanceAreas(F, filas, tot, sg)}`;
+  }
+  // v3.9.233: 🏢 Balance interno por área = lo que ganó el área − los sueldos de su gente (centro de costo).
+  // Lo demás (gastos, formularios, escribanía, impuestos, Administración y sueldos sin centro) va en «General».
+  const BAL_AREAS = ['Comer', 'Banco', 'Sociedades', 'John Deere', 'Córdoba'];
+  const BAL_FILA = { 'Comercializadora': 'Comer', 'Trámites de Córdoba': 'Córdoba', 'Copias Registrales': 'Banco', 'Empleado de Banco': 'Banco', 'Informes Banco': 'Banco', 'Cancelación de Prendas': 'Banco', 'Resto del País': 'Banco', 'Sociedades': 'Sociedades', 'John Deere': 'John Deere' };
+  const balAreaDe = nom => { const n = nomNorm(nom); return BAL_AREAS.find(a => nomNorm(a) === n) || (/^comer/.test(n) ? 'Comer' : /deere/.test(n) ? 'John Deere' : /cordoba/.test(n) ? 'Córdoba' : /banco/.test(n) ? 'Banco' : /sociedad/.test(n) ? 'Sociedades' : 'General'); };
+  function balanceAreas(F, filas, tot, sg) {
+    if (!F.sueldos || !F.sueldos.porCentro) return '';
+    const B = {}; BAL_AREAS.concat('General').forEach(a => { B[a] = { gano: 0, sue: 0, det: [] }; });
+    filas.forEach(r => { if (r[0] === 'Sueldos') return; const a = BAL_FILA[r[0]] || 'General'; B[a].gano += r[2] || 0; if (a === 'General') B[a].det.push(r[0]); });
+    F.sueldos.porCentro.forEach(c => { B[balAreaDe(c.nombre)].sue += c.costo || 0; });
+    const sinCentro = (F.sueldos.porCentro.find(c => c.nombre === 'Sin centro de costo') || {}).costo || 0;
+    const fila = a => { const x = B[a], res = r2(x.gano - x.sue); return `<tr><td><div style="font-weight:700">${a}</div>${a === 'General' ? `<div class="c2-l2">gastos, impuestos y lo que no es de un área${x.det.length ? ' · ' + esc(x.det.join(', ')) : ''}</div>` : ''}</td><td class="n">${sg(r2(x.gano))}</td><td class="n">${x.sue >= 0.5 ? sg(-r2(x.sue)) : '—'}</td><td class="n" style="font-weight:800">${sg(res)}</td></tr>`; };
+    const T = Object.values(B).reduce((a, x) => ({ g: a.g + x.gano, s: a.s + x.sue }), { g: 0, s: 0 });
+    return `<div class="c2-card" style="margin-top:14px"><h3>🏢 Balance por área</h3><div class="c2-sub">Lo que ganó cada área menos los sueldos de su gente (según el centro de costo de cada empleado). Gastos, impuestos y Administración van en «General».</div>
+        ${sinCentro >= 0.5 ? `<div class="c2-note" style="background:var(--c2-pend-bg);margin:8px 0 0">Hay ${$c(sinCentro)} de sueldos de empleados sin centro de costo: van a «General». Asignáselo en Sueldos → Empleados → Editar.</div>` : ''}
+        <div style="overflow-x:auto"><table class="c2-t" style="margin-top:8px;min-width:0"><thead><tr><th>Área</th><th class="n">Ganó</th><th class="n">Sueldos</th><th class="n">Resultado</th></tr></thead><tbody>
+          ${BAL_AREAS.map(fila).join('')}${fila('General')}
+          <tr class="tot"><td>Total</td><td class="n">${sg(r2(T.g))}</td><td class="n">${sg(-r2(T.s))}</td><td class="n">${sg(tot)}</td></tr>
+        </tbody></table></div></div>`;
   }
 
   // ── CIERRES DE MES ──
@@ -8282,6 +8320,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     row.activo = !!val('c2em-activo');
     if (document.getElementById('c2em-usr')) row.usr = val('c2em-usr') || null;   // v3.9.175
     if (!row.nombre) return mErr('Poné el nombre');
+    { const m = emplNomChequeo(row.nombre, id); if (m) return mErr(m); }   // v3.9.233
     if (row.fecha_egreso && row.fecha_ingreso && row.fecha_egreso < row.fecha_ingreso) return mErr('La fecha de egreso no puede ser anterior al ingreso');
     bloquear(true); mErr('');
     const e = id ? sEmpl(id) : null;
