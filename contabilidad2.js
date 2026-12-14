@@ -1198,7 +1198,7 @@
         SB.from('form_productos').select('*').order('orden')
       ]);
       const e = q.find(r => r.error); if (e) throw e.error;
-      F.uni = q[0].data || []; F.ped = q[1].data || []; F.cos = {}; (q[2].data || []).forEach(x => F.cos[x.pedido_id] = x);
+      F.uni = q[0].data || []; F.ped = (q[1].data || []).filter(x => (x.cant_recibida ?? x.cantidad) > 0); F.cos = {}; (q[2].data || []).forEach(x => F.cos[x.pedido_id] = x);   // v3.9.222: los pedidos quitados del todo del stock no van
       F.fp = q[3].data || []; F.escs = q[4].data || []; F.actos = q[5].data || []; F.ep = q[6].data || []; F.env = q[7].data || []; F.prods = q[8].data || [];
       F.ok = true; F.err = null;
     } catch (e) { F.ok = false; F.err = /form_|esc_|schema cache|does not exist/i.test((e && e.message) || '') ? 'faltaSQL' : e; }
@@ -1365,7 +1365,7 @@
       ${prods.map(p => `<tr><td style="font-weight:700;white-space:nowrap">${esc(p.codigo)}</td>${FE_TIPOS.map(t => `<td class="n">${inpP(p.codigo, t[0])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
     const inpC = (x, k, ph, ancho) => { const c = F.cos[x.id] || {}; const v = k === 'costo_unit' ? (num(c.costo_unit) ?? '') : (c[k] || ''); return w ? `<input class="c2-in" style="width:${ancho}px" value="${esc(v)}" placeholder="${ph}" onchange="C2.frmGuardar(${x.id},'${k}',this.value)">` : esc(k === 'costo_unit' ? (v === '' ? '—' : $c(v)) : v); };
     const pedidos = F.ped.length ? `<div style="overflow-x:auto"><table class="c2-t"><thead><tr><th>Llegó</th><th>Producto</th><th class="n">Cant.</th><th>Números</th><th class="n">Costo c/u</th><th class="n">Total</th><th>Proveedor</th><th>Factura</th></tr></thead><tbody>
-      ${F.ped.map(x => { const n = x.cant_recibida || x.cantidad, c = num((F.cos[x.id] || {}).costo_unit); return `<tr><td style="white-space:nowrap">${fD(x.fecha_recibido)}</td><td style="font-weight:700">${esc(x.producto)}</td><td class="n">${n}</td>
+      ${F.ped.map(x => { const n = x.cant_recibida ?? x.cantidad, c = num((F.cos[x.id] || {}).costo_unit); return `<tr><td style="white-space:nowrap">${fD(x.fecha_recibido)}</td><td style="font-weight:700">${esc(x.producto)}</td><td class="n">${n}</td>
         <td style="white-space:nowrap">${x.nro_desde ? Number(x.nro_desde).toLocaleString('es-AR') + ' – ' + Number(x.nro_hasta).toLocaleString('es-AR') : '—'}</td><td class="n">${inpC(x, 'costo_unit', '$ c/u', 90)}</td>
         <td class="n" style="font-weight:700">${c === null ? '<span class="c2-b am">sin costo</span>' : $c(c * n)}</td><td>${inpC(x, 'proveedor', 'Proveedor', 120)}</td><td>${inpC(x, 'factura', 'N° factura', 100)}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="c2-f">Todavía no llegó ningún pedido.</div>';
     const formCuerpo = `<div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:0">${kp('Valor del stock', $c(valStock), sinCostoStock ? sinCostoStock + ' sin costo cargado' : 'disponibles a su costo')}</div>
