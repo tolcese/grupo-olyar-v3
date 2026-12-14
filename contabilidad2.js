@@ -518,7 +518,7 @@
 #v-contabilidad2 .c2-qa-sep{height:1px;background:var(--line);margin:4px 8px}
 @media (max-width:700px){#v-contabilidad2 #c2-qa{right:14px;bottom:14px}#v-contabilidad2 .c2-qa-btn{padding:12px 18px}}
 #c2-modal{position:fixed;inset:0;background:rgba(15,15,15,.45);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px}
-#c2-modal .c2m-box{background:#fff;border-radius:14px;width:100%;max-width:560px;max-height:92vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+#c2-modal .c2m-box{background:#fff;border-radius:14px;width:100%;max-width:560px;max-height:92vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.25)}#c2-modal .c2m-box:has(table.c2m-tg){max-width:820px}
 #c2-modal .c2m-h{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid #e7e5e4;font-size:var(--c2-fs-lg)}
 #c2-modal .c2m-x{border:none;background:none;font-size:var(--c2-fs-lg);cursor:pointer;color:var(--c2-gris)}
 #c2-modal .c2m-b{padding:16px 18px;font-size:var(--c2-fs)}
@@ -5046,7 +5046,8 @@
   const ibPasos = c => { let p = c && c.pasos; try { if (typeof p === 'string') p = JSON.parse(p); } catch (e) { p = null; } return p && typeof p === 'object' ? p : {}; };
   // v3.9.190: Informes Banco entran apenas se marca "Pedido" (para cargar el pago del informe); el resto, al finalizar
   const ibPedido = c => copTipo(c) === 'informe' && !c.cancelado && !!(ibPasos(c).pedido || {}).t;
-  const copEnContab = c => !!c.fecha_entregada || ibPedido(c) || !!C2.cop.liq[String(c.id)] || C2.caja.movs.some(m => m.copia_id && String(m.copia_id) === String(c.id));
+  const copEnContab = c => !!c.fecha_entregada || (copTipo(c) === 'informe' ? ibPedido(c) : !c.cancelado) ||   // v3.9.224: los otros 4 tipos entran apenas se cargan (para cargar gastos en el momento)
+    !!C2.cop.liq[String(c.id)] || C2.caja.movs.some(m => m.copia_id && String(m.copia_id) === String(c.id));
   const copFac = id => C2.cop.fac.find(f => String(f.id) === String(id));
   const copMovs = id => C2.caja.movs.filter(m => !m.anulado && m.copia_id && String(m.copia_id) === String(id));
   const facMovs = id => C2.caja.movs.filter(m => !m.anulado && m.copia_factura_id && String(m.copia_factura_id) === String(id)).concat(retPs('copia_factura_id', id));   // v3.9.204: + retenciones
@@ -5117,7 +5118,8 @@
   };
   // v3.9.191: fecha en que el banco terminó de pagar la factura (último cobro); sin cobrar = null
   const copFechaCobro = x => x.fc && x.fc.cobrada && x.fc.movs.length ? x.fc.movs.map(m => String(m.fecha)).sort().pop() : null;
-  const ibParaPagar = x => copTipo(x.c) === 'informe' && x.estado === 'sin' && (!COP_GASTOS.some(([k]) => x.g[k].monto) || x.gPend >= 0.5);   // v3.9.190
+  const ibParaPagar = x => x.estado === 'sin' &&   // v3.9.224: en los 5 tipos
+    (!COP_GASTOS.some(([k]) => x.g[k].monto) || x.gPend >= 0.5);   // v3.9.190
   const copBadge = x => x.estado === 'cobrada' ? '<span class="c2-b gr">Cobrada</span>' : x.estado === 'facturada' ? `<span class="c2-b bl">Factura ${esc(x.factura.numero)}</span>` : '<span class="c2-b am">Sin facturar</span>';
   C2.copFiltrar = function (k, v) { C2.copF[k] = v; C2.render(); };
   C2.copAbrir = function (id) { C2.copId = id; C2.render(); try { document.getElementById('v-contabilidad2').scrollIntoView({ block: 'start' }); } catch (e) {} };
@@ -5126,7 +5128,7 @@
   function vistaCopias() {
     const k = C2.cop, w = C2.puedeEscribir();
     const head = `${kicker()}<div class="c2-h1">Copias Registrales</div>
-      <div class="c2-sub">Las copias entran acá cuando se finalizan en Copias Registrales (Prenda entregada). Cobro al banco (tarifa fija por zona) y gastos de cada copia; cuenta para el Resultado del mes cuando el banco paga la factura.${w ? '' : SOLO_LECT}</div>`;
+      <div class="c2-sub">Las copias entran acá apenas se cargan en Copias Registrales, para cargarles los gastos en el momento; se facturan cuando se finalizan (Prenda entregada). Cobro al banco (tarifa fija por zona) y gastos de cada copia; cuenta para el Resultado del mes cuando el banco paga la factura.${w ? '' : SOLO_LECT}</div>`;
     if (k.err === 'faltaSQL') return head + avisoSQL('Copias en Contabilidad', 'c2_copias.sql');
     if (k.err) return head + avisoCarga('Copias', k.err);
     if (!k.ok) return head + '<div class="c2-card c2-empty" style="margin-top:16px">⏳ Cargando copias…</div>';
@@ -5209,7 +5211,7 @@
     return `
       ${sinTar && w ? `<div class="c2-note" style="background:var(--c2-pend-bg);margin:0 0 12px">Todavía no están cargadas las tarifas del banco. <a href="#" onclick="C2.copTab='tarifas';C2.render();return false">Cargalas en Tarifas ›</a></div>` : ''}
       <div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
-        ${C2.copModo === 'informe' ? (() => { const pp = xs.filter(ibParaPagar); return `<div class="c2-kpi c2-kpi-click${f.estado === 'pagar' ? ' on' : ''}" onclick="C2.copFiltrar('estado','${f.estado === 'pagar' ? '' : 'pagar'}')" title="Informes pedidos: cargá lo que pagaste"><div class="l">Para pagar</div><div class="v ${pp.length ? 'neg' : ''}">${pp.length}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">informes pedidos sin pago cargado</div></div>`; })() : ''}
+        ${(() => { const pp = xs.filter(ibParaPagar); return `<div class="c2-kpi c2-kpi-click${f.estado === 'pagar' ? ' on' : ''}" onclick="C2.copFiltrar('estado','${f.estado === 'pagar' ? '' : 'pagar'}')" title="Cargá lo que pagaste"><div class="l">Para pagar</div><div class="v ${pp.length ? 'neg' : ''}">${pp.length}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${C2.copModo === 'informe' ? 'informes pedidos' : 'copias'} sin pago cargado</div></div>`; })()}
         <div class="c2-kpi c2-kpi-click${f.estado === 'sin' ? ' on' : ''}" onclick="C2.copFiltrar('estado','${f.estado === 'sin' ? '' : 'sin'}')" title="Ver solo estas"><div class="l">Finalizadas sin facturar</div><div class="v">${sinFac.length}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${$c(sinFac.reduce((a, x) => a + x.cobro, 0))} a facturar</div></div>
         <div class="c2-kpi c2-kpi-click" onclick="C2.copTab='facturas';C2.render()" title="Ver facturas al banco"><div class="l">El banco te debe</div><div class="v">${$c(Math.round((porCobrar + xs.filter(x => x.estado === 'sin').reduce((a, x) => a + x.cobro, 0)) * 100) / 100)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${$c(xs.filter(x => x.estado === 'sin').reduce((a, x) => a + x.cobro, 0))} sin facturar · ${$c(porCobrar)} facturado</div></div>
         <div class="c2-kpi c2-kpi-click${f.estado === 'gpend' ? ' on' : ''}" onclick="C2.copFiltrar('estado','${f.estado === 'gpend' ? '' : 'gpend'}')" title="Ver solo estas"><div class="l">Gastos a pagar</div><div class="v" style="${gPend ? 'color:var(--c2-pend)' : ''}">${$c(gPend)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">cargados y sin pagar</div></div>
@@ -5218,7 +5220,7 @@
       <div class="c2-card">
         <div class="c2-fil" style="margin-top:0">
           <input id="c2-cpq" placeholder="🔍 Nombre, DNI, dominio, registro, gestor, N° factura…" value="${esc(f.q)}" oninput="C2.copF.q=this.value;clearTimeout(C2._t);C2._t=setTimeout(()=>{C2.render();const i=document.getElementById('c2-cpq');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)" style="min-width:240px">
-          <select onchange="C2.copFiltrar('estado',this.value)">${[['', 'Todos los estados']].concat(C2.copModo === 'informe' ? [['pagar', 'Para pagar']] : []).concat([['sin', 'Sin facturar'], ['facturada', 'Facturadas sin cobrar'], ['gpend', 'Con gastos sin pagar']]).map(([v, t]) => `<option value="${v}"${f.estado === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
+          <select onchange="C2.copFiltrar('estado',this.value)">${[['', 'Todos los estados'], ['pagar', 'Para pagar']].concat([['sin', 'Sin facturar'], ['facturada', 'Facturadas sin cobrar'], ['gpend', 'Con gastos sin pagar']]).map(([v, t]) => `<option value="${v}"${f.estado === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
           <select onchange="C2.copFiltrar('zona',this.value)"><option value="">Todas las zonas</option>${Object.entries(COP_ZONA).map(([v, t]) => `<option value="${v}"${f.zona === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
           <button class="c2-btn" onclick="C2.copF={q:'',estado:'',zona:''};C2.render()">✕ Limpiar</button>
         </div>
@@ -5229,7 +5231,7 @@
         <div style="overflow-x:auto">
         ${lista.length ? `<table class="c2-t ancha${C2.copDesg ? '' : ' sin-desg'}"><thead><tr><th></th><th>Finalizada</th><th>Nombre · dominio</th><th>Registro · gestor · zona</th><th class="n dz">Honorario</th><th class="n dz">IVA</th><th class="n dz">Envío</th><th class="n dz">Formularios</th><th class="n dz">Legalización</th><th class="n">Total banco</th><th class="n">Gastos</th><th class="n">Ganancia</th><th>Estado</th></tr></thead><tbody>${filas}
           <tr class="tot"><td colspan="4">Total (${lista.length} copia${lista.length !== 1 ? 's' : ''})</td><td class="n dz">${$c(tot.h)}</td><td class="n dz">${$c(tot.i)}</td><td class="n dz">${$c(tot.e)}</td><td class="n dz">${$c(tot.f)}</td><td class="n dz">${$c(tot.l)}</td><td class="n">${$c(tot.c)}</td><td class="n">${tot.g ? $c(-tot.g) : ''}</td><td class="n">${$c(tot.c - tot.i - tot.g)}</td><td></td></tr></tbody></table>`
-        : (xs.length ? '<div class="c2-empty">No hay copias con estos filtros.<br><a href="#" onclick="C2.copF={q:\'\',estado:\'\',zona:\'\'};C2.render();return false">✕ Limpiar filtros</a></div>' : '<div class="c2-empty">Todavía no hay copias finalizadas.<br><small>Entran acá solas cuando en Copias Registrales se completa <b>Prenda entregada</b>.</small></div>')}
+        : (xs.length ? '<div class="c2-empty">No hay copias con estos filtros.<br><a href="#" onclick="C2.copF={q:\'\',estado:\'\',zona:\'\'};C2.render();return false">✕ Limpiar filtros</a></div>' : '<div class="c2-empty">Todavía no hay copias.<br><small>Entran acá solas apenas se cargan en Copias Registrales.</small></div>')}
         </div>
       </div>`;
   }
@@ -5628,7 +5630,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       <div class="c2-sub" style="margin-top:8px">«Nos sale» se usa de entrada en ✏️ Cargar montos: el gasto de envío y de legalización${C2.copModo === 'informe' ? ' y el Registro (informe)' : ''} vienen cargados con ese monto (se puede cambiar). El formulario es de referencia: el costo real sale del stock usado.</div>
       <div class="c2-note" style="margin-top:12px">Hoy una copia cobra: <b>${$c(ej('resto'))}</b> en Resto del país · <b>${$c(ej('sur'))}</b> en Sur (más los gastos que se le cobran)</div>
       <h3 style="margin-top:18px">Gastos que se le cobran al banco</h3>
-      <div class="c2-sub">Los tildados vienen marcados de entrada en cada operación (en cada una se pueden cambiar). Se suman a la factura sin IVA${C2.copModo === 'informe' ? ' (por lo que cargues en «Le cobramos»; si no, por lo pagado y el Registro por el precio del informe)' : ', por el monto real del gasto'}; los demás quedan solo como gasto nuestro.</div>
+      <div class="c2-sub">Los tildados vienen marcados de entrada en cada operación (en cada una se pueden cambiar). Se suman a la factura sin IVA${C2.copModo === 'informe' ? ' (por lo que cargues en «Le cobramos»; si no, por lo pagado y el Registro por el precio del informe)' : ' (por lo que cargues en «Le cobramos»; si no, por lo pagado)'}; los demás quedan solo como gasto nuestro.</div>
       <div style="display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:10px">${COP_GASTOS.map(([k, n]) => `<label style="display:flex;align-items:center;gap:6px;font-weight:700;cursor:pointer"><input type="checkbox" id="c2ct-cb-${k}"${copCobraDef(C2.copModo)[k] ? ' checked' : ''}${w ? '' : ' disabled'}> ${n}</label>`).join('')}</div>
       ${w ? '<div style="margin-top:12px"><button class="c2-btn pri" onclick="C2.copGuardarTarifas()">Guardar</button></div>' : ''}
     </div>`;
