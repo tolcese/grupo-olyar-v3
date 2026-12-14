@@ -518,7 +518,7 @@
 #v-contabilidad2 .c2-qa-sep{height:1px;background:var(--line);margin:4px 8px}
 @media (max-width:700px){#v-contabilidad2 #c2-qa{right:14px;bottom:14px}#v-contabilidad2 .c2-qa-btn{padding:12px 18px}}
 #c2-modal{position:fixed;inset:0;background:rgba(15,15,15,.45);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px}
-#c2-modal .c2m-box{background:#fff;border-radius:14px;width:100%;max-width:560px;max-height:92vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.25)}#c2-modal .c2m-box:has(table.c2m-tg){max-width:820px}
+#c2-modal .c2m-box{background:#fff;border-radius:14px;width:100%;max-width:560px;max-height:92vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.25)}#c2-modal .c2m-box:has(table.c2m-tg){max-width:820px}#c2-modal table{min-width:0}
 #c2-modal .c2m-h{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid #e7e5e4;font-size:var(--c2-fs-lg)}
 #c2-modal .c2m-x{border:none;background:none;font-size:var(--c2-fs-lg);cursor:pointer;color:var(--c2-gris)}
 #c2-modal .c2m-b{padding:16px 18px;font-size:var(--c2-fs)}
