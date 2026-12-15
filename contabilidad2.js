@@ -3332,7 +3332,6 @@
         <td><b>${esc(c.nombre)}</b></td>
         <td class="n">${w ? inp('c2cb-c-' + c.id, cb, 'le cobro') : (cb ? $c(cb) : '—')}</td>
         <td class="n">${w ? inp('c2cb-m-' + c.id, m, 'pago yo') : (m ? $c(m) : '—')}</td>
-        <td>${w ? `<input type="date" id="c2cb-f-${c.id}" value="${esc(g && g.f ? g.f : '')}" style="width:140px">` : (g && g.f ? fD(g.f) : '—')}</td>
         <td class="n">${pagado ? $c(pagado) : '—'}</td>
         <td class="n" style="font-weight:800">${x && x.pend >= 0.5 ? `<span class="neg">${$c(x.pend)}</span>` : x && x.m > 0 ? '<span class="c2-b gr">pagado</span>' : ''}</td>
         <td style="white-space:nowrap">${enPd}</td>
@@ -3350,11 +3349,11 @@
           <div><div class="c2-f" style="font-size:var(--c2-fs-xs)">Ganancia del trámite</div><b id="c2cb-gan" class="${y.ganancia < 0 ? 'neg' : 'pos'}">${l ? $c(y.ganancia) : '—'}</b><div class="c2-f" style="font-size:var(--c2-fs-xs)">total a cobrar − lo que pago</div></div>
         </div></div>
       <div class="c2-card" style="margin:0 0 10px;padding:12px"><h3 style="margin:0 0 4px">📤 Gastos del trámite</h3>
-        <div class="c2-sub" style="margin:0 0 6px"><b>Le cobro</b> = lo que se le pasa al cliente. <b>Pago yo</b> = lo que pagás vos: eso es lo que va a Pagos del día el día de <b>Pagar el</b>, para aprobar. Sin fecha queda <b>sin programar</b> (solo en Cobrar y pagar) hasta que le pongas una. Para mandar varios juntos, tildalos y elegí el día abajo.</div>
-        <div style="overflow-x:auto"><table class="c2-t"><thead><tr><th></th><th>Gasto</th><th class="n">Le cobro</th><th class="n">Pago yo</th><th>Pagar el</th><th class="n">Pagado</th><th class="n">Falta pagar</th><th>Pagos del día</th><th></th></tr></thead><tbody>
+        <div class="c2-sub" style="margin:0 0 6px"><b>Le cobro</b> = lo que se le pasa al cliente. <b>Pago yo</b> = lo que pagás vos. Cargar montos no programa nada: quedan <b>sin programar</b> (en Cobrar y pagar). Cuando vayas a pagar, tildá los gastos, elegí el día y tocá <b>Mandar</b> para que aparezcan en Pagos del día y se aprueben. Para mandar varios juntos, tildalos y elegí el día abajo.</div>
+        <div style="overflow-x:auto"><table class="c2-t"><thead><tr><th></th><th>Gasto</th><th class="n">Le cobro</th><th class="n">Pago yo</th><th class="n">Pagado</th><th class="n">Falta pagar</th><th>Pagos del día</th><th></th></tr></thead><tbody>
           ${conLista.map(filaG).join('')}
-          <tr class="tot"><td></td><td>Total gastos</td><td class="n" id="c2cb-ctot">${$c(y.gCob)}</td><td class="n" id="c2cb-gtot">${$c(y.gTot)}</td><td></td><td class="n">${$c(y.egresos)}</td><td class="n">${$c(y.gPend)}</td><td></td><td></td></tr></tbody></table></div>
-        ${w && y.G.some(g => g.pend >= 0.5) ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;padding:10px;background:var(--c2-pend-bg, #fef9c3);border-radius:10px"><b>📅 Mandar los tildados a Pagos del día del</b><input type="date" id="c2cb-pf" value="" style="border:1.5px solid var(--line);border-radius:8px;padding:5px 8px"><button class="c2-btn pri" onclick="C2.cbaProgramar(${t.id})">Mandar</button><button class="c2-btn" onclick="document.querySelectorAll('[id^=c2cb-sel-]').forEach(x=>x.checked=true)">Tildar todos</button></div>` : ''}</div>
+          <tr class="tot"><td></td><td>Total gastos</td><td class="n" id="c2cb-ctot">${$c(y.gCob)}</td><td class="n" id="c2cb-gtot">${$c(y.gTot)}</td><td class="n">${$c(y.egresos)}</td><td class="n">${$c(y.gPend)}</td><td></td><td></td></tr></tbody></table></div>
+        ${w && y.G.some(g => g.pend >= 0.5) ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;padding:10px;background:var(--c2-pend-bg, #fef9c3);border-radius:10px"><b>📅 Mandar los tildados a Pagos del día del</b><input type="date" id="c2cb-pf" value="" style="border:1.5px solid var(--line);border-radius:8px;padding:5px 8px"><button class="c2-btn pri" onclick="C2.cbaProgramar(${t.id})">Mandar</button><button class="c2-btn" onclick="C2.cbaProgramar(${t.id},true)">Sacar de Pagos del día</button><button class="c2-btn" onclick="document.querySelectorAll('[id^=c2cb-sel-]').forEach(x=>x.checked=true)">Tildar todos</button></div>` : ''}</div>
       ${movs ? `<details style="margin-bottom:6px"><summary style="cursor:pointer;font-size:var(--c2-fs-sm)">Movimientos de Caja del trámite (${y.ms.length})</summary><table class="c2-t" style="margin-top:6px"><tbody>${movs}</tbody></table></details>` : ''}
       ${w ? `<label class="c2m-l">Observaciones<input type="text" id="c2cb-obs" value="${esc(l ? l.obs || '' : '')}"></label>` : (l && l.obs ? `<div class="c2-f">${esc(l.obs)}</div>` : '')}`,
       `${linkOk ? `<button class="c2-btn" onclick="C2.cerrarModal();C2.verTramite(${t.id})">Abrir en Córdoba ›</button>` : ''}${w ? `<button class="c2-btn pri" onclick="C2.cbaGuardar(${t.id})">Guardar</button>` : ''}`);
@@ -3370,15 +3369,16 @@
     if (gan) { gan.textContent = $c(r2(tot - gt)); gan.className = tot - gt < 0 ? 'neg' : 'pos'; }
   };
   // tildados → todos a Pagos del día de la fecha elegida (guarda la ficha con esa fecha y saca otras programaciones)
-  C2.cbaProgramar = async function (id) {
-    const f = val('c2cb-pf'); if (!/^\d{4}-\d{2}-\d{2}$/.test(f || '')) { const e = document.getElementById('c2cb-pf'); if (e) { e.style.borderColor = 'var(--c2-neg)'; e.focus(); } return mErr('Elegí el día de Pagos del día al que van los tildados'); }
+  C2.cbaProgramar = async function (id, sacar) {
     const sel = [...document.querySelectorAll('[id^="c2cb-sel-"]')].filter(x => x.checked).map(x => x.id.slice(9));
-    if (!sel.length) return mErr('Tildá los gastos que querés mandar');
-    sel.forEach(cid => { const e = document.getElementById('c2cb-f-' + cid); if (e) e.value = f; });
+    if (!sel.length) return mErr(sacar ? 'Tildá los gastos que querés sacar de Pagos del día' : 'Tildá los gastos que querés mandar');
+    const f = sacar ? '' : val('c2cb-pf');
+    if (!sacar && !/^\d{4}-\d{2}-\d{2}$/.test(f || '')) { const e = document.getElementById('c2cb-pf'); if (e) { e.style.borderColor = 'var(--c2-neg)'; e.focus(); } return mErr('Elegí el día de Pagos del día al que van los tildados'); }
+    C2._cbaFset = {}; sel.forEach(cid => { C2._cbaFset[cid] = f; });
     const claves = sel.map(cid => 'cba|' + id + '|' + cid).filter(k => progDe(k));
     if (claves.length) { const r = await SB.from('c2_pagos_prog').delete().in('clave', claves); if (!r.error) C2.pp.items = C2.pp.items.filter(x => !claves.includes(x.clave)); }
-    C2._cbaMsg = sel.length + (sel.length !== 1 ? ' gastos mandados' : ' gasto mandado') + ' a Pagos del día del ' + fD(f) + ' ✓';
-    await C2.cbaGuardar(id);
+    C2._cbaMsg = sacar ? sel.length + (sel.length !== 1 ? ' gastos quedaron' : ' gasto quedó') + ' sin programar ✓' : sel.length + (sel.length !== 1 ? ' gastos mandados' : ' gasto mandado') + ' a Pagos del día del ' + fD(f) + ' ✓';
+    try { await C2.cbaGuardar(id); } finally { C2._cbaFset = null; }
   };
   C2.cbaGuardar = async function (id) {
     if (!C2.puedeEscribir()) return;
@@ -3391,13 +3391,15 @@
       if (m < 0 || cb < 0) return mErr('Los montos de ' + c.nombre + ' no pueden ser negativos');
       const pag = C2.caja.movs.filter(z => !z.anulado && z.tipo === 'egreso' && String(z.cba_tramite_id) === String(id) && String(z.cba_concepto_id) === String(c.id)).reduce((a, z) => a + (num(z.monto) || 0), 0);
       if (m < pag - 0.5) return mErr(c.nombre + ': no puede ser menor a lo ya pagado (' + $c(pag) + ')');
-      const fp = val('c2cb-f-' + c.id) || '';
+      const fAnt = l && l.gastos && l.gastos[c.id] ? l.gastos[c.id].f || '' : '';
+      const fp = C2._cbaFset && C2._cbaFset[c.id] !== undefined ? C2._cbaFset[c.id] : fAnt;   // v3.9.246: la fecha solo la ponen Mandar / Sacar
       gastos[c.id] = { m, c: cb, f: m ? fp : '' };
     }
     const cobS = String(val('c2cb-cob') || '').trim();
     const row = { tramite_id: Number(id), honorario: numIn(val('c2cb-hon')), cobrar: cobS ? numIn(cobS) : null, gastos, obs: String(val('c2cb-obs') || '').trim() || null, actualizado_por: quien(), updated_at: new Date().toISOString() };
     bloquear(true); mErr('');
     const r = await SB.from('c2_cba_liq').upsert(row, { onConflict: 'tramite_id' });
+    C2._cbaFset = null;
     if (r.error) { bloquear(false); return mErr(/c2_cba_liq/.test(errTxt(r.error)) ? 'Falta correr sql/cba_ficha_gastos.sql en Supabase' : 'Error: ' + errTxt(r.error)); }
     if (typeof registrarHistorial === 'function') registrarHistorial('cba_tramites', id, [{ campo: 'Ficha en Contabilidad (cobro y gastos)', ant: l ? JSON.stringify({ h: l.honorario, c: l.cobrar, g: l.gastos }) : null, nuevo: JSON.stringify({ h: row.honorario, c: row.cobrar, g: row.gastos }) }]);
     const L = C2.caja.cba.liq, i = L.findIndex(x => String(x.tramite_id) === String(id)); if (i >= 0) L[i] = { ...L[i], ...row }; else L.push(row);
