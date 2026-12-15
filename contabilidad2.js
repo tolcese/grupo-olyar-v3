@@ -3328,7 +3328,7 @@
         enPd = fp ? `<span class="c2-b ${fp < hoy() ? 're' : 'bl'}" title="Aparece en Pagos del día de ese día">📅 ${fD(fp)}</span> ${a.ok && !a.sinSQL ? '<span class="c2-b gr">✅ aprobado</span>' : a.sinSQL ? '' : '<span class="c2-b am">⏳ falta aprobar</span>'}` : '<span class="c2-b gy">sin programar</span>'; }
       const inp = (id, v, ph) => `<input type="text" inputmode="decimal" id="${id}" value="${v ? fmtIn(v) : ''}" placeholder="${ph}" style="width:115px;text-align:right" oninput="C2.cbaTot()">`;
       return `<tr>
-        <td>${w && x && x.pend >= 0.5 ? `<input type="checkbox" id="c2cb-sel-${c.id}" style="width:17px;height:17px">` : ''}</td>
+        <td>${w && !(x && x.m > 0 && x.pend < 0.5) ? `<input type="checkbox" id="c2cb-sel-${c.id}" style="width:17px;height:17px" title="Tildar para mandar a Pagos del día">` : ''}</td>
         <td><b>${esc(c.nombre)}</b></td>
         <td class="n">${w ? inp('c2cb-c-' + c.id, cb, 'le cobro') : (cb ? $c(cb) : '—')}</td>
         <td class="n">${w ? inp('c2cb-m-' + c.id, m, 'pago yo') : (m ? $c(m) : '—')}</td>
@@ -3353,7 +3353,7 @@
         <div style="overflow-x:auto"><table class="c2-t"><thead><tr><th></th><th>Gasto</th><th class="n">Le cobro</th><th class="n">Pago yo</th><th class="n">Pagado</th><th class="n">Falta pagar</th><th>Pagos del día</th><th></th></tr></thead><tbody>
           ${conLista.map(filaG).join('')}
           <tr class="tot"><td></td><td>Total gastos</td><td class="n" id="c2cb-ctot">${$c(y.gCob)}</td><td class="n" id="c2cb-gtot">${$c(y.gTot)}</td><td class="n">${$c(y.egresos)}</td><td class="n">${$c(y.gPend)}</td><td></td><td></td></tr></tbody></table></div>
-        ${w && y.G.some(g => g.pend >= 0.5) ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;padding:10px;background:var(--c2-pend-bg, #fef9c3);border-radius:10px"><b>📅 Mandar los tildados a Pagos del día del</b><input type="date" id="c2cb-pf" value="" style="border:1.5px solid var(--line);border-radius:8px;padding:5px 8px"><button class="c2-btn pri" onclick="C2.cbaProgramar(${t.id})">Mandar</button><button class="c2-btn" onclick="C2.cbaProgramar(${t.id},true)">Sacar de Pagos del día</button><button class="c2-btn" onclick="document.querySelectorAll('[id^=c2cb-sel-]').forEach(x=>x.checked=true)">Tildar todos</button></div>` : ''}</div>
+        ${w ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;padding:10px;background:var(--c2-pend-bg, #fef9c3);border-radius:10px"><b>📅 Mandar los tildados a Pagos del día del</b><input type="date" id="c2cb-pf" value="" style="border:1.5px solid var(--line);border-radius:8px;padding:5px 8px"><button class="c2-btn pri" onclick="C2.cbaProgramar(${t.id})">Mandar</button><button class="c2-btn" onclick="C2.cbaProgramar(${t.id},true)">Sacar de Pagos del día</button><button class="c2-btn" onclick="document.querySelectorAll('[id^=c2cb-sel-]').forEach(x=>{const m=document.getElementById('c2cb-m-'+x.id.slice(9));x.checked=!!(m&&m.value.trim())})">Tildar todos</button><span class="c2-f" style="font-size:var(--c2-fs-xs)">Al tocar Mandar también se guarda la ficha.</span></div>` : ''}</div>
       ${movs ? `<details style="margin-bottom:6px"><summary style="cursor:pointer;font-size:var(--c2-fs-sm)">Movimientos de Caja del trámite (${y.ms.length})</summary><table class="c2-t" style="margin-top:6px"><tbody>${movs}</tbody></table></details>` : ''}
       ${w ? `<label class="c2m-l">Observaciones<input type="text" id="c2cb-obs" value="${esc(l ? l.obs || '' : '')}"></label>` : (l && l.obs ? `<div class="c2-f">${esc(l.obs)}</div>` : '')}`,
       `${linkOk ? `<button class="c2-btn" onclick="C2.cerrarModal();C2.verTramite(${t.id})">Abrir en Córdoba ›</button>` : ''}${w ? `<button class="c2-btn pri" onclick="C2.cbaGuardar(${t.id})">Guardar</button>` : ''}`);
@@ -3372,6 +3372,8 @@
   C2.cbaProgramar = async function (id, sacar) {
     const sel = [...document.querySelectorAll('[id^="c2cb-sel-"]')].filter(x => x.checked).map(x => x.id.slice(9));
     if (!sel.length) return mErr(sacar ? 'Tildá los gastos que querés sacar de Pagos del día' : 'Tildá los gastos que querés mandar');
+    const sinMonto = sel.filter(cid => !(numIn(val('c2cb-m-' + cid)) > 0)).map(cid => (cbaC(cid) || {}).nombre || cid);
+    if (!sacar && sinMonto.length) return mErr('Poné cuánto pagás (Pago yo) en: ' + sinMonto.join(', '));
     const f = sacar ? '' : val('c2cb-pf');
     if (!sacar && !/^\d{4}-\d{2}-\d{2}$/.test(f || '')) { const e = document.getElementById('c2cb-pf'); if (e) { e.style.borderColor = 'var(--c2-neg)'; e.focus(); } return mErr('Elegí el día de Pagos del día al que van los tildados'); }
     C2._cbaFset = {}; sel.forEach(cid => { C2._cbaFset[cid] = f; });

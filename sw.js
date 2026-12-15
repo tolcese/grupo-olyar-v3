@@ -1,4 +1,4 @@
-const CACHE_NAME = 'grupo-olyar-v3.9.246';
+const CACHE_NAME = 'grupo-olyar-v3.9.247';
 
 // Solo cacheamos iconos y manifest — el index.html siempre va a la red
 const STATIC_ASSETS = [
