@@ -3320,53 +3320,82 @@
     const conLista = con.concat(l ? Object.keys(l.gastos || {}).map(cbaC).filter(c => c && !con.includes(c)) : []);
     const linkOk = typeof _puedeCordoba !== 'function' || _puedeCordoba();
     const progF = x => { const pr = progDe('cba|' + t.id + '|' + x.cid); return pr ? String(pr.fecha).slice(0, 10) : x.f; };
+    C2._cbaEst = {};
     const filaG = c => { const g = gDe(c), x = y.G.find(z => String(z.cid) === String(c.id)), pm = preM(c);
       const m = g ? num(g.m) : pm, cb = g ? (g.c !== undefined && g.c !== null ? num(g.c) : num(g.m)) : pm;
-      const pagado = y.ms.filter(z => z.tipo === 'egreso' && String(z.cba_concepto_id) === String(c.id)).reduce((a, z) => a + (num(z.monto) || 0), 0);
-      let enPd = '';
-      if (x && x.pend >= 0.5) { const fp = progF(x), a = apEstado('pp|cba|' + t.id + '|' + x.cid, fp, x.pend);
-        enPd = fp ? `<span class="c2-b ${fp < hoy() ? 're' : 'bl'}" title="Aparece en Pagos del día de ese día">📅 ${fD(fp)}</span> ${a.ok && !a.sinSQL ? '<span class="c2-b gr">✅ aprobado</span>' : a.sinSQL ? '' : '<span class="c2-b am">⏳ falta aprobar</span>'}` : '<span class="c2-b gy">sin programar</span>'; }
-      const inp = (id, v, ph) => `<input type="text" inputmode="decimal" id="${id}" value="${v ? fmtIn(v) : ''}" placeholder="${ph}" style="width:115px;text-align:right" oninput="C2.cbaTot()">`;
-      return `<tr>
-        <td>${w && !(x && x.m > 0 && x.pend < 0.5) ? `<input type="checkbox" id="c2cb-sel-${c.id}" style="width:17px;height:17px" title="Tildar para mandar a Pagos del día">` : ''}</td>
+      const vacio = !(num(m) > 0) && !(num(cb) > 0), pagado = x && x.m > 0 && x.pend < 0.5;
+      let est = '';
+      if (pagado) est = '<span class="c2-b gr">✅ pagado</span>';
+      else if (x && x.pend >= 0.5) { const fp = progF(x), a = apEstado('pp|cba|' + t.id + '|' + x.cid, fp, x.pend);
+        est = (fp ? `<span class="c2-b ${fp < hoy() ? 're' : 'bl'}" title="Aparece en Pagos del día de ese día">📅 ${fD(fp)}</span> ${a.ok && !a.sinSQL ? '<span class="c2-b gr">✅ aprobado</span>' : a.sinSQL ? '' : '<span class="c2-b am">⏳ aprobar</span>'}` : '<span class="c2-b gy">sin programar</span>')
+          + (x.pag > 0 ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">pagado ${$c(x.pag)} · falta ${$c(x.pend)}</div>` : ''); }
+      else if (num(m) > 0) est = '<span class="c2-b gy">sin programar</span>';
+      C2._cbaEst[c.id] = num(m) > 0 ? est : '';
+      if (!est && num(cb) > 0) est = '<span class="c2-b gy">no se paga</span>';
+      const gan = (num(cb) || 0) - (num(m) || 0);
+      const inp = (id, v, ph) => `<input type="text" inputmode="decimal" id="${id}" value="${v || v === 0 && !vacio ? fmtIn(v) : ''}" placeholder="${ph}" style="width:120px;text-align:right" oninput="C2.cbaTot()">`;
+      return `<tr id="c2cb-row-${c.id}"${vacio ? ' style="display:none"' : ''}>
+        <td>${w && !pagado ? `<input type="checkbox" id="c2cb-sel-${c.id}" style="width:17px;height:17px" title="Tildar para mandar a Pagos del día">` : ''}</td>
         <td><b>${esc(c.nombre)}</b></td>
-        <td class="n">${w ? inp('c2cb-c-' + c.id, cb, 'le cobro') : (cb ? $c(cb) : '—')}</td>
-        <td class="n">${w ? inp('c2cb-m-' + c.id, m, 'pago yo') : (m ? $c(m) : '—')}</td>
-        <td class="n">${pagado ? $c(pagado) : '—'}</td>
-        <td class="n" style="font-weight:800">${x && x.pend >= 0.5 ? `<span class="neg">${$c(x.pend)}</span>` : x && x.m > 0 ? '<span class="c2-b gr">pagado</span>' : ''}</td>
-        <td style="white-space:nowrap">${enPd}</td>
+        <td class="n">${w ? inp('c2cb-c-' + c.id, cb, '$ 0') : (cb ? $c(cb) : '—')}</td>
+        <td class="n">${w ? inp('c2cb-m-' + c.id, m, '$ 0') : (m ? $c(m) : '—')}</td>
+        <td class="n ${gan < 0 ? 'neg' : gan > 0 ? 'pos' : ''}" id="c2cb-g-${c.id}" style="font-weight:800">${vacio ? '' : $c(gan)}</td>
+        <td id="c2cb-e-${c.id}" style="white-space:nowrap">${est}</td>
         <td class="n">${w && x && x.pend >= 0.5 && C2.caja.ok ? `<button class="c2-btn pri" style="padding:3px 9px;white-space:nowrap" onclick="C2.cbaPagar(${t.id},${c.id})">💸 Pagar</button>` : ''}</td></tr>`; };
+    const vacios = conLista.filter(c => { const g = gDe(c), pm = preM(c); const m = g ? num(g.m) : pm, cb = g ? (g.c !== undefined && g.c !== null ? num(g.c) : num(g.m)) : pm; return !(num(m) > 0) && !(num(cb) > 0); });
+    C2._cbaK = { cobrado: y.cobrado, efSin: y.efSin, cancel: !!t.cancelado };
+    const kpi = (lbl, vid, v, sid, sub, color) => `<div style="background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px${color ? ';border-left:4px solid ' + color : ''}"><div style="font-size:var(--c2-fs-xs);color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em">${lbl}</div><div id="${vid}" style="font-size:1.35em;font-weight:900;font-variant-numeric:tabular-nums;margin-top:2px">${v}</div><div id="${sid}" class="c2-f" style="font-size:var(--c2-fs-xs)">${sub}</div></div>`;
     const movs = y.ms.slice().sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))).map(m => `<tr><td>${fD(m.fecha)}</td><td>${esc((cbaC(m.cba_concepto_id) || {}).nombre || '—')}</td><td class="n ${m.tipo === 'ingreso' ? 'pos' : 'neg'}">${m.tipo === 'ingreso' ? '+' : '−'}${$c(num(m.monto))}</td><td class="c2-f" style="font-size:var(--c2-fs-xs)">${esc((cuenta(m.cuenta_id) || {}).nombre || '')}</td></tr>`).join('');
     C2._cbaId = t.id;
     C2.modal(`🧾 ${esc(t.dominio || '—')} · ${esc(t.tramite || 'Trámite Córdoba')}`, `
       <div class="c2-cbaficha" style="font-size:var(--c2-fs-sm);margin-bottom:10px">${esc(t.comprador || '—')}${t.agencia ? ' · ' + esc(t.agencia) : ''}${t.nro_tramite ? ' · ' + esc(t.nro_tramite) : ''} · ingresó ${fD(t.ingreso_oficina)}${t.cancelado ? ' · <span class="c2-b re">🚫 cancelado</span>' : ''}${pre ? '<br>📄 Los montos vienen del presupuesto vinculado: revisalos y guardá.' : ''}</div>
-      <div class="c2-card" style="margin:0 0 10px;padding:12px"><h3 style="margin:0 0 8px">💰 Lo que cobra el trámite</h3>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px 12px;align-items:start">
-          <label class="c2m-l">Honorarios${w ? `<input type="text" inputmode="decimal" id="c2cb-hon" value="${l && num(l.honorario) ? fmtIn(num(l.honorario)) : pre && num(pre.honorarios) ? fmtIn(num(pre.honorarios)) : ''}" placeholder="$ 0" oninput="C2.cbaTot()">` : `<b>${$c(y.hon)}</b>`}</label>
-          <label class="c2m-l">Total a cobrar al cliente${w ? `<input type="text" inputmode="decimal" id="c2cb-cob" value="${l && num(l.cobrar) !== null ? fmtIn(num(l.cobrar)) : ''}" placeholder="honorarios + gastos" oninput="C2.cbaTot()">` : `<b>${$c(y.total)}</b>`}<span class="c2-f" id="c2cb-auto" style="font-size:var(--c2-fs-xs);font-weight:400"></span></label>
-          <div><div class="c2-f" style="font-size:var(--c2-fs-xs)">Cobrado (en Caja)</div><b class="pos">${$c(y.cobrado)}</b>${y.efSin ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">+ EF entregado sin ingresar ${$c(y.efSin)}</div>` : ''}</div>
-          <div><div class="c2-f" style="font-size:var(--c2-fs-xs)">Falta cobrar</div><b id="c2cb-falta" class="${y.falta >= 0.5 ? 'neg' : ''}">${l ? $c(y.falta) : '—'}</b></div>
-          <div><div class="c2-f" style="font-size:var(--c2-fs-xs)">Ganancia del trámite</div><b id="c2cb-gan" class="${y.ganancia < 0 ? 'neg' : 'pos'}">${l ? $c(y.ganancia) : '—'}</b><div class="c2-f" style="font-size:var(--c2-fs-xs)">total a cobrar − lo que pago</div></div>
-        </div></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:0 0 12px">
+        ${kpi('Cobra al cliente', 'c2cb-k-tot', $c(y.total), 'c2cb-k-totsub', '')}
+        ${kpi('Pago en gastos', 'c2cb-k-pag', $c(y.gTot), 'c2cb-k-pagsub', `pagado ${$c(y.egresos)} · falta ${$c(y.gPend)}`)}
+        ${kpi('🟢 Ganancia del trámite', 'c2cb-gan', $c(y.ganancia), 'c2cb-k-pct', '', 'var(--c2-pos, #16a34a)')}
+        ${kpi('Cobrado (en Caja)', 'c2cb-k-cob', $c(y.cobrado), 'c2cb-falta', '')}
+      </div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;margin:0 0 12px">
+        <label class="c2m-l" style="flex:0 1 200px">Honorarios${w ? `<input type="text" inputmode="decimal" id="c2cb-hon" value="${l && num(l.honorario) ? fmtIn(num(l.honorario)) : pre && num(pre.honorarios) ? fmtIn(num(pre.honorarios)) : ''}" placeholder="$ 0" oninput="C2.cbaTot()">` : `<b>${$c(y.hon)}</b>`}</label>
+        ${w ? `<label class="c2m-l" style="flex:0 1 240px">Total a cobrar al cliente <span class="c2-f" style="font-weight:400">(solo si es distinto)</span><input type="text" inputmode="decimal" id="c2cb-cob" value="${l && num(l.cobrar) !== null ? fmtIn(num(l.cobrar)) : ''}" placeholder="honorarios + le cobro" oninput="C2.cbaTot()"><span class="c2-f" id="c2cb-auto" style="font-size:var(--c2-fs-xs);font-weight:400"></span></label>` : ''}
+      </div>
       <div class="c2-card" style="margin:0 0 10px;padding:12px"><h3 style="margin:0 0 4px">📤 Gastos del trámite</h3>
-        <div class="c2-sub" style="margin:0 0 6px"><b>Le cobro</b> = lo que se le pasa al cliente. <b>Pago yo</b> = lo que pagás vos. Cargar montos no programa nada: quedan <b>sin programar</b> (en Cobrar y pagar). Cuando vayas a pagar, tildá los gastos, elegí el día y tocá <b>Mandar</b> para que aparezcan en Pagos del día y se aprueben. Para mandar varios juntos, tildalos y elegí el día abajo.</div>
-        <div style="overflow-x:auto"><table class="c2-t"><thead><tr><th></th><th>Gasto</th><th class="n">Le cobro</th><th class="n">Pago yo</th><th class="n">Pagado</th><th class="n">Falta pagar</th><th>Pagos del día</th><th></th></tr></thead><tbody>
+        <div class="c2-sub" style="margin:0 0 6px"><b>Le cobro</b>: lo que le pasás al cliente. <b>Pago yo</b>: lo que pagás vos (vacío o 0 si no pagás nada). <b>Ganancia</b> = le cobro − pago yo.</div>
+        <div style="overflow-x:auto"><table class="c2-t"><thead><tr><th></th><th>Gasto</th><th class="n">Le cobro</th><th class="n">Pago yo</th><th class="n">Ganancia</th><th>Pago</th><th></th></tr></thead><tbody>
           ${conLista.map(filaG).join('')}
-          <tr class="tot"><td></td><td>Total gastos</td><td class="n" id="c2cb-ctot">${$c(y.gCob)}</td><td class="n" id="c2cb-gtot">${$c(y.gTot)}</td><td class="n">${$c(y.egresos)}</td><td class="n">${$c(y.gPend)}</td><td></td><td></td></tr></tbody></table></div>
-        ${w ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;padding:10px;background:var(--c2-pend-bg, #fef9c3);border-radius:10px"><b>📅 Mandar los tildados a Pagos del día del</b><input type="date" id="c2cb-pf" value="" style="border:1.5px solid var(--line);border-radius:8px;padding:5px 8px"><button class="c2-btn pri" onclick="C2.cbaProgramar(${t.id})">Mandar</button><button class="c2-btn" onclick="C2.cbaProgramar(${t.id},true)">Sacar de Pagos del día</button><button class="c2-btn" onclick="document.querySelectorAll('[id^=c2cb-sel-]').forEach(x=>{const m=document.getElementById('c2cb-m-'+x.id.slice(9));x.checked=!!(m&&m.value.trim())})">Tildar todos</button><span class="c2-f" style="font-size:var(--c2-fs-xs)">Al tocar Mandar también se guarda la ficha.</span></div>` : ''}</div>
+          <tr class="tot"><td></td><td>Total gastos</td><td class="n" id="c2cb-ctot">${$c(y.gCob)}</td><td class="n" id="c2cb-gtot">${$c(y.gTot)}</td><td class="n" id="c2cb-gg">${$c(r2(y.gCob - y.gTot))}</td><td></td><td></td></tr></tbody></table></div>
+        ${w && vacios.length ? `<div style="margin-top:8px"><select id="c2cb-add" onchange="C2.cbaAgregar(this)" style="border:1.5px solid var(--line);border-radius:8px;padding:5px 8px"><option value="">＋ Agregar gasto…</option>${vacios.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select></div>` : ''}
+        ${w ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;padding:10px;background:var(--c2-pend-bg, #fef9c3);border-radius:10px"><b>📅 Mandar los tildados a Pagos del día del</b><input type="date" id="c2cb-pf" value="" style="border:1.5px solid var(--line);border-radius:8px;padding:5px 8px"><button class="c2-btn pri" onclick="C2.cbaProgramar(${t.id})">Mandar</button><button class="c2-btn" onclick="C2.cbaProgramar(${t.id},true)">Sacar de Pagos del día</button><button class="c2-btn" onclick="document.querySelectorAll('[id^=c2cb-sel-]').forEach(x=>{const m=document.getElementById('c2cb-m-'+x.id.slice(9));x.checked=!!(m&&C2._numIn(m.value)>0)})">Tildar los que pago</button><span class="c2-f" style="font-size:var(--c2-fs-xs)">Al tocar Mandar también se guarda la ficha.</span></div>` : ''}</div>
       ${movs ? `<details style="margin-bottom:6px"><summary style="cursor:pointer;font-size:var(--c2-fs-sm)">Movimientos de Caja del trámite (${y.ms.length})</summary><table class="c2-t" style="margin-top:6px"><tbody>${movs}</tbody></table></details>` : ''}
       ${w ? `<label class="c2m-l">Observaciones<input type="text" id="c2cb-obs" value="${esc(l ? l.obs || '' : '')}"></label>` : (l && l.obs ? `<div class="c2-f">${esc(l.obs)}</div>` : '')}`,
       `${linkOk ? `<button class="c2-btn" onclick="C2.cerrarModal();C2.verTramite(${t.id})">Abrir en Córdoba ›</button>` : ''}${w ? `<button class="c2-btn pri" onclick="C2.cbaGuardar(${t.id})">Guardar</button>` : ''}`);
     C2.cbaTot();
   };
+  C2._numIn = s => numIn(s);
+  C2.cbaAgregar = function (sel) {
+    const id = sel.value; if (!id) return;
+    const r = document.getElementById('c2cb-row-' + id); if (r) r.style.display = '';
+    const o = sel.querySelector('option[value="' + id + '"]'); if (o) o.remove(); sel.value = '';
+    if (sel.options.length <= 1) sel.style.display = 'none';
+    const i = document.getElementById('c2cb-c-' + id); if (i) i.focus();
+  };
   C2.cbaTot = function () {
     const cs = cbaEgr().concat(Object.keys((cbaLiq(C2._cbaId) || {}).gastos || {}).map(cbaC).filter(Boolean)).filter((c, i, arr) => arr.indexOf(c) === i);
-    const gt = cs.reduce((a, c) => a + (numIn(val('c2cb-m-' + c.id)) || 0), 0), ct = cs.reduce((a, c) => a + (numIn(val('c2cb-c-' + c.id)) || 0), 0);
-    const hon = numIn(val('c2cb-hon')) || 0, auto = r2(hon + ct), cobS = val('c2cb-cob'), tot = cobS ? numIn(cobS) || 0 : auto;
-    const el = document.getElementById('c2cb-auto'), g = document.getElementById('c2cb-gtot'), c = document.getElementById('c2cb-ctot'), gan = document.getElementById('c2cb-gan');
-    if (el) el.textContent = cobS ? '' : 'automático: ' + montoTxt(auto) + ' (honorarios + le cobro)';
-    if (g) g.textContent = $c(gt); if (c) c.textContent = $c(ct);
-    if (gan) { gan.textContent = $c(r2(tot - gt)); gan.className = tot - gt < 0 ? 'neg' : 'pos'; }
+    let gt = 0, ct = 0;
+    cs.forEach(c => { const m = numIn(val('c2cb-m-' + c.id)) || 0, cb = numIn(val('c2cb-c-' + c.id)) || 0; gt += m; ct += cb;
+      const g = document.getElementById('c2cb-g-' + c.id); if (g) { const d = r2(cb - m); g.textContent = m || cb ? $c(d) : ''; g.className = 'n ' + (d < 0 ? 'neg' : d > 0 ? 'pos' : ''); }
+      const e = document.getElementById('c2cb-e-' + c.id); if (e && C2._cbaEst) { const o = C2._cbaEst[c.id] || ''; const h = m > 0 ? o || '<span class="c2-b gy">sin programar</span>' : cb > 0 ? '<span class="c2-b gy">no se paga</span>' : ''; if (e.innerHTML !== h) e.innerHTML = h; } });
+    gt = r2(gt); ct = r2(ct);
+    const hon = numIn(val('c2cb-hon')) || 0, auto = r2(hon + ct), cobS = val('c2cb-cob'), tot = cobS ? numIn(cobS) || 0 : auto, gan = r2(tot - gt), K = C2._cbaK || {};
+    const set = (id, v, cls) => { const e = document.getElementById(id); if (e) { e.textContent = v; if (cls !== undefined) e.className = cls; } };
+    set('c2cb-auto', cobS ? 'automático sería ' + montoTxt(auto) : '');
+    set('c2cb-gtot', $c(gt)); set('c2cb-ctot', $c(ct)); set('c2cb-gg', $c(r2(ct - gt)), 'n ' + (ct - gt < 0 ? 'neg' : 'pos'));
+    set('c2cb-k-tot', $c(tot)); set('c2cb-k-totsub', cobS ? 'monto fijo cargado' : 'honorarios ' + $c(hon) + ' + gastos ' + $c(ct));
+    set('c2cb-k-pag', $c(gt));
+    const ge = document.getElementById('c2cb-gan'); if (ge) { ge.textContent = $c(gan); ge.style.color = gan < 0 ? 'var(--c2-neg, #b91c1c)' : 'var(--c2-pos, #15803d)'; }
+    set('c2cb-k-pct', tot > 0 ? Math.round(gan / tot * 100) + ' % de lo que cobra · honorarios ' + $c(hon) + ' + gastos ' + $c(r2(ct - gt)) : '');
+    const falta = K.cancel ? 0 : Math.max(r2(tot - (K.cobrado || 0) - (K.efSin || 0)), 0);
+    set('c2cb-falta', falta >= 0.5 ? 'falta cobrar ' + $c(falta) : '✓ cobrado todo', falta >= 0.5 ? 'neg' : 'pos');
   };
   // tildados → todos a Pagos del día de la fecha elegida (guarda la ficha con esa fecha y saca otras programaciones)
   C2.cbaProgramar = async function (id, sacar) {
