@@ -3315,6 +3315,10 @@
     const w = C2.puedeEscribir() && C2.puedeSeccion('tramites'), y = C2.cbaCalc(t), l = y.liq, con = cbaEgr();
     let pre = null;
     if (!l && t.presupuesto_id) { try { const r = await SB.from('presupuestos').select('*').eq('id', t.presupuesto_id).single(); pre = r.data || null; } catch (e) { } }
+    // v3.9.250: lo cobrado al cliente (honorarios y "Le cobro") queda fijo una vez cargado o si viene del presupuesto: es la plata que te dieron. Solo admin lo corrige.
+    const adm = !!ME && (ME.usr === 'admin' || ME.rol === 'admin'), corr = adm && String(C2._cbaCorr) === String(t.id), lock = (!!l || !!pre) && !corr;
+    C2._cbaLock = lock;
+    const roSt = 'background:#f1f5f9;color:#334155;cursor:not-allowed';
     const preM = c => { if (!pre) return null; const n = c.nombre.toLowerCase(); const x = CBA_PRESUP.find(([k, re]) => re.test(n)); return x ? num(pre[x[0]]) : null; };
     const gDe = c => (l && l.gastos && l.gastos[c.id]) || null;
     const conLista = con.concat(l ? Object.keys(l.gastos || {}).map(cbaC).filter(c => c && !con.includes(c)) : []);
@@ -3333,11 +3337,11 @@
       C2._cbaEst[c.id] = num(m) > 0 ? est : '';
       if (!est && num(cb) > 0) est = '<span class="c2-b gy">no se paga</span>';
       const gan = (num(cb) || 0) - (num(m) || 0);
-      const inp = (id, v, ph) => `<input type="text" inputmode="decimal" id="${id}" value="${v || v === 0 && !vacio ? fmtIn(v) : ''}" placeholder="${ph}" style="width:120px;text-align:right" oninput="C2.cbaTot()">`;
+      const inp = (id, v, ph, ro) => `<input type="text" inputmode="decimal" id="${id}" value="${v || v === 0 && !vacio ? fmtIn(v) : ''}" placeholder="${ro ? '—' : ph}" style="width:120px;text-align:right${ro ? ';' + roSt : ''}"${ro ? ' readonly tabindex="-1" title="Lo cobrado al cliente no se modifica"' : ' oninput="C2.cbaTot()"'}>`;
       return `<tr id="c2cb-row-${c.id}"${vacio ? ' style="display:none"' : ''}>
         <td>${w && !pagado ? `<input type="checkbox" id="c2cb-sel-${c.id}" style="width:17px;height:17px" title="Tildar para mandar a Pagos del día">` : ''}</td>
         <td><b>${esc(c.nombre)}</b></td>
-        <td class="n">${w ? inp('c2cb-c-' + c.id, cb, '$ 0') : (cb ? $c(cb) : '—')}</td>
+        <td class="n">${w ? inp('c2cb-c-' + c.id, cb, '$ 0', lock) : (cb ? $c(cb) : '—')}</td>
         <td class="n">${w ? inp('c2cb-m-' + c.id, m, '$ 0') : (m ? $c(m) : '—')}</td>
         <td class="n ${gan < 0 ? 'neg' : gan > 0 ? 'pos' : ''}" id="c2cb-g-${c.id}" style="font-weight:800">${vacio ? '' : $c(gan)}</td>
         <td id="c2cb-e-${c.id}" style="white-space:nowrap">${est}</td>
@@ -3356,9 +3360,11 @@
         ${kpi('Cobrado (en Caja)', 'c2cb-k-cob', $c(y.cobrado), 'c2cb-falta', '')}
       </div>
       <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;margin:0 0 12px">
-        <label class="c2m-l" style="flex:0 1 200px">Honorarios${w ? `<input type="text" inputmode="decimal" id="c2cb-hon" value="${l && num(l.honorario) ? fmtIn(num(l.honorario)) : pre && num(pre.honorarios) ? fmtIn(num(pre.honorarios)) : ''}" placeholder="$ 0" oninput="C2.cbaTot()">` : `<b>${$c(y.hon)}</b>`}</label>
-        ${w ? `<label class="c2m-l" style="flex:0 1 240px">Total a cobrar al cliente <span class="c2-f" style="font-weight:400">(solo si es distinto)</span><input type="text" inputmode="decimal" id="c2cb-cob" value="${l && num(l.cobrar) !== null ? fmtIn(num(l.cobrar)) : ''}" placeholder="honorarios + le cobro" oninput="C2.cbaTot()"><span class="c2-f" id="c2cb-auto" style="font-size:var(--c2-fs-xs);font-weight:400"></span></label>` : ''}
+        <label class="c2m-l" style="flex:0 1 200px">Honorarios${w ? `<input type="text" inputmode="decimal" id="c2cb-hon" value="${l && num(l.honorario) ? fmtIn(num(l.honorario)) : pre && num(pre.honorarios) ? fmtIn(num(pre.honorarios)) : ''}" placeholder="$ 0"${lock ? ` readonly tabindex="-1" style="${roSt}"` : ' oninput="C2.cbaTot()"'}>` : `<b>${$c(y.hon)}</b>`}</label>
+        ${w ? `<label class="c2m-l" style="flex:0 1 240px">Total a cobrar al cliente <span class="c2-f" style="font-weight:400">(solo si es distinto)</span><input type="text" inputmode="decimal" id="c2cb-cob" value="${l && num(l.cobrar) !== null ? fmtIn(num(l.cobrar)) : ''}" placeholder="honorarios + le cobro"${lock ? ` readonly tabindex="-1" style="${roSt}"` : ' oninput="C2.cbaTot()"'}><span class="c2-f" id="c2cb-auto" style="font-size:var(--c2-fs-xs);font-weight:400"></span></label>` : ''}
       </div>
+      ${w && lock ? `<div style="margin:-4px 0 12px;padding:8px 12px;border-radius:10px;background:#f1f5f9;font-size:var(--c2-fs-sm)">🔒 <b>Lo cobrado al cliente</b> (honorarios y "Le cobro") no se modifica: es la plata que te dieron. Acá cargás solo <b>Pago yo</b>.${adm ? ` <a href="#" onclick="C2._cbaCorr=${t.id};C2.cerrarModal();C2.cbaFicha(${t.id});return false">✏️ Corregir lo cobrado (admin)</a>` : ''}</div>` : ''}
+      ${w && corr ? `<div style="margin:-4px 0 12px;padding:8px 12px;border-radius:10px;background:#fef3c7;font-size:var(--c2-fs-sm)">✏️ <b>Corrigiendo lo cobrado</b> (solo admin). Al guardar vuelve a quedar fijo. <a href="#" onclick="C2._cbaCorr=null;C2.cerrarModal();C2.cbaFicha(${t.id});return false">cancelar</a></div>` : ''}
       <div class="c2-card" style="margin:0 0 10px;padding:12px"><h3 style="margin:0 0 4px">📤 Gastos del trámite</h3>
         <div class="c2-sub" style="margin:0 0 6px"><b>Le cobro</b>: lo que le pasás al cliente. <b>Pago yo</b>: lo que pagás vos (vacío o 0 si no pagás nada). <b>Ganancia</b> = le cobro − pago yo.</div>
         <div style="overflow-x:auto"><table class="c2-t"><thead><tr><th></th><th>Gasto</th><th class="n">Le cobro</th><th class="n">Pago yo</th><th class="n">Ganancia</th><th>Pago</th><th></th></tr></thead><tbody>
@@ -3418,7 +3424,8 @@
     const cs = cbaEgr().concat(Object.keys((l || {}).gastos || {}).map(cbaC).filter(Boolean));
     for (const c of cs) {
       if (gastos[c.id]) continue;
-      const m = numIn(val('c2cb-m-' + c.id)) || 0, cb = numIn(val('c2cb-c-' + c.id)) || 0; if (!m && !cb) continue;
+      const gAnt = l && l.gastos ? l.gastos[c.id] : null;
+      const m = numIn(val('c2cb-m-' + c.id)) || 0, cb = C2._cbaLock && l ? (gAnt ? (gAnt.c !== undefined && gAnt.c !== null ? num(gAnt.c) || 0 : num(gAnt.m) || 0) : 0) : numIn(val('c2cb-c-' + c.id)) || 0; if (!m && !cb) continue;
       if (m < 0 || cb < 0) return mErr('Los montos de ' + c.nombre + ' no pueden ser negativos');
       const pag = C2.caja.movs.filter(z => !z.anulado && z.tipo === 'egreso' && String(z.cba_tramite_id) === String(id) && String(z.cba_concepto_id) === String(c.id)).reduce((a, z) => a + (num(z.monto) || 0), 0);
       if (m < pag - 0.5) return mErr(c.nombre + ': no puede ser menor a lo ya pagado (' + $c(pag) + ')');
@@ -3427,13 +3434,15 @@
       gastos[c.id] = { m, c: cb, f: m ? fp : '' };
     }
     const cobS = String(val('c2cb-cob') || '').trim();
-    const row = { tramite_id: Number(id), honorario: numIn(val('c2cb-hon')), cobrar: cobS ? numIn(cobS) : null, gastos, obs: String(val('c2cb-obs') || '').trim() || null, actualizado_por: quien(), updated_at: new Date().toISOString() };
+    const fijo = C2._cbaLock && l;
+    const row = { tramite_id: Number(id), honorario: fijo ? l.honorario : numIn(val('c2cb-hon')), cobrar: fijo ? l.cobrar : cobS ? numIn(cobS) : null, gastos, obs: String(val('c2cb-obs') || '').trim() || null, actualizado_por: quien(), updated_at: new Date().toISOString() };
     bloquear(true); mErr('');
     const r = await SB.from('c2_cba_liq').upsert(row, { onConflict: 'tramite_id' });
     C2._cbaFset = null;
     if (r.error) { bloquear(false); return mErr(/c2_cba_liq/.test(errTxt(r.error)) ? 'Falta correr sql/cba_ficha_gastos.sql en Supabase' : 'Error: ' + errTxt(r.error)); }
     if (typeof registrarHistorial === 'function') registrarHistorial('cba_tramites', id, [{ campo: 'Ficha en Contabilidad (cobro y gastos)', ant: l ? JSON.stringify({ h: l.honorario, c: l.cobrar, g: l.gastos }) : null, nuevo: JSON.stringify({ h: row.honorario, c: row.cobrar, g: row.gastos }) }]);
     const L = C2.caja.cba.liq, i = L.findIndex(x => String(x.tramite_id) === String(id)); if (i >= 0) L[i] = { ...L[i], ...row }; else L.push(row);
+    C2._cbaCorr = null;
     bloquear(false); toast(C2._cbaMsg || 'Ficha guardada ✓', 'ok'); C2._cbaMsg = null; C2.cerrarModal(); C2.render(); C2.cbaFicha(id);
   };
   // pagar un gasto del trámite: sale de Caja y queda en Córdoba → Plata del trámite (mismo concepto)
