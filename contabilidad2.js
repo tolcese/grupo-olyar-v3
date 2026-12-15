@@ -7093,7 +7093,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const card = ([s, n]) => {
       const l = xs.filter(x => x.g.socio === s).sort((a, b) => (a.ok - b.ok) || String(a.g.vence || '9').localeCompare(String(b.g.vence || '9')) || a.g.rubro.localeCompare(b.g.rubro));
       const filas = l.map(x => `<tr${x.ok ? ' style="opacity:.75"' : ''}>
-          <td><b>${esc(x.g.rubro)}</b>${x.g.detalle ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(x.g.detalle)}</div>` : ''}</td>
+          <td><b>${esc(x.g.rubro)}</b>${x.g.detalle ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(x.g.detalle)}</div>` : ''}${x.g.alias ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">🏦 ${esc(x.g.alias)}</div>` : ''}</td>
           <td style="white-space:nowrap">${x.g.vence ? fD(x.g.vence) : '<span class="c2-f">—</span>'}</td>
           <td class="n" style="font-weight:700">${$c(x.monto)}</td>
           <td>${x.ok ? `<span class="c2-b gr" title="${x.fuera ? 'Marcado pagado por ' + esc(x.g.pagado_por || '—') + ' (sin Caja)' : 'Pagado desde Caja'}">✓ Pagado ${x.fPago ? fD(x.fPago) : ''}${x.fuera ? ' · fuera de Caja' : ''}</span>` : x.vencido ? `<span class="c2-b re">Vencido</span>` : x.pagado ? `<span class="c2-b am">Falta ${$c(x.falta)}</span>` : '<span class="c2-b am">A pagar</span>'}</td>
@@ -7157,20 +7157,25 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const RUB = of ? SG_RUBROS : SG_RUBROS_SOC;
     C2.modal(g ? (of ? '✏️ Editar gasto de oficina' : '✏️ Editar retiro o pago') : (of ? '➕ Gasto de la Oficina' : '➕ Retiro o pago de ' + (s ? SOCIO_NOM[s] : 'un socio')), `
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
-        ${of ? '<input type="hidden" id="c2sg-s" value="oficina">' : `<label class="c2m-l">Socio<select id="c2sg-s">${SOCIOS.map(([k, n]) => `<option value="${k}"${s === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`}
+        ${of ? '<input type="hidden" id="c2sg-s" value="oficina">' : `<label class="c2m-l">Socio<select id="c2sg-s" onchange="C2.sgAliasSocio()">${SOCIOS.map(([k, n]) => `<option value="${k}"${s === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`}
         <label class="c2m-l">Mes<input type="month" id="c2sg-p" value="${esc(g ? g.periodo : C2.sgMes)}"></label>
         <label class="c2m-l">${of ? 'Rubro' : 'Qué es'}<select id="c2sg-r">${RUB.concat(g && !RUB.includes(g.rubro) ? [g.rubro] : []).map(r => `<option${g && g.rubro === r ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select></label>
         <label class="c2m-l">Detalle (opcional)<input type="text" id="c2sg-d" value="${esc(g ? g.detalle || '' : '')}" placeholder="Ej.: auto Hilux, depto, cuota 3/12…"></label>
         <label class="c2m-l">Monto<input type="text" inputmode="decimal" id="c2sg-m" value="${g ? fmtIn(num(g.monto)) : ''}" placeholder="$ 0"></label>
         <label class="c2m-l">Vence (opcional)<input type="date" id="c2sg-v" value="${esc(g && g.vence ? String(g.vence).slice(0, 10) : '')}"></label>
+        ${of ? '' : `<label class="c2m-l" style="grid-column:1/-1">Alias o CBU a donde se transfiere<input type="text" id="c2sg-a" value="${esc(g ? g.alias || '' : sgAliasUlt(s))}" placeholder="Ej.: terce.olcese.mp" oninput="this.dataset.manual='1'"><span class="c2-f" style="font-size:var(--c2-fs-xs);font-weight:400">viene con el último alias que se usó para ese socio</span></label>`}
       </div>
       ${x && x.pagado ? `<div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Ya hay pagado ${$c(x.pagado)} desde Caja: el monto no puede ser menor.</div>` : ''}`,
       `${g && !(x && x.pagado) ? `<button class="c2-btn" style="color:var(--c2-neg);border-color:var(--c2-neg-line)" onclick="C2.sgBorrar(${g.id})">🗑 Borrar</button>` : ''}<button class="c2-btn pri" onclick="C2.sgGuardar(${g ? g.id : 'null'})">Guardar</button>`);
   };
+  // v3.9.240: alias de cada socio (se recuerda el último que se usó)
+  function sgAliasUlt(s) { const g = C2.sg.items.filter(x => x.socio === s && x.alias && !x.anulado).sort((a, b) => b.id - a.id)[0]; return g ? g.alias : ''; }
+  C2.sgAliasSocio = function () { const a = document.getElementById('c2sg-a'); if (a && !a.dataset.manual) a.value = sgAliasUlt(val('c2sg-s')); };
   C2.sgEditar = id => C2.sgNuevo('', id);
   C2.sgGuardar = async function (id) {
     if (!C2.puedeEscribir()) return;
     const row = { socio: val('c2sg-s'), periodo: val('c2sg-p'), rubro: val('c2sg-r'), detalle: String(val('c2sg-d') || '').trim() || null, monto: numIn(val('c2sg-m')), vence: val('c2sg-v') || null };
+    if (document.getElementById('c2sg-a')) { const al = String(val('c2sg-a') || '').trim() || null; if (al || (id && (sgDe(id) || {}).alias)) row.alias = al; }   // v3.9.240
     if (!SOCIO_NOM[row.socio]) return mErr('Elegí de qué socio es');
     if (!/^\d{4}-\d{2}$/.test(row.periodo || '')) return mErr('Elegí el mes');
     if (!row.monto || row.monto <= 0) return mErr('El monto tiene que ser mayor a cero');
@@ -7180,7 +7185,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const ahora = new Date().toISOString();
     const r = g ? await SB.from('c2_socios_gastos').update({ ...row, actualizado_por: quien(), updated_at: ahora }).eq('id', id)
       : await SB.from('c2_socios_gastos').insert({ ...row, creado_por: quien() });
-    if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
+    if (r.error) { bloquear(false); return mErr(/alias/.test(errTxt(r.error)) ? 'Para guardar el alias falta correr sql/vacaciones_pagos_alias.sql en Supabase' : 'Error: ' + errTxt(r.error)); }
     if (g && typeof registrarHistorial === 'function') registrarHistorial('c2_socios_gastos', id, Object.keys(row).filter(k => String(g[k] ?? '') !== String(row[k] ?? '') && !(num(g[k]) !== null && num(g[k]) === num(row[k]))).map(k => ({ campo: 'socios · ' + k, ant: g[k] ?? null, nuevo: row[k] })));
     C2.cerrarModal(); toast(g ? 'Modificado ✓' : 'Cargado ✓', 'ok');
     if (!g) C2.sgMes = row.periodo;
@@ -7209,6 +7214,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const x = C2.sgCalc(g);
     C2.modal('💸 Pagar · ' + SOCIO_NOM[g.socio] + ' · ' + esc(g.rubro), `
       <div style="font-size:var(--c2-fs);margin-bottom:10px">${esc(nomMes(g.periodo))}${g.detalle ? ' · ' + esc(g.detalle) : ''} · falta <b>${$c(x.falta)}</b></div>
+      ${g.alias ? `<div class="c2-note" style="margin:0 0 10px">🏦 Transferir a: <b>${esc(g.alias)}</b></div>` : ''}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
         <label class="c2m-l">Monto<input type="text" inputmode="decimal" id="c2sgp-m" value="${fmtIn(x.falta)}"></label>
         <label class="c2m-l">Fecha<input type="date" id="c2sgp-f" value="${hoy()}" max="${hoy()}"></label>
@@ -7304,7 +7310,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     // Sueldos
     if (C2.sue.ok) {
       try {
-        C2.sue.liq.filter(l => !l.anulado).map(liqCalc).filter(x => x.saldo !== null && x.saldo >= 0.5).forEach(x => add('Sueldos', 'pagar', sueNom(x), 'Sueldo ' + nomMes(x.l.periodo), x.saldo, finMes(x.l.periodo), `C2.sueTab='liquidaciones';C2.ir('sueldos')`, { pk: 'sue|' + x.l.id }));
+        C2.sue.liq.filter(l => !l.anulado).map(liqCalc).filter(x => x.saldo !== null && x.saldo >= 0.5).forEach(x => add('Sueldos', 'pagar', sueNom(x), (x.l.tipo === 'vacaciones' ? 'Vacaciones' + (x.l.dias ? ' ' + x.l.dias + ' días' : '') + ' · ' : 'Sueldo ') + nomMes(x.l.periodo), x.saldo, x.l.vence ? String(x.l.vence).slice(0, 10) : finMes(x.l.periodo), `C2.sueTab='liquidaciones';C2.ir('sueldos')`, { pk: 'sue|' + x.l.id, vence: !!x.l.vence, pagar: `C2.sueAbrirPago(${x.l.id})` }));
       } catch (e) { console.warn('pendTodo sueldos', e); }
     }
     // Acuerdos de deudas
@@ -7313,7 +7319,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     }
     // Oficina (Gastos → Oficina) y Socios · v3.9.142: separados
     if (C2.sg.ok) {
-      C2.sg.items.filter(g => !g.anulado && (g.socio === 'oficina' ? C2.puedeSeccion('gastos') : C2.puedeSeccion('socios'))).map(C2.sgCalc).filter(x => !x.ok).forEach(x => add(x.g.socio === 'oficina' ? 'Oficina' : 'Socios', 'pagar', SOCIO_NOM[x.g.socio], x.g.rubro + (x.g.detalle ? ' · ' + x.g.detalle : '') + ' · ' + nomMes(x.g.periodo), x.falta, x.g.vence || (x.g.periodo + '-01'), (x.g.socio === 'oficina' ? `C2.sgMes='${x.g.periodo}';C2.gastTab='oficina';C2.ir('gastos')` : `C2.sgMes='${x.g.periodo}';C2.sgTab='gastos';C2.ir('socios')`), { vence: !!x.g.vence, pk: 'sg|' + x.g.id }));
+      C2.sg.items.filter(g => !g.anulado && (g.socio === 'oficina' ? C2.puedeSeccion('gastos') : C2.puedeSeccion('socios'))).map(C2.sgCalc).filter(x => !x.ok).forEach(x => add(x.g.socio === 'oficina' ? 'Oficina' : 'Socios', 'pagar', SOCIO_NOM[x.g.socio], x.g.rubro + (x.g.detalle ? ' · ' + x.g.detalle : '') + ' · ' + nomMes(x.g.periodo), x.falta, x.g.vence || (x.g.periodo + '-01'), (x.g.socio === 'oficina' ? `C2.sgMes='${x.g.periodo}';C2.gastTab='oficina';C2.ir('gastos')` : `C2.sgMes='${x.g.periodo}';C2.sgTab='gastos';C2.ir('socios')`), { vence: !!x.g.vence, pk: 'sg|' + x.g.id, fp: x.g.vence ? String(x.g.vence).slice(0, 10) : String(x.g.created_at || '').slice(0, 10) || x.g.periodo + '-01', pagar: `C2.sgPagar(${x.g.id})`, alias: x.g.alias || '' }));
     }
     out.forEach(p => { p.vencido = p.tipo === 'pagar' && p.vence && p.fecha && p.fecha < hoy(); });
     // v3.9.231: clave de cada "a pagar" (para programarle fecha de pago) y su fecha programada
@@ -7398,9 +7404,10 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   };
   // pagar uno programado desde Pagos del día / Calendario: Banco, Sociedades y John Deere se pagan ahí; el resto va a su pantalla
   C2.progPagar = function (k) {
-    const x = progPend().find(z => z.r.clave === k); if (!x) { toast('Ya no está pendiente', 'ok'); cargarProg().then(() => C2.render()); return; }
+    const x = progPend().concat(autoPend()).find(z => z.r.clave === k); if (!x) { toast('Ya no está pendiente', 'ok'); cargarProg().then(() => C2.render()); return; }
     { const a = apDeProg(x); if (!apEstado(a.clave, a.fecha, a.monto).ok) { apFalta(); return; } }   // v3.9.236
     if (x.p.pg) { C2.cpPgSel = {}; C2.cpPgSel[x.p.pg] = true; C2.cpPagarVarios(); return; }
+    if (x.p.pagar) { try { (new Function(x.p.pagar))(); return; } catch (e) { /* sigue abajo */ } }   // v3.9.240: pagar ahí mismo
     try { (new Function(x.p.ir))(); } catch (e) { toast('No se pudo abrir: ' + (e.message || e), 'er'); }
   };
   function vistaCPTodo() {
@@ -7541,6 +7548,13 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     return C2.pp.items.map(r => ({ r, p: by[r.clave], f: String(r.fecha).slice(0, 10) })).filter(x => x.p);
   }
   C2.progPend = progPend;
+  // v3.9.240: todo lo «a pagar» aparece solo en Pagos del día, el día que vence (o el día que se cargó). Lo programado manda.
+  const AUTO_DESDE = '2026-12-01';   // lo anterior sigue igual: se programa desde Cobrar y pagar
+  function autoPend() {
+    let T = []; try { T = C2.pendTodo(); } catch (e) { return []; }
+    return T.filter(p => p.tipo === 'pagar' && p.pk && !p.prog).map(p => ({ r: { clave: p.pk }, p, f: String(p.fp || p.fecha || '').slice(0, 10), auto: true })).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.f) && x.f >= AUTO_DESDE);
+  }
+  C2.autoPend = autoPend;
   async function cargarPagos() {
     const k = C2.pg;
     try {
@@ -7638,7 +7652,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const L = C2.pg.items.filter(p => String(p.fecha) === dia && p.estado !== 'descartado').map(C2.pgCalc);
     const venc = C2.pg.items.filter(p => String(p.fecha) < dia && p.estado !== 'descartado').map(C2.pgCalc).filter(x => x.falta >= 0.5);
     // v3.9.231: lo programado desde Cobrar y pagar para ese día (y lo de días anteriores que no se pagó)
-    const PR = progPend(), prDia = PR.filter(x => x.f === dia), prVenc = PR.filter(x => x.f < dia), prTot = a => a.reduce((t, x) => t + x.p.monto, 0);
+    const PR = progPend().concat(autoPend()), prDia = PR.filter(x => x.f === dia), prVenc = PR.filter(x => x.f < dia), prTot = a => a.reduce((t, x) => t + x.p.monto, 0);
     const verCaja = C2.caja.ok && C2.puedeSeccion('caja');
     const ctas = verCaja ? C2.caja.cuentas.filter(c => c.activa) : [];
     const bancos = ctas.filter(c => c.tipo !== 'efectivo').reduce((a, c) => a + C2.saldoCuenta(c), 0), efvo = ctas.filter(c => c.tipo === 'efectivo').reduce((a, c) => a + C2.saldoCuenta(c), 0);
@@ -7647,10 +7661,10 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const tot = L.reduce((a, x) => ({ m: a.m + x.monto, t: a.t + x.transf, e: a.e + x.efectivo, te: a.te + x.terce, f: a.f + x.falta }), { m: 0, t: 0, e: 0, te: 0, f: 0 });
     tot.m += prTot(prDia); tot.f += prTot(prDia);
     const kq = k => esc(k).replace(/'/g, "\\'");
-    const filaPr = (x, v) => { const a = apDeProg(x), ae = apEstado(a.clave, a.fecha, a.monto); return `<tr${v ? ' style="background:var(--c2-neg-bg)"' : ''}>${chk(a, true)}<td>${v ? fD(x.f) + '<br>' : ''}<b>📅 ${esc(x.p.quien)}</b><div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(x.p.area)} · ${esc(x.p.det)} · programado en Cobrar y pagar</div></td>
-      <td class="n">${$c(x.p.monto)}</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n" style="font-weight:800">${$c(x.p.monto)}</td><td></td>
-      <td>${v ? '<span class="c2-b re">Vencido</span>' : '<span class="c2-b am">Programado</span>'}${apBadge(ae)}</td>
-      <td class="n" style="white-space:nowrap">${w ? `${ae.ok ? `<button class="c2-btn pri" style="padding:4px 10px" onclick="C2.progPagar('${kq(x.r.clave)}')">${x.p.pg ? '💸 Pagar' : 'Ir a pagar ›'}</button> ` : ''}<button class="c2-btn" style="padding:4px 8px" title="Cambiar la fecha o sacarla" onclick="C2.cpProgramar(['${kq(x.r.clave)}'])">📅</button>` : ''}</td></tr>`; };
+    const filaPr = (x, v) => { const a = apDeProg(x), ae = apEstado(a.clave, a.fecha, a.monto); return `<tr${v ? ' style="background:var(--c2-neg-bg)"' : ''}>${chk(a, true)}<td>${v ? fD(x.f) + '<br>' : ''}<b>${x.auto ? '' : '📅 '}${esc(x.p.quien)}</b><div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(x.p.area)} · ${esc(x.p.det)}${x.auto ? '' : ' · programado en Cobrar y pagar'}</div></td>
+      <td class="n">${$c(x.p.monto)}</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n" style="font-weight:800">${$c(x.p.monto)}</td><td style="font-size:var(--c2-fs-xs)">${x.p.alias ? '🏦 ' + esc(x.p.alias) : ''}</td>
+      <td>${v ? '<span class="c2-b re">Vencido</span>' : x.auto ? '<span class="c2-b bl">A pagar</span>' : '<span class="c2-b am">Programado</span>'}${apBadge(ae)}</td>
+      <td class="n" style="white-space:nowrap">${w ? `${ae.ok ? `<button class="c2-btn pri" style="padding:4px 10px" onclick="C2.progPagar('${kq(x.r.clave)}')">${x.p.pg || x.p.pagar ? '💸 Pagar' : 'Ir a pagar ›'}</button> ` : ''}<button class="c2-btn" style="padding:4px 8px" title="${x.auto ? 'Programarle otra fecha' : 'Cambiar la fecha o sacarla'}" onclick="C2.cpProgramar(['${kq(x.r.clave)}'])">📅</button>` : ''}</td></tr>`; };
     const apr = esAprobador() && C2.ap.ok;
     const chk = (a, pend) => apr ? `<td style="width:28px">${pend ? `<input type="checkbox"${C2.ap.sel[a.clave] ? ' checked' : ''} onchange="C2.apTildar('${esc(a.clave).replace(/'/g, "\\'")}',this.checked)" title="Tildar para aprobar" style="width:17px;height:17px">` : ''}</td>` : '';
     const fila = x => { const a = apDePago(x.p), ae = apEstado(a.clave, a.fecha, a.monto), pend = x.falta >= 0.5; return `<tr${x.vencido ? ' style="background:var(--c2-neg-bg)"' : ''}>${chk(a, pend)}<td>${x.vencido ? fD(x.p.fecha) + '<br>' : ''}<b>${esc(x.p.detalle)}</b>${x.p.a_quien ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(x.p.a_quien)}</div>` : ''}${x.p.obs ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(x.p.obs)}</div>` : ''}</td>
@@ -7658,7 +7672,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       <td style="font-size:var(--c2-fs-xs)">${esc(x.p.cuenta_ref || '')}</td><td>${pgBadge(x)}${pend ? apBadge(ae) : ''}</td>
       <td class="n" style="white-space:nowrap">${w && pend && ae.ok ? `<button class="c2-btn pri" style="padding:4px 10px" onclick="C2.pgPagar(${x.p.id})">💸 Pagar</button>` : ''}${w ? ` <button class="c2-btn" style="padding:4px 8px" onclick="C2.pgEditar(${x.p.id})">✏️</button>` : ''}</td></tr>`; };
     return `${kicker()}<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
-        <div><div class="c2-h1">Pagos del día</div><div class="c2-sub">Lo que hay que pagar ese día (lo carga Mariano o cualquiera con permiso). Al pagar queda en Caja y bancos; lo que paga Terce de su bolsillo no toca Caja.</div></div>
+        <div><div class="c2-h1">Pagos del día</div><div class="c2-sub">Lo que hay que pagar ese día: lo cargado acá y todo lo «a pagar» del sistema (retiros de socios, oficina, sueldos y vacaciones, cuotas, gastos) el día que vence o, si no tiene vencimiento, el día que se cargó. Al pagar queda en Caja y bancos; lo que paga Terce de su bolsillo no toca Caja.</div></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="c2-btn" onclick="C2.pgDia(-1)">◀</button><input type="date" value="${dia}" onchange="C2.pg.dia=this.value;C2.render()" style="border:1.5px solid var(--line);border-radius:8px;padding:6px 9px"><button class="c2-btn" onclick="C2.pgDia(1)">▶</button>
           ${w ? `<button class="c2-btn pri" onclick="C2.pgNuevo('${dia}')">＋ Agregar gasto</button>` : ''}</div></div>
       ${verCaja ? `<div class="c2-kpis">
@@ -8500,14 +8514,49 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       ${e ? '' : `<label class="c2m-l" style="grid-column:1/-1">Empleado *<select id="c2va-e" onchange="C2.vacEmp()"><option value="">— elegí quién se va —</option>${acts.map(x => `<option value="${x.id}">${esc(x.nombre)} · le quedan ${C2.empCalc(x).quedan}</option>`).join('')}</select></label>`}
       <label class="c2m-l">Desde *<input type="date" id="c2va-d" value="${esc(desde || '')}" onchange="C2.vacDias()"></label>
       <label class="c2m-l">Hasta *<input type="date" id="c2va-h" value="${esc(vx ? vx.hasta : '')}" onchange="C2.vacDias()"></label>
-      <label class="c2m-l">Días *<input type="text" inputmode="numeric" id="c2va-n" value="${vx ? vx.dias : ''}" placeholder="se calcula (corridos)"></label>
+      <label class="c2m-l">Días *<input type="text" inputmode="numeric" id="c2va-n" value="${vx ? vx.dias : ''}" placeholder="se calcula (corridos)" oninput="C2.vacCalc()"></label>
       <label class="c2m-l">De las vacaciones del año<input type="text" inputmode="numeric" id="c2va-p" value="${vx ? (vx.periodo || String(vx.desde).slice(0, 4)) : new Date().getFullYear()}"></label>
       <label class="c2m-l" style="grid-column:1/-1">Observación<input type="text" id="c2va-o" value="${esc(vx ? vx.obs || '' : '')}" placeholder="Ej.: adelanto de las del año que viene"></label></div>
-      <div class="c2-f" id="c2va-q" style="font-size:var(--c2-fs-sm);margin-top:8px">${e ? `Le quedan ${C2.empCalc(e).quedan} días de ${new Date().getFullYear()}. ` : ''}Las vacaciones son días corridos.</div>`,
+      <div class="c2-f" id="c2va-q" style="font-size:var(--c2-fs-sm);margin-top:8px">${e ? `Le quedan ${C2.empCalc(e).quedan} días de ${new Date().getFullYear()}. ` : ''}Las vacaciones son días corridos.</div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:var(--c2-fs-sm)"><input type="checkbox" id="c2va-liq" ${vx && !vacLiq(vx.id) ? '' : 'checked'} onchange="C2.vacCalc()" style="width:17px;height:17px"> 💸 Liquidar el pago de las vacaciones</label>
+      <div class="c2-note" id="c2va-plata" style="margin-top:6px;font-size:var(--c2-fs-sm)"></div>`,
       `<button class="c2-btn pri" onclick="C2.vacGuardar(${e ? e.id : 'null'}${vx ? ',' + vx.id : ''})">Guardar</button>`);
+    C2._vacEmpl = e ? e.id : null; C2.vacCalc();
   };
-  C2.vacEmp = function () { const e = sEmpl(val('c2va-e')), q = document.getElementById('c2va-q'); if (q) q.textContent = (e ? `Le quedan ${C2.empCalc(e).quedan} días de ${new Date().getFullYear()}. ` : '') + 'Las vacaciones son días corridos.'; };
-  C2.vacDias = function () { const d = val('c2va-d'), h = val('c2va-h'), n = document.getElementById('c2va-n'); if (d && h && h >= d && n) n.value = Math.round((new Date(h + 'T12:00:00') - new Date(d + 'T12:00:00')) / 86400000) + 1; };
+  // v3.9.240: plata de las vacaciones = días × sueldo ÷ 25, se paga el día hábil anterior a que se vaya
+  const vacLiq = vid => C2.sue.liq.find(l => !l.anulado && String(l.vacacion_id || '') === String(vid));
+  const vacMonto = (e, dias) => e && num(e.sueldo) && dias > 0 ? Math.round(dias * num(e.sueldo) / 25 * 100) / 100 : 0;
+  function vacFechaPago(desde) { const d = new Date(String(desde).slice(0, 10) + 'T12:00:00'); do { d.setDate(d.getDate() - 1); } while (d.getDay() === 0 || d.getDay() === 6); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  C2.vacCalc = function () {
+    const box = document.getElementById('c2va-plata'); if (!box) return;
+    const e = sEmpl(C2._vacEmpl || val('c2va-e')), dias = Math.round(Number(val('c2va-n'))) || 0, d = val('c2va-d'), liq = !!val('c2va-liq');
+    if (!liq) { box.innerHTML = 'No se liquida: no va a aparecer para pagar.'; return; }
+    if (!e) { box.innerHTML = 'Elegí el empleado para ver cuánto hay que pagarle.'; return; }
+    if (!num(e.sueldo)) { box.innerHTML = '⚠️ ' + esc(e.nombre) + ' no tiene sueldo cargado: no se puede calcular. Cargalo en la ficha (Trabajo).'; return; }
+    if (!dias) { box.innerHTML = 'Poné los días para ver cuánto hay que pagarle.'; return; }
+    box.innerHTML = `💸 A pagar <b>${$c(vacMonto(e, dias))}</b> · ${dias} días × (sueldo ${$c(num(e.sueldo))} ÷ 25 = ${$c(num(e.sueldo) / 25)})${d ? `<br>Aparece en Pagos del día del <b>${fD(vacFechaPago(d))}</b> (día hábil antes de que se vaya) para aprobar y pagar.` : ''}`;
+  };
+  // crea, actualiza o anula la liquidación de vacaciones en Sueldos. Devuelve un aviso ('' si salió bien).
+  async function vacLiquidar(empId, v, liquidar) {
+    const e = sEmpl(empId), ya = vacLiq(v.id);
+    if (ya && liqCalc(ya).pag > 0) return ya && Math.abs(num(ya.neto) - vacMonto(e, v.dias)) > 0.5 ? ' · la liquidación ya tiene pagos: corregila a mano en Sueldos' : '';
+    if (!liquidar || !e || !num(e.sueldo)) {
+      if (!ya) return liquidar && e && !num(e.sueldo) ? ' · no se liquidó: no tiene sueldo cargado' : '';
+      const r = await SB.from('c2_sueldo_liq').update({ anulado: true, anulado_por: quien(), anulado_at: new Date().toISOString(), motivo_anulacion: 'Vacaciones sin liquidar' }).eq('id', ya.id);
+      return r.error ? ' · no se pudo anular la liquidación (' + errTxt(r.error) + ')' : '';
+    }
+    if (!e.empresa_id) return ' · no se liquidó: el empleado no tiene empresa (CUIT empleador)';
+    const per = String(v.desde).slice(0, 7);
+    if (C2.mesCerrado && C2.mesCerrado(per + '-01')) return ' · no se liquidó: ' + nomMes(per) + ' está cerrado';
+    const monto = vacMonto(e, v.dias), obs = `Vacaciones ${v.dias} días × sueldo ${montoTxt(num(e.sueldo))} ÷ 25 · se va el ${fD(v.desde)}`;
+    const row = { periodo: per, haberes: monto, descuentos: 0, neto: monto, dias: v.dias, vence: vacFechaPago(v.desde), observaciones: obs };
+    const r = ya ? await SB.from('c2_sueldo_liq').update({ ...row, modificado_por: quien(), modificado_at: new Date().toISOString() }).eq('id', ya.id)
+      : await SB.from('c2_sueldo_liq').insert({ ...row, empleado_id: Number(empId), tipo: 'vacaciones', empresa_id: Number(e.empresa_id), centro_id: e.centro_id ? Number(e.centro_id) : null, cargas: 0, revision: 'ok', vacacion_id: v.id, creado_por: quien() });
+    if (r.error) return /vence|vacacion_id/.test(errTxt(r.error)) ? ' · para liquidarlas falta correr sql/vacaciones_pagos_alias.sql' : ' · no se pudo liquidar (' + errTxt(r.error) + ')';
+    return '';
+  }
+  C2.vacEmp = function () { const e = sEmpl(val('c2va-e')), q = document.getElementById('c2va-q'); if (q) q.textContent = (e ? `Le quedan ${C2.empCalc(e).quedan} días de ${new Date().getFullYear()}. ` : '') + 'Las vacaciones son días corridos.'; C2.vacCalc(); };
+  C2.vacDias = function () { const d = val('c2va-d'), h = val('c2va-h'), n = document.getElementById('c2va-n'); if (d && h && h >= d && n) n.value = Math.round((new Date(h + 'T12:00:00') - new Date(d + 'T12:00:00')) / 86400000) + 1; C2.vacCalc(); };
   C2.vacGuardar = async function (id, vid) {
     if (!empEdita()) return;
     if (!id) { id = Number(val('c2va-e')) || null; if (!id) return mErr('Elegí el empleado'); }
@@ -8517,11 +8566,12 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     if (!dias || dias <= 0) return mErr('Poné la cantidad de días');
     bloquear(true); mErr('');
     const vx = vid ? C2.vac.items.find(x => String(x.id) === String(vid)) : null;
-    const fila = { desde, hasta, dias, periodo, obs: String(val('c2va-o') || '').trim() || null };
-    const r = vx ? await SB.from('c2_vacaciones').update(fila).eq('id', vx.id) : await SB.from('c2_vacaciones').insert({ empleado_id: id, ...fila, creado_por: quien() });
+    const fila = { desde, hasta, dias, periodo, obs: String(val('c2va-o') || '').trim() || null }, liquidar = !!val('c2va-liq');
+    const r = vx ? await SB.from('c2_vacaciones').update(fila).eq('id', vx.id).select().single() : await SB.from('c2_vacaciones').insert({ empleado_id: id, ...fila, creado_por: quien() }).select().single();
     if (r.error) { bloquear(false); return mErr(/c2_vacaciones/.test(errTxt(r.error)) ? 'Falta correr cancelacion_empleados.sql en Supabase' : 'Error: ' + errTxt(r.error)); }
     if (typeof registrarHistorial === 'function') registrarHistorial('c2_vacaciones', id, [{ campo: vx ? 'Vacaciones · cambiadas' : 'Vacaciones · nuevas', ant: vx ? vx.desde + ' → ' + vx.hasta + ' · ' + vx.dias + ' días' : null, nuevo: desde + ' → ' + hasta + ' · ' + dias + ' días' }]);
-    C2.cerrarModal(); toast(vx ? 'Vacaciones cambiadas ✓' : 'Vacaciones cargadas ✓', 'ok'); C2.calMes = String(desde).slice(0, 7); await cargarVacaciones(); C2.render();
+    const vRow = r.data || (vx ? { ...vx, ...fila } : null), aviso = vRow && C2.sue.ok ? await vacLiquidar(id, vRow, liquidar) : '';   // v3.9.240
+    C2.cerrarModal(); toast((vx ? 'Vacaciones cambiadas ✓' : 'Vacaciones cargadas ✓') + (liquidar && !aviso && vRow ? ' · el pago quedó en Pagos del día del ' + fD(vacFechaPago(desde)) : '') + aviso, aviso ? 'warn' : 'ok'); C2.calMes = String(desde).slice(0, 7); await Promise.all([cargarVacaciones(), C2.sue.ok ? cargarSueldos() : null]); C2.render();
   };
   C2.vacBorrar = async function (vid) {
     if (!empEdita()) return;
@@ -8531,7 +8581,10 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const r = await SB.from('c2_vacaciones').delete().eq('id', vid);
     if (r.error) { toast('Error: ' + errTxt(r.error), 'er'); return; }
     if (typeof registrarHistorial === 'function') registrarHistorial('c2_vacaciones', v.empleado_id, [{ campo: 'Vacaciones · borradas', ant: v.desde + ' → ' + v.hasta, nuevo: null }]);
-    await cargarVacaciones(); C2.render();
+    // v3.9.240: si tenía el pago liquidado y no se pagó nada, se anula
+    const lq = C2.sue.ok && vacLiq(vid);
+    if (lq) { if (liqCalc(lq).pag > 0) toast('Ojo: el pago de esas vacaciones ya tiene pagos. Revisalo en Sueldos.', 'warn'); else await SB.from('c2_sueldo_liq').update({ anulado: true, anulado_por: quien(), anulado_at: new Date().toISOString(), motivo_anulacion: 'Se borraron las vacaciones' }).eq('id', lq.id); }
+    await Promise.all([cargarVacaciones(), lq ? cargarSueldos() : null]); C2.render();
   };
 
 
