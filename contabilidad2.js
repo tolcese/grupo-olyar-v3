@@ -7399,6 +7399,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   // pagar uno programado desde Pagos del día / Calendario: Banco, Sociedades y John Deere se pagan ahí; el resto va a su pantalla
   C2.progPagar = function (k) {
     const x = progPend().find(z => z.r.clave === k); if (!x) { toast('Ya no está pendiente', 'ok'); cargarProg().then(() => C2.render()); return; }
+    { const a = apDeProg(x); if (!apEstado(a.clave, a.fecha, a.monto).ok) { apFalta(); return; } }   // v3.9.236
     if (x.p.pg) { C2.cpPgSel = {}; C2.cpPgSel[x.p.pg] = true; C2.cpPagarVarios(); return; }
     try { (new Function(x.p.ir))(); } catch (e) { toast('No se pudo abrir: ' + (e.message || e), 'er'); }
   };
@@ -7552,7 +7553,43 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       k.items = a.data || []; k.nt = b.data || []; k.iva = c.data || []; k.ok = true; k.err = null;
     } catch (e) { k.ok = false; k.err = e; }
     await cargarProg();   // v3.9.231
+    await cargarAprob();  // v3.9.236
   }
+  // ══ v3.9.236: ✅ APROBACIÓN DE PAGOS (solo Terce = tolcese y Gustavo = golcese; lo controla la base) ══
+  // Sin aprobar no se puede pagar. Si cambia la fecha o el monto después de aprobado, hay que aprobarlo de nuevo.
+  C2.ap = { ok: false, err: null, items: [], sel: {} };
+  const AP_USR = { tolcese: 'Terce', golcese: 'Gustavo' };
+  const esAprobador = () => !!(ME && AP_USR[String(ME.usr || '').toLowerCase()]);
+  async function cargarAprob() {
+    try { const r = await SB.from('c2_pagos_aprob').select('*'); if (r.error) throw r.error; C2.ap.items = r.data || []; C2.ap.ok = true; C2.ap.err = null; }
+    catch (e) { C2.ap.ok = false; C2.ap.err = /c2_pagos_aprob|does not exist|schema cache/i.test(errTxt(e)) ? 'faltaSQL' : e; C2.ap.items = []; }
+  }
+  // estado de aprobación de un pago: { ok, cambio, por, at }
+  function apEstado(clave, fecha, monto) {
+    if (!C2.ap.ok) return { ok: true, sinSQL: true };
+    const a = C2.ap.items.find(x => x.clave === clave);
+    if (!a) return { ok: false };
+    const igual = String(a.fecha).slice(0, 10) === String(fecha).slice(0, 10) && Math.abs((num(a.monto) || 0) - (num(monto) || 0)) < 0.5;
+    return { ok: igual, cambio: !igual, por: AP_USR[String(a.aprobado_por).toLowerCase()] || a.aprobado_por, at: a.aprobado_at };
+  }
+  const apDePago = p => ({ clave: 'pg|' + p.id, fecha: String(p.fecha).slice(0, 10), monto: r2(num(p.monto) || 0) });
+  const apDeProg = x => ({ clave: 'pp|' + x.r.clave, fecha: x.f, monto: r2(x.p.monto) });
+  const apBadge = e => e.sinSQL ? '' : e.ok ? `<div><span class="c2-b gr" title="Aprobado el ${e.at ? fD(String(e.at).slice(0, 10)) : ''}">✅ Aprobó ${esc(e.por)}</span></div>`
+    : e.cambio ? `<div><span class="c2-b re" title="Se cambió la fecha o el monto después de aprobarlo">⚠️ Cambió · falta aprobar</span></div>` : `<div><span class="c2-b am">⏳ Falta aprobar</span></div>`;
+  const apFalta = () => toast('Falta que lo apruebe Terce o Gustavo', 'warn');
+  C2.apTildar = function (k, on) { if (on) C2.ap.sel[k] = true; else delete C2.ap.sel[k]; C2.render(); };
+  C2.apAprobar = async function (aprobar) {
+    if (!esAprobador()) { toast('Solo Terce o Gustavo pueden aprobar pagos', 'warn'); return; }
+    const vivos = {}; C2.pg.items.filter(p => p.estado !== 'descartado').forEach(p => { const a = apDePago(p); vivos[a.clave] = a; });
+    progPend().forEach(x => { const a = apDeProg(x); vivos[a.clave] = a; });
+    const its = Object.keys(C2.ap.sel).map(k => vivos[k]).filter(Boolean);
+    if (!its.length) { toast('Tildá los pagos', 'warn'); return; }
+    const r = await SB.rpc('c2_aprobar_pagos', { p_items: its, p_aprobar: !!aprobar });
+    if (r.error) { toast(/c2_aprobar_pagos/.test(errTxt(r.error)) ? 'Falta correr pagos_aprobacion.sql en Supabase' : 'Error: ' + errTxt(r.error), 'er'); return; }
+    if (typeof registrarHistorial === 'function') its.forEach(a => registrarHistorial('c2_pagos_aprob', a.clave, [{ campo: aprobar ? 'pago aprobado' : 'aprobación quitada', ant: null, nuevo: a.fecha + ' · ' + a.monto }]));
+    C2.ap.sel = {}; toast(its.length + (its.length !== 1 ? ' pagos ' : ' pago ') + (aprobar ? 'aprobado' + (its.length !== 1 ? 's' : '') + ' ✓' : 'sin aprobación'), 'ok');
+    await cargarAprob(); C2.render();
+  };
   const enDias = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const manana = () => { const d = new Date(); d.setDate(d.getDate() + 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const masUnMes = f => { const [y, m, d] = String(f).slice(0, 10).split('-').map(Number); const ult = new Date(y, m + 1, 0).getDate(); const x = new Date(y, m, Math.min(d, ult)); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
@@ -7610,14 +7647,16 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const tot = L.reduce((a, x) => ({ m: a.m + x.monto, t: a.t + x.transf, e: a.e + x.efectivo, te: a.te + x.terce, f: a.f + x.falta }), { m: 0, t: 0, e: 0, te: 0, f: 0 });
     tot.m += prTot(prDia); tot.f += prTot(prDia);
     const kq = k => esc(k).replace(/'/g, "\\'");
-    const filaPr = (x, v) => `<tr${v ? ' style="background:var(--c2-neg-bg)"' : ''}><td>${v ? fD(x.f) + '<br>' : ''}<b>📅 ${esc(x.p.quien)}</b><div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(x.p.area)} · ${esc(x.p.det)} · programado en Cobrar y pagar</div></td>
+    const filaPr = (x, v) => { const a = apDeProg(x), ae = apEstado(a.clave, a.fecha, a.monto); return `<tr${v ? ' style="background:var(--c2-neg-bg)"' : ''}>${chk(a, true)}<td>${v ? fD(x.f) + '<br>' : ''}<b>📅 ${esc(x.p.quien)}</b><div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(x.p.area)} · ${esc(x.p.det)} · programado en Cobrar y pagar</div></td>
       <td class="n">${$c(x.p.monto)}</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n" style="font-weight:800">${$c(x.p.monto)}</td><td></td>
-      <td>${v ? '<span class="c2-b re">Vencido</span>' : '<span class="c2-b am">Programado</span>'}</td>
-      <td class="n" style="white-space:nowrap">${w ? `<button class="c2-btn pri" style="padding:4px 10px" onclick="C2.progPagar('${kq(x.r.clave)}')">${x.p.pg ? '💸 Pagar' : 'Ir a pagar ›'}</button> <button class="c2-btn" style="padding:4px 8px" title="Cambiar la fecha o sacarla" onclick="C2.cpProgramar(['${kq(x.r.clave)}'])">📅</button>` : ''}</td></tr>`;
-    const fila = x => `<tr${x.vencido ? ' style="background:var(--c2-neg-bg)"' : ''}><td>${x.vencido ? fD(x.p.fecha) + '<br>' : ''}<b>${esc(x.p.detalle)}</b>${x.p.a_quien ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(x.p.a_quien)}</div>` : ''}${x.p.obs ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(x.p.obs)}</div>` : ''}</td>
+      <td>${v ? '<span class="c2-b re">Vencido</span>' : '<span class="c2-b am">Programado</span>'}${apBadge(ae)}</td>
+      <td class="n" style="white-space:nowrap">${w ? `${ae.ok ? `<button class="c2-btn pri" style="padding:4px 10px" onclick="C2.progPagar('${kq(x.r.clave)}')">${x.p.pg ? '💸 Pagar' : 'Ir a pagar ›'}</button> ` : ''}<button class="c2-btn" style="padding:4px 8px" title="Cambiar la fecha o sacarla" onclick="C2.cpProgramar(['${kq(x.r.clave)}'])">📅</button>` : ''}</td></tr>`; };
+    const apr = esAprobador() && C2.ap.ok;
+    const chk = (a, pend) => apr ? `<td style="width:28px">${pend ? `<input type="checkbox"${C2.ap.sel[a.clave] ? ' checked' : ''} onchange="C2.apTildar('${esc(a.clave).replace(/'/g, "\\'")}',this.checked)" title="Tildar para aprobar" style="width:17px;height:17px">` : ''}</td>` : '';
+    const fila = x => { const a = apDePago(x.p), ae = apEstado(a.clave, a.fecha, a.monto), pend = x.falta >= 0.5; return `<tr${x.vencido ? ' style="background:var(--c2-neg-bg)"' : ''}>${chk(a, pend)}<td>${x.vencido ? fD(x.p.fecha) + '<br>' : ''}<b>${esc(x.p.detalle)}</b>${x.p.a_quien ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(x.p.a_quien)}</div>` : ''}${x.p.obs ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(x.p.obs)}</div>` : ''}</td>
       <td class="n">${$c(x.monto)}</td><td class="n">${x.transf ? $c(x.transf) : '—'}</td><td class="n">${x.efectivo ? $c(x.efectivo) : '—'}</td><td class="n">${x.terce ? $c(x.terce) : '—'}</td><td class="n" style="font-weight:800">${x.falta >= 0.5 ? $c(x.falta) : '—'}</td>
-      <td style="font-size:var(--c2-fs-xs)">${esc(x.p.cuenta_ref || '')}</td><td>${pgBadge(x)}</td>
-      <td class="n" style="white-space:nowrap">${w && x.falta >= 0.5 ? `<button class="c2-btn pri" style="padding:4px 10px" onclick="C2.pgPagar(${x.p.id})">💸 Pagar</button>` : ''}${w ? ` <button class="c2-btn" style="padding:4px 8px" onclick="C2.pgEditar(${x.p.id})">✏️</button>` : ''}</td></tr>`;
+      <td style="font-size:var(--c2-fs-xs)">${esc(x.p.cuenta_ref || '')}</td><td>${pgBadge(x)}${pend ? apBadge(ae) : ''}</td>
+      <td class="n" style="white-space:nowrap">${w && pend && ae.ok ? `<button class="c2-btn pri" style="padding:4px 10px" onclick="C2.pgPagar(${x.p.id})">💸 Pagar</button>` : ''}${w ? ` <button class="c2-btn" style="padding:4px 8px" onclick="C2.pgEditar(${x.p.id})">✏️</button>` : ''}</td></tr>`; };
     return `${kicker()}<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
         <div><div class="c2-h1">Pagos del día</div><div class="c2-sub">Lo que hay que pagar ese día (lo carga Mariano o cualquiera con permiso). Al pagar queda en Caja y bancos; lo que paga Terce de su bolsillo no toca Caja.</div></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="c2-btn" onclick="C2.pgDia(-1)">◀</button><input type="date" value="${dia}" onchange="C2.pg.dia=this.value;C2.render()" style="border:1.5px solid var(--line);border-radius:8px;padding:6px 9px"><button class="c2-btn" onclick="C2.pgDia(1)">▶</button>
@@ -7631,10 +7670,15 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       </div>` : ''}
       ${verCaja && C2.pg.verNT ? vistaNoTocar(NT, w) : ''}
       ${venc.length + prVenc.length ? `<div class="c2-note" style="background:var(--c2-neg-bg);margin:0 0 12px">⏰ ${venc.length + prVenc.length} pago${venc.length + prVenc.length === 1 ? '' : 's'} de días anteriores sin pagar (${$c(venc.reduce((a, x) => a + x.falta, 0) + prTot(prVenc))}). Están arriba en rojo.</div>` : ''}
+      ${(() => { const pendAp = venc.concat(L).filter(x => x.falta >= 0.5).map(x => { const a = apDePago(x.p); return apEstado(a.clave, a.fecha, a.monto); }).concat(prVenc.concat(prDia).map(x => { const a = apDeProg(x); return apEstado(a.clave, a.fecha, a.monto); })).filter(e => !e.ok && !e.sinSQL).length;
+        const nSel = Object.keys(C2.ap.sel).length;
+        return C2.ap.err === 'faltaSQL' ? `<div class="c2-note" style="margin:0 0 12px">Para aprobar pagos falta correr <b>sql/pagos_aprobacion.sql</b>.</div>`
+          : apr ? `<div class="c2-note" style="margin:0 0 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">${nSel ? `<b>${nSel} tildado${nSel !== 1 ? 's' : ''}</b><button class="c2-btn pri" onclick="C2.apAprobar(true)">✅ Aprobar</button><button class="c2-btn" onclick="C2.apAprobar(false)">✕ Quitar aprobación</button><button class="c2-btn" onclick="C2.ap.sel={};C2.render()">Destildar</button>` : `<span>${pendAp ? `<b>${pendAp} pago${pendAp !== 1 ? 's' : ''} sin aprobar.</b> ` : ''}Tildá los pagos y tocá <b>✅ Aprobar</b>. Sin tu aprobación no se pueden pagar.</span>`}</div>`
+          : pendAp ? `<div class="c2-note" style="background:var(--c2-pend-bg);margin:0 0 12px">⏳ ${pendAp} pago${pendAp !== 1 ? 's' : ''} sin aprobar: hasta que Terce o Gustavo ${pendAp !== 1 ? 'los aprueben' : 'lo apruebe'} no se ${pendAp !== 1 ? 'pueden' : 'puede'} pagar.</div>` : ''; })()}
       <div class="c2-card"><h3>${esc(diaNom(dia))}</h3>
-        ${L.length || venc.length || prDia.length || prVenc.length ? `<div style="overflow-x:auto"><table class="c2-t" style="margin-top:8px"><thead><tr><th>Gasto</th><th class="n">A abonar</th><th class="n">Transferencia</th><th class="n">Efectivo</th><th class="n">Paga Terce</th><th class="n">Falta pagar</th><th>Cuenta</th><th>Estado</th><th></th></tr></thead><tbody>
+        ${L.length || venc.length || prDia.length || prVenc.length ? `<div style="overflow-x:auto"><table class="c2-t" style="margin-top:8px"><thead><tr>${apr ? '<th></th>' : ''}<th>Gasto</th><th class="n">A abonar</th><th class="n">Transferencia</th><th class="n">Efectivo</th><th class="n">Paga Terce</th><th class="n">Falta pagar</th><th>Cuenta</th><th>Estado</th><th></th></tr></thead><tbody>
           ${venc.map(fila).join('')}${prVenc.map(x => filaPr(x, true)).join('')}${L.map(fila).join('')}${prDia.map(x => filaPr(x, false)).join('')}
-          <tr class="tot"><td>Total del día</td><td class="n">${$c(tot.m)}</td><td class="n">${$c(tot.t)}</td><td class="n">${$c(tot.e)}</td><td class="n">${$c(tot.te)}</td><td class="n">${$c(tot.f)}</td><td colspan="3"></td></tr></tbody></table></div>`
+          <tr class="tot">${apr ? '<td></td>' : ''}<td>Total del día</td><td class="n">${$c(tot.m)}</td><td class="n">${$c(tot.t)}</td><td class="n">${$c(tot.e)}</td><td class="n">${$c(tot.te)}</td><td class="n">${$c(tot.f)}</td><td colspan="3"></td></tr></tbody></table></div>`
         : `<div class="c2-f" style="padding:14px 0">No hay nada cargado para este día.${w ? ' Tocá ＋ Agregar gasto.' : ''}</div>`}
       </div>`;
   }
@@ -7732,6 +7776,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   C2.pgPagar = function (id) {
     if (!pgPuede()) return;
     const p = pgDe(id); if (!p) return; const x = C2.pgCalc(p);
+    { const a = apDePago(p); if (!apEstado(a.clave, a.fecha, a.monto).ok) { apFalta(); return; } }   // v3.9.236
     const cats = C2.caja.gcat.filter(c => c.activa !== false);
     C2.modal('💸 Pagar · ' + esc(p.detalle), `
       <div style="font-size:var(--c2-fs);margin-bottom:10px">${esc(diaNom(p.fecha))}${p.a_quien ? ' · ' + esc(p.a_quien) : ''} · falta <b>${$c(x.falta)}</b></div>
