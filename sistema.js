@@ -2167,7 +2167,7 @@ function presupEstadoCelda(p) {
 }
 function presupAvanceBox(p) {
   if (!p || !p.avance_a) return '';
-  return `<div style="padding:10px 14px;border:1.5px solid var(--green);border-radius:10px;background:#f0fdf4;font-size:13px;margin-bottom:6px">✅ <b>Avanzó a ${_presupDestNom(p.avance_a)}</b> el ${_pvFD(p.avance_fecha)} · transferencia <b>${_pvMon(p.avance_monto)}</b>${p.avance_por ? ' · ' + _pvEsc(p.avance_por) : ''} · <a href="#" onclick="cerrarDetallePresupuesto();presupIrAvance('${p.id}');return false">abrir la operación →</a></div>`;
+  return `<div style="padding:10px 14px;border:1.5px solid var(--green);border-radius:10px;background:#f0fdf4;font-size:13px;margin-bottom:6px">✅ <b>Avanzó a ${_presupDestNom(p.avance_a)}</b> el ${_pvFD(p.avance_fecha)} · transferencia <b>${_pvMon(p.avance_monto)}</b>${p.avance_por ? ' · ' + _pvEsc(p.avance_por) : ''} · <a href="#" onclick="cerrarDetallePresupuesto();presupIrAvance('${p.id}');return false">abrir la operación →</a> · <a href="#" onclick="cerrarDetallePresupuesto();presupReingresar('${p.id}');return false" title="Solo si se anuló el ingreso en Caja">💰 volver a ingresar en Caja</a></div>`;
 }
 function presupIrAvance(id) {
   const p = PRESUP_CACHE.find(x => String(x.id) === String(id)); if (!p || !p.avance_a) return;
@@ -2178,9 +2178,18 @@ function presupIrAvance(id) {
   (async () => { await irAModoPrincipal('sociedades'); if (SOCIEDADES.some(x => String(x.id) === String(p.avance_id))) abrirNuevaSociedad(p.avance_id); else toast('No se encontró la operación en Sociedades', 'warn'); })();
 }
 function presupAvCerrar() { const m = document.getElementById('presup-av-modal'); if (m) m.remove(); window._presupAv = null; }
-async function presupAvanzar(id) {
+// v3.9.249: si se anuló el ingreso de un presupuesto que ya avanzó, se puede volver a ingresar la plata (misma ventanita, misma operación)
+async function presupReingresar(id) {
+  let p = PRESUP_CACHE.find(x => String(x.id) === String(id));
+  if (!p) { try { const r = await SB.from('presupuestos').select('*').eq('id', id).maybeSingle(); if (r.error || !r.data) throw r.error || new Error('no está'); p = r.data; PRESUP_CACHE.push(p); } catch (e) { toast('No se encontró el presupuesto vinculado', 'er'); return; } }
+  if (!p.avance_a) return presupAvanzar(p.id);
+  if (p.avance_mov_id) { const r = await SB.from('c2_movimientos').select('id,anulado').eq('id', p.avance_mov_id).maybeSingle(); if (r.data && !r.data.anulado) { toast('La transferencia de este presupuesto ya está en Caja (no está anulada)', 'warn'); return; } }
+  presupAvanzar(p.id, true);
+}
+async function presupAvanzar(id, reing) {
   const p = PRESUP_CACHE.find(x => String(x.id) === String(id)); if (!p) return;
-  if (p.avance_a) { presupIrAvance(id); return; }
+  if (p.avance_a && !reing) { presupIrAvance(id); return; }
+  if (!p.avance_a) reing = false;
   if (typeof permPuedeEditar === 'function' && !permPuedeEditar('presup.presupuestos')) { toast('Solo lectura: no tenés permiso para modificar presupuestos', 'warn'); return; }
   const pc = _presupPuedeCba(), ps = _presupPuedeSoc();
   if (!pc && !ps) { toast('No tenés permiso para cargar operaciones en Córdoba ni en Sociedades', 'warn'); return; }
@@ -2196,11 +2205,13 @@ async function presupAvanzar(id) {
     cuentas = (rc.data || []).filter(c => c.activa);
     tramVinc = (rv.data || [])[0] || null;
     tramsDom = (rd.data || []).filter(t => !t.presupuesto_id);
+    if (reing && p.avance_a === 'cba' && !tramVinc && p.avance_id) { const rt = await SB.from('cba_tramites').select('id,dominio,comprador,ingreso_oficina,presupuesto_id').eq('id', p.avance_id).maybeSingle(); tramVinc = rt.data || null; }
+    if (reing && p.avance_a === 'cba' && !tramVinc) { toast('No se encontró el trámite de Córdoba de este presupuesto', 'warn'); return; }
   } catch (e) { toast('No se pudo preparar: ' + (e.message || e), 'er'); return; }
   if (!cuentas.length) { toast('No hay cuentas activas en Caja y bancos', 'warn'); return; }
   const ctaDef = (cuentas.find(c => c.tipo === 'banco') || cuentas[0]).id;
   presupAvCerrar();
-  window._presupAv = { id: p.id, dest: pc && !ps ? 'cba' : ps && !pc ? 'soc' : '', cuentas, tramVinc, tramsDom };
+  window._presupAv = { id: p.id, dest: reing ? p.avance_a : pc && !ps ? 'cba' : ps && !pc ? 'soc' : '', cuentas, tramVinc, tramsDom, reing: !!reing };
   const lab = 'display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--muted)';
   const inS = 'padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:13.5px;font-family:inherit;min-width:0';
   const opc = (k, ico, tit, sub, ok) => `<label style="flex:1;min-width:200px;display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:2px solid var(--line);border-radius:12px;cursor:${ok ? 'pointer' : 'not-allowed'};opacity:${ok ? 1 : .45}" id="pav-op-${k}">
@@ -2215,11 +2226,11 @@ async function presupAvanzar(id) {
   ov.onclick = ev => { if (ev.target === ov) presupAvCerrar(); };
   ov.innerHTML = `<div style="background:#fff;border-radius:14px;width:100%;max-width:640px;max-height:94vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.25)">
     <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)">
-      <div><div style="font-size:16px;font-weight:800">✅ Avanzó: me transfirieron</div><div style="font-size:12px;color:var(--muted);margin-top:2px">${_pvEsc(p.cliente || 'Sin nombre')} · ${_pvEsc(p.dominio || 'sin dominio')} · presupuesto del ${_pvFD(p.fecha)} por ${_pvMon(p.total)}</div></div>
+      <div><div style="font-size:16px;font-weight:800">${reing ? '💰 Volver a ingresar la transferencia en Caja' : '✅ Avanzó: me transfirieron'}</div>${reing ? '<div style="font-size:12px;color:#b45309;font-weight:700;margin-top:2px">El ingreso anterior de este presupuesto está anulado</div>' : ''}<div style="font-size:12px;color:var(--muted);margin-top:2px">${_pvEsc(p.cliente || 'Sin nombre')} · ${_pvEsc(p.dominio || 'sin dominio')} · presupuesto del ${_pvFD(p.fecha)} por ${_pvMon(p.total)}</div></div>
       <button onclick="presupAvCerrar()" style="border:none;background:none;font-size:18px;cursor:pointer;color:var(--muted)">✕</button></div>
     <div style="padding:16px 20px;display:flex;flex-direction:column;gap:14px">
       <div style="font-size:13px;font-weight:800">¿A dónde avanza la operación?</div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap">${opc('cba', '📍', 'Córdoba', cbaSub, pc)}${opc('soc', '🏛️', 'Sociedades', ps ? 'Crea la operación en Sociedades con los datos del presupuesto' : 'No tenés permiso para cargar en Sociedades', ps)}</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">${opc('cba', '📍', 'Córdoba', cbaSub, pc && (!reing || p.avance_a === 'cba'))}${opc('soc', '🏛️', 'Sociedades', reing && p.avance_a === 'soc' ? 'Usa la operación de Sociedades de este presupuesto' : ps ? 'Crea la operación en Sociedades con los datos del presupuesto' : 'No tenés permiso para cargar en Sociedades', ps && (!reing || p.avance_a === 'soc'))}</div>
       <div id="pav-cba-extra" style="display:none;flex-direction:column;gap:10px">${elegirTram}${pedirDom ? `<label style="${lab}">Dominio (el presupuesto no tiene)<input id="pav-dom" style="${inS}" placeholder="AA000AA"></label>` : ''}</div>
       <div style="font-size:13px;font-weight:800;margin-top:4px">La transferencia del cliente</div>
       <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
@@ -2247,7 +2258,7 @@ async function presupAvanzarOk() {
   const p = PRESUP_CACHE.find(x => String(x.id) === String(a.id)); if (!p) return;
   const er = t => { const x = document.getElementById('pav-err'); if (x) { x.textContent = t; x.style.display = t ? 'block' : 'none'; } };
   const btn = document.getElementById('pav-ok');
-  if (p.avance_a) return er('Este presupuesto ya avanzó');
+  if (p.avance_a && !a.reing) return er('Este presupuesto ya avanzó');
   if (!a.dest) return er('Elegí si avanza a Córdoba o a Sociedades');
   const monto = parseMoneda(document.getElementById('pav-monto').value);
   const fecha = document.getElementById('pav-fecha').value, ctaId = Number(document.getElementById('pav-cta').value);
@@ -2291,6 +2302,10 @@ async function presupAvanzarOk() {
       }
       const m = await SB.from('c2_movimientos').insert({ fecha, tipo: 'ingreso', cuenta_id: ctaId, monto, detalle, creado_por: quien, cba_tramite_id: Number(destId), cba_concepto_id: rc.data[0].id }).select().single();
       if (m.error) throw m.error; mov = m.data;
+    } else if (a.reing) {
+      destId = p.avance_id;
+      const m = await SB.from('c2_movimientos').insert({ fecha, tipo: 'ingreso', cuenta_id: ctaId, monto, detalle, creado_por: quien, soc_id: destId, soc_gasto: 'presupuesto' }).select().single();
+      if (m.error) throw m.error; mov = m.data;
     } else {
       const sid = 'SOC' + Date.now();
       const ins = await SB.from('sociedades').insert({
@@ -2311,10 +2326,10 @@ async function presupAvanzarOk() {
     if (!(u.data || []).length) throw new Error('No se pudo actualizar el presupuesto (¿permisos?)');
     const estAnt = p.estado || 'Pendiente';
     Object.assign(p, upd);
-    if (typeof registrarHistorial === 'function') registrarHistorial('presupuestos', p.id, [{ campo: 'estado', ant: estAnt, nuevo: 'Avanzó → ' + _presupDestNom(a.dest) + ' · ' + monto + ' · ' + cta.nombre }]);
+    if (typeof registrarHistorial === 'function') registrarHistorial('presupuestos', p.id, [{ campo: 'estado', ant: estAnt, nuevo: (a.reing ? 'Reingreso en Caja → ' : 'Avanzó → ') + _presupDestNom(a.dest) + ' · ' + monto + ' · ' + cta.nombre }]);
     try { _olyarNotify(a.dest === 'cba' ? 'cba' : 'soc'); _olyarNotify('presup'); } catch (e) {}
     presupAvCerrar();
-    toast(`✅ Avanzó a ${_presupDestNom(a.dest)} · ingreso de ${_pvMon(monto)} en ${cta.nombre}`, 'ok');
+    toast(a.reing ? `💰 Volvió a entrar a Caja: ${_pvMon(monto)} en ${cta.nombre}` : `✅ Avanzó a ${_presupDestNom(a.dest)} · ingreso de ${_pvMon(monto)} en ${cta.nombre}`, 'ok');
     renderPresupuestos(); if (PRESUP_EDIT_ID && String(PRESUP_EDIT_ID) === String(p.id)) presupEstadoSet(p);
     presupIrAvance(p.id);
   } catch (e) {
