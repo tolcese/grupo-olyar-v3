@@ -135,7 +135,9 @@
     await pVac;
     C2.cargando = false;
     try { await C2.syncPagado(); } catch (e) { console.warn('syncPagado', e); }   // v3.9.168
+    C2._cargadoAt = new Date().toISOString();
     C2.render();
+    setTimeout(() => C2.fotoGuardar(), 1500);   // v3.9.252: foto para el mail contable
   };
 
   // ── modelo de una operación ──
@@ -7963,6 +7965,70 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   };
 
   // ── 🗓️ PAGOS DEL DÍA ──
+  // ══ v3.9.252: 📧 FOTO CONTABLE para el mail diario (tabla c2_foto_contable · función mail-contable) ══
+  // Lo que necesita los cálculos del sistema (pendientes, Pagos del día, resultado del mes, retiros de socios, semana por área)
+  // se guarda una vez por día (se pisa durante el día) cuando alguien tiene Contabilidad abierta. Saldos y movimientos los lee el mail directo de la base.
+  const fotoArea = m => m.solicitud_id ? 'Comercializadora' : (String(descMov(m)).split(' · ')[0] || '—').replace(/^Pagos$/, 'Pagos del día');
+  const fotoSemana = (desde, hasta) => {
+    const A = {}; let ing = 0, egr = 0;
+    C2.caja.movs.filter(m => !m.anulado && (m.tipo === 'ingreso' || m.tipo === 'egreso') && String(m.fecha) >= desde && String(m.fecha) <= hasta).forEach(m => {
+      const v = num(m.monto) || 0, a = fotoArea(m), o = A[a] || (A[a] = [0, 0]);
+      if (m.tipo === 'ingreso') { o[0] += v; ing += v; } else { o[1] += v; egr += v; }
+    });
+    Object.values(A).forEach(o => { o[0] = r2(o[0]); o[1] = r2(o[1]); });
+    return { desde, hasta, ing: r2(ing), egr: r2(egr), areas: A };
+  };
+  C2.fotoContable = function () {
+    const hoyF = hoy(), en7 = enDias(7), ym = hoyF.slice(0, 7);
+    const sumD = (f, n) => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    const apTxt = e => e.sinSQL ? '' : e.ok ? 'aprobado' : e.cambio ? 'cambió' : 'falta aprobar';
+    const ps = C2.puedeSeccion; C2.puedeSeccion = () => true;   // la foto es de toda la empresa, aunque el que la abre vea menos
+    try {
+      // descripciones de los movimientos recientes (el mail las usa para los de hoy)
+      const desde8 = sumD(hoyF, -8), desc = {};
+      C2.caja.movs.filter(m => String(m.fecha) >= desde8 || String(m.created_at || '').slice(0, 10) >= desde8 || String(m.anulado_at || '').slice(0, 10) >= desde8).forEach(m => { try { desc[m.id] = descMov(m); } catch (e) { } });
+      // Pagos del día: vencidos + próximos 7 días (lo cargado a mano + lo programado + lo «a pagar» automático)
+      const pagos = [];
+      if (C2.pg.ok) C2.pg.items.filter(p => p.estado !== 'descartado' && String(p.fecha) <= en7).map(C2.pgCalc).filter(x => x.falta >= 0.5)
+        .forEach(x => { const a = apDePago(x.p); pagos.push({ f: String(x.p.fecha).slice(0, 10), area: 'Pagos del día', quien: x.p.a_quien || '', det: x.p.detalle || '', monto: r2(x.falta), ap: apTxt(apEstado(a.clave, a.fecha, a.monto)) }); });
+      progPend().concat(autoPend()).filter(x => x.f <= en7).forEach(x => { const a = apDeProg(x); pagos.push({ f: x.f, area: x.p.area, quien: x.p.quien, det: x.p.det, monto: r2(x.p.monto), ap: apTxt(apEstado(a.clave, a.fecha, a.monto)) }); });
+      pagos.sort((a, b) => a.f.localeCompare(b.f) || b.monto - a.monto);
+      // lo que falta cobrar, por área (y lo de más de 30 días)
+      const T = C2.pendTodo(), lim30 = sumD(hoyF, -30), cobrar = {}, viejas = [];
+      T.filter(p => p.tipo === 'cobrar').forEach(p => { const o = cobrar[p.area] || (cobrar[p.area] = { n: 0, monto: 0, n30: 0, m30: 0 }); o.n++; o.monto = r2(o.monto + p.monto);
+        if (p.fecha && p.fecha < lim30) { o.n30++; o.m30 = r2(o.m30 + p.monto); viejas.push({ area: p.area, quien: p.quien, det: p.det, monto: r2(p.monto), f: p.fecha }); } });
+      viejas.sort((a, b) => b.monto - a.monto);
+      const sinFecha = T.filter(p => p.tipo === 'pagar' && p.sinAuto).length;
+      // resultado del mes (igual que Resumen del mes) y el del mes anterior para comparar
+      const res = F => F ? { mes: F.mes, total: r2(F.resultado), areas: [['Comercializadora (ganancia cobrada)', F.ops.gananciaCobrada], ['Copias Registrales', F.copias.resultado], ['Empleado de Banco', F.empbanco.resultado], ['Informes Banco', F.infbanco.resultado],
+        ['Cancelación de Prendas', F.cancel.resultado], ['Resto del País', F.restopais.resultado], ['Sociedades', F.sociedades.resultado], ['John Deere', F.johndeere.resultado], ['Trámites Córdoba', F.tramites.resultado],
+        ['Formularios y escribanía', F.formesc.resultado], ['Facturas propias', F.facprop.resultado], ['Gastos', F.gastos.total], ['Sueldos (costo empresa)', -F.sueldos.costo], ['Impuesto a las Ganancias', -F.ganancias.pagado], ['Retenciones IIBB', -F.ganancias.iibb]]
+        .map(([n, v]) => [n, r2(num(v) || 0)]).filter(x => Math.abs(x[1]) >= 0.5) } : null;
+      let rMes = null, rAnt = null; try { rMes = res(C2.fotoMes(ym)); } catch (e) { console.warn('foto mes', e); }
+      const ymAnt = sumD(ym + '-01', -1).slice(0, 7); try { rAnt = res(C2.fotoMes(ymAnt)); } catch (e) { }
+      // retiros y pagos de socios del mes
+      const socios = (C2.sg && C2.sg.items ? C2.sg.items : []).filter(g => !g.anulado && g.socio !== 'oficina' && String(g.periodo) === ym).map(C2.sgCalc)
+        .map(x => ({ socio: SOCIO_NOM[x.g.socio] || x.g.socio, rubro: x.g.rubro || '', det: x.g.detalle || '', monto: r2(x.monto), pagado: r2(x.pagado), falta: r2(x.falta) }));
+      // semana actual (lunes a hoy) contra los mismos días de la semana anterior
+      const dw = (new Date(hoyF + 'T12:00:00').getDay() + 6) % 7, lun = sumD(hoyF, -dw);
+      const semana = { act: fotoSemana(lun, hoyF), ant: fotoSemana(sumD(lun, -7), sumD(hoyF, -7)) };
+      let nt = 0; try { nt = r2(C2.noTocar().total || 0); } catch (e) { }
+      return { v: 1, dia: hoyF, tomada: new Date().toISOString(), cargado: C2._cargadoAt || null, usuario: quien(), desc, pagos, noTocar: nt, cobrar, viejas: viejas.slice(0, 20), esperan: sinFecha, mes: rMes, mesAnt: rAnt, socios, semana };
+    } finally { C2.puedeSeccion = ps; }
+  };
+  C2.fotoGuardar = async function () {
+    try {
+      if (!C2.cargado || !C2.caja.ok || C2.cargando) return;
+      if (!C2._cargadoAt || Date.now() - Date.parse(C2._cargadoAt) > 3 * 3600e3) return;   // datos viejos (pestaña abierta de hace rato): no pisa la foto
+      // si el que la abre no ve Socios, igual la foto lleva los retiros (solo van a la foto, que leen Terce, Gustavo y admin)
+      let sgBk = null;
+      if (!C2.sg.ok) { const q = await _sbAll(() => SB.from('c2_socios_gastos').select('*').order('periodo').order('id')); if (!q.error) { sgBk = { ok: C2.sg.ok, err: C2.sg.err, items: C2.sg.items }; Object.assign(C2.sg, { ok: true, err: null, items: q.data || [] }); } }
+      let F; try { F = C2.fotoContable(); } finally { if (sgBk) Object.assign(C2.sg, sgBk); }
+      const r = await SB.rpc('c2_foto_guardar', { p_dia: F.dia, p_datos: F });
+      if (r.error && !/c2_foto|does not exist|schema cache/i.test(errTxt(r.error))) console.warn('foto contable', r.error);
+    } catch (e) { console.warn('foto contable', e); }
+  };
+  if (!C2._fotoTimer) C2._fotoTimer = setInterval(() => { if (document.visibilityState !== 'hidden') C2.fotoGuardar(); }, 15 * 60e3);
   function vistaPagos() {
     if (!C2.pg.ok) return kicker() + '<div class="c2-h1">Pagos del día</div>' + (C2.pg.err ? (/c2_pagos|c2_no_tocar|c2_iva|pago_id/.test(errTxt(C2.pg.err)) ? avisoSQL('Pagos', 'pagos_iva.sql') : avisoCarga('los pagos', C2.pg.err)) : '');
     const w = pgPuede(), dia = C2.pg.dia || (C2.pg.dia = manana());
