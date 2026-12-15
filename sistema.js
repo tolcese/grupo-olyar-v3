@@ -13898,6 +13898,14 @@ function renderStockCardsEnvios() {
   }).join('');
 }
 
+// v3.9.237: gestores que intervienen en un movimiento (envío: el gestor; transferencia: origen y destino; devolución: el origen)
+function _envioGestores(m) {
+  const n = m.nota || '';
+  if (m.tipo === 'salida_gestor') { const g = n.match(/^Gestor: ([^|—]+)/); return g ? [g[1].trim()] : []; }
+  const t = n.match(/^(?:Transferencia|Devolución): ([^—]+)/);
+  return t ? t[1].split('→').map(x => x.trim()).filter(x => x && x !== 'Stock general') : [];
+}
+
 function renderEnviosGestor() {
   const tbody  = document.getElementById('envios-list-tbody');
   const empty  = document.getElementById('envios-list-empty');
@@ -13905,12 +13913,22 @@ function renderEnviosGestor() {
   if (!tbody) return;
 
   const fBanco = document.getElementById('envios-list-banco')?.value || '';
+  // v3.9.237: filtro por gestor (la lista de gestores sale de los movimientos cargados)
+  const selG = document.getElementById('envios-list-gestor');
+  const fGestor = selG?.value || '';
+  if (selG) {
+    const gs = [...new Set(ENVIOS_DATA.flatMap(_envioGestores))].sort((a, b) => a.localeCompare(b, 'es'));
+    if (fGestor && !gs.includes(fGestor)) gs.push(fGestor);
+    const _e = t => String(t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+    selG.innerHTML = '<option value="">Todos los gestores</option>' + gs.map(g => `<option value="${_e(g)}"${g === fGestor ? ' selected' : ''}>${_e(g)}</option>`).join('');
+  }
   const fDesde = document.getElementById('envios-list-desde')?.value || '';
   const fHasta = document.getElementById('envios-list-hasta')?.value || '';
   const COLORES = { Columbia:'#1d6fce', Galicia:'#e8821a', Santander:'#ec0000', Supervielle:'#682489', Bancor:'#005f5b', ICBC:'#c8102e' };
 
   let data = [...ENVIOS_DATA];
   if (fBanco) data = data.filter(m => m.banco === fBanco);
+  if (fGestor) data = data.filter(m => _envioGestores(m).includes(fGestor));   // v3.9.237
   if (fDesde) data = data.filter(m => (m.fecha||'') >= fDesde);
   if (fHasta) data = data.filter(m => (m.fecha||'') <= fHasta);
 
