@@ -3325,7 +3325,7 @@
       const pagado = y.ms.filter(z => z.tipo === 'egreso' && String(z.cba_concepto_id) === String(c.id)).reduce((a, z) => a + (num(z.monto) || 0), 0);
       let enPd = '';
       if (x && x.pend >= 0.5) { const fp = progF(x), a = apEstado('pp|cba|' + t.id + '|' + x.cid, fp, x.pend);
-        enPd = fp ? `<span class="c2-b ${fp < hoy() ? 're' : 'bl'}" title="Aparece en Pagos del día de ese día">📅 ${fD(fp)}</span> ${a.ok && !a.sinSQL ? '<span class="c2-b gr">✅ aprobado</span>' : a.sinSQL ? '' : '<span class="c2-b am">⏳ falta aprobar</span>'}` : '<span class="c2-f">sin fecha</span>'; }
+        enPd = fp ? `<span class="c2-b ${fp < hoy() ? 're' : 'bl'}" title="Aparece en Pagos del día de ese día">📅 ${fD(fp)}</span> ${a.ok && !a.sinSQL ? '<span class="c2-b gr">✅ aprobado</span>' : a.sinSQL ? '' : '<span class="c2-b am">⏳ falta aprobar</span>'}` : '<span class="c2-b gy">sin programar</span>'; }
       const inp = (id, v, ph) => `<input type="text" inputmode="decimal" id="${id}" value="${v ? fmtIn(v) : ''}" placeholder="${ph}" style="width:115px;text-align:right" oninput="C2.cbaTot()">`;
       return `<tr>
         <td>${w && x && x.pend >= 0.5 ? `<input type="checkbox" id="c2cb-sel-${c.id}" style="width:17px;height:17px">` : ''}</td>
@@ -3350,7 +3350,7 @@
           <div><div class="c2-f" style="font-size:var(--c2-fs-xs)">Ganancia del trámite</div><b id="c2cb-gan" class="${y.ganancia < 0 ? 'neg' : 'pos'}">${l ? $c(y.ganancia) : '—'}</b><div class="c2-f" style="font-size:var(--c2-fs-xs)">total a cobrar − lo que pago</div></div>
         </div></div>
       <div class="c2-card" style="margin:0 0 10px;padding:12px"><h3 style="margin:0 0 4px">📤 Gastos del trámite</h3>
-        <div class="c2-sub" style="margin:0 0 6px"><b>Le cobro</b> = lo que se le pasa al cliente. <b>Pago yo</b> = lo que pagás vos: eso es lo que va a Pagos del día el día de <b>Pagar el</b> (obligatorio), para aprobar. Para mandar varios juntos, tildalos y elegí el día abajo.</div>
+        <div class="c2-sub" style="margin:0 0 6px"><b>Le cobro</b> = lo que se le pasa al cliente. <b>Pago yo</b> = lo que pagás vos: eso es lo que va a Pagos del día el día de <b>Pagar el</b>, para aprobar. Sin fecha queda <b>sin programar</b> (solo en Cobrar y pagar) hasta que le pongas una. Para mandar varios juntos, tildalos y elegí el día abajo.</div>
         <div style="overflow-x:auto"><table class="c2-t"><thead><tr><th></th><th>Gasto</th><th class="n">Le cobro</th><th class="n">Pago yo</th><th>Pagar el</th><th class="n">Pagado</th><th class="n">Falta pagar</th><th>Pagos del día</th><th></th></tr></thead><tbody>
           ${conLista.map(filaG).join('')}
           <tr class="tot"><td></td><td>Total gastos</td><td class="n" id="c2cb-ctot">${$c(y.gCob)}</td><td class="n" id="c2cb-gtot">${$c(y.gTot)}</td><td></td><td class="n">${$c(y.egresos)}</td><td class="n">${$c(y.gPend)}</td><td></td><td></td></tr></tbody></table></div>
@@ -3392,7 +3392,6 @@
       const pag = C2.caja.movs.filter(z => !z.anulado && z.tipo === 'egreso' && String(z.cba_tramite_id) === String(id) && String(z.cba_concepto_id) === String(c.id)).reduce((a, z) => a + (num(z.monto) || 0), 0);
       if (m < pag - 0.5) return mErr(c.nombre + ': no puede ser menor a lo ya pagado (' + $c(pag) + ')');
       const fp = val('c2cb-f-' + c.id) || '';
-      if (m - pag >= 0.5 && !fp) { const e = document.getElementById('c2cb-f-' + c.id); if (e) { e.style.borderColor = 'var(--c2-neg)'; e.focus(); } return mErr('Elegí el día de pago (Pagar el) de ' + c.nombre + ': es obligatorio para que vaya a Pagos del día'); }   // v3.9.244
       gastos[c.id] = { m, c: cb, f: m ? fp : '' };
     }
     const cobS = String(val('c2cb-cob') || '').trim();
@@ -7452,7 +7451,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         // v3.9.242: ficha de Contabilidad → gastos a pagar (por concepto) y lo que falta cobrar
         if (C2.caja.cba.liqOk) C2.caja.cba.tram.filter(t => cbaEnContab(t) && !t.cancelado && cbaLiq(t.id)).forEach(t => {
           const y = C2.cbaCalc(t), nom = t.dominio || t.comprador || '—';
-          y.G.filter(g => g.pend >= 0.5).forEach(g => add('Córdoba', 'pagar', (g.con || {}).nombre || 'Gasto', 'Gasto ' + ((g.con || {}).nombre || '').toLowerCase() + ' · ' + nom, g.pend, g.f || t.ingreso_oficina, `C2.cbaFicha('${q(t.id)}')`, { vence: !!g.f, pk: 'cba|' + t.id + '|' + g.cid, pagar: `C2.cbaPagar(${t.id},${g.cid})` }));
+          y.G.filter(g => g.pend >= 0.5).forEach(g => add('Córdoba', 'pagar', (g.con || {}).nombre || 'Gasto', 'Gasto ' + ((g.con || {}).nombre || '').toLowerCase() + ' · ' + nom, g.pend, g.f || t.ingreso_oficina, `C2.cbaFicha('${q(t.id)}')`, { vence: !!g.f, sinAuto: !g.f, pk: 'cba|' + t.id + '|' + g.cid, pagar: `C2.cbaPagar(${t.id},${g.cid})` }));
           if (y.falta >= 0.5 && !t.pagado) add('Córdoba', 'cobrar', t.agencia || t.comprador || 'Córdoba', 'Falta cobrar · ' + nom, y.falta, t.ingreso_oficina, `C2.cbaFicha('${q(t.id)}')`);
         });
       } catch (e) { console.warn('pendTodo cba', e); }
@@ -7702,7 +7701,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   const AUTO_DESDE = '2026-12-01';   // lo anterior sigue igual: se programa desde Cobrar y pagar
   function autoPend() {
     let T = []; try { T = C2.pendTodo(); } catch (e) { return []; }
-    return T.filter(p => p.tipo === 'pagar' && p.pk && !p.prog).map(p => ({ r: { clave: p.pk }, p, f: String(p.fp || p.fecha || '').slice(0, 10), auto: true })).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.f) && x.f >= AUTO_DESDE);
+    return T.filter(p => p.tipo === 'pagar' && p.pk && !p.prog && !p.sinAuto).map(p => ({ r: { clave: p.pk }, p, f: String(p.fp || p.fecha || '').slice(0, 10), auto: true })).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.f) && x.f >= AUTO_DESDE);
   }
   C2.autoPend = autoPend;
   async function cargarPagos() {
