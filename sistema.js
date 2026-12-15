@@ -766,7 +766,8 @@ async function enterApp() {
   // Badge prendas rechazadas
   setTimeout(() => { const badge = document.getElementById('prend-rech-badge'); if (badge) badge.style.display = RECORDS.filter(r => r.prendaRechazada && !r.fechaReingresoPrend).length ? '' : 'none'; }, 1500);
   // v3.9.206: la copia diaria la hace la tarea de Supabase (03:17); ya no se dispara al entrar
-  setTimeout(() => { try { mailsIniciar(); } catch (e) {} }, 2500);   // v3.9.121: aviso de documentación recibida (CAT)
+  setTimeout(() => { try { mailsIniciar(); } catch (e) {} }, 2500);
+  setTimeout(() => { try { rbsIniciar(); } catch (e) {} }, 4000);   // v3.9.241: avisos de Banco Santander   // v3.9.121: aviso de documentación recibida (CAT)
   setTimeout(() => { try { cumpleIniciar(); } catch (e) {} }, 1200);   // v3.9.175: modo cumpleaños
   setTimeout(() => { try { semaforoIniciar(); } catch (e) {} }, 1800);   // v3.9.176: semáforo de usuarios (administrador)
   setTimeout(() => { try { accesoIniciar(); } catch (e) {} }, 2200);   // v3.9.178: aviso antes de que se corte por horario
@@ -5019,6 +5020,7 @@ function permRefrescarPantalla() {
   if (v === 'formularios' && typeof _puedeFormularios === 'function' && !_puedeFormularios()) fuera = true;
   if (v === 'escribania' && typeof _puedeEscribania === 'function' && !_puedeEscribania()) fuera = true;
   if (v === 'areas' && typeof _eaVeAlguna === 'function' && !_eaVeAlguna()) fuera = true;   // v3.9.227
+  if (v === 'rbs' && !_rbsPuede()) fuera = true;   // v3.9.241
   if (v === 'contabilidad2' && typeof _puedeContabilidad2 === 'function' && !_puedeContabilidad2() && !(window.C2 && C2.solo === 'empleados' && _puedeEmpleados())) fuera = true;
   if (fuera) { try { volverAlPanelPrincipal(); } catch (e) { showV('panel-principal'); } return; }
   // la pantalla sigue permitida: se redibuja con los permisos nuevos (botones de cargar, secciones de Contabilidad…)
@@ -11667,7 +11669,7 @@ function showV(v) {
   const hb = document.getElementById('hamburger-btn');
   if (hb) hb.style.display = v === 'panel-principal' ? 'none' : '';
   const tbNav = document.querySelector('.tb-nav');
-  if (tbNav) tbNav.style.display = (v === 'panel-principal' || v === 'cordoba' || v === 'formularios' || v === 'escribania' || v === 'areas') ? 'none' : ''; // v3.9.61: Córdoba sin la barra de accesos de arriba
+  if (tbNav) tbNav.style.display = (v === 'panel-principal' || v === 'cordoba' || v === 'formularios' || v === 'escribania' || v === 'areas' || v === 'rbs') ? 'none' : ''; // v3.9.61: Córdoba sin la barra de accesos de arriba
   if (v === 'panel-principal') closeSidebar();
   document.body.classList.toggle('pp-bg', v === 'panel-principal');
 
@@ -11713,7 +11715,7 @@ function showV(v) {
       showRepTab(_TB.tab || 'tablero');
     }
   }
-  ['sol','gestores','concesionarias','prendas','prenda-edit','nueva','usuarios','config','micuenta','reportes','backup','contabilidad','contabilidad2','cordoba','formularios','escribania','areas','creditos','bancos','datero','calendario','presupuestos','historico-presup','calculadores','codigopostal','genpdf','envios-gestor','administracion','calc-galicia-mail','sociedades','soc-nueva','soc-seguimiento','soc-seguimiento-lista','soc-presupuestos','soc-presupuesto-form','panel-principal','seguros','seguros-nueva','central-deudores','copas','copa-form','mails','permisos','prendas-finalizadas','prendas-entregadas','prendas-canceladas','miespacio'].forEach(id => {
+  ['sol','gestores','concesionarias','prendas','prenda-edit','nueva','usuarios','config','micuenta','reportes','backup','contabilidad','contabilidad2','cordoba','formularios','escribania','areas','rbs','creditos','bancos','datero','calendario','presupuestos','historico-presup','calculadores','codigopostal','genpdf','envios-gestor','administracion','calc-galicia-mail','sociedades','soc-nueva','soc-seguimiento','soc-seguimiento-lista','soc-presupuestos','soc-presupuesto-form','panel-principal','seguros','seguros-nueva','central-deudores','copas','copa-form','mails','permisos','prendas-finalizadas','prendas-entregadas','prendas-canceladas','miespacio'].forEach(id => {
     const el = document.getElementById('v-'+id);
     if (el) el.style.display = id===v ? '' : 'none';
 
@@ -11733,8 +11735,8 @@ function showV(v) {
   if (v==='copas' || v==='copa-form') aplicarSidebarCopas();   // v3.9.84: sidebar con en curso / finalizadas
   else ['sb-copas-curso','sb-copas-fin'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = 'none'; });
   document.body.classList.toggle('in-copas', v === 'copas' || v === 'copa-form');
-  document.body.classList.toggle('in-simple', v === 'cordoba' || v === 'formularios' || v === 'escribania' || v === 'areas');   // v3.9.165: menú propio (solo Panel y la cuenta)
-  if (v === 'cordoba' || v === 'formularios' || v === 'escribania' || v === 'areas') { window._modoPrincipal = null; aplicarSidebarSimple(); }
+  document.body.classList.toggle('in-simple', v === 'cordoba' || v === 'formularios' || v === 'escribania' || v === 'areas' || v === 'rbs');   // v3.9.165: menú propio (solo Panel y la cuenta)
+  if (v === 'cordoba' || v === 'formularios' || v === 'escribania' || v === 'areas' || v === 'rbs') { window._modoPrincipal = null; aplicarSidebarSimple(); }
   _socTopbar(v);   // v3.9.108
   if (v==='panel-principal') {
     try { borrPanel(); } catch (e) {}   // v3.9.165
@@ -11743,6 +11745,7 @@ function showV(v) {
     const _pib=document.getElementById('pp-card-ib'); if(_pib) _pib.style.display=_puedeInfBanco()?'':'none';   // v3.9.141
     const _pcp=document.getElementById('pp-card-cp'); if(_pcp) _pcp.style.display=_puedeCancel()?'':'none';   // v3.9.168
     const _prp=document.getElementById('pp-card-rp'); if(_prp) _prp.style.display=_puedeRestoPais()?'':'none';   // v3.9.186
+    const _prb=document.getElementById('pp-card-rbs'); if(_prb) _prb.style.display=_rbsPuede()?'':'none'; _rbsBadge();   // v3.9.241
     const _pem=document.getElementById('pp-card-empleados'); if(_pem) _pem.style.display=_puedeEmpleados()?'':'none';   // v3.9.168
     const _pc=document.getElementById('pp-card-cordoba'); if(_pc) _pc.style.display=_puedeCordoba()?'':'none';
     const _pfo=document.getElementById('pp-card-formularios'); if(_pfo) _pfo.style.display=_puedeFormularios()?'':'none';   // v3.9.156
@@ -15256,3 +15259,145 @@ setInterval(() => {
 }, _refreshInterval);
 
 // v3.8.98: heartbeat duplicado eliminado (ahora va dentro del polling, cada 2 min)
+
+// ══════════════════════════════════════════════════════════════
+// v3.9.241 · 📊 REPORTE BANCO SANTANDER
+// Todo lo que pasa en Copias Registrales, Empleado de Banco, Informes Banco, Cancelación de Prendas y Resto del País
+// (tabla banco_movs, la llenan solos unos disparadores de la base · SQL sql/banco_reporte.sql).
+// Ven y reciben avisos: tolcese, golcese y admin. Aviso = cartel + sonido + notificación de la compu (cada 2 min)
+// y contador en la tarjeta del Panel. El mail resumen de las 19 hs lo manda la función resumen-banco.
+// ══════════════════════════════════════════════════════════════
+const RBS_USRS = ['tolcese', 'golcese', 'admin'];
+const RBS_AREAS = { copia: 'Copias Registrales', empleado: 'Empleado de Banco', informe: 'Informes Banco', cancelacion: 'Cancelación de Prendas', restopais: 'Resto del País' };
+const RBS_QUE = { alta: ['🆕', 'Alta', '#2563eb'], estado: ['🔄', 'Estado', '#7c3aed'], paso: ['✔️', 'Paso', '#7c3aed'], cancelacion: ['⛔', 'Cancelación', '#dc2626'], reactivada: ['↩️', 'Reactivada', '#059669'], pago: ['💸', 'Pago', '#d97706'], factura: ['🧾', 'Factura', '#0891b2'], cobro: ['💰', 'Cobro', '#059669'] };
+let RBS = { movs: [], copas: [], ok: null, f: null, ult: 0, timer: null, sinVer: 0, verTram: false };
+const _rbsPuede = () => !!ME && RBS_USRS.includes(ME.usr);
+const _rbsEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const _rbsYmd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const _rbsVisto = () => Number(localStorage.getItem('rbs_visto_' + (ME && ME.usr)) || 0);
+// nombres lindos de los pasos (las claves vienen de la base)
+function _rbsDet(m) {
+  let t = String(m.detalle || '');
+  if (m.que === 'paso') {
+    const L = (typeof IB_PASOS !== 'undefined' ? IB_PASOS : []).concat(typeof COPA_PASOS !== 'undefined' ? COPA_PASOS : []);
+    const lista = m.area === 'informe' ? (typeof IB_PASOS !== 'undefined' ? IB_PASOS : L) : (typeof COPA_PASOS !== 'undefined' ? COPA_PASOS : L);
+    t = t.replace(/^Paso tildado: /, '').split(', ').map(k => (lista.find(p => p[0] === k) || L.find(p => p[0] === k) || [k, k.replace(/_/g, ' ')])[1]).join(', ');
+    t = 'Tildó: ' + t;
+  }
+  return t;
+}
+function abrirReporteBanco() {
+  if (!_rbsPuede()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
+  if (!RBS.f) { const d = new Date(); d.setDate(d.getDate() - 6); RBS.f = { desde: _rbsYmd(d), hasta: _rbsYmd(new Date()), area: '', que: '', usr: '' }; }
+  showV('rbs'); rbsCargar();
+}
+async function rbsCargar() {
+  const box = document.getElementById('rbs-body'); if (!box) return;
+  if (RBS.ok === null) box.innerHTML = '<div style="text-align:center;color:var(--muted);padding:50px">⏳ Cargando…</div>';
+  try {
+    const hasta = new Date(RBS.f.hasta + 'T12:00:00'); hasta.setDate(hasta.getDate() + 1);
+    const [a, b] = await Promise.all([
+      _sbAll(() => SB.from('banco_movs').select('*').gte('created_at', new Date(RBS.f.desde + 'T00:00:00').toISOString()).lt('created_at', new Date(_rbsYmd(hasta) + 'T00:00:00').toISOString()).order('id', { ascending: false })),
+      _sbAll(() => SB.from('copas_registrales').select('id,nro_tramite,nombre,dominio,tipo,estado,estado_at,fecha_pedido,fecha_entregada,cancelado,updated_at,created_at').order('created_at', { ascending: false }))
+    ]);
+    if (a.error) throw a.error; if (b.error) throw b.error;
+    RBS.movs = a.data || []; RBS.copas = b.data || []; RBS.ok = true;
+    const max = RBS.movs.reduce((x, m) => Math.max(x, Number(m.id) || 0), 0);
+    if (max > _rbsVisto()) localStorage.setItem('rbs_visto_' + ME.usr, String(max));
+    RBS.sinVer = 0; _rbsBadge();
+  } catch (e) {
+    RBS.ok = false;
+    box.innerHTML = /banco_movs|does not exist|schema cache/i.test(String(e.message || e)) ? '<div class="card" style="padding:20px">Falta correr <b>sql/banco_reporte.sql</b> en Supabase.</div>' : '<div class="card" style="padding:20px;color:var(--red)">No se pudo cargar: ' + _rbsEsc(e.message || e) + '</div>';
+    return;
+  }
+  rbsRender();
+}
+function rbsFiltro(k, v) { RBS.f[k] = v; if (k === 'desde' || k === 'hasta') rbsCargar(); else rbsRender(); }
+function rbsRango(n) { const d = new Date(); d.setDate(d.getDate() - n + 1); RBS.f.desde = _rbsYmd(d); RBS.f.hasta = _rbsYmd(new Date()); rbsCargar(); }
+function rbsRender() {
+  const box = document.getElementById('rbs-body'); if (!box || !RBS.ok) return;
+  const f = RBS.f, E = _rbsEsc;
+  const fil = RBS.movs.filter(m => (!f.area || m.area === f.area) && (!f.que || m.que === f.que) && (!f.usr || m.usuario === f.usr));
+  const usrs = [...new Set(RBS.movs.map(m => m.usuario).filter(Boolean))].sort();
+  const fh = s => { const d = new Date(s); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  const fd = s => s ? String(s).slice(8, 10) + '/' + String(s).slice(5, 7) + '/' + String(s).slice(0, 4) : '—';
+  // tarjetas por área (estado actual de los trámites)
+  const kp = Object.entries(RBS_AREAS).map(([k, n]) => {
+    const cs = RBS.copas.filter(c => (c.tipo || 'copia') === k), canc = cs.filter(c => c.cancelado), fin = cs.filter(c => !c.cancelado && c.fecha_entregada), cur = cs.filter(c => !c.cancelado && !c.fecha_entregada);
+    const mv = RBS.movs.filter(m => m.area === k).length;
+    return `<div class="card" style="padding:14px 16px;cursor:pointer;${f.area === k ? 'outline:2px solid var(--blue);' : ''}" onclick="rbsFiltro('area','${f.area === k ? '' : k}')">
+      <div style="font-size:12px;color:var(--muted);font-weight:700">${E(n)}</div>
+      <div style="font-size:24px;font-weight:800;margin:4px 0">${cur.length} <span style="font-size:12px;font-weight:600;color:var(--muted)">en curso</span></div>
+      <div style="font-size:12px;color:var(--ink2)">${fin.length} finalizados · ${canc.length} cancelados<br><b>${mv}</b> movimiento${mv !== 1 ? 's' : ''} en el período</div></div>`;
+  }).join('');
+  const sel = (k, ops, todos) => `<select onchange="rbsFiltro('${k}',this.value)" style="border:1.5px solid var(--line);border-radius:8px;padding:6px 9px;font-size:13px"><option value="">${todos}</option>${ops.map(([v, t]) => `<option value="${E(v)}"${f[k] === v ? ' selected' : ''}>${E(t)}</option>`).join('')}</select>`;
+  const filas = fil.slice(0, 500).map(m => { const q = RBS_QUE[m.que] || ['•', m.que, '#64748b']; return `<tr>
+      <td style="white-space:nowrap;color:var(--ink2)">${fh(m.created_at)}</td>
+      <td style="white-space:nowrap">${E(RBS_AREAS[m.area] || m.area || '—')}</td>
+      <td><b>${E(m.tramite || '—')}</b></td>
+      <td style="white-space:nowrap"><span style="background:${q[2]}1a;color:${q[2]};border-radius:6px;padding:2px 8px;font-size:12px;font-weight:700">${q[0]} ${E(q[1])}</span></td>
+      <td>${E(_rbsDet(m))}</td>
+      <td style="white-space:nowrap">${E(m.usuario || '—')}</td></tr>`; }).join('');
+  const tram = RBS.copas.filter(c => (!f.area || (c.tipo || 'copia') === f.area) && !c.cancelado && !c.fecha_entregada);
+  const ultMov = id => { const m = RBS.movs.find(x => String(x.copia_id) === String(id)); return m ? fh(m.created_at) : '—'; };
+  const notif = 'Notification' in window && Notification.permission === 'default' ? `<button class="btn btn-s" onclick="Notification.requestPermission().then(()=>rbsRender())">🔔 Activar avisos en la compu</button>` : '';
+  box.innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px">${kp}</div>
+    <div class="card" style="padding:16px;margin-bottom:14px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+        <b style="font-size:15px;margin-right:6px">Movimientos</b>
+        <input type="date" value="${f.desde}" onchange="rbsFiltro('desde',this.value)" style="border:1.5px solid var(--line);border-radius:8px;padding:5px 8px"> a
+        <input type="date" value="${f.hasta}" onchange="rbsFiltro('hasta',this.value)" style="border:1.5px solid var(--line);border-radius:8px;padding:5px 8px">
+        <button class="btn btn-s" onclick="rbsRango(1)">Hoy</button><button class="btn btn-s" onclick="rbsRango(7)">7 días</button><button class="btn btn-s" onclick="rbsRango(30)">30 días</button>
+        ${sel('area', Object.entries(RBS_AREAS), 'Todas las áreas')}${sel('que', Object.entries(RBS_QUE).map(([k, v]) => [k, v[1]]), 'Todo')}${sel('usr', usrs.map(u => [u, u]), 'Todos los usuarios')}
+        <span style="margin-left:auto">${notif}</span></div>
+      ${fil.length ? `<div style="overflow-x:auto"><table class="tbl" style="width:100%;font-size:13px"><thead><tr><th>Cuándo</th><th>Área</th><th>Trámite</th><th>Qué</th><th>Detalle</th><th>Quién</th></tr></thead><tbody>${filas}</tbody></table></div>${fil.length > 500 ? '<div style="font-size:12px;color:var(--muted);margin-top:6px">Se muestran los últimos 500. Achicá las fechas para ver el resto.</div>' : ''}`
+        : '<div style="color:var(--muted);padding:16px 0">No hay movimientos con esos filtros.</div>'}
+    </div>
+    <div class="card" style="padding:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:15px">Trámites en curso${f.area ? ' · ' + E(RBS_AREAS[f.area]) : ''} (${tram.length})</b>
+        <button class="btn btn-s" onclick="RBS.verTram=!RBS.verTram;rbsRender()">${RBS.verTram ? 'Ocultar' : 'Ver lista'}</button></div>
+      ${RBS.verTram ? `<div style="overflow-x:auto;margin-top:10px"><table class="tbl" style="width:100%;font-size:13px"><thead><tr><th>Área</th><th>Nº</th><th>Nombre / dominio</th><th>Estado</th><th>Pedido</th><th>Último movimiento</th></tr></thead><tbody>
+        ${tram.map(c => `<tr><td style="white-space:nowrap">${E(RBS_AREAS[c.tipo || 'copia'] || c.tipo)}</td><td style="white-space:nowrap">${E(c.nro_tramite || '—')}</td><td><b>${E(c.nombre || '')}</b>${c.dominio ? ' · ' + E(c.dominio) : ''}</td><td>${E(c.estado || '—')}</td><td style="white-space:nowrap">${fd(c.fecha_pedido || c.created_at)}</td><td style="white-space:nowrap">${ultMov(c.id)}</td></tr>`).join('') || '<tr><td colspan="6" style="color:var(--muted)">No hay trámites en curso.</td></tr>'}
+      </tbody></table></div>` : ''}
+    </div>`;
+}
+// contador en la tarjeta del Panel
+function _rbsBadge() {
+  const c = document.getElementById('pp-card-rbs'); if (!c) return;
+  let b = document.getElementById('rbs-badge');
+  if (!b) { b = document.createElement('div'); b.id = 'rbs-badge'; b.style.cssText = 'position:absolute;top:10px;right:12px;background:#dc2626;color:#fff;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:800'; c.style.position = 'relative'; c.appendChild(b); }
+  b.textContent = RBS.sinVer > 99 ? '99+' : String(RBS.sinVer); b.style.display = RBS.sinVer ? '' : 'none';
+}
+// avisos: al entrar y cada 2 minutos busca lo nuevo (lo que hizo uno mismo no avisa)
+async function rbsIniciar() {
+  if (!_rbsPuede()) return;
+  const buscar = async (primera) => {
+    try {
+      const desde = Math.max(RBS.ult, _rbsVisto());
+      const r = await SB.from('banco_movs').select('id,area,tramite,que,detalle,usuario').gt('id', desde).order('id').limit(200);
+      if (r.error) return;
+      const nuevos = (r.data || []).filter(m => m.usuario !== ME.usr);
+      if (r.data && r.data.length) RBS.ult = Math.max(RBS.ult, ...r.data.map(m => Number(m.id)));
+      const vis = document.getElementById('v-rbs'); const abierta = vis && vis.style.display !== 'none';
+      if (abierta) { if (r.data && r.data.length) rbsCargar(); return; }
+      if (!nuevos.length) return;
+      RBS.sinVer += nuevos.length; _rbsBadge();
+      const m = nuevos[nuevos.length - 1], q = RBS_QUE[m.que] || ['•', m.que];
+      const txt = primera ? `Tenés ${RBS.sinVer} movimiento${RBS.sinVer !== 1 ? 's' : ''} sin ver` : nuevos.length > 1 ? `${nuevos.length} movimientos nuevos` : `${q[0]} ${q[1]} · ${RBS_AREAS[m.area] || ''} · ${m.tramite || ''}`;
+      const sub = primera || nuevos.length > 1 ? 'Banco Santander' : (_rbsDet(m) + ' · ' + (m.usuario || ''));
+      _rbsCartel(`🏦 <b>${_rbsEsc(txt)}</b><br>${_rbsEsc(sub)}`);
+      if (!primera) {
+        try { _mailsSonido(); } catch (e) {}
+        try { if ('Notification' in window && Notification.permission === 'granted') { const n = new Notification('🏦 Banco Santander', { body: txt + '\n' + sub, tag: 'olyar-rbs', renotify: true }); n.onclick = () => { window.focus(); abrirReporteBanco(); n.close(); }; } } catch (e) {}
+      }
+    } catch (e) {}
+  };
+  await buscar(true);
+  clearInterval(RBS.timer); RBS.timer = setInterval(() => buscar(false), 120000);
+}
+function _rbsCartel(html) {
+  let c = document.getElementById('rbs-cartel');
+  if (!c) { c = document.createElement('div'); c.id = 'rbs-cartel'; c.style.cssText = 'position:fixed;right:18px;top:140px;z-index:99998;background:#ec0000;color:#fff;border-radius:12px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:340px;font-size:13px;line-height:1.4;display:flex;gap:10px;align-items:flex-start;cursor:pointer'; document.body.appendChild(c); }
+  c.innerHTML = `<div style="flex:1" onclick="abrirReporteBanco();document.getElementById('rbs-cartel').remove()">${html}<div style="font-size:11.5px;opacity:.9;margin-top:4px">Tocá para ver el reporte</div></div><button onclick="event.stopPropagation();this.parentNode.remove()" style="background:none;border:none;color:#fff;font-size:16px;cursor:pointer">✕</button>`;
+}
