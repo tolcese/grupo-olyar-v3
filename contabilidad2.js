@@ -7558,7 +7558,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   // ══ v3.9.236: ✅ APROBACIÓN DE PAGOS (solo Terce = tolcese y Gustavo = golcese; lo controla la base) ══
   // Sin aprobar no se puede pagar. Si cambia la fecha o el monto después de aprobado, hay que aprobarlo de nuevo.
   C2.ap = { ok: false, err: null, items: [], sel: {} };
-  const AP_USR = { tolcese: 'Terce', golcese: 'Gustavo' };
+  const AP_USR = { tolcese: 'Terce', golcese: 'Gustavo', admin: 'Administrador' };   // v3.9.237: el Administrador también aprueba
   const esAprobador = () => !!(ME && AP_USR[String(ME.usr || '').toLowerCase()]);
   async function cargarAprob() {
     try { const r = await SB.from('c2_pagos_aprob').select('*'); if (r.error) throw r.error; C2.ap.items = r.data || []; C2.ap.ok = true; C2.ap.err = null; }
@@ -7576,10 +7576,10 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   const apDeProg = x => ({ clave: 'pp|' + x.r.clave, fecha: x.f, monto: r2(x.p.monto) });
   const apBadge = e => e.sinSQL ? '' : e.ok ? `<div><span class="c2-b gr" title="Aprobado el ${e.at ? fD(String(e.at).slice(0, 10)) : ''}">✅ Aprobó ${esc(e.por)}</span></div>`
     : e.cambio ? `<div><span class="c2-b re" title="Se cambió la fecha o el monto después de aprobarlo">⚠️ Cambió · falta aprobar</span></div>` : `<div><span class="c2-b am">⏳ Falta aprobar</span></div>`;
-  const apFalta = () => toast('Falta que lo apruebe Terce o Gustavo', 'warn');
+  const apFalta = () => toast('Falta que lo apruebe Terce, Gustavo o el Administrador', 'warn');
   C2.apTildar = function (k, on) { if (on) C2.ap.sel[k] = true; else delete C2.ap.sel[k]; C2.render(); };
   C2.apAprobar = async function (aprobar) {
-    if (!esAprobador()) { toast('Solo Terce o Gustavo pueden aprobar pagos', 'warn'); return; }
+    if (!esAprobador()) { toast('Solo Terce, Gustavo o el Administrador pueden aprobar pagos', 'warn'); return; }
     const vivos = {}; C2.pg.items.filter(p => p.estado !== 'descartado').forEach(p => { const a = apDePago(p); vivos[a.clave] = a; });
     progPend().forEach(x => { const a = apDeProg(x); vivos[a.clave] = a; });
     const its = Object.keys(C2.ap.sel).map(k => vivos[k]).filter(Boolean);
@@ -7674,7 +7674,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         const nSel = Object.keys(C2.ap.sel).length;
         return C2.ap.err === 'faltaSQL' ? `<div class="c2-note" style="margin:0 0 12px">Para aprobar pagos falta correr <b>sql/pagos_aprobacion.sql</b>.</div>`
           : apr ? `<div class="c2-note" style="margin:0 0 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">${nSel ? `<b>${nSel} tildado${nSel !== 1 ? 's' : ''}</b><button class="c2-btn pri" onclick="C2.apAprobar(true)">✅ Aprobar</button><button class="c2-btn" onclick="C2.apAprobar(false)">✕ Quitar aprobación</button><button class="c2-btn" onclick="C2.ap.sel={};C2.render()">Destildar</button>` : `<span>${pendAp ? `<b>${pendAp} pago${pendAp !== 1 ? 's' : ''} sin aprobar.</b> ` : ''}Tildá los pagos y tocá <b>✅ Aprobar</b>. Sin tu aprobación no se pueden pagar.</span>`}</div>`
-          : pendAp ? `<div class="c2-note" style="background:var(--c2-pend-bg);margin:0 0 12px">⏳ ${pendAp} pago${pendAp !== 1 ? 's' : ''} sin aprobar: hasta que Terce o Gustavo ${pendAp !== 1 ? 'los aprueben' : 'lo apruebe'} no se ${pendAp !== 1 ? 'pueden' : 'puede'} pagar.</div>` : ''; })()}
+          : pendAp ? `<div class="c2-note" style="background:var(--c2-pend-bg);margin:0 0 12px">⏳ ${pendAp} pago${pendAp !== 1 ? 's' : ''} sin aprobar: hasta que Terce, Gustavo o el Administrador ${pendAp !== 1 ? 'los aprueben' : 'lo apruebe'} no se ${pendAp !== 1 ? 'pueden' : 'puede'} pagar.</div>` : ''; })()}
       <div class="c2-card"><h3>${esc(diaNom(dia))}</h3>
         ${L.length || venc.length || prDia.length || prVenc.length ? `<div style="overflow-x:auto"><table class="c2-t" style="margin-top:8px"><thead><tr>${apr ? '<th></th>' : ''}<th>Gasto</th><th class="n">A abonar</th><th class="n">Transferencia</th><th class="n">Efectivo</th><th class="n">Paga Terce</th><th class="n">Falta pagar</th><th>Cuenta</th><th>Estado</th><th></th></tr></thead><tbody>
           ${venc.map(fila).join('')}${prVenc.map(x => filaPr(x, true)).join('')}${L.map(fila).join('')}${prDia.map(x => filaPr(x, false)).join('')}
