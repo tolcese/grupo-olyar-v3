@@ -671,6 +671,7 @@ async function enterApp() {
   setTimeout(() => { try { pavIniciar(); } catch (e) {} }, 5000);
   setTimeout(() => { try { alrIniciar(); } catch (e) {} }, 3000);   // v3.9.258: 🔔 alertas con historial   // v3.9.255: avisos de pagos del día   // v3.9.241: avisos de Banco Santander   // v3.9.121: aviso de documentación recibida (CAT)
   setTimeout(() => { try { cumpleIniciar(); } catch (e) {} }, 1200);   // v3.9.175: modo cumpleaños
+  setTimeout(() => { try { fechasIniciar(); } catch (e) {} }, 2600);   // v3.9.259: 🎆 fechas especiales (fechas.js)
   setTimeout(() => { try { semaforoIniciar(); } catch (e) {} }, 1800);   // v3.9.176: semáforo de usuarios (administrador)
   setTimeout(() => { try { accesoIniciar(); } catch (e) {} }, 2200);   // v3.9.178: aviso antes de que se corte por horario
   loading(false);
@@ -10509,6 +10510,18 @@ function cumpleModo(nombre, hoy) {
   ov.querySelector('button').onclick = cerrar;
   ov.addEventListener('click', ev => { if (ev.target === ov) cerrar(); });
   document.body.appendChild(ov);
+}
+// ── v3.9.259: 🎆 FECHAS ESPECIALES. Todo está en fechas.js (se baja aparte después de entrar): ¡Feliz año! con el resumen
+//    del año (propio y del área), cuentas regresivas, feriados, cierre de mes (admin), hitos del año y aniversarios en la empresa.
+function fechasIniciar() {
+  if (!ME) return;
+  if (window.FE && window.FE.iniciar) { window.FE.iniciar(); return; }
+  if (document.getElementById('fe-script')) return;
+  const s = document.createElement('script'); s.id = 'fe-script';
+  s.src = 'fechas.js?v=' + encodeURIComponent(window.OLYAR_VER || Date.now());
+  s.onload = () => { try { window.FE.iniciar(); } catch (e) { console.warn('fechas especiales:', e); } };
+  s.onerror = () => s.remove();   // si no está, el sistema sigue igual
+  document.head.appendChild(s);
 }
 // v3.9.217: MANUALES por área. Los PDFs están en la carpeta privada 'manuales' de la base;
 // la base decide quién abre cuál (admins: todos; cada empleado: los tildados en su ficha → 🔐 Acceso).
