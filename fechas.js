@@ -1,4 +1,4 @@
-// ══ v3.9.259: 🎆 FECHAS ESPECIALES (se carga aparte, después de entrar) ══
+// ══ v3.9.260: 🎆 FECHAS ESPECIALES (se carga aparte, después de entrar) ══
 // Pedido del dueño (16/12/2026). Cinco cosas, todas en el Panel principal:
 //  1. ¡Feliz año! con el resumen del año que terminó: el propio ("tu año") y el de las áreas donde trabaja cada uno.
 //     Sale solo la primera vez que entra cada persona entre el 1 y el 6 de enero; hasta el 15/1 queda una franja para volver a verlo.
@@ -11,7 +11,7 @@
   'use strict';
   const FE = window.FE = window.FE || {};
   if (FE.version) return;
-  FE.version = '3.9.259';
+  FE.version = '3.9.260';
 
   // Feriados nacionales y días no laborables (bancos y registros cerrados).
   // 2027: calendario oficial publicado; los trasladables ya van en el lunes al que se mueven. Los días puente se agregan acá cuando salga el decreto.

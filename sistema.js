@@ -671,7 +671,7 @@ async function enterApp() {
   setTimeout(() => { try { pavIniciar(); } catch (e) {} }, 5000);
   setTimeout(() => { try { alrIniciar(); } catch (e) {} }, 3000);   // v3.9.258: 🔔 alertas con historial   // v3.9.255: avisos de pagos del día   // v3.9.241: avisos de Banco Santander   // v3.9.121: aviso de documentación recibida (CAT)
   setTimeout(() => { try { cumpleIniciar(); } catch (e) {} }, 1200);   // v3.9.175: modo cumpleaños
-  setTimeout(() => { try { fechasIniciar(); } catch (e) {} }, 2600);   // v3.9.259: 🎆 fechas especiales (fechas.js)
+  setTimeout(() => { try { fechasIniciar(); } catch (e) {} }, 2600);   // v3.9.260: 🎆 fechas especiales (fechas.js)
   setTimeout(() => { try { semaforoIniciar(); } catch (e) {} }, 1800);   // v3.9.176: semáforo de usuarios (administrador)
   setTimeout(() => { try { accesoIniciar(); } catch (e) {} }, 2200);   // v3.9.178: aviso antes de que se corte por horario
   loading(false);
@@ -7214,6 +7214,14 @@ async function loadDatero() {
   renderDatero();
 }
 
+// v3.9.260: lo que escribe la agencia en el Datero se muestra como texto (nunca como código de la página)
+// y los links de archivos solo se usan si empiezan con http:// o https://
+function _dtH(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
+function _dtLimpio(r) {
+  const o = {}; Object.keys(r || {}).forEach(k => { const v = r[k]; o[k] = typeof v === 'string' ? _dtH(v) : v; });
+  ['fotoDni', 'fotoDniConyuge', 'tituloAutomotor'].forEach(k => { if (typeof (r || {})[k] === 'string' && r[k]) o[k] = r[k].split(', ').map(l => { l = l.trim(); return /^https?:\/\//i.test(l) ? _dtH(l) : '#'; }).join(', '); });
+  return o;
+}
 function renderDatero() {
   const q     = (document.getElementById('datero-srch')?.value||'').toLowerCase();
   const tbody = document.getElementById('datero-tbody');
@@ -7236,7 +7244,7 @@ function renderDatero() {
   // Guardar data filtrada para panel
   window._dateroFiltered = data;
 
-  tbody.innerHTML = data.map((r, i) => `
+  tbody.innerHTML = data.map((r0, i) => { const r = _dtLimpio(r0); return `
     <tr style="cursor:pointer;border-bottom:1px solid var(--line)" onclick="openDateroPanel(${i})" onmouseenter="this.style.background='var(--surface)'" onmouseleave="this.style.background=''">
       <td style="padding:9px 12px;color:var(--muted);font-size:11px">${i+1}</td>
       <td style="padding:9px 12px;white-space:nowrap;font-size:11.5px">${val(r.fecha)}</td>
@@ -7258,7 +7266,7 @@ function renderDatero() {
       <td style="padding:9px 12px">${val(r.tipoTasa)}</td>
       <td style="padding:9px 12px;font-family:monospace">${val(r.montoFinanciar)}</td>
       <td style="padding:9px 12px;text-align:center">${val(r.cuotas)}</td>
-    </tr>`).join('');
+    </tr>`; }).join('');
   setTimeout(initDateroMirror, 50);
 }
 
@@ -7363,12 +7371,13 @@ function _exportarDateroPDFDoc(r, w){
 function openDateroPanel(idx) {
   window._dateroPanelIdx = idx;
   const data = window._dateroFiltered || DATERO_CACHE;
-  const r = data[idx];
-  if (!r) return;
+  const r0 = data[idx];
+  if (!r0) return;
+  const r = _dtLimpio(r0);   // v3.9.260
   const val = v => (v && v !== 'undefined') ? v : '—';
 
-  document.getElementById('datero-panel-nombre').textContent = r.solicitante || '—';
-  document.getElementById('datero-panel-sub').textContent = (r.concesionaria||'') + (r.fecha ? ' · ' + r.fecha : '');
+  document.getElementById('datero-panel-nombre').textContent = r0.solicitante || '—';
+  document.getElementById('datero-panel-sub').textContent = (r0.concesionaria||'') + (r0.fecha ? ' · ' + r0.fecha : '');
 
   const fotoLinks = r.fotoDni ? r.fotoDni.split(', ').map((l,i) =>
     `<a href="${l.trim()}" target="_blank" style="color:var(--blue);font-size:12px">📎 DNI ${r.fotoDni.split(', ').length > 1 ? i+1 : ''}</a>`
@@ -7444,8 +7453,9 @@ function openDateroPanel(idx) {
 
 function imprimirHojaGuia(idx) {
   const data = window._dateroFiltered || DATERO_CACHE;
-  const r = data[idx];
-  if (!r) return;
+  const r0 = data[idx];
+  if (!r0) return;
+  const r = _dtLimpio(r0);   // v3.9.260
   const val = v => (v && v !== 'undefined') ? v : '';
 
   const html = `<!DOCTYPE html>
@@ -10511,7 +10521,7 @@ function cumpleModo(nombre, hoy) {
   ov.addEventListener('click', ev => { if (ev.target === ov) cerrar(); });
   document.body.appendChild(ov);
 }
-// ── v3.9.259: 🎆 FECHAS ESPECIALES. Todo está en fechas.js (se baja aparte después de entrar): ¡Feliz año! con el resumen
+// ── v3.9.260: 🎆 FECHAS ESPECIALES. Todo está en fechas.js (se baja aparte después de entrar): ¡Feliz año! con el resumen
 //    del año (propio y del área), cuentas regresivas, feriados, cierre de mes (admin), hitos del año y aniversarios en la empresa.
 function fechasIniciar() {
   if (!ME) return;
@@ -12117,6 +12127,7 @@ async function saveUser() {
   const p=document.getElementById('u-pwd').value;
   const r=document.getElementById('u-rol').value;
   if (!n||!u||!p) { toast('Completá todos los campos','er'); return; }
+  if (p.length < 8) { toast('La contraseña debe tener al menos 8 caracteres','er'); return; }   // v3.9.260
   try {
     await _rpc('usuario_crear', { p_usr: u, p_nom: n, p_pwd: p, p_rol: r });   // v3.9.151
     document.getElementById('user-modal').classList.remove('open');
@@ -12181,7 +12192,7 @@ async function cambiarPassword() {
 
   if (!actual || !nueva || !rep) { toast('Completá todos los campos','er'); return; }
   if (nueva !== rep) { toast('Las contraseñas nuevas no coinciden','er'); return; }
-  if (nueva.length < 4) { toast('La contraseña debe tener al menos 4 caracteres','er'); return; }
+  if (nueva.length < 8) { toast('La contraseña debe tener al menos 8 caracteres','er'); return; }   // v3.9.260: antes 4
 
   try {
     await _rpc('cambiar_pwd', { p_actual: actual, p_nueva: nueva });   // v3.9.151: se controla y se cifra en la base
