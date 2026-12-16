@@ -669,7 +669,8 @@ async function enterApp() {
   setTimeout(() => { try { mailsIniciar(); } catch (e) {} }, 2500);
   setTimeout(() => { try { rbsIniciar(); } catch (e) {} }, 4000);
   setTimeout(() => { try { pavIniciar(); } catch (e) {} }, 5000);
-  setTimeout(() => { try { alrIniciar(); } catch (e) {} }, 3000);   // v3.9.258: 🔔 alertas con historial   // v3.9.255: avisos de pagos del día   // v3.9.241: avisos de Banco Santander   // v3.9.121: aviso de documentación recibida (CAT)
+  setTimeout(() => { try { alrIniciar(); } catch (e) {} }, 3000);   // v3.9.258: 🔔 alertas con historial
+  try { wrIniciar(); } catch (e) {}   // v3.9.259: ✨ Wrapped 2026   // v3.9.255: avisos de pagos del día   // v3.9.241: avisos de Banco Santander   // v3.9.121: aviso de documentación recibida (CAT)
   setTimeout(() => { try { cumpleIniciar(); } catch (e) {} }, 1200);   // v3.9.175: modo cumpleaños
   setTimeout(() => { try { fechasIniciar(); } catch (e) {} }, 2600);   // v3.9.260: 🎆 fechas especiales (fechas.js)
   setTimeout(() => { try { semaforoIniciar(); } catch (e) {} }, 1800);   // v3.9.176: semáforo de usuarios (administrador)
@@ -14571,6 +14572,78 @@ function _rbsBadge() {
   b.textContent = RBS.sinVer > 99 ? '99+' : String(RBS.sinVer); b.style.display = RBS.sinVer ? '' : 'none';
 }
 // avisos: al entrar y cada 2 minutos busca lo nuevo (lo que hizo uno mismo no avisa)
+// ══ v3.9.259: ✨ WRAPPED 2026 (16/12/2026 al 4/1/2027 · SQL sql/wrapped_2026.sql) ══
+// Todos lo ven: lo del Grupo + lo suyo. La plata (resultado, mejor mes, área) solo tolcese, golcese y admin. Cierre: Terce y Gustavo.
+const WR = { i: 0, cards: [], cargando: false };
+const _wrHoy = () => { const d = new Date(Date.now() - 3 * 3600e3); return d.toISOString().slice(0, 10); };
+const _wrVigente = () => { const h = _wrHoy(); return h >= '2026-12-16' && h <= '2027-01-04'; };
+const _wrPlata = () => !!(typeof ME !== 'undefined' && ME && ['tolcese', 'golcese', 'admin'].includes(ME.usr));
+function wrIniciar() { const c = document.getElementById('pp-wrapped'); if (c) c.style.display = _wrVigente() ? 'flex' : 'none'; }
+const _wrN = v => Math.round(Number(v) || 0).toLocaleString('es-AR');
+const _wrM = v => { const a = Math.abs(Number(v) || 0), s = v < 0 ? '−' : ''; return a >= 1e6 ? s + '$ ' + (a / 1e6).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' M' : s + '$ ' + _wrN(a); };
+const _wrFecha = d => { try { const x = new Date(d + 'T12:00:00'); return x.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }); } catch (e) { return d; } };
+const _wrMes = ym => { const M = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']; return M[Number(String(ym).slice(5, 7)) - 1] || ym; };
+async function abrirWrapped() {
+  if (WR.cargando) return; WR.cargando = true;
+  let ov = document.getElementById('wr-ov');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'wr-ov'; ov.style.cssText = 'position:fixed;inset:0;z-index:99995;background:#0b0b14;display:flex;align-items:center;justify-content:center;font-family:inherit'; document.body.appendChild(ov); }
+  ov.innerHTML = '<div style="color:#fff;font-size:18px;opacity:.85">✨ Armando tu 2026…</div>';
+  try {
+    const r = await SB.rpc('wrapped_2026'); if (r.error) throw r.error;
+    let P = null;
+    if (_wrPlata()) { try {
+      if (!window.C2) await new Promise((ok, mal) => { let sc = document.getElementById('c2-script'); if (sc && window.C2) return ok();
+        if (!sc) { sc = document.createElement('script'); sc.id = 'c2-script'; sc.src = 'contabilidad2.js?v=' + encodeURIComponent(window.OLYAR_VER || Date.now()); document.head.appendChild(sc); }
+        sc.addEventListener('load', () => ok()); sc.addEventListener('error', () => mal(new Error('c2'))); setTimeout(() => window.C2 ? ok() : mal(new Error('tiempo')), 20000); });
+      if (!window.C2.cargado) await window.C2.cargar();
+      if (window.C2.wrappedPlata) P = window.C2.wrappedPlata('2026');
+    } catch (e) { P = null; } }
+    WR.cards = _wrCards(r.data || {}, P); WR.i = 0; _wrRender();
+  } catch (e) { ov.innerHTML = '<div style="color:#fff;text-align:center"><div style="font-size:18px;margin-bottom:12px">No se pudo armar el Wrapped</div><button class="btn" onclick="document.getElementById(\'wr-ov\').remove()">Cerrar</button></div>'; }
+  WR.cargando = false;
+}
+function _wrCards(D, P) {
+  const E = _rbsEsc, nom = (D.yo && D.yo.nom) || (ME && ME.nom) || '', pila = String(nom).split(' ')[0];
+  const C = [];
+  const c = (bg, chip, titulo, grande, txt, emoji) => C.push({ bg, chip, titulo, grande, txt, emoji });
+  c('linear-gradient(160deg,#4c1d95,#7c3aed 60%,#db2777)', 'Grupo Olyar', pila ? 'Hola, ' + E(pila) : 'Hola', '2026', 'Así fue tu año en el sistema. Tocá a la derecha para avanzar.', '✨');
+  c('linear-gradient(160deg,#064e3b,#059669)', 'Comercializadora', 'Solicitudes cargadas en el año', _wrN(D.sol), `<b>${_wrN(D.aprobadas)}</b> aprobadas · <b>${_wrN(D.entregadas)}</b> prendas entregadas en el banco · <b>${_wrN(D.avanza)}</b> avanzando ahora`, '🚗');
+  if (D.banco_top || D.conc_top) c('linear-gradient(160deg,#0c4a6e,#0284c7)', 'Los que más trabajaron con nosotros', D.banco_top ? 'El banco del año' : 'La concesionaria del año', D.banco_top ? E(D.banco_top.n) : E(D.conc_top.n),
+    (D.banco_top ? `<b>${_wrN(D.banco_top.c)}</b> solicitudes.` : '') + (D.conc_top ? ` La concesionaria que más mandó: <b>${E(D.conc_top.n)}</b>, con ${_wrN(D.conc_top.c)}.` : ''), '🏆');
+  const B = D.banco || {}, bt = Object.values(B).reduce((a, x) => a + (Number(x) || 0), 0), BN = { copia: 'copias registrales', empleado: 'empleado de banco', informe: 'informes', cancelacion: 'cancelaciones', restopais: 'resto del país' };
+  if (bt) c('linear-gradient(160deg,#7f1d1d,#dc2626)', 'Banco Santander', 'Trámites del año', _wrN(bt), Object.entries(B).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<b>${_wrN(v)}</b> ${E(BN[k] || k)}`).join(' · '), '🏦');
+  if (D.cba) c('linear-gradient(160deg,#831843,#db2777)', 'Córdoba', 'Trámites que entraron', _wrN(D.cba), `<b>${_wrN(D.cba_term)}</b> terminados.` + (D.cba_top ? ` El más pedido: <b>${E(D.cba_top.n)}</b> (${_wrN(D.cba_top.c)}).` : ''), '📍');
+  if (D.soc || D.jd) c('linear-gradient(160deg,#78350f,#d97706)', 'Sociedades', 'Sociedades del año', _wrN(D.soc), D.jd ? `Y <b>${_wrN(D.jd)}</b> operaciones de John Deere.` : '', '🏛️');
+  if (P) {
+    c('linear-gradient(160deg,#14532d,#16a34a)', 'La plata del año · solo dueños', 'Resultado del año (cobrado)', _wrM(P.tot), `Sumando los ${P.meses} meses del año, con la ganancia contada cuando se cobra.`, '💰');
+    if (P.best) c('linear-gradient(160deg,#713f12,#ca8a04)', 'La plata del año · solo dueños', 'El mejor mes fue', E(P.best.nom.replace(/\s*\d{4}$/, '')), `con un resultado de <b>${_wrM(P.best.res)}</b>.`, '📈');
+    if (P.area) c('linear-gradient(160deg,#1e3a8a,#2563eb)', 'La plata del año · solo dueños', 'El área que más ganó', E(P.area.n), `<b>${_wrM(P.area.v)}</b> en el año.`, '🥇');
+  }
+  c('linear-gradient(160deg,#1f2937,#4b5563)', 'El equipo', 'Cosas que hicimos en el sistema', _wrN(D.acciones),
+    (D.dia_top ? `El día más movido fue el <b>${E(_wrFecha(D.dia_top.d))}</b>, con ${_wrN(D.dia_top.c)}.` : '') + (D.hora_top !== null && D.hora_top !== undefined ? ` La hora pico: las <b>${D.hora_top} hs</b>.` : ''), '⚡');
+  const pod = D.podio || [];
+  if (pod.length) C.push({ bg: 'linear-gradient(160deg,#312e81,#6d28d9)', chip: 'El podio del año', titulo: 'Los que más movieron el sistema', podio: pod, emoji: '🏅' });
+  const Y = D.yo || {};
+  if (Y.n) c('linear-gradient(160deg,#9d174d,#f43f5e)', 'Tu año', E(pila || 'Vos') + ', hiciste', _wrN(Y.n),
+    (Y.pos ? `Puesto <b>${Y.pos}</b> de ${Y.de} en el equipo.` : '') + (Y.sol ? ` Cargaste <b>${_wrN(Y.sol)}</b> solicitudes.` : '') + (Y.mes ? ` Tu mes más activo: <b>${E(_wrMes(Y.mes))}</b>.` : '') + (Y.dia ? ` Tu día récord: <b>${E(_wrFecha(Y.dia.d))}</b> (${_wrN(Y.dia.c)}).` : ''), '🌟');
+  c('linear-gradient(160deg,#4c1d95,#be185d 55%,#f59e0b)', 'Grupo Olyar', 'Gracias por bancar este 2026', '¡Felices fiestas y feliz 2027!', '— Terce y Gustavo', '🥂');
+  return C;
+}
+function _wrRender() {
+  const ov = document.getElementById('wr-ov'); if (!ov) return; const k = WR.cards[WR.i]; if (!k) return;
+  const barras = WR.cards.map((_, j) => `<div style="flex:1;height:3px;border-radius:2px;background:${j <= WR.i ? '#fff' : 'rgba(255,255,255,.3)'}"></div>`).join('');
+  const cuerpo = k.podio ? `<div style="font-size:15px;opacity:.85;margin-bottom:18px">${k.titulo}</div>${k.podio.map((p, j) => `<div style="display:flex;align-items:center;gap:14px;margin:10px 0;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,${j === 0 ? '.22' : '.12'})"><div style="font-size:${j === 0 ? 34 : 28}px">${['🥇', '🥈', '🥉'][j] || '🏅'}</div><div style="flex:1"><div style="font-size:${j === 0 ? 22 : 18}px;font-weight:900">${_rbsEsc(p.n)}</div><div style="font-size:13px;opacity:.85">${_wrN(p.c)} cosas en el sistema</div></div></div>`).join('')}`
+    : `<div style="font-size:15px;opacity:.88;margin-bottom:10px">${k.titulo}</div><div style="font-size:${String(k.grande).length > 14 ? 34 : String(k.grande).length > 9 ? 44 : 58}px;font-weight:900;line-height:1.05;margin-bottom:16px;word-break:break-word">${k.grande}</div><div style="font-size:16px;line-height:1.5;opacity:.95">${k.txt || ''}</div>`;
+  ov.innerHTML = `<div id="wr-card" style="position:relative;width:min(400px,94vw);height:min(700px,90vh);border-radius:22px;background:${k.bg};color:#fff;padding:22px 24px;box-sizing:border-box;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.5);overflow:hidden;user-select:none">
+    <div style="display:flex;gap:4px;margin-bottom:14px">${barras}</div>
+    <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12.5px;font-weight:700;opacity:.85;text-transform:uppercase;letter-spacing:.06em">${k.chip}</span><button onclick="event.stopPropagation();document.getElementById('wr-ov').remove()" style="background:rgba(255,255,255,.18);border:none;color:#fff;width:32px;height:32px;border-radius:50%;font-size:16px;cursor:pointer" aria-label="Cerrar">✕</button></div>
+    <div style="font-size:64px;margin:26px 0 10px;line-height:1">${k.emoji || ''}</div>
+    <div style="flex:1;display:flex;flex-direction:column;justify-content:center">${cuerpo}</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;opacity:.8"><span>${WR.i + 1} de ${WR.cards.length}</span><span>${WR.i < WR.cards.length - 1 ? 'tocá para seguir ›' : 'tocá para volver a empezar'}</span></div>
+    <div onclick="wrPaso(-1)" style="position:absolute;left:0;top:70px;bottom:0;width:35%;cursor:pointer"></div><div onclick="wrPaso(1)" style="position:absolute;right:0;top:70px;bottom:0;width:65%;cursor:pointer"></div></div>`;
+}
+function wrPaso(d) { if (!WR.cards.length) return; WR.i = d > 0 ? (WR.i + 1) % WR.cards.length : Math.max(0, WR.i - 1); _wrRender(); }
+document.addEventListener('keydown', e => { if (!document.getElementById('wr-ov') || !WR.cards.length) return; if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); wrPaso(1); } else if (e.key === 'ArrowLeft') wrPaso(-1); else if (e.key === 'Escape') document.getElementById('wr-ov').remove(); });
 // ══ v3.9.258: 🔔 ALERTAS CON HISTORIAL (tabla alertas · SQL sql/alertas.sql) ══
 // Las arma la base: Banco Santander → tolcese, golcese, admin · Caja, Pagos del día y Comercializadora → admin, tolcese · mails enviados → los tres.
 const ALR = { visto: 0, antes: 0, timer: null, tipo: '', q: '', lista: [], ok: null };
