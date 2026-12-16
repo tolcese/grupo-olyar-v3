@@ -4740,10 +4740,11 @@
     const ch = sueChoque(empl, per, tipo, null); if (ch) return mErr(ch);
     if (pagar) { const ef = validarFechaCuenta(fecha, cta); if (ef) return mErr(ef); }
     const calc = sueRapCalc(e, tipo, dias, val('sue-r-modo'));
-    const manual = calc.monto && Math.abs(calc.monto - monto) > 0.5;
-    const obs = [calc.obs ? calc.obs + (manual ? ' (calculado ' + montoTxt(calc.monto) + ', se pagó ' + montoTxt(monto) + ')' : '') : '', String(val('sue-r-obs') || '').trim()].filter(Boolean).join(' · ') || null;
+    const manual = calc.monto && Math.abs(calc.monto - monto) > 0.5, parc = pagar && sueParcial(tipo, calc, monto);
+    const obs = [calc.obs ? calc.obs + (parc ? ' · pago parcial de ' + montoTxt(monto) + ', falta ' + montoTxt(r2s(calc.monto - monto)) : manual ? ' (calculado ' + montoTxt(calc.monto) + ', se pagó ' + montoTxt(monto) + ')' : '') : '', String(val('sue-r-obs') || '').trim()].filter(Boolean).join(' · ') || null;
+    const liqM = parc ? calc.monto : monto;
     const row = { empleado_id: Number(empl), periodo: per, tipo, empresa_id: Number(e.empresa_id), centro_id: e.centro_id ? Number(e.centro_id) : null,
-      haberes: monto, descuentos: 0, neto: monto, cargas: cargas === null ? 0 : cargas, revision: 'ok', dias: tipo === 'vacaciones' ? dias : null, observaciones: obs, creado_por: quien() };
+      haberes: liqM, descuentos: 0, neto: liqM, cargas: cargas === null ? 0 : cargas, revision: 'ok', dias: tipo === 'vacaciones' ? dias : null, observaciones: obs, creado_por: quien() };
     bloquear(true); mErr('');
     const r = await SB.from('c2_sueldo_liq').insert(row).select().single();
     if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
@@ -4758,7 +4759,7 @@
       else C2._ultCuenta = cta;
     }
     C2.cerrarModal();
-    toast(sueTipo(tipo) + ' de ' + e.nombre + ' cargada' + (pagar && !aviso ? ' y pagada' : '') + ' ✓' + aviso, aviso ? 'warn' : 'ok');
+    toast(sueTipo(tipo) + ' de ' + e.nombre + ' cargada' + (pagar && !aviso ? (parc ? ', pago parcial: falta ' + $c(r2s(calc.monto - monto)) : ' y pagada') : '') + ' ✓' + aviso, aviso ? 'warn' : 'ok');
     C2.sueF.periodo = per;
     await Promise.all([cargarSueldos(), cargarCaja()]);
     C2.sueEmpl = Number(empl); C2.sueLiqSel = liqId;
@@ -4783,6 +4784,9 @@
   }
   // v3.9.264: AGUINALDO (SAC) en junio y diciembre: sueldo ÷ 2 a todos (decisión del dueño 16/12)
   const esMesSac = per => /-(06|12)$/.test(String(per || ''));
+  // v3.9.265: pago parcial (decisión del dueño 16/12): si se paga MENOS de lo calculado, la liquidación queda por lo calculado y el pago por lo pagado → figura lo que falta
+  const SUE_PARCIAL = ['quincena1', 'quincena2', 'mensual', 'sac'];
+  const sueParcial = (tipo, calc, monto) => SUE_PARCIAL.includes(tipo) && calc && calc.monto && monto < calc.monto - 0.5;
   function sueSacEstado(e, per) {
     const s = num(e.sueldo) || 0, mitad = r2s(s / 2);
     const x = C2.sue.liq.filter(l => !l.anulado && String(l.empleado_id) === String(e.id) && l.periodo === per && l.tipo === 'sac').map(liqCalc)[0];
@@ -4800,7 +4804,7 @@
     const R = E.map(e => { const r = sueQuinEstado(e, per); if (sac) { r.c = sueSacEstado(e, per); r.falta = r2(r.falta + r.c.falta); r.pag = r2(r.pag + r.c.pag); r.total = r2(r.total + r.c.monto); } return r; });
     const T = R.reduce((t, r) => ({ total: t.total + r.total, pag: t.pag + r.pag, falta: t.falta + r.falta }), { total: 0, pag: 0, falta: 0 });
     const cel = q => q.st === 'pagada' ? `<span class="c2-b gr">✓ pagada</span><div class="c2-f" style="font-size:var(--c2-fs-xs)">${$c(q.pag)}${q.mens ? ' · mes completo' : ''}</div>`
-      : q.st === 'cargada' ? `<span class="c2-b am">falta ${$c(q.falta)}</span><div class="c2-f" style="font-size:var(--c2-fs-xs)">${q.x && q.x.l.vence ? '📅 en Pagos del día del ' + fD(String(q.x.l.vence).slice(0, 10)) : `cargada${q.mens ? ' (mes completo)' : ''}, sin pagar todo`}</div>`
+      : q.st === 'cargada' ? `<span class="c2-b am">falta ${$c(q.falta)}</span><div class="c2-f" style="font-size:var(--c2-fs-xs)">${q.x && q.x.l.vence ? '📅 en Pagos del día del ' + fD(String(q.x.l.vence).slice(0, 10)) : `${q.pag > 0.5 ? 'pagado ' + $c(q.pag) : 'cargada'}${q.mens ? ' (mes completo)' : ''}, falta pagar`}</div>${w && q.x && !q.x.l.vence ? `<button class="c2-btn" style="margin-top:4px;padding:3px 8px;font-size:var(--c2-fs-xs)" onclick="event.stopPropagation();C2.sueAbrirPago(${q.x.l.id})">💸 Pagar lo que falta</button>` : ''}`
       : `<span class="c2-b gy">falta ${$c(q.falta)}</span>`;
     const porCen = {}; R.forEach(r => sueRepartir(r.e, r.total, porCen));
     const faltaQ = t => R.filter(r => (t === 'sac' ? r.c : r[t === 'quincena1' ? 'a' : 'b']).st === 'falta').length;
@@ -4834,7 +4838,7 @@
         <label>Desde qué cuenta / banco<select id="sue-t-cuenta">${optCuentas(C2._ultCuenta)}</select></label>
         <label>Medio<select id="sue-t-medio">${SUE_MEDIOS.map(m => `<option>${m}</option>`).join('')}</select></label>
       </div>
-      <div class="c2-f" style="margin-top:8px">A cada tildado se le carga ${nq} de ${nomMes(per)} y su pago sale de la cuenta elegida en Caja y bancos. No envía dinero: registra pagos que ya hiciste.</div>`}`,
+      <div class="c2-f" style="margin-top:8px">A cada tildado se le carga ${nq} de ${nomMes(per)} y su pago sale de la cuenta elegida en Caja y bancos. No envía dinero: registra pagos que ya hiciste.<br>Si ponés <b>menos</b> de lo calculado, queda como pago parcial y figura lo que falta.</div>`}`,
       prog ? `<button class="c2-btn pri" onclick="C2.sueTodosGuardar('${tipo}','${per}',true)">📅 Mandar a Pagos del día</button>` : `<button class="c2-btn pri" onclick="C2.sueTodosGuardar('${tipo}','${per}')">💸 Registrar pagos</button>`);
     C2._sueTodosTot();
   };
@@ -4863,11 +4867,12 @@
     bloquear(true); mErr('');
     const qn = sueTipo(tipo), mal = []; let ok = 0;
     for (const { e, monto } of items) {
-      const calc = sueRapCalc(e, tipo, null, ''), manual = calc.monto && Math.abs(calc.monto - monto) > 0.5;
+      const calc = sueRapCalc(e, tipo, null, ''), manual = calc.monto && Math.abs(calc.monto - monto) > 0.5, parc = !prog && sueParcial(tipo, calc, monto);
       const cola = prog ? ' · a Pagos del día del ' + fD(vence) : ' · pago de todos juntos';
-      const obs = (calc.obs ? calc.obs + (manual ? ' (calculado ' + montoTxt(calc.monto) + ', va ' + montoTxt(monto) + ')' : '') : '') + cola;
+      const obs = (calc.obs ? calc.obs + (parc ? ' · pago parcial de ' + montoTxt(monto) + ', falta ' + montoTxt(r2s(calc.monto - monto)) : manual ? ' (calculado ' + montoTxt(calc.monto) + ', va ' + montoTxt(monto) + ')' : '') : '') + cola;
+      const liqM = parc ? calc.monto : monto;
       const fila = { empleado_id: Number(e.id), periodo: per, tipo, empresa_id: Number(e.empresa_id), centro_id: e.centro_id ? Number(e.centro_id) : null,
-        haberes: monto, descuentos: 0, neto: monto, cargas: 0, revision: 'ok', dias: null, observaciones: obs.replace(/^ · /, ''), creado_por: quien() };
+        haberes: liqM, descuentos: 0, neto: liqM, cargas: 0, revision: 'ok', dias: null, observaciones: obs.replace(/^ · /, ''), creado_por: quien() };
       if (prog) fila.vence = vence;
       const r = await SB.from('c2_sueldo_liq').insert(fila).select().single();
       if (r.error) { mal.push(e.nombre + ' (' + errTxt(r.error) + ')'); continue; }
