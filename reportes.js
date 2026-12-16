@@ -28,6 +28,7 @@ function showRepTab(tab) {
 }
 
 async function exportBrechaExcel() {
+  if (typeof soloAdminDescarga === 'function' && !soloAdminDescarga()) return;   // v3.9.253: solo el administrador descarga
   const rows = [...document.querySelectorAll('#brecha-tbody tr')];
   if (!rows.length) { toast('Sin datos para exportar', 'warn'); return; }
 
@@ -198,6 +199,7 @@ function poblarFiltroFinBancos() {
 }
 
 async function exportarFinanciamientoPDF() {
+  if (typeof soloAdminDescarga === 'function' && !soloAdminDescarga()) return;   // v3.9.253: solo el administrador descarga
   const data = window._finData || [];
   if (!data.length) return alert('Primero cargá la sección % Financiamiento');
 
@@ -278,6 +280,7 @@ async function exportarFinanciamientoPDF() {
 }
 
 async function exportarFinanciamientoExcel() {
+  if (typeof soloAdminDescarga === 'function' && !soloAdminDescarga()) return;   // v3.9.253: solo el administrador descarga
   const tbody = document.getElementById('fin-tbody');
   if (!tbody || !tbody.querySelectorAll('tr').length) return alert('No hay datos para exportar');
 
@@ -1340,7 +1343,7 @@ function renderTablero() {
         <table class="tb-t"><thead><tr><th>Mes</th><th>Entraron</th><th class="n">Aprob.</th><th class="n">Avanza</th><th class="n">Liquid.</th><th class="n">Comisión</th></tr></thead><tbody>
         ${T.map(x => `<tr class="${x.m === ym ? 'on' : ''}" onclick="_TB.ym='${x.m}';_tabRefrescar()" style="cursor:pointer"><td>${_tbMes(x.m)}</td><td><div class="tb-mini"><i style="width:${x.s.entraron * 100 / maxE}%"></i><span>${_tbN(x.s.entraron)}</span></div></td><td class="n">${x.s.pctAprob === null ? '—' : x.s.pctAprob + '%'}</td><td class="n">${_tbN(x.s.avanza)}</td><td class="n">${_tbN(x.s.liq)}</td><td class="n">${_tbPesos(x.s.com)}</td></tr>`).join('')}
         </tbody></table>
-        <div class="tb-acc"><button class="btn btn-s" onclick="_tbExcel(this.closest('.tb-card').querySelector('table'),'Tablero_12_meses')">📊 Excel</button></div>
+        <div class="tb-acc"><button data-dl="1" class="btn btn-s" onclick="_tbExcel(this.closest('.tb-card').querySelector('table'),'Tablero_12_meses')">📊 Excel</button></div>
       </div>
     </div>
     <details class="tb-como"><summary>¿Cómo se calcula cada número?</summary>
@@ -1383,7 +1386,7 @@ function renderBancosConc() {
       ${bks.map(k => { const x = B[k]; return `<tr><td>${colorBanco(k)}</td><td class="n">${_tbN(x.env)}</td><td class="n">${_tbN(x.ap)}</td><td class="n">${_tbN(x.re)}</td><td>${barra(_tbPct(x.ap, x.ap + x.re))}</td><td class="n"><b>${_tbN(x.av)}</b></td><td class="n">${_tbN(x.liq)}</td></tr>`; }).join('') || '<tr><td colspan="7" style="color:var(--muted)">Sin solicitudes en el período</td></tr>'}
       ${bks.length ? `<tr class="tot"><td>Total</td><td class="n">${_tbN(tot.env)}</td><td class="n">${_tbN(tot.ap)}</td><td class="n">${_tbN(tot.re)}</td><td>${barra(_tbPct(tot.ap, tot.ap + tot.re))}</td><td class="n">${_tbN(tot.av)}</td><td class="n">${_tbN(tot.liq)}</td></tr>` : ''}
       </tbody></table>
-      <div class="tb-acc"><button class="btn btn-s" onclick="_tbExcel(this.closest('.tb-card').querySelector('table'),'Bancos_${ym}')">📊 Excel</button></div>
+      <div class="tb-acc"><button data-dl="1" class="btn btn-s" onclick="_tbExcel(this.closest('.tb-card').querySelector('table'),'Bancos_${ym}')">📊 Excel</button></div>
     </div>
     ${bajaron.length ? `<div class="card tb-card tb-alerta"><h3>🔻 Concesionarias que bajaron mucho</h3><div class="tb-sub">Mandaban 4 o más y ahora mandan la mitad o menos (${cmp.txt}). Puede valer un llamado.</div>
       <div class="tb-chips">${bajaron.slice(0, 12).map(k => `<span><b>${_tbEsc(P[k].nom)}</b> ${P[k].n} → ${C[k] ? C[k].n : 0}</span>`).join('')}</div></div>` : ''}
@@ -1392,7 +1395,7 @@ function renderBancosConc() {
       <table class="tb-t"><thead><tr><th>#</th><th>Concesionaria</th><th class="n">Solicitudes</th><th class="n">vs. antes</th><th>Aprobación</th><th class="n">Avanzaron</th><th class="n">Conversión</th></tr></thead><tbody>
       ${filas.map((k, i) => { const x = C[k], p = P[k] ? P[k].n : 0; return `<tr><td class="tb-gr">${i + 1}</td><td><b>${_tbEsc(x.nom)}</b></td><td class="n">${_tbN(x.n)}</td><td class="n">${_tbVar(x.n, p)}</td><td>${barra(_tbPct(x.ap, x.ap + x.re))}</td><td class="n"><b>${_tbN(x.av)}</b></td><td class="n">${x.n ? _tbPct(x.av, x.n) + '%' : '—'}</td></tr>`; }).join('') || '<tr><td colspan="7" style="color:var(--muted)">Sin resultados</td></tr>'}
       </tbody></table>
-      <div class="tb-acc">${!q && totalF > 20 ? `<button class="btn btn-s" onclick="_TB.concTodas=!_TB.concTodas;renderBancosConc()">${_TB.concTodas ? 'Ver solo las 20 primeras' : 'Ver las ' + totalF}</button>` : ''}<button class="btn btn-s" onclick="_tbExcel(this.closest('.tb-card').querySelector('table'),'Concesionarias_${ym}')">📊 Excel</button></div>
+      <div class="tb-acc">${!q && totalF > 20 ? `<button class="btn btn-s" onclick="_TB.concTodas=!_TB.concTodas;renderBancosConc()">${_TB.concTodas ? 'Ver solo las 20 primeras' : 'Ver las ' + totalF}</button>` : ''}<button data-dl="1" class="btn btn-s" onclick="_tbExcel(this.closest('.tb-card').querySelector('table'),'Concesionarias_${ym}')">📊 Excel</button></div>
     </div>
   </div>`;
 }
@@ -1407,7 +1410,7 @@ function _etFechasMalCard() {
     <table class="tb-t"><thead><tr><th>Cliente</th><th>Banco</th><th>Gestor</th><th>Solicitud</th><th>Qué pasa</th></tr></thead><tbody>
     ${M.map(x => `<tr style="cursor:pointer" onclick="openPanel('${_tbEsc(x.r.id)}')"><td><b>${_tbEsc(x.r.nombrecliente || '—')}</b></td><td>${colorBanco(x.r.banco)}</td><td>${_tbEsc(x.r.gestorAsignado || '—')}</td><td>${_tbEsc(fmtFechaSoc(x.r.fecha))}</td><td>${x.m.map(_tbEsc).join('<br>')}</td></tr>`).join('')}
     </tbody></table>
-    <div class="tb-acc"><button class="btn btn-s" onclick="_tbExcel(this.closest('.tb-card').querySelector('table'),'Fechas_que_no_cierran')">📊 Excel</button></div>
+    <div class="tb-acc"><button data-dl="1" class="btn btn-s" onclick="_tbExcel(this.closest('.tb-card').querySelector('table'),'Fechas_que_no_cierran')">📊 Excel</button></div>
   </div>`;
 }
 function renderPrendasTrabadas() {
@@ -1449,12 +1452,13 @@ function renderPrendasTrabadas() {
       <table class="tb-t"><thead><tr><th></th><th>Cliente</th><th>Banco</th><th>Concesionaria</th><th>Gestor</th><th>Último paso</th><th>Desde</th><th class="n">Sin movimiento</th><th class="n">Desde Avanza</th></tr></thead><tbody>
       ${ver.map(x => `<tr style="cursor:pointer" onclick="openPanel('${_tbEsc(x.r.id)}')"><td><span class="tb-dot" style="background:${sem[x.color][0]}"></span></td><td><b>${_tbEsc(x.r.nombrecliente || '—')}</b>${x.r.prendaRechazada ? ' <span class="tb-rech">RECHAZADA</span>' : ''}</td><td>${colorBanco(x.r.banco)}</td><td>${_tbEsc(x.r.concesionaria || '—')}</td><td>${_tbEsc(x.r.gestorAsignado || 'Sin gestor')}</td><td>${_tbEsc(x.paso)}</td><td>${fd(x.fp)}${x.fp > hoyLocal() ? ' <span class="tb-rech" title="La fecha cargada es posterior a hoy: revisala">FECHA FUTURA</span>' : ''}</td><td class="n"><b style="color:${sem[x.color][0]}">${x.quieta === null ? '—' : x.quieta + (x.quieta === 1 ? ' día' : ' días')}</b></td><td class="n">${x.total === null ? '—' : x.total + (x.total === 1 ? ' día' : ' días')}</td></tr>`).join('') || '<tr><td colspan="9" style="color:var(--muted)">Sin resultados</td></tr>'}
       </tbody></table>
-      <div class="tb-acc"><button class="btn btn-s" onclick="_tbExcel(this.closest('.tb-card').querySelector('table'),'Prendas_pendientes')">📊 Excel</button></div>
+      <div class="tb-acc"><button data-dl="1" class="btn btn-s" onclick="_tbExcel(this.closest('.tb-card').querySelector('table'),'Prendas_pendientes')">📊 Excel</button></div>
     </div>
   </div>`;
 }
 
 async function _tbExcel(t, nombre) {
+  if (typeof soloAdminDescarga === 'function' && !soloAdminDescarga()) return;   // v3.9.253: solo el administrador descarga
   try {
     if (!window.XLSX) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
     const tx = c => String(c.textContent || '').replace(/\s+/g, ' ').trim();

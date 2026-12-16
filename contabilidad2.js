@@ -756,11 +756,13 @@
       const ancla = t.parentElement && t.parentElement !== card && /overflow/.test(t.parentElement.getAttribute('style') || '') ? t.parentElement : t;
       const d = document.createElement('div'); d.className = 'c2-xl';
       const b = document.createElement('button'); b.type = 'button'; b.textContent = '📊 Excel'; b.title = 'Descargar esta lista en Excel (lo que se ve, con los filtros puestos)';
+      b.dataset.dl = '1';   // v3.9.253: solo el administrador descarga
       b.onclick = () => C2.tablaExcel(t, tit);
       d.appendChild(b); ancla.insertAdjacentElement('afterend', d);
     });
   }
   C2.tablaExcel = async function (t, tit) {
+  if (typeof soloAdminDescarga === 'function' && !soloAdminDescarga()) return;   // v3.9.253: solo el administrador descarga
     try {
       if (!window.XLSX) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
       const heads = [...t.tHead.rows[t.tHead.rows.length - 1].cells].map(_xlTxt);
@@ -4221,7 +4223,7 @@
     const tot = k => act.reduce((a, x) => a + (x[k] || 0), 0);
     const saldoT = act.reduce((a, x) => a + Math.max(x.saldo || 0, 0), 0);
     const emp = sEmp(e.empresa_id), cen = sCen(e.centro_id);
-    const verAdj = p => p ? `<a href="#" onclick="C2.sueVerAdj('${sueEsc(p)}');return false">📎 ver archivo</a>` : '';
+    const verAdj = p => p ? `<a data-dl="1" href="#" onclick="C2.sueVerAdj('${sueEsc(p)}');return false">📎 ver archivo</a>` : '';
     const card = x => {
       const l = x.l, cerrado = C2.mesCerrado(l.periodo + '-01');
       const pagos = C2.caja.movs.filter(m => m.sueldo_liq_id && String(m.sueldo_liq_id) === String(l.id)).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)) || a.id - b.id);
@@ -4366,6 +4368,7 @@
   }
   const sueArchivoOk = inputId => { const i = document.getElementById(inputId); const f = i && i.files && i.files[0]; return !f || f.size <= 10 * 1024 * 1024; };
   C2.sueVerAdj = async function (path) {
+  if (typeof soloAdminDescarga === 'function' && !soloAdminDescarga()) return;   // v3.9.253: solo el administrador descarga
     const win = window.open('', '_blank');
     const r = await SB.storage.from(SUE_BUCKET).createSignedUrl(path, 600);
     if (r.error || !r.data) { if (win) win.close(); toast('No se pudo abrir el archivo: ' + ((r.error && r.error.message) || 'sin respuesta'), 'er'); return; }
@@ -4983,7 +4986,7 @@
     return `${kicker()}<div class="c2-h1">Resumen del mes</div>
       <div class="c2-sub">Números del mes ${ci && ci.estado === 'cerrado' ? 'tal como quedaron al cerrarlo' : 'actualizados al momento'}, comparados con el mes anterior.</div>
       <div class="c2-fil"><select onchange="C2.resMes=this.value;C2.render()">${meses.map(m => `<option value="${m}"${m === ym ? ' selected' : ''}>${nomMes(m)}${cierreDe(m) && cierreDe(m).estado === 'cerrado' ? ' 🔒' : ''}</option>`).join('')}</select>${estado}
-        <button class="c2-btn" onclick="C2.imprimirFoto('${ym}')">🖨️ Imprimir / PDF</button><button class="c2-btn" onclick="C2.excelFoto('${ym}')">📊 Excel</button></div>
+        <button class="c2-btn" onclick="C2.imprimirFoto('${ym}')">🖨️ Imprimir / PDF</button><button data-dl="1" class="c2-btn" onclick="C2.excelFoto('${ym}')">📊 Excel</button></div>
       ${resumenSimple(F)}
       <details class="c2-mas" style="margin-top:6px"><summary>Ver detalle completo y comparación con ${esc(nomMes(ant))}</summary><div style="padding:0 16px 16px">
       ${(() => { try { return graficosResumen(ym, meses); } catch (e) { console.warn('gráficos:', e); return ''; } })()}
@@ -5082,7 +5085,7 @@
       const conc = c.conciliacion || [];
       return volver + `<div class="c2-h1">${nomMes(ym)} <span class="c2-b gy" style="font-size:var(--c2-fs);vertical-align:middle">🔒 Cerrado</span></div>
         <div class="c2-sub">Cerrado por <b>${esc(c.cerrado_por || '—')}</b> el ${fD(String(c.cerrado_at).slice(0, 10))}. Los movimientos de este mes están bloqueados.</div>
-        <div class="c2-fil"><button class="c2-btn" onclick="C2.imprimirFoto('${ym}')">🖨️ Imprimir / PDF</button><button class="c2-btn" onclick="C2.excelFoto('${ym}')">📊 Excel</button>
+        <div class="c2-fil"><button class="c2-btn" onclick="C2.imprimirFoto('${ym}')">🖨️ Imprimir / PDF</button><button data-dl="1" class="c2-btn" onclick="C2.excelFoto('${ym}')">📊 Excel</button>
           ${w ? `<button class="c2-btn" style="color:var(--c2-neg);border-color:var(--c2-neg-line)" onclick="C2.abrirReabrir('${ym}')">🔓 Reabrir mes</button>` : ''}</div>
         ${conc.length ? `<div class="c2-card"><h3>Conciliación con el extracto</h3><table class="c2-t" style="margin-top:8px"><thead><tr><th>Cuenta</th><th class="n">Saldo sistema</th><th class="n">Saldo extracto</th><th class="n">Diferencia</th><th>Motivo</th></tr></thead><tbody>
           ${conc.map(x => `<tr><td>${esc(x.nombre)}</td><td class="n">${$c(x.sistema)}</td><td class="n">${$c(x.extracto)}</td><td class="n">${Math.abs(x.dif) < 0.01 ? '<span class="c2-b gr">✓</span>' : `<span class="neg" style="font-weight:800">${$c(x.dif)}</span>`}</td><td>${esc(x.motivo || '')}</td></tr>`).join('')}</tbody></table></div>` : ''}
@@ -5204,6 +5207,7 @@
     win.document.write(html); win.document.close(); win.focus(); setTimeout(() => win.print(), 300);
   };
   C2.excelFoto = function (ym) {
+  if (typeof soloAdminDescarga === 'function' && !soloAdminDescarga()) return;   // v3.9.253: solo el administrador descarga
     if (typeof XLSX === 'undefined') { toast('No está disponible la librería de Excel', 'er'); return; }
     const F = fotoPara(ym), c = cierreDe(ym), O = F.ops, r = v => Math.round((v || 0) * 100) / 100;
     const wb = XLSX.utils.book_new();
@@ -8761,7 +8765,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const fil = L.map(a => { const t = ausT(a.tipo);
       return `<tr><td style="white-space:nowrap">${a.desde === a.hasta ? fD(a.desde) : fD(a.desde) + ' → ' + fD(a.hasta)}</td><td>${t[2]} ${esc(t[1])}</td><td class="n">${esc(ausTxt(a))}</td>
         <td>${a.con_goce ? '<span class="c2-b gr">con goce</span>' : '<span class="c2-b re">sin goce</span>'}</td>
-        <td>${a.certificado ? `<a href="#" onclick="C2.sueVerAdj('${esc(a.certificado)}');return false">📄 ver</a>` : ausSinCert(a) ? '<span class="c2-b am">falta certificado</span>' : '<span style="color:var(--muted)">—</span>'}</td>
+        <td>${a.certificado ? `<a data-dl="1" href="#" onclick="C2.sueVerAdj('${esc(a.certificado)}');return false">📄 ver</a>` : ausSinCert(a) ? '<span class="c2-b am">falta certificado</span>' : '<span style="color:var(--muted)">—</span>'}</td>
         <td>${esc(a.obs || '')}</td>
         <td class="n" style="white-space:nowrap">${w ? `<button class="c2-btn" style="padding:2px 8px" title="Cambiar" onclick="C2.ausNueva(${e.id},null,${a.id})">✏️</button> <button class="c2-btn" style="padding:2px 8px" title="Borrar" onclick="C2.ausBorrar(${a.id})">🗑️</button>` : ''}</td></tr>`; }).join('');
     return `<div class="c2-card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">🩺 Licencias y ausencias</h3>${w ? `<button class="c2-btn pri" onclick="C2.ausNueva(${e.id})">🩺 Cargar ausencia</button>` : ''}</div>
@@ -8785,7 +8789,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       <label class="c2m-l" id="c2au-nl">Días *<input type="text" inputmode="numeric" id="c2au-n" value="${ax ? ax.dias : ''}"></label>
       <label class="c2m-l" id="c2au-ml">Minutos tarde *<input type="text" inputmode="numeric" id="c2au-m" value="${ax && ax.minutos ? ax.minutos : ''}" placeholder="Ej.: 20"></label>
       <label style="display:flex;gap:6px;align-items:center;font-size:var(--c2-fs-sm);grid-column:1/-1"><input type="checkbox" id="c2au-g"${!ax || ax.con_goce ? ' checked' : ''}> Con goce de sueldo (se paga)</label>
-      <label class="c2m-l" style="grid-column:1/-1" id="c2au-fl"><span id="c2au-ft">Certificado (foto o PDF, hasta 10 MB)</span>${ax && ax.certificado ? ` · <a href="#" onclick="C2.sueVerAdj('${esc(ax.certificado)}');return false">ver el cargado</a>` : ''}<input type="file" id="c2au-f" accept="image/*,application/pdf"></label>
+      <label class="c2m-l" style="grid-column:1/-1" id="c2au-fl"><span id="c2au-ft">Certificado (foto o PDF, hasta 10 MB)</span>${ax && ax.certificado ? ` · <a data-dl="1" href="#" onclick="C2.sueVerAdj('${esc(ax.certificado)}');return false">ver el cargado</a>` : ''}<input type="file" id="c2au-f" accept="image/*,application/pdf"></label>
       <label class="c2m-l" style="grid-column:1/-1">Observación<input type="text" id="c2au-o" value="${esc(ax ? ax.obs || '' : '')}" placeholder="Ej.: gripe / examen de Derecho Civil / fallecimiento del padre"></label></div>
       <div class="c2-f" id="c2au-q" style="font-size:var(--c2-fs-sm);margin-top:8px"></div>`,
       `<button class="c2-btn pri" onclick="C2.ausGuardar(${e ? e.id : 'null'}${ax ? ',' + ax.id : ''})">Guardar</button>`);

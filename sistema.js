@@ -690,6 +690,7 @@ async function enterApp() {
   iniciarAutoActualizacion();
   iniciarLogoutInactividad();
   setTimeout(() => { try { pedInicio(); } catch (e) {} }, 2000);   // v3.9.218: Mi espacio + pedidos pendientes
+  document.body.classList.toggle('no-descarga', ME.rol !== 'admin');   // v3.9.253: botones de descarga en gris
   document.getElementById('tb-role').textContent = ME.rol === 'admin' ? '⚡ Admin' : ME.rol === 'invitado' ? '👁️ Invitado' : ME.rol === 'presupuestos' ? '📄 Presupuestos' : ME.rol === 'usuario_presupuestos' ? '👤+ Presupuestos' : ME.rol === 'administracion' ? '🏢 Administración' : ME.rol === 'usuario_administracion' ? '👤+ Administración' : '👤 Usuario';
   if (ME.rol === 'admin') {
     document.getElementById('sb-usuarios').style.display = '';
@@ -1617,6 +1618,7 @@ function _pfExportRows() {
 }
 
 async function exportarPFExcel() {
+  if (typeof soloAdminDescarga === 'function' && !soloAdminDescarga()) return;   // v3.9.253: solo el administrador descarga
   const rows = _pfExportRows();
   if (!rows.length) return alert('No hay datos para exportar');
   if (!window.XLSX) {
@@ -1630,6 +1632,7 @@ async function exportarPFExcel() {
 }
 
 async function exportarPFPDF() {
+  if (typeof soloAdminDescarga === 'function' && !soloAdminDescarga()) return;   // v3.9.253: solo el administrador descarga
   const rows = _pfExportRows();
   if (!rows.length) return alert('No hay datos para exportar');
   if (!window.jspdf) {
@@ -3662,12 +3665,14 @@ function _pcrExportRows(){
   return getPCRData().map(r=>({'N° Trámite':r.nroControl||'','Estado':r.creditoEstado||'','Fecha estado':fD(_pcrFecha(r)),'Cliente':r.nombrecliente||'','Gestor':r.gestorAsignado||'','PP/PI':(r.prePrenda?'PP':(r.prendaInscripta?'PI':'')),'Banco':r.banco||'','Concesionaria':r.concesionaria||'','Localidad':r.localidad||'','Provincia':r.provincia||'','Año':r.anio||'','Descripción vehículo':r.descripcion||'','Observaciones':r.obs||''}));
 }
 async function exportarPCRExcel(){
+  if (typeof soloAdminDescarga === 'function' && !soloAdminDescarga()) return;   // v3.9.253: solo el administrador descarga
   const rows=_pcrExportRows(); if(!rows.length) return alert('No hay datos para exportar');
   if(!window.XLSX){await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc);});}
   const wb=XLSX.utils.book_new(); const ws=XLSX.utils.json_to_sheet(rows);
   XLSX.utils.book_append_sheet(wb,ws,'Canceladas-Reversadas'); XLSX.writeFile(wb,`Prendas_canceladas_reversadas_${hoyLocal()}.xlsx`);
 }
 async function exportarPCRPDF(){
+  if (typeof soloAdminDescarga === 'function' && !soloAdminDescarga()) return;   // v3.9.253: solo el administrador descarga
   const rows=_pcrExportRows(); if(!rows.length) return alert('No hay datos para exportar');
   if(!window.jspdf){await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc);});}
   if(!window.jspdf?.jsPDF?.API?.autoTable){await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc);});}
@@ -3729,12 +3734,14 @@ function _peExportRows() {
   return getPEData().map(r=>({'N° Trámite':r.nroControl||'','Enviada':fD(etFechaPaso(r,'enviada_casa_central')),'Entregada':fD(etFechaPaso(r,'prenda_entregada')),'Cliente':r.nombrecliente||'','Gestor':r.gestorAsignado||'','PP/PI':(r.prePrenda?'PP':(r.prendaInscripta?'PI':'')),'Banco':r.banco||'','Concesionaria':r.concesionaria||'','Localidad':r.localidad||'','Provincia':r.provincia||'','Año':r.anio||'','Descripción vehículo':r.descripcion||'','Observaciones':r.obs||''}));
 }
 async function exportarPEExcel() {
+  if (typeof soloAdminDescarga === 'function' && !soloAdminDescarga()) return;   // v3.9.253: solo el administrador descarga
   const rows=_peExportRows(); if(!rows.length) return alert('No hay datos para exportar');
   if(!window.XLSX){await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc);});}
   const wb=XLSX.utils.book_new(); const ws=XLSX.utils.json_to_sheet(rows);
   XLSX.utils.book_append_sheet(wb,ws,'Entregadas'); XLSX.writeFile(wb,`Prendas_entregadas_${hoyLocal()}.xlsx`);
 }
 async function exportarPEPDF() {
+  if (typeof soloAdminDescarga === 'function' && !soloAdminDescarga()) return;   // v3.9.253: solo el administrador descarga
   const rows=_peExportRows(); if(!rows.length) return alert('No hay datos para exportar');
   if(!window.jspdf){await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc);});}
   if(!window.jspdf?.jsPDF?.API?.autoTable){await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc);});}
@@ -7380,6 +7387,7 @@ document.addEventListener('click', async function (e) {
   const p = _dniPath(a.getAttribute('href'));
   if (!p) return;
   e.preventDefault(); e.stopPropagation();
+  if (!puedeDescargar()) { soloAdminDescarga(); return; }   // v3.9.253: los adjuntos los ven solo los administradores
   const w = window.open('about:blank', '_blank');
   try {
     const { data, error } = await SB.storage.from('datero-dni').createSignedUrl(p, 600);
@@ -7392,6 +7400,7 @@ document.addEventListener('click', async function (e) {
 }, true);
 
 async function exportarDateroPDF(){
+  if (typeof soloAdminDescarga === 'function' && !soloAdminDescarga()) return;   // v3.9.253: solo el administrador descarga
   const _w = window.open('', '_blank');   // v3.9.207: se abre antes de firmar los links (si no, el navegador la bloquea)
   if (!_w) { toast('Permit\u00ed las ventanas emergentes para exportar el PDF','warn'); return; }
   try { _w.document.write('<p style="font-family:Arial;padding:20px">Preparando la ficha\u2026</p>'); } catch (e) {}
@@ -8515,6 +8524,7 @@ function _socFila(r, n) {
 
 // 📊 Excel con todo (lo que se ve con los filtros)
 async function socExcel() {
+  if (typeof soloAdminDescarga === 'function' && !soloAdminDescarga()) return;   // v3.9.253: solo el administrador descarga
   try {
     if (!window.XLSX) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
     const l = window._socUltLista || SOCIEDADES;
@@ -9285,6 +9295,7 @@ function limpiarFiltrosCont() {
 }
 
 async function exportarHistoricoExcel() {
+  if (typeof soloAdminDescarga === 'function' && !soloAdminDescarga()) return;   // v3.9.253: solo el administrador descarga
   const q     = (document.getElementById('hist-srch')?.value || '').toLowerCase();
   const desde = document.getElementById('hist-f-desde')?.value || '';
   const hasta = document.getElementById('hist-f-hasta')?.value || '';
@@ -9897,6 +9908,7 @@ async function loadPorcentajesBanco() {
 }
 
 async function exportarPorcentajesExcel() {
+  if (typeof soloAdminDescarga === 'function' && !soloAdminDescarga()) return;   // v3.9.253: solo el administrador descarga
   if (!PCT_CACHE.length) return alert('No hay datos para exportar');
   if (!window.XLSX) {
     await new Promise((res, rej) => {
@@ -9921,6 +9933,7 @@ async function exportarPorcentajesExcel() {
 }
 
 async function exportarPorcentajesPDF() {
+  if (typeof soloAdminDescarga === 'function' && !soloAdminDescarga()) return;   // v3.9.253: solo el administrador descarga
   if (!PCT_CACHE.length) return alert('No hay datos para exportar');
   if (!window.jspdf) {
     await new Promise((res, rej) => {
@@ -10358,12 +10371,14 @@ function _pcExportRows() {
   return getPCData().map(r=>({'Estado crédito':r.creditoEstado||'','Fecha solicitud':fD(r.fecha),'Cliente':r.nombrecliente||'','Gestor':r.gestorAsignado||'','PP/PI':(r.prePrenda?'PP':(r.prendaInscripta?'PI':'')),'Banco':r.banco||'','Concesionaria':r.concesionaria||'','Localidad':r.localidad||'','Provincia':r.provincia||'','Año':r.anio||'','Marca':r.marca||'','Descripción vehículo':r.descripcion||'','Tipo CTA':r.tipocta||'','N° Trámite':r.nroControl||''}));
 }
 async function exportarPCExcel() {
+  if (typeof soloAdminDescarga === 'function' && !soloAdminDescarga()) return;   // v3.9.253: solo el administrador descarga
   const rows=_pcExportRows(); if(!rows.length) return alert('No hay datos para exportar');
   if(!window.XLSX){await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc);});}
   const wb=XLSX.utils.book_new(); const ws=XLSX.utils.json_to_sheet(rows);
   XLSX.utils.book_append_sheet(wb,ws,'En curso'); XLSX.writeFile(wb,`Prendas_en_curso_${hoyLocal()}.xlsx`);
 }
 async function exportarPCPDF() {
+  if (typeof soloAdminDescarga === 'function' && !soloAdminDescarga()) return;   // v3.9.253: solo el administrador descarga
   const rows=_pcExportRows(); if(!rows.length) return alert('No hay datos para exportar');
   if(!window.jspdf){await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc);});}
   if(!window.jspdf?.jsPDF?.API?.autoTable){await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc);});}
@@ -13655,6 +13670,7 @@ function clearFechas() {
 }
 
 function exportCSV() {
+  if (typeof soloAdminDescarga === 'function' && !soloAdminDescarga()) return;   // v3.9.253: solo el administrador descarga
   const exportData = FILTERED_RECORDS.length ? FILTERED_RECORDS : RECORDS;
   if (!exportData.length) { toast('Sin datos','in'); return; }
   const H=['ID','Fecha','Banco','Concesionaria','Provincia','Localidad','DNI','Cliente','Dominio','Marca','Descripción','Tipo CTA','Importe','Agencia','Vehículo','Estado','Tasa','Obs','Usuario','Fecha Reg'];
@@ -14649,7 +14665,7 @@ async function loadBackupList() {
         <div style="font-size:12px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escB(f.name)}</div>
         <div style="font-size:11px;color:var(--muted);margin-top:2px">${fmtDate(f.created_at)} · ${fmtSize(f.size)}</div>
       </div>
-      <button class="btn btn-s" style="font-size:11px;padding:4px 10px;flex-shrink:0" data-nombre="${escB(f.name)}" onclick="descargarBackup(this.dataset.nombre, this)">⬇️ Bajar</button>
+      <button data-dl="1" class="btn btn-s" style="font-size:11px;padding:4px 10px;flex-shrink:0" data-nombre="${escB(f.name)}" onclick="descargarBackup(this.dataset.nombre, this)">⬇️ Bajar</button>
     </div>
   `).join('');
 }
@@ -14773,6 +14789,7 @@ async function activarBackupAuto() {
 // EXPORT PDF
 // ══════════════════════════════════════════════
 function exportPDF() {
+  if (typeof soloAdminDescarga === 'function' && !soloAdminDescarga()) return;   // v3.9.253: solo el administrador descarga
   const data = FILTERED_RECORDS.length ? FILTERED_RECORDS : RECORDS;
   if (!data.length) { toast('Sin datos', 'in'); return; }
 
@@ -15160,6 +15177,14 @@ function closePanel() {
 // ══════════════════════════════════════════════
 // TOAST
 // ══════════════════════════════════════════════
+// ══ v3.9.253: DESCARGAS SOLO PARA EL ADMINISTRADOR (rol admin). Los PDF para clientes (presupuestos, seguro, hoja guía) siguen para todos. ══
+function puedeDescargar() { return !!(typeof ME !== 'undefined' && ME && ME.rol === 'admin'); }
+function soloAdminDescarga() { if (puedeDescargar()) return true; try { toast('🔒 Solo el administrador puede descargar', 'wa'); } catch (e) {} return false; }
+(function () {   // red de seguridad: cualquier Excel que se quiera bajar pasa por el control, aunque el botón se olvide
+  let _x;
+  const envolver = v => { if (v && typeof v.writeFile === 'function' && !v.writeFile.__olyar) { const w = v.writeFile; const f = function () { if (!soloAdminDescarga()) return; return w.apply(this, arguments); }; f.__olyar = true; v.writeFile = f; } return v; };
+  try { Object.defineProperty(window, 'XLSX', { configurable: true, get() { return envolver(_x); }, set(v) { _x = v; } }); } catch (e) {}
+})();
 function toast(msg,type='ok') {
   const icons={ok:'✓',er:'✕',in:'ℹ',wa:'⚠'};
   const el=document.createElement('div');

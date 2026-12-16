@@ -397,7 +397,7 @@
           <span class="cba-k">hasta</span><input type="date" value="${f.hasta}" onchange="CBA.filtrar('hasta',this.value)">
           ${filtrando ? `<button class="btn btn-s" onclick="CBA.f={q:'',tramite:'',registro:'',desde:'',hasta:'',agencia:''};CBA.pag=1;CBA.render()">✕ Limpiar</button>` : ''}
           <span class="cba-k" style="margin-left:auto">${l.length} trámite${l.length === 1 ? '' : 's'}</span>
-          <button class="btn btn-s" onclick="CBA.excel()" title="Todas las columnas, con los filtros de arriba">📊 Excel</button>
+          <button data-dl="1" class="btn btn-s" onclick="CBA.excel()" title="Todas las columnas, con los filtros de arriba">📊 Excel</button>
         </div>
         ${l.length ? `<div class="cba-wrap${total > POR_PAG ? '' : ' solo'}"><table class="cba-t"><thead><tr>${th('ingreso_oficina', 'Ingreso')}${th('dominio', 'Dominio')}${th('estado', 'Estado')}${th('dias', 'Último movimiento')}${th('comprador', 'Comprador')}${th('tramite', 'Trámite · Registro')}${th('agencia', 'Agencia')}${th('ef', 'EF')}</tr></thead><tbody>${filas}</tbody></table></div>
         ${total > POR_PAG ? `<div class="pagination">
@@ -417,6 +417,7 @@
   }
   // 📊 Excel con TODAS las columnas (las de siempre) de lo filtrado
   CBA.excel = async function () {
+  if (typeof soloAdminDescarga === 'function' && !soloAdminDescarga()) return;   // v3.9.253: solo el administrador descarga
     try {
       if (!window.XLSX) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
       const l = filtrados();

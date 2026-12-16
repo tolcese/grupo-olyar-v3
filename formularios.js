@@ -122,7 +122,7 @@
         <td class="n" onclick="event.stopPropagation()">${ed ? `<input class="frm-min" type="number" min="0" value="${r.p.minimo || 0}" onchange="FRM.minimo('${esc(r.p.codigo)}',this.value)">` : (r.p.minimo || '—')}</td><td>${estado(r)}</td>
         ${ed ? `<td class="n frm-acc2" onclick="event.stopPropagation()">${r.disp ? `<button class="frm-b chico" onclick="FRM.abrirUsar('${esc(r.p.codigo)}')">Usar</button>` : ''}<button class="frm-b chico" onclick="FRM.abrirPedido('${esc(r.p.codigo)}')">Pedir</button>${r.disp ? `<button class="frm-b chico" title="Sacar números del stock (cargados por error, perdidos…)" onclick="FRM.abrirQuitar('${esc(r.p.codigo)}')">Quitar</button>` : ''}</td>` : ''}</tr>`).join('')}
       <tr class="tot"><td>Total</td><td class="n">${nF(tot.disp)}</td><td class="n">${nF(tot.camino)}</td><td class="n">${nF(tot.usadoMes)}</td><td colspan="${ed ? 3 : 2}"></td></tr>
-      </tbody></table><div class="frm-pie"><button class="frm-b" onclick="FRM.excel(this.closest('.frm-card').querySelector('table'),'Stock')">📊 Excel</button></div></div>`;
+      </tbody></table><div class="frm-pie"><button data-dl="1" class="frm-b" onclick="FRM.excel(this.closest('.frm-card').querySelector('table'),'Stock')">📊 Excel</button></div></div>`;
   }
   FRM.verProd = function (cod) {
     const rs = rangos(cod), us = FRM.uni.filter(u => u.producto === cod && u.estado !== 'disponible').sort((a, b) => String(b.uso_fecha || '').localeCompare(String(a.uso_fecha || '')) || b.numero - a.numero).slice(0, 15);
@@ -289,7 +289,7 @@
       ${L.map(x => `<tr><td>${fD(x.fecha_pedido)}<div class="frm-gr">${esc(x.creado_por || '')}</div></td><td><b>${esc(x.producto)}</b></td><td class="n">${nF(x.estado === 'recibido' ? x.cant_recibida : x.cantidad)}${x.estado === 'recibido' && x.cant_recibida !== x.cantidad ? `<div class="frm-gr">pedidos ${x.cantidad}</div>` : ''}</td><td>${est(x)}</td>
         <td>${x.fecha_recibido ? fD(x.fecha_recibido) + `<div class="frm-gr">${esc(x.recibido_por || '')}</div>` : '—'}</td><td>${x.nro_desde ? rangoTxt(Number(x.nro_desde), Number(x.nro_hasta)) : '—'}</td><td>${esc(x.obs || '')}</td>
         <td class="n" style="white-space:nowrap">${ed && x.estado === 'pedido' ? `<button class="frm-b chico pri" onclick="FRM.abrirLlego(${x.id})">📦 Llegó</button><button class="frm-b chico" onclick="FRM.cancelarPedido(${x.id})">Cancelar</button>` : ''}${ed && x.estado !== 'cancelado' ? `<button class="frm-b chico" title="Se cargó en el producto equivocado: pasarlo a otro" onclick="FRM.abrirMover('${esc(x.producto)}',${x.id})">✏️ Producto</button>` : ''}${ed && x.estado === 'recibido' && FRM.uni.some(u => u.pedido_id === x.id && u.estado === 'disponible') ? `<button class="frm-b chico" title="Sacar del stock los números de esta llegada que no se usaron" onclick="FRM.abrirQuitar('${esc(x.producto)}',${x.id})">🗑 Quitar</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="frm-vacio">No hay pedidos acá</td></tr>'}
-      </tbody></table></div><div class="frm-pie"><button class="frm-b" onclick="FRM.excel(this.closest('.frm-card').querySelector('table'),'Pedidos')">📊 Excel</button></div></div>`;
+      </tbody></table></div><div class="frm-pie"><button data-dl="1" class="frm-b" onclick="FRM.excel(this.closest('.frm-card').querySelector('table'),'Pedidos')">📊 Excel</button></div></div>`;
   }
 
   function vHist(ed) {
@@ -315,7 +315,7 @@
       ${ver.map(u => `<tr${u.estado === 'anulado' ? ' class="anul"' : ''}><td>${fD(u.uso_fecha)}</td><td><b>${esc(u.producto)}</b></td><td class="n">${nF(u.numero)}</td><td>${u.estado === 'anulado' ? '<span class="frm-chip rojo">Anulado</span>' : tipoIc(u.uso_tipo) + ' ' + esc(tipoNom(u.uso_tipo))}</td><td>${esc(u.uso_desc || '')}</td><td>${esc(u.obs || '')}</td><td>${esc(u.uso_por || '')}</td>
         <td class="n">${ed ? `<button class="frm-b chico" title="Volver a dejarlo disponible (si se cargó por error)" onclick="FRM.liberar(${u.id})">↩</button>${u.estado === 'usado' ? `<button class="frm-b chico" title="Anular (roto, mal llenado…)" onclick="FRM.anular(${u.id})">❌</button>` : ''}` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="frm-vacio">Sin resultados</td></tr>'}
       </tbody></table></div>
-      <div class="frm-pie">${total > 300 ? `<span class="frm-gr">Se muestran 300 de ${nF(total)}: usá los filtros.</span>` : `<span class="frm-gr">${nF(total)} número${total === 1 ? '' : 's'}</span>`}<button class="frm-b" onclick="FRM.excel(this.closest('.frm-card').querySelector('table'),'Uso')">📊 Excel</button></div></div>`;
+      <div class="frm-pie">${total > 300 ? `<span class="frm-gr">Se muestran 300 de ${nF(total)}: usá los filtros.</span>` : `<span class="frm-gr">${nF(total)} número${total === 1 ? '' : 's'}</span>`}<button data-dl="1" class="frm-b" onclick="FRM.excel(this.closest('.frm-card').querySelector('table'),'Uso')">📊 Excel</button></div></div>`;
   }
 
   // ── ventanas ──
@@ -577,7 +577,7 @@
       ${Object.keys(porEsc).length ? `<div class="frm-rangos" style="margin-bottom:10px">${Object.keys(porEsc).map(k => `<span>✍️ ${esc(k)}: <b>${porEsc[k]}</b></span>`).join('')}</div>` : ''}
       <div style="overflow-x:auto"><table class="frm-t"><thead><tr><th>Fecha</th><th>Escribanía</th><th>Acto</th><th class="n">Cant.</th><th>Para</th><th>Detalle</th><th>Nota</th><th>Cargó</th><th></th></tr></thead><tbody>
       ${L.slice(0, 300).map(x => { const a = actoDe(x.acto_id) || {}; return `<tr><td>${fD(x.fecha)}</td><td><b>${esc(a.escribania || '')}</b></td><td>${esc(a.acto || '')}</td><td class="n">${x.cantidad || 1}</td><td>${tipoIc(x.op_tipo)} ${esc(tipoNom(x.op_tipo))}</td><td>${esc(x.op_desc || '')}</td><td>${esc(x.obs || '')}</td><td>${esc(x.creado_por || '')}</td><td class="n">${ed ? `<button class="frm-b chico" title="Borrar el envío" onclick="FRM.envioBorrar(${x.id})">✕</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="9" class="frm-vacio">No hay envíos</td></tr>'}
-      </tbody></table></div><div class="frm-pie"><button class="frm-b" onclick="FRM.excel(this.closest('.frm-card').querySelector('table'),'Escribania')">📊 Excel</button></div></div>
+      </tbody></table></div><div class="frm-pie"><button data-dl="1" class="frm-b" onclick="FRM.excel(this.closest('.frm-card').querySelector('table'),'Escribania')">📊 Excel</button></div></div>
       <div class="frm-card"><div class="frm-ct">Actos de cada escribanía</div><div class="frm-sub">La lista para elegir al cargar un envío.</div><div class="frm-escs">${actos}</div></div>`;
   }
   FRM.actoAlta = async function (e) {
@@ -657,6 +657,7 @@
     FRM.renderModal();
   };
   FRM.excel = async function (t, nombre) {
+  if (typeof soloAdminDescarga === 'function' && !soloAdminDescarga()) return;   // v3.9.253: solo el administrador descarga
     try {
       if (!window.XLSX) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
       const tx = c => { const i = c.querySelector('input'); return (i ? i.value : String(c.textContent || '')).replace(/\s+/g, ' ').trim(); };

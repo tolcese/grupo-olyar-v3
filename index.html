@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.252</title>
+<title>Grupo Olyar — Solicitudes v3.9.253</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.252';
+    var APP_VER='v3.9.253';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -354,6 +354,8 @@ pre{background:#0f172a;color:#7dd3fc;padding:18px;font-family:'JetBrains Mono',m
 .toast.er{background:var(--red-soft);color:#7f1d1d;border:1px solid #fca5a5;}
 .toast.in{background:var(--blue-soft);color:#1e3a8a;border:1px solid #bfdbfe;}
 .toast.wa{background:var(--amber-soft);color:#78350f;border:1px solid #fde68a;}
+/* v3.9.253: descargas solo para el administrador (rol admin) */
+body.no-descarga [data-dl]{opacity:.45;filter:grayscale(1);cursor:not-allowed!important}
 @keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 
 @media(max-width:768px){
@@ -994,8 +996,8 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
         <div><button class="btn btn-s" style="padding:5px 11px;font-size:12px;margin-bottom:8px" onclick="volverAlPanelPrincipal()">← Panel</button><div class="ph-t">Solicitudes</div><div class="ph-s" id="ph-count">—</div></div>   <!-- v3.9.230: volver al Panel -->
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-s invitado-hidden" onclick="loadRecords()">↻ Actualizar</button>
-          <button class="btn btn-s invitado-hidden" onclick="exportCSV()">📊 Exportar a Excel</button>
-          <button class="btn btn-s invitado-hidden" onclick="exportPDF()">📄 Exportar a PDF</button>
+          <button data-dl="1" class="btn btn-s invitado-hidden" onclick="exportCSV()">📊 Exportar a Excel</button>
+          <button data-dl="1" class="btn btn-s invitado-hidden" onclick="exportPDF()">📄 Exportar a PDF</button>
           <button class="btn btn-p invitado-hidden" onclick="showV('nueva')">＋ Nueva solicitud</button>
         </div>
       </div>
@@ -1168,8 +1170,8 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
           <div class="fc" id="pct-anio-wrap" style="flex:1;min-width:90px;display:none"><label>Años antigüedad</label><input id="pct-anio" type="number" min="1" max="30" placeholder="Ej: 3" style="padding:9px 11px;border:1.5px solid var(--line);border-radius:8px;font-size:13px;width:100%"></div>
           <div class="fc" style="flex:1;min-width:80px"><label>Porcentaje (%)</label><input id="pct-valor" type="number" min="0" max="100" step="0.1" placeholder="Ej: 70" style="padding:9px 11px;border:1.5px solid var(--line);border-radius:8px;font-size:13px;width:100%"></div>
           <button onclick="guardarPorcentaje()" class="btn btn-p" style="padding:9px 18px;white-space:nowrap">Agregar / Actualizar</button>
-          <button onclick="exportarPorcentajesExcel()" class="btn btn-s" style="background:#1d6fce;color:#fff;border-color:#1d6fce;padding:9px 14px;white-space:nowrap">📥 Excel</button>
-          <button onclick="exportarPorcentajesPDF()" class="btn btn-s" style="background:#e53e3e;color:#fff;border-color:#e53e3e;padding:9px 14px;white-space:nowrap">📄 PDF</button>
+          <button data-dl="1" onclick="exportarPorcentajesExcel()" class="btn btn-s" style="background:#1d6fce;color:#fff;border-color:#1d6fce;padding:9px 14px;white-space:nowrap">📥 Excel</button>
+          <button data-dl="1" onclick="exportarPorcentajesPDF()" class="btn btn-s" style="background:#e53e3e;color:#fff;border-color:#e53e3e;padding:9px 14px;white-space:nowrap">📄 PDF</button>
         </div>
         <div id="pct-loading" style="text-align:center;color:var(--muted);padding:16px"><span class="spinner"></span> Cargando...</div>
         <table id="pct-table" style="width:100%;border-collapse:collapse;font-size:13px;display:none">
@@ -2262,7 +2264,7 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
             <input type="date" id="brecha-desde" class="fsel" onchange="renderBrecha()" style="font-size:12px" title="Desde">
             <input type="date" id="brecha-hasta" class="fsel" onchange="renderBrecha()" style="font-size:12px" title="Hasta">
             <button class="btn btn-s" style="font-size:12px;padding:6px 10px" onclick="document.getElementById('brecha-desde').value='';document.getElementById('brecha-hasta').value='';renderBrecha()">✕ Fechas</button>
-            <button class="btn btn-s" style="font-size:12px;padding:6px 10px;background:#059669;color:#fff;border-color:#059669" onclick="exportBrechaExcel()">⬇ Excel</button>
+            <button data-dl="1" class="btn btn-s" style="font-size:12px;padding:6px 10px;background:#059669;color:#fff;border-color:#059669" onclick="exportBrechaExcel()">⬇ Excel</button>
             <span id="brecha-count" style="font-size:12px;font-weight:700;color:var(--muted)"></span>
           </div>
         </div>
@@ -2307,8 +2309,8 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
           <input type="date" id="fin-desde" class="fsel" onchange="renderFinanciamiento()">
           <input type="date" id="fin-hasta" class="fsel" onchange="renderFinanciamiento()">
           <button class="btn btn-s" onclick="document.getElementById('fin-banco').value='';document.getElementById('fin-condicion').value='';document.getElementById('fin-tipo').value='';document.getElementById('fin-desde').value='';document.getElementById('fin-hasta').value='';renderFinanciamiento()">✕ Limpiar</button>
-          <button class="btn btn-s" onclick="exportarFinanciamientoExcel()" style="background:#1d6fce;color:#fff;border-color:#1d6fce">📥 Exportar Excel</button>
-          <button class="btn btn-s" onclick="exportarFinanciamientoPDF()" style="background:#e53e3e;color:#fff;border-color:#e53e3e">📄 Exportar PDF</button>
+          <button data-dl="1" class="btn btn-s" onclick="exportarFinanciamientoExcel()" style="background:#1d6fce;color:#fff;border-color:#1d6fce">📥 Exportar Excel</button>
+          <button data-dl="1" class="btn btn-s" onclick="exportarFinanciamientoPDF()" style="background:#e53e3e;color:#fff;border-color:#e53e3e">📄 Exportar PDF</button>
           <span id="fin-count" style="font-size:12px;color:var(--muted);margin-left:auto"></span>
         </div>
         <div style="overflow-x:auto;overflow-y:auto;max-height:600px">
@@ -2525,8 +2527,8 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
               <span style="color:var(--muted)">🔍</span>
               <input id="prendas-srch" placeholder="Buscar cliente, banco, gestor..." oninput="renderPrendas()">
             </div>
-            <button class="btn btn-s" style="font-size:12px" onclick="exportarPCExcel()">📊 Excel</button>
-            <button class="btn btn-s" style="font-size:12px" onclick="exportarPCPDF()">📄 PDF</button>
+            <button data-dl="1" class="btn btn-s" style="font-size:12px" onclick="exportarPCExcel()">📊 Excel</button>
+            <button data-dl="1" class="btn btn-s" style="font-size:12px" onclick="exportarPCPDF()">📄 PDF</button>
           </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -2576,8 +2578,8 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
             <span style="color:var(--muted)">🔍</span>
             <input id="pf-srch" placeholder="Buscar cliente, banco, gestor..." oninput="renderPrendasFinalizadas()">
           </div>
-          <button class="btn btn-s" style="font-size:12px" onclick="exportarPFExcel()">📊 Excel</button>
-          <button class="btn btn-s" style="font-size:12px" onclick="exportarPFPDF()">📄 PDF</button>
+          <button data-dl="1" class="btn btn-s" style="font-size:12px" onclick="exportarPFExcel()">📊 Excel</button>
+          <button data-dl="1" class="btn btn-s" style="font-size:12px" onclick="exportarPFPDF()">📄 PDF</button>
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -2640,8 +2642,8 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
             <span style="color:var(--muted)">🔍</span>
             <input id="pcr-srch" placeholder="Buscar cliente, banco, gestor..." oninput="renderPrendasCanceladas()">
           </div>
-          <button class="btn btn-s" style="font-size:12px" onclick="exportarPCRExcel()">📊 Excel</button>
-          <button class="btn btn-s" style="font-size:12px" onclick="exportarPCRPDF()">📄 PDF</button>
+          <button data-dl="1" class="btn btn-s" style="font-size:12px" onclick="exportarPCRExcel()">📊 Excel</button>
+          <button data-dl="1" class="btn btn-s" style="font-size:12px" onclick="exportarPCRPDF()">📄 PDF</button>
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -2707,8 +2709,8 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
             <span style="color:var(--muted)">🔍</span>
             <input id="pe-srch" placeholder="Buscar cliente, banco, gestor..." oninput="renderPrendasEntregadas()">
           </div>
-          <button class="btn btn-s" style="font-size:12px" onclick="exportarPEExcel()">📊 Excel</button>
-          <button class="btn btn-s" style="font-size:12px" onclick="exportarPEPDF()">📄 PDF</button>
+          <button data-dl="1" class="btn btn-s" style="font-size:12px" onclick="exportarPEExcel()">📊 Excel</button>
+          <button data-dl="1" class="btn btn-s" style="font-size:12px" onclick="exportarPEPDF()">📄 PDF</button>
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -2988,7 +2990,7 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
           <div class="panel-sub" id="datero-panel-sub">Datero</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px">
-          <button class="btn btn-s" onclick="exportarDateroPDF()" style="font-size:12px;padding:6px 10px;white-space:nowrap">📄 PDF</button>
+          <button data-dl="1" class="btn btn-s" onclick="exportarDateroPDF()" style="font-size:12px;padding:6px 10px;white-space:nowrap">📄 PDF</button>
           <button class="xbtn" onclick="closeDateroPanel()">×</button>
         </div>
       </div>
@@ -3477,7 +3479,7 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
         <button class="btn btn-s" onclick="toggleFiltrosSociedades()" id="soc-filtros-toggle-btn" style="font-size:12px;padding:8px 14px">🔍 Más filtros</button>
         <button class="btn btn-s" onclick="limpiarFiltrosSociedades()" style="font-size:12px;padding:8px 14px">✕ Limpiar filtros</button>
         <span id="soc-count" style="font-size:12px;font-weight:700;color:var(--muted)"></span>
-        <button class="btn btn-s" onclick="socExcel()" style="font-size:12px;padding:8px 14px;margin-left:auto" title="Todas las columnas, con los filtros">📊 Excel</button>
+        <button data-dl="1" class="btn btn-s" onclick="socExcel()" style="font-size:12px;padding:8px 14px;margin-left:auto" title="Todas las columnas, con los filtros">📊 Excel</button>
       </div>
 
       <div id="soc-filtros-avanzados" style="display:none;background:var(--surface);border:1.5px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px">
@@ -4070,7 +4072,7 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
           <input type="date" id="hist-f-desde" onchange="renderHistoricoLiquidaciones()" style="font-size:12px;padding:6px 10px;border:1.5px solid var(--line);border-radius:8px">
           <input type="date" id="hist-f-hasta" onchange="renderHistoricoLiquidaciones()" style="font-size:12px;padding:6px 10px;border:1.5px solid var(--line);border-radius:8px">
           <button class="btn btn-s" onclick="document.getElementById('hist-f-desde').value='';document.getElementById('hist-f-hasta').value='';renderHistoricoLiquidaciones()">✕ Limpiar</button>
-          <button class="btn btn-s" onclick="exportarHistoricoExcel()" style="background:#1d6fce;color:#fff;border-color:#1d6fce">📥 Exportar Excel</button>
+          <button data-dl="1" class="btn btn-s" onclick="exportarHistoricoExcel()" style="background:#1d6fce;color:#fff;border-color:#1d6fce">📥 Exportar Excel</button>
         </div>
         <div style="overflow-x:auto">
           <table class="tbl" style="min-width:1400px">
