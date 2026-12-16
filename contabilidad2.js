@@ -3404,7 +3404,7 @@
         <td class="n">${w ? inp('c2cb-m-' + c.id, m, '$ 0', stock) : (m ? $c(m) : '—')}</td>
         <td class="n" style="white-space:nowrap"><div id="c2cb-g-${c.id}" style="font-weight:800">${vacio ? '' : C2._cbaGanTxt(gan, lqOn, dev)}</div>${stock || dev ? '' : `<button type="button" id="c2cb-lqb-${c.id}" class="c2-b ${lqOn ? 'bl' : 'gr'}" style="border:none;cursor:${w ? 'pointer' : 'default'};margin-top:3px" title="${w ? 'Tocá para cambiar: Ganancia = la diferencia es tuya · Liquidar = la diferencia es del cliente' : ''}"${w ? ` onclick="C2.cbaLqTog('${c.id}')"` : ''}>${lqOn ? '🤝 Liquidar' : '💰 Ganancia'}</button>`}</td>
         <td id="c2cb-e-${c.id}" style="white-space:nowrap">${est}</td>
-        <td class="n">${w && x && x.pend >= 0.5 && C2.caja.ok ? `<button class="c2-btn pri" style="padding:3px 9px;white-space:nowrap" onclick="C2.cbaPagar(${t.id},${sid})">💸 Pagar</button>` : ''}</td></tr>`; };
+        <td class="n">${w && x && x.pend >= 0.5 && C2.caja.ok ? `<button class="c2-btn pri" style="padding:3px 9px;white-space:nowrap" onclick="C2.cbaPagarFicha(${t.id},${sid})">💸 Pagar</button>` : ''}</td></tr>`; };
     C2._cbaFilaG = filaG;
     const vacios = conLista.filter(c => { const g = gDe(c), pm = preM(c); const m = g ? num(g.m) : pm, cb = g ? (g.c !== undefined && g.c !== null ? num(g.c) : num(g.m)) : pm; return !(num(m) > 0) && !(num(cb) > 0); });
     // v3.9.251: formularios del stock (como John Deere): producto × cantidad × costo del último pedido. No se pagan en Caja.
@@ -3576,10 +3576,13 @@
     C2._cbaCorr = null;
     bloquear(false);
     if (C2._cbaLuego === 'liquidar') { C2._cbaLuego = null; C2._cbaMsg = null; C2.cerrarModal(); C2.render(); C2.cbaLiqModal(id); return; }
+    if (String(C2._cbaLuego || '').indexOf('pagar:') === 0) { const cid = C2._cbaLuego.slice(6); C2._cbaLuego = null; C2._cbaMsg = null; C2.cerrarModal(); C2.render(); C2.cbaPagar(id, cid); return; }
     toast(C2._cbaMsg || 'Ficha guardada ✓', 'ok'); C2._cbaMsg = null; C2.cerrarModal(); C2.render(); C2.cbaFicha(id);
   };
   // ── v3.9.257: LIQUIDAR con el cliente: guarda la ficha y fija el saldo de los renglones «Liquidar».
   //    Hay que devolver → renglón «Devolución al cliente» a Pagos del día (con aprobación). El cliente debe → se suma a lo que falta cobrar.
+  // v3.9.267: 💸 Pagar desde la ficha guarda primero lo que se escribió (Pago yo), así el pago sale con ese monto y no con el guardado (caso NCT-404)
+  C2.cbaPagarFicha = async function (id, cid) { if (!C2.puedeEscribir()) return; C2._cbaLuego = 'pagar:' + cid; try { await C2.cbaGuardar(id); } finally { C2._cbaLuego = null; } };
   C2.cbaLiquidar = async function (id) { if (!C2.puedeEscribir()) return; C2._cbaLuego = 'liquidar'; try { await C2.cbaGuardar(id); } finally { C2._cbaLuego = null; } };
   C2.cbaLiqModal = function (id) {
     const t = cbaT(id); if (!t) return; const y = C2.cbaCalc(t), s0 = y.liqSaldo;
