@@ -5035,19 +5035,6 @@
     const w = t.offsetWidth, x = Math.min(e.clientX + 14, window.innerWidth - w - 8);
     t.style.left = Math.max(8, x) + 'px'; t.style.top = Math.max(8, e.clientY - t.offsetHeight - 12) + 'px';
   };
-  // v3.9.259: WRAPPED — plata del año (resultado por mes, mejor mes y área que más ganó). Solo lo pide la app para tolcese/golcese/admin.
-  C2.wrappedPlata = function (anio) {
-    const meses = []; for (let m = 1; m <= 12; m++) { const ym = anio + '-' + String(m).padStart(2, '0'); if (ym > hoy().slice(0, 7)) break; meses.push(ym); }
-    const A = { 'Comercializadora': 0, 'Córdoba': 0, 'Copias Registrales': 0, 'Empleado de Banco': 0, 'Informes Banco': 0, 'Cancelación de Prendas': 0, 'Resto del País': 0, 'Sociedades': 0, 'John Deere': 0 };
-    const K = [['Comercializadora', 'ops', 'gananciaCobrada'], ['Córdoba', 'tramites', 'resultado'], ['Copias Registrales', 'copias', 'resultado'], ['Empleado de Banco', 'empbanco', 'resultado'], ['Informes Banco', 'infbanco', 'resultado'],
-      ['Cancelación de Prendas', 'cancel', 'resultado'], ['Resto del País', 'restopais', 'resultado'], ['Sociedades', 'sociedades', 'resultado'], ['John Deere', 'johndeere', 'resultado']];
-    let tot = 0, best = null;
-    meses.forEach(ym => { let F; try { const c = cierreDe(ym); F = c && c.estado === 'cerrado' && c.foto ? c.foto : C2.fotoMes(ym); } catch (e) { return; }
-      const res = F.cero ? 0 : (num(F.resultado) || 0); tot += res; if (!best || res > best.res) best = { ym, res };
-      K.forEach(([n, k, c]) => { A[n] += F[k] ? num(F[k][c]) || 0 : 0; }); });
-    const ar = Object.entries(A).sort((a, b) => b[1] - a[1]);
-    return { tot: r2(tot), best: best ? { ym: best.ym, res: r2(best.res), nom: nomMes(best.ym) } : null, area: ar[0] && ar[0][1] > 0 ? { n: ar[0][0], v: r2(ar[0][1]) } : null, meses: meses.length };
-  };
   function graficosResumen(ym, meses) {
     const lista = meses.filter(m => m <= ym).sort().slice(-12);
     if (lista.length < 2) return '';

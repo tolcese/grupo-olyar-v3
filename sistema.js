@@ -14573,16 +14573,13 @@ function _rbsBadge() {
 }
 // avisos: al entrar y cada 2 minutos busca lo nuevo (lo que hizo uno mismo no avisa)
 // ══ v3.9.259: ✨ WRAPPED 2026 (16/12/2026 al 4/1/2027 · SQL sql/wrapped_2026.sql) ══
-// Todos lo ven: lo del Grupo + lo suyo. La plata (resultado, mejor mes, área) solo tolcese, golcese y admin. Cierre: Terce y Gustavo.
+// v3.9.262: todos ven lo mismo (10 premios desde el 1/10) + su tarjeta personal. Sin plata ni Contabilidad. Cierre: Terce y Gustavo.
 const WR = { i: 0, cards: [], cargando: false };
 const _wrHoy = () => { const d = new Date(Date.now() - 3 * 3600e3); return d.toISOString().slice(0, 10); };
 const _wrVigente = () => { const h = _wrHoy(); return h >= '2026-12-16' && h <= '2027-01-04'; };
-const _wrPlata = () => !!(typeof ME !== 'undefined' && ME && ['tolcese', 'golcese', 'admin'].includes(ME.usr));
 function wrIniciar() { const c = document.getElementById('pp-wrapped'); if (c) c.style.display = _wrVigente() ? 'flex' : 'none'; }
 const _wrN = v => Math.round(Number(v) || 0).toLocaleString('es-AR');
-const _wrM = v => { const a = Math.abs(Number(v) || 0), s = v < 0 ? '−' : ''; return a >= 1e6 ? s + '$ ' + (a / 1e6).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' M' : s + '$ ' + _wrN(a); };
 const _wrFecha = d => { try { const x = new Date(d + 'T12:00:00'); return x.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }); } catch (e) { return d; } };
-const _wrMes = ym => { const M = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']; return M[Number(String(ym).slice(5, 7)) - 1] || ym; };
 async function abrirWrapped() {
   if (WR.cargando) return; WR.cargando = true;
   let ov = document.getElementById('wr-ov');
@@ -14590,49 +14587,49 @@ async function abrirWrapped() {
   ov.innerHTML = '<div style="color:#fff;font-size:18px;opacity:.85">✨ Armando tu 2026…</div>';
   try {
     const r = await SB.rpc('wrapped_2026'); if (r.error) throw r.error;
-    let P = null;
-    if (_wrPlata()) { try {
-      if (!window.C2) await new Promise((ok, mal) => { let sc = document.getElementById('c2-script'); if (sc && window.C2) return ok();
-        if (!sc) { sc = document.createElement('script'); sc.id = 'c2-script'; sc.src = 'contabilidad2.js?v=' + encodeURIComponent(window.OLYAR_VER || Date.now()); document.head.appendChild(sc); }
-        sc.addEventListener('load', () => ok()); sc.addEventListener('error', () => mal(new Error('c2'))); setTimeout(() => window.C2 ? ok() : mal(new Error('tiempo')), 20000); });
-      if (!window.C2.cargado) await window.C2.cargar();
-      if (window.C2.wrappedPlata) P = window.C2.wrappedPlata('2026');
-    } catch (e) { P = null; } }
-    WR.cards = _wrCards(r.data || {}, P); WR.i = 0; _wrRender();
+    WR.cards = _wrCards(r.data || {}); WR.i = 0; _wrRender();
   } catch (e) { ov.innerHTML = '<div style="color:#fff;text-align:center"><div style="font-size:18px;margin-bottom:12px">No se pudo armar el Wrapped</div><button class="btn" onclick="document.getElementById(\'wr-ov\').remove()">Cerrar</button></div>'; }
   WR.cargando = false;
 }
-function _wrCards(D, P) {
+// v3.9.262: pedido del dueño (16/12): desde el 1/10 hasta hoy, sin plata ni Contabilidad; 10 rankings con podio de 3.
+function _wrCards(D) {
   const E = _rbsEsc, nom = (D.yo && D.yo.nom) || (ME && ME.nom) || '', pila = String(nom).split(' ')[0];
+  const dm = d => { const x = String(d || ''); return x.slice(8, 10) + '/' + x.slice(5, 7); };
   const C = [];
-  const c = (bg, chip, titulo, grande, txt, emoji) => C.push({ bg, chip, titulo, grande, txt, emoji });
-  c('linear-gradient(160deg,#4c1d95,#7c3aed 60%,#db2777)', 'Grupo Olyar', pila ? 'Hola, ' + E(pila) : 'Hola', '2026', 'Así fue tu año en el sistema. Tocá a la derecha para avanzar.', '✨');
-  c('linear-gradient(160deg,#064e3b,#059669)', 'Comercializadora', 'Solicitudes cargadas en el año', _wrN(D.sol), `<b>${_wrN(D.aprobadas)}</b> aprobadas · <b>${_wrN(D.entregadas)}</b> prendas entregadas en el banco · <b>${_wrN(D.avanza)}</b> avanzando ahora`, '🚗');
-  if (D.banco_top || D.conc_top) c('linear-gradient(160deg,#0c4a6e,#0284c7)', 'Los que más trabajaron con nosotros', D.banco_top ? 'El banco del año' : 'La concesionaria del año', D.banco_top ? E(D.banco_top.n) : E(D.conc_top.n),
-    (D.banco_top ? `<b>${_wrN(D.banco_top.c)}</b> solicitudes.` : '') + (D.conc_top ? ` La concesionaria que más mandó: <b>${E(D.conc_top.n)}</b>, con ${_wrN(D.conc_top.c)}.` : ''), '🏆');
-  const B = D.banco || {}, bt = Object.values(B).reduce((a, x) => a + (Number(x) || 0), 0), BN = { copia: 'copias registrales', empleado: 'empleado de banco', informe: 'informes', cancelacion: 'cancelaciones', restopais: 'resto del país' };
-  if (bt) c('linear-gradient(160deg,#7f1d1d,#dc2626)', 'Banco Santander', 'Trámites del año', _wrN(bt), Object.entries(B).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<b>${_wrN(v)}</b> ${E(BN[k] || k)}`).join(' · '), '🏦');
-  if (D.cba) c('linear-gradient(160deg,#831843,#db2777)', 'Córdoba', 'Trámites que entraron', _wrN(D.cba), `<b>${_wrN(D.cba_term)}</b> terminados.` + (D.cba_top ? ` El más pedido: <b>${E(D.cba_top.n)}</b> (${_wrN(D.cba_top.c)}).` : ''), '📍');
-  if (D.soc || D.jd) c('linear-gradient(160deg,#78350f,#d97706)', 'Sociedades', 'Sociedades del año', _wrN(D.soc), D.jd ? `Y <b>${_wrN(D.jd)}</b> operaciones de John Deere.` : '', '🏛️');
-  if (P) {
-    c('linear-gradient(160deg,#14532d,#16a34a)', 'La plata del año · solo dueños', 'Resultado del año (cobrado)', _wrM(P.tot), `Sumando los ${P.meses} meses del año, con la ganancia contada cuando se cobra.`, '💰');
-    if (P.best) c('linear-gradient(160deg,#713f12,#ca8a04)', 'La plata del año · solo dueños', 'El mejor mes fue', E(P.best.nom.replace(/\s*\d{4}$/, '')), `con un resultado de <b>${_wrM(P.best.res)}</b>.`, '📈');
-    if (P.area) c('linear-gradient(160deg,#1e3a8a,#2563eb)', 'La plata del año · solo dueños', 'El área que más ganó', E(P.area.n), `<b>${_wrM(P.area.v)}</b> en el año.`, '🥇');
-  }
-  c('linear-gradient(160deg,#1f2937,#4b5563)', 'El equipo', 'Cosas que hicimos en el sistema', _wrN(D.acciones),
-    (D.dia_top ? `El día más movido fue el <b>${E(_wrFecha(D.dia_top.d))}</b>, con ${_wrN(D.dia_top.c)}.` : '') + (D.hora_top !== null && D.hora_top !== undefined ? ` La hora pico: las <b>${D.hora_top} hs</b>.` : ''), '⚡');
-  const pod = D.podio || [];
-  if (pod.length) C.push({ bg: 'linear-gradient(160deg,#312e81,#6d28d9)', chip: 'El podio del año', titulo: 'Los que más movieron el sistema', podio: pod, emoji: '🏅' });
+  const pod = (bg, emoji, chip, titulo, filas, nota) => { if (filas && filas.length) C.push({ bg, emoji, chip, titulo, podio: filas, nota }); };
+  C.push({ bg: 'linear-gradient(160deg,#4c1d95,#7c3aed 60%,#db2777)', chip: 'Grupo Olyar', titulo: pila ? 'Hola, ' + E(pila) : 'Hola', grande: '2026', emoji: '✨',
+    txt: `De octubre a hoy se cargaron <b>${_wrN(D.sol)}</b> créditos: <b>${_wrN(D.ap)}</b> aprobados y <b>${_wrN(D.av)}</b> avanzando. Ahora, los premios. Tocá a la derecha para avanzar.` });
+  const L = (x, k) => (x[k] || []);
+  pod('linear-gradient(160deg,#7c2d12,#ea580c)', '✏️', 'Premio 1 · Créditos corregidos', 'A quién le corrigieron más créditos después de cargarlos',
+    L(D, 'r1').map(x => ({ n: x.n, s: `${_wrN(x.c)} créditos corregidos (${x.p}% de los que cargó)` })), 'Cuenta cambios en DNI, nombre, importe, agencia, banco y otros datos.');
+  pod('linear-gradient(160deg,#064e3b,#059669)', '🚀', 'Premio 2 · Créditos que avanzaron', 'Más créditos aprobados o avanzando, según quién los cargó',
+    L(D, 'r2').map(x => ({ n: x.n, s: `${_wrN(x.c)} créditos: ${_wrN(x.ap)} aprobados y ${_wrN(x.av)} avanzando` })));
+  pod('linear-gradient(160deg,#1e3a8a,#2563eb)', '⏰', 'Premio 3 · El horario', 'La hora en que más créditos se cargaron',
+    L(D, 'r3').map(x => ({ n: `De ${x.h} a ${x.h + 1} hs`, s: `${_wrN(x.c)} créditos cargados` })));
+  pod('linear-gradient(160deg,#713f12,#ca8a04)', '🔥', 'Premio 4 · El día récord', 'Más créditos cargados en un solo día',
+    L(D, 'r4').map(x => ({ n: x.n, s: `${_wrN(x.c)} créditos el ${E(_wrFecha(String(x.d).slice(0, 10)))}` })));
+  pod('linear-gradient(160deg,#374151,#6b7280)', '🐢', 'Premio 5 · Los que menos cargaron', 'Menor cantidad de créditos cargados',
+    L(D, 'r5').map(x => ({ n: x.n, s: `${_wrN(x.c)} créditos cargados` })));
+  pod('linear-gradient(160deg,#164e63,#0891b2)', '🧘', 'Premio 6 · Prendas en curso', 'Los que menos movieron las prendas en curso',
+    L(D, 'r6').map(x => ({ n: x.n, s: `${_wrN(x.c)} prendas tocadas por última vez` })), 'Cuenta en qué prendas con pasos tildados fue el último en hacer un cambio.');
+  pod('linear-gradient(160deg,#7f1d1d,#dc2626)', '📉', 'Premio 7 · Menor avance', 'Menor porcentaje de créditos aprobados o avanzando',
+    L(D, 'r7').map(x => ({ n: x.n, s: `${x.p}%: ${_wrN(x.c)} de ${_wrN(x.t)} créditos` })));
+  pod('linear-gradient(160deg,#14532d,#16a34a)', '📈', 'Premio 8 · Mayor avance', 'Mayor porcentaje de créditos aprobados o avanzando',
+    L(D, 'r8').map(x => ({ n: x.n, s: `${x.p}%: ${_wrN(x.c)} de ${_wrN(x.t)} créditos` })));
+  pod('linear-gradient(160deg,#0c4a6e,#0284c7)', '🏦', 'Premio 9 · El mejor banco', 'El banco con más créditos aprobados o avanzando',
+    L(D, 'r9').map(x => ({ n: x.n, s: `${_wrN(x.c)} créditos (${x.p}% de los que se le mandaron)` })));
+  pod('linear-gradient(160deg,#312e81,#6d28d9)', '🏅', 'Premio 10 · El que más movió el sistema', 'Quién hizo más cargas y cambios en todo el sistema',
+    L(D, 'r10').map(x => ({ n: x.n, s: `${_wrN(x.c)} cosas en el sistema` })));
   const Y = D.yo || {};
-  if (Y.n) c('linear-gradient(160deg,#9d174d,#f43f5e)', 'Tu año', E(pila || 'Vos') + ', hiciste', _wrN(Y.n),
-    (Y.pos ? `Puesto <b>${Y.pos}</b> de ${Y.de} en el equipo.` : '') + (Y.sol ? ` Cargaste <b>${_wrN(Y.sol)}</b> solicitudes.` : '') + (Y.mes ? ` Tu mes más activo: <b>${E(_wrMes(Y.mes))}</b>.` : '') + (Y.dia ? ` Tu día récord: <b>${E(_wrFecha(Y.dia.d))}</b> (${_wrN(Y.dia.c)}).` : ''), '🌟');
-  c('linear-gradient(160deg,#4c1d95,#be185d 55%,#f59e0b)', 'Grupo Olyar', 'Gracias por bancar este 2026', '¡Felices fiestas y feliz 2027!', '— Terce y Gustavo', '🥂');
+  if (Y.n) C.push({ bg: 'linear-gradient(160deg,#9d174d,#f43f5e)', chip: 'Tu período', titulo: E(pila || 'Vos') + ', de octubre a hoy hiciste', grande: _wrN(Y.n), emoji: '🌟',
+    txt: (Y.pos ? `Puesto <b>${Y.pos}</b> de ${Y.de} en el equipo.` : '') + (Y.sol ? ` Cargaste <b>${_wrN(Y.sol)}</b> créditos y <b>${_wrN(Y.avz)}</b> están aprobados o avanzando.` : '') + (Y.dia ? ` Tu día récord: <b>${E(_wrFecha(String(Y.dia.d).slice(0, 10)))}</b> (${_wrN(Y.dia.c)}).` : '') });
+  C.push({ bg: 'linear-gradient(160deg,#4c1d95,#be185d 55%,#f59e0b)', chip: 'Grupo Olyar', titulo: 'Gracias por bancar este 2026', grande: '¡Felices fiestas y feliz 2027!', txt: '— Terce y Gustavo', emoji: '🥂' });
   return C;
 }
 function _wrRender() {
   const ov = document.getElementById('wr-ov'); if (!ov) return; const k = WR.cards[WR.i]; if (!k) return;
   const barras = WR.cards.map((_, j) => `<div style="flex:1;height:3px;border-radius:2px;background:${j <= WR.i ? '#fff' : 'rgba(255,255,255,.3)'}"></div>`).join('');
-  const cuerpo = k.podio ? `<div style="font-size:15px;opacity:.85;margin-bottom:18px">${k.titulo}</div>${k.podio.map((p, j) => `<div style="display:flex;align-items:center;gap:14px;margin:10px 0;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,${j === 0 ? '.22' : '.12'})"><div style="font-size:${j === 0 ? 34 : 28}px">${['🥇', '🥈', '🥉'][j] || '🏅'}</div><div style="flex:1"><div style="font-size:${j === 0 ? 22 : 18}px;font-weight:900">${_rbsEsc(p.n)}</div><div style="font-size:13px;opacity:.85">${_wrN(p.c)} cosas en el sistema</div></div></div>`).join('')}`
+  const cuerpo = k.podio ? `<div style="font-size:17px;font-weight:800;line-height:1.3;margin-bottom:14px">${k.titulo}</div>${k.podio.map((p, j) => `<div style="display:flex;align-items:center;gap:14px;margin:9px 0;padding:11px 14px;border-radius:14px;background:rgba(255,255,255,${j === 0 ? '.22' : '.12'})"><div style="font-size:${j === 0 ? 34 : 28}px">${['🥇', '🥈', '🥉'][j] || '🏅'}</div><div style="flex:1"><div style="font-size:${j === 0 ? 21 : 17}px;font-weight:900">${_rbsEsc(p.n)}</div><div style="font-size:13px;opacity:.88">${p.s}</div></div></div>`).join('')}${k.nota ? `<div style="font-size:12px;opacity:.75;margin-top:10px">${k.nota}</div>` : ''}`
     : `<div style="font-size:15px;opacity:.88;margin-bottom:10px">${k.titulo}</div><div style="font-size:${String(k.grande).length > 14 ? 34 : String(k.grande).length > 9 ? 44 : 58}px;font-weight:900;line-height:1.05;margin-bottom:16px;word-break:break-word">${k.grande}</div><div style="font-size:16px;line-height:1.5;opacity:.95">${k.txt || ''}</div>`;
   ov.innerHTML = `<div id="wr-card" style="position:relative;width:min(400px,94vw);height:min(700px,90vh);border-radius:22px;background:${k.bg};color:#fff;padding:22px 24px;box-sizing:border-box;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.5);overflow:hidden;user-select:none">
     <div style="display:flex;gap:4px;margin-bottom:14px">${barras}</div>
