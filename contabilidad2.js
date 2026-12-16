@@ -4657,6 +4657,7 @@
     if (!s) return { monto: null, txt: e ? 'Este empleado no tiene el sueldo cargado: escribí el monto o cargalo en <b>Editar empleado</b>.' : '' };
     if (tipo === 'quincena1' || tipo === 'quincena2') return { monto: r2s(s / 2), txt: `Sueldo ${$c(s)} ÷ 2 = <b>${$c(r2s(s / 2))}</b>`, obs: `Quincena: sueldo ${montoTxt(s)} ÷ 2` };
     if (tipo === 'mensual') return { monto: s, txt: `Sueldo del mes completo: <b>${$c(s)}</b>`, obs: `Mes completo: sueldo ${montoTxt(s)}` };
+    if (tipo === 'sac') return { monto: r2s(s / 2), txt: `Aguinaldo: sueldo ${$c(s)} ÷ 2 = <b>${$c(r2s(s / 2))}</b>`, obs: `Aguinaldo: sueldo ${montoTxt(s)} ÷ 2` };   // v3.9.264: pedido del dueño, medio sueldo a todos
     if (tipo === 'vacaciones') {
       if (!dias) return { monto: null, txt: `Poné los días. Cada día de vacaciones vale sueldo ÷ 25 = <b>${$c(r2s(s / 25))}</b>.` };
       const dia = s / 25, completo = r2s(dia * dias), plus = r2s((s / 25 - s / 30) * dias);
@@ -4780,25 +4781,35 @@
     const a = q('quincena1'), b = q('quincena2');
     return { e, s, a, b, falta: r2(a.falta + b.falta), pag: r2(a.pag + b.pag), total: r2(a.monto + b.monto) };
   }
+  // v3.9.264: AGUINALDO (SAC) en junio y diciembre: sueldo ÷ 2 a todos (decisión del dueño 16/12)
+  const esMesSac = per => /-(06|12)$/.test(String(per || ''));
+  function sueSacEstado(e, per) {
+    const s = num(e.sueldo) || 0, mitad = r2s(s / 2);
+    const x = C2.sue.liq.filter(l => !l.anulado && String(l.empleado_id) === String(e.id) && l.periodo === per && l.tipo === 'sac').map(liqCalc)[0];
+    if (!x) return { st: 'falta', falta: mitad, pag: 0, monto: mitad };
+    const n = x.n === null ? mitad : x.n, sal = n - x.pag;
+    return { st: sal <= 0.5 ? 'pagada' : 'cargada', falta: Math.max(sal, 0), pag: x.pag, monto: n, x };
+  }
   function sueAPagarMes(f, w) {
     const per = f.periodo; if (!per || per > hoy().slice(0, 7)) return '';
     const E = C2.sue.empl.filter(e => e.activo !== false && !e.prueba && (num(e.sueldo) || C2.sue.liq.some(l => !l.anulado && String(l.empleado_id) === String(e.id) && l.periodo === per)))
       .filter(e => (!f.empresa || String(e.empresa_id) === String(f.empresa)) && (!f.centro || sueEnCentro(e, f.centro)))
       .sort((x, y) => String(x.nombre).localeCompare(String(y.nombre), 'es'));
     if (!E.length) return '';
-    const R = E.map(e => sueQuinEstado(e, per));
+    const sac = esMesSac(per);
+    const R = E.map(e => { const r = sueQuinEstado(e, per); if (sac) { r.c = sueSacEstado(e, per); r.falta = r2(r.falta + r.c.falta); r.pag = r2(r.pag + r.c.pag); r.total = r2(r.total + r.c.monto); } return r; });
     const T = R.reduce((t, r) => ({ total: t.total + r.total, pag: t.pag + r.pag, falta: t.falta + r.falta }), { total: 0, pag: 0, falta: 0 });
     const cel = q => q.st === 'pagada' ? `<span class="c2-b gr">✓ pagada</span><div class="c2-f" style="font-size:var(--c2-fs-xs)">${$c(q.pag)}${q.mens ? ' · mes completo' : ''}</div>`
       : q.st === 'cargada' ? `<span class="c2-b am">falta ${$c(q.falta)}</span><div class="c2-f" style="font-size:var(--c2-fs-xs)">${q.x && q.x.l.vence ? '📅 en Pagos del día del ' + fD(String(q.x.l.vence).slice(0, 10)) : `cargada${q.mens ? ' (mes completo)' : ''}, sin pagar todo`}</div>`
       : `<span class="c2-b gy">falta ${$c(q.falta)}</span>`;
     const porCen = {}; R.forEach(r => sueRepartir(r.e, r.total, porCen));
-    const faltaQ = t => R.filter(r => r[t === 'quincena1' ? 'a' : 'b'].st === 'falta').length;
+    const faltaQ = t => R.filter(r => (t === 'sac' ? r.c : r[t === 'quincena1' ? 'a' : 'b']).st === 'falta').length;
     return `<div class="c2-card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">
-        <div><h3>💸 A pagar en ${esc(nomMes(per))}</h3><div class="c2-sub">Con el sueldo cargado en cada empleado, en dos quincenas (sueldo ÷ 2). Pagado ${$c(T.pag)} de ${$c(T.total)} · <b style="color:${T.falta > 0.5 ? 'var(--c2-neg)' : 'var(--c2-pos)'}">falta ${$c(T.falta)}</b></div></div>
-        ${w ? `<div style="display:flex;gap:8px;flex-wrap:wrap">${['quincena1', 'quincena2'].map((t, i) => faltaQ(t) ? `<button class="c2-btn${i === 0 && faltaQ('quincena1') || i === 1 && !faltaQ('quincena1') ? ' pri' : ''}" onclick="C2.suePagarTodos('${t}','${per}')">💸 Pagar ${i ? '2da' : '1ra'} quincena a todos (${faltaQ(t)})</button><button class="c2-btn" onclick="C2.suePagarTodos('${t}','${per}',true)" title="Queda cargada sin pagar y aparece en Pagos del día del día que elijas, para aprobar">📅 Mandar ${i ? '2da' : '1ra'} quincena a Pagos del día</button>` : '').join('')}</div>` : ''}</div>
-      <div style="overflow-x:auto;margin-top:8px"><table class="c2-t" style="min-width:0"><thead><tr><th>Empleado</th><th>Centro de costo</th><th class="n">Sueldo</th><th>1ra quincena</th><th>2da quincena</th><th class="n">Falta</th></tr></thead><tbody>
-        ${R.map(r => `<tr class="click" onclick="C2.sueAbrir(${r.e.id})"><td style="font-weight:700">${sueEsc(r.e.nombre)}</td><td>${sueEsc(sueRepTxt(r.e) || '—')}</td><td class="n">${r.s ? $c(r.s) : '<span class="c2-f">sin cargar</span>'}</td><td>${cel(r.a)}</td><td>${cel(r.b)}</td><td class="n" style="font-weight:800">${r.falta > 0.5 ? $c(r.falta) : '—'}</td></tr>`).join('')}
-        <tr class="tot"><td colspan="2">Total (${R.length})</td><td class="n">${$c(T.total)}</td><td></td><td></td><td class="n">${$c(T.falta)}</td></tr></tbody></table></div>
+        <div><h3>💸 A pagar en ${esc(nomMes(per))}</h3><div class="c2-sub">Con el sueldo cargado en cada empleado, en dos quincenas (sueldo ÷ 2)${sac ? ', más el <b>aguinaldo</b> (sueldo ÷ 2)' : ''}. Pagado ${$c(T.pag)} de ${$c(T.total)} · <b style="color:${T.falta > 0.5 ? 'var(--c2-neg)' : 'var(--c2-pos)'}">falta ${$c(T.falta)}</b></div></div>
+        ${w ? `<div style="display:flex;gap:8px;flex-wrap:wrap">${['quincena1', 'quincena2'].map((t, i) => faltaQ(t) ? `<button class="c2-btn${i === 0 && faltaQ('quincena1') || i === 1 && !faltaQ('quincena1') ? ' pri' : ''}" onclick="C2.suePagarTodos('${t}','${per}')">💸 Pagar ${i ? '2da' : '1ra'} quincena a todos (${faltaQ(t)})</button><button class="c2-btn" onclick="C2.suePagarTodos('${t}','${per}',true)" title="Queda cargada sin pagar y aparece en Pagos del día del día que elijas, para aprobar">📅 Mandar ${i ? '2da' : '1ra'} quincena a Pagos del día</button>` : '').join('')}${sac && faltaQ('sac') ? `<button class="c2-btn${!faltaQ('quincena1') && !faltaQ('quincena2') ? ' pri' : ''}" onclick="C2.suePagarTodos('sac','${per}')">🎁 Pagar aguinaldo a todos (${faltaQ('sac')})</button><button class="c2-btn" onclick="C2.suePagarTodos('sac','${per}',true)" title="Queda cargado sin pagar y aparece en Pagos del día del día que elijas, para aprobar">📅 Mandar aguinaldo a Pagos del día</button>` : ''}</div>` : ''}</div>
+      <div style="overflow-x:auto;margin-top:8px"><table class="c2-t" style="min-width:0"><thead><tr><th>Empleado</th><th>Centro de costo</th><th class="n">Sueldo</th><th>1ra quincena</th><th>2da quincena</th>${sac ? '<th>🎁 Aguinaldo</th>' : ''}<th class="n">Falta</th></tr></thead><tbody>
+        ${R.map(r => `<tr class="click" onclick="C2.sueAbrir(${r.e.id})"><td style="font-weight:700">${sueEsc(r.e.nombre)}</td><td>${sueEsc(sueRepTxt(r.e) || '—')}</td><td class="n">${r.s ? $c(r.s) : '<span class="c2-f">sin cargar</span>'}</td><td>${cel(r.a)}</td><td>${cel(r.b)}</td>${sac ? `<td>${cel(r.c)}</td>` : ''}<td class="n" style="font-weight:800">${r.falta > 0.5 ? $c(r.falta) : '—'}</td></tr>`).join('')}
+        <tr class="tot"><td colspan="2">Total (${R.length})</td><td class="n">${$c(T.total)}</td><td></td><td></td>${sac ? '<td></td>' : ''}<td class="n">${$c(T.falta)}</td></tr></tbody></table></div>
       <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">🏢 Por área: ${Object.keys(porCen).sort().map(k => esc(k) + ' <b>' + $c(porCen[k]) + '</b>').join(' · ')}</div></div>`;
   }
   // pagar la misma quincena a varios empleados juntos: crea la liquidación de cada uno y su pago en Caja
@@ -4807,23 +4818,23 @@
     if (!sueRapOk()) { toast('Falta correr c2_sueldos_rapido.sql en Supabase', 'warn'); return; }
     if (!prog && !C2.caja.cuentas.some(c => c.activa)) { toast('Primero cargá una cuenta en Caja y bancos', 'warn'); return; }
     if (C2.mesCerrado(per + '-01')) { toast(msgCerrado(per + '-01'), 'warn'); return; }
-    const R = C2.sue.empl.filter(e => e.activo !== false && !e.prueba).map(e => sueQuinEstado(e, per)).filter(r => r[tipo === 'quincena1' ? 'a' : 'b'].st === 'falta')
+    const R = C2.sue.empl.filter(e => e.activo !== false && !e.prueba).map(e => tipo === 'sac' ? { e, s: num(e.sueldo) || 0, c: sueSacEstado(e, per) } : sueQuinEstado(e, per)).filter(r => (tipo === 'sac' ? r.c : r[tipo === 'quincena1' ? 'a' : 'b']).st === 'falta')
       .sort((x, y) => String(x.e.nombre).localeCompare(String(y.e.nombre), 'es'));
     if (!R.length) { toast('Ya está cargada para todos', 'ok'); return; }
-    const qn = tipo === 'quincena1' ? '1ra' : '2da';
-    C2.modal(prog ? `📅 ${qn} quincena de ${nomMes(per)} a Pagos del día` : `💸 Pagar ${qn} quincena de ${nomMes(per)} a todos`, `
+    const qn = tipo === 'quincena1' ? '1ra' : '2da', nq = tipo === 'sac' ? 'el aguinaldo' : `la ${qn} quincena`;
+    C2.modal(tipo === 'sac' ? (prog ? `📅 Aguinaldo de ${nomMes(per)} a Pagos del día` : `🎁 Pagar aguinaldo de ${nomMes(per)} a todos`) : prog ? `📅 ${qn} quincena de ${nomMes(per)} a Pagos del día` : `💸 Pagar ${qn} quincena de ${nomMes(per)} a todos`, `
       <div style="overflow-x:auto"><table class="c2-t" style="min-width:0"><thead><tr><th style="width:28px"></th><th>Empleado</th><th class="n">Sueldo</th><th class="n">A pagar</th></tr></thead><tbody>
         ${R.map(r => { const ok = !!r.e.empresa_id; return `<tr><td><input type="checkbox" class="sue-t-chk" data-id="${r.e.id}"${ok && r.s ? ' checked' : ''}${ok ? '' : ' disabled'} style="width:17px;height:17px" onchange="C2._sueTodosTot()"></td>
           <td><b>${sueEsc(r.e.nombre)}</b>${ok ? '' : '<div class="c2-f" style="font-size:var(--c2-fs-xs);color:var(--c2-neg)">sin empresa (CUIT): cargala en Editar</div>'}</td><td class="n">${r.s ? $c(r.s) : 'sin cargar'}</td>
           <td class="n"><input type="text" inputmode="decimal" id="sue-t-m-${r.e.id}" value="${r.s ? montoTxt(r2s(r.s / 2)) : ''}" style="width:120px;text-align:right" oninput="C2._sueTodosTot()"${ok ? '' : ' disabled'}></td></tr>`; }).join('')}
         <tr class="tot"><td></td><td>Total</td><td></td><td class="n" id="sue-t-tot"></td></tr></tbody></table></div>
       ${prog ? `<div class="c2m-g" style="margin-top:12px"><label>Día que se paga (Pagos del día)<input type="date" id="sue-t-vence" value=""></label></div>
-      <div class="c2-f" style="margin-top:8px">A cada tildado se le carga la ${qn} quincena de ${nomMes(per)} <b>sin pagar</b>, y aparece en <b>Pagos del día</b> de ese día para aprobar. El pago se registra después, desde Pagos del día.</div>` : `<div class="c2m-g" style="margin-top:12px">
+      <div class="c2-f" style="margin-top:8px">A cada tildado se le carga ${nq} de ${nomMes(per)} <b>sin pagar</b>, y aparece en <b>Pagos del día</b> de ese día para aprobar. El pago se registra después, desde Pagos del día.</div>` : `<div class="c2m-g" style="margin-top:12px">
         <label>Fecha del pago<input type="date" id="sue-t-fecha" value="${hoy()}" min="${arranque()}" max="${hoy()}"></label>
         <label>Desde qué cuenta / banco<select id="sue-t-cuenta">${optCuentas(C2._ultCuenta)}</select></label>
         <label>Medio<select id="sue-t-medio">${SUE_MEDIOS.map(m => `<option>${m}</option>`).join('')}</select></label>
       </div>
-      <div class="c2-f" style="margin-top:8px">A cada tildado se le carga la ${qn} quincena de ${nomMes(per)} y su pago sale de la cuenta elegida en Caja y bancos. No envía dinero: registra pagos que ya hiciste.</div>`}`,
+      <div class="c2-f" style="margin-top:8px">A cada tildado se le carga ${nq} de ${nomMes(per)} y su pago sale de la cuenta elegida en Caja y bancos. No envía dinero: registra pagos que ya hiciste.</div>`}`,
       prog ? `<button class="c2-btn pri" onclick="C2.sueTodosGuardar('${tipo}','${per}',true)">📅 Mandar a Pagos del día</button>` : `<button class="c2-btn pri" onclick="C2.sueTodosGuardar('${tipo}','${per}')">💸 Registrar pagos</button>`);
     C2._sueTodosTot();
   };
@@ -4845,7 +4856,7 @@
       if (!e) continue;
       if (!monto || monto <= 0) return mErr('Falta el monto de ' + e.nombre);
       if (!e.empresa_id) return mErr(e.nombre + ' no tiene empresa (CUIT empleador)');
-      if (C2.sue.liq.some(l => !l.anulado && String(l.empleado_id) === String(id) && l.periodo === per && l.tipo === tipo)) return mErr(e.nombre + ' ya tiene esa quincena cargada. Actualizá la pantalla.');
+      if (C2.sue.liq.some(l => !l.anulado && String(l.empleado_id) === String(id) && l.periodo === per && l.tipo === tipo)) return mErr(e.nombre + ' ya tiene ' + (tipo === 'sac' ? 'el aguinaldo cargado' : 'esa quincena cargada') + '. Actualizá la pantalla.');
       const ch = sueChoque(id, per, tipo, null); if (ch) return mErr(e.nombre + ': ' + ch);
       items.push({ e, monto });
     }
@@ -4864,12 +4875,12 @@
       if (prog) { ok++; continue; }
       const p = await SB.from('c2_movimientos').insert({ fecha, tipo: 'egreso', cuenta_id: Number(cta), monto, sueldo_liq_id: r.data.id, medio, comprobante: null,
         detalle: qn + ' ' + nomMes(per) + ' · ' + e.nombre, creado_por: quien() });
-      if (p.error) { mal.push(e.nombre + ': se cargó la quincena pero NO el pago (' + errTxt(p.error) + ')'); continue; }
+      if (p.error) { mal.push(e.nombre + ': se cargó ' + (tipo === 'sac' ? 'el aguinaldo' : 'la quincena') + ' pero NO el pago (' + errTxt(p.error) + ')'); continue; }
       ok++;
     }
     if (!prog) C2._ultCuenta = cta;
     C2.cerrarModal();
-    toast((prog ? ok + (ok !== 1 ? ' quincenas mandadas' : ' quincena mandada') + ' a Pagos del día del ' + fD(vence) + ' ✓' : ok + ' pago' + (ok !== 1 ? 's' : '') + ' registrado' + (ok !== 1 ? 's' : '') + ' ✓') + (mal.length ? ' · con problemas: ' + mal.join('; ') : ''), mal.length ? 'warn' : 'ok');
+    toast((prog ? ok + (tipo === 'sac' ? (ok !== 1 ? ' aguinaldos mandados' : ' aguinaldo mandado') : ok !== 1 ? ' quincenas mandadas' : ' quincena mandada') + ' a Pagos del día del ' + fD(vence) + ' ✓' : ok + ' pago' + (ok !== 1 ? 's' : '') + ' registrado' + (ok !== 1 ? 's' : '') + ' ✓') + (mal.length ? ' · con problemas: ' + mal.join('; ') : ''), mal.length ? 'warn' : 'ok');
     C2.sueF.periodo = per;
     await Promise.all([cargarSueldos(), cargarCaja()]);
     C2.render();
