@@ -4804,7 +4804,7 @@
     const R = E.map(e => { const r = sueQuinEstado(e, per); if (sac) { r.c = sueSacEstado(e, per); r.falta = r2(r.falta + r.c.falta); r.pag = r2(r.pag + r.c.pag); r.total = r2(r.total + r.c.monto); } return r; });
     const T = R.reduce((t, r) => ({ total: t.total + r.total, pag: t.pag + r.pag, falta: t.falta + r.falta }), { total: 0, pag: 0, falta: 0 });
     const cel = q => q.st === 'pagada' ? `<span class="c2-b gr">✓ pagada</span><div class="c2-f" style="font-size:var(--c2-fs-xs)">${$c(q.pag)}${q.mens ? ' · mes completo' : ''}</div>`
-      : q.st === 'cargada' ? `<span class="c2-b am">falta ${$c(q.falta)}</span><div class="c2-f" style="font-size:var(--c2-fs-xs)">${q.x && q.x.l.vence ? '📅 en Pagos del día del ' + fD(String(q.x.l.vence).slice(0, 10)) : `${q.pag > 0.5 ? 'pagado ' + $c(q.pag) : 'cargada'}${q.mens ? ' (mes completo)' : ''}, falta pagar`}</div>${w && q.x && !q.x.l.vence ? `<button class="c2-btn" style="margin-top:4px;padding:3px 8px;font-size:var(--c2-fs-xs)" onclick="event.stopPropagation();C2.sueAbrirPago(${q.x.l.id})">💸 Pagar lo que falta</button>` : ''}`
+      : q.st === 'cargada' ? `<span class="c2-b am">falta ${$c(q.falta)}</span><div class="c2-f" style="font-size:var(--c2-fs-xs)">${q.pag > 0.5 ? 'pagado ' + $c(q.pag) + ' · ' : ''}${q.x && q.x.l.vence ? '📅 en Pagos del día del ' + fD(String(q.x.l.vence).slice(0, 10)) : `${q.pag > 0.5 ? '' : 'cargada'}${q.mens ? ' (mes completo)' : ''}${q.pag > 0.5 ? 'falta pagar' : ', falta pagar'}`}</div>${w && q.x ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px"><button class="c2-btn" style="padding:3px 8px;font-size:var(--c2-fs-xs)" onclick="event.stopPropagation();C2.sueAbrirPago(${q.x.l.id})">💸 Pagar</button><button class="c2-btn" style="padding:3px 8px;font-size:var(--c2-fs-xs)" onclick="event.stopPropagation();C2.sueProgramar(${q.x.l.id})" title="Lo que falta va a Pagos del día del día que elijas, para que lo pague el responsable">📅 ${q.x.l.vence ? 'Cambiar día' : 'Programar'}</button></div>` : ''}`
       : `<span class="c2-b gy">falta ${$c(q.falta)}</span>`;
     const porCen = {}; R.forEach(r => sueRepartir(r.e, r.total, porCen));
     const faltaQ = t => R.filter(r => (t === 'sac' ? r.c : r[t === 'quincena1' ? 'a' : 'b']).st === 'falta').length;
@@ -4816,6 +4816,32 @@
         <tr class="tot"><td colspan="2">Total (${R.length})</td><td class="n">${$c(T.total)}</td><td></td><td></td>${sac ? '<td></td>' : ''}<td class="n">${$c(T.falta)}</td></tr></tbody></table></div>
       <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">🏢 Por área: ${Object.keys(porCen).sort().map(k => esc(k) + ' <b>' + $c(porCen[k]) + '</b>').join(' · ')}</div></div>`;
   }
+  // v3.9.266: programar lo que falta de una liquidación (pago parcial) en Pagos del día (Día a día): se guarda el día en «vence»
+  C2.sueProgramar = function (liqId) {
+    if (!C2.puedeEscribir()) return;
+    const l = sLiq(liqId); if (!l || l.anulado) return;
+    const x = liqCalc(l);
+    if (x.n === null) { toast('Falta el neto a pagar: completá la liquidación primero', 'warn'); return; }
+    if (x.saldo <= 0.5) { toast('Esta liquidación ya está pagada', 'warn'); return; }
+    const v0 = l.vence ? String(l.vence).slice(0, 10) : hoy();
+    C2.modal('📅 Programar en Pagos del día', `<div style="font-size:var(--c2-fs);margin-bottom:10px"><b>${sueEsc(sueNom(x))}</b> · ${nomMes(l.periodo)} · ${sueTipo(l.tipo)}<br>Neto ${$c(x.n)} · pagado ${$c(x.pag)} · <b>falta ${$c(x.saldo)}</b></div>
+      <div class="c2m-g"><label>Día que se paga<input type="date" id="sue-pg-v" value="${v0}" min="${hoy()}"></label></div>
+      <div class="c2-f" style="margin-top:8px">Lo que falta (${$c(x.saldo)}) aparece en <b>Pagos del día</b> ese día, para que lo apruebe y lo pague el responsable. No registra ningún pago.</div>`,
+      `${l.vence ? `<button class="c2-btn" onclick="C2.sueProgramarOk(${l.id},true)">Sacar de Pagos del día</button>` : ''}<button class="c2-btn pri" onclick="C2.sueProgramarOk(${l.id})">📅 Programar</button>`);
+  };
+  C2.sueProgramarOk = async function (liqId, sacar) {
+    if (!C2.puedeEscribir()) return;
+    const l = sLiq(liqId); if (!l) return;
+    const v = sacar ? null : val('sue-pg-v');
+    if (!sacar && !/^\d{4}-\d{2}-\d{2}$/.test(v || '')) return mErr('Elegí el día que se paga');
+    bloquear(true); mErr('');
+    const r = await SB.from('c2_sueldo_liq').update({ vence: v }).eq('id', l.id);
+    if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_sueldo_liq', l.id, [{ campo: 'vence', ant: l.vence || null, nuevo: v }]);
+    C2.cerrarModal();
+    toast(sacar ? 'Sacado de Pagos del día ✓' : 'Programado en Pagos del día del ' + fD(v) + ' ✓', 'ok');
+    await cargarSueldos(); C2.render();
+  };
   // pagar la misma quincena a varios empleados juntos: crea la liquidación de cada uno y su pago en Caja
   C2.suePagarTodos = function (tipo, per, prog) {   // v3.9.251: prog = mandar a Pagos del día (queda cargada sin pagar, con día de pago)
     if (!C2.puedeEscribir() || !C2.sue.ok) return;
@@ -7748,7 +7774,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     // Sueldos
     if (C2.sue.ok) {
       try {
-        C2.sue.liq.filter(l => !l.anulado).map(liqCalc).filter(x => x.saldo !== null && x.saldo >= 0.5).forEach(x => add('Sueldos', 'pagar', sueNom(x), (x.l.tipo === 'vacaciones' ? 'Vacaciones' + (x.l.dias ? ' ' + x.l.dias + ' días' : '') + ' · ' : 'Sueldo ') + nomMes(x.l.periodo), x.saldo, x.l.vence ? String(x.l.vence).slice(0, 10) : finMes(x.l.periodo), `C2.sueTab='liquidaciones';C2.ir('sueldos')`, { pk: 'sue|' + x.l.id, vence: !!x.l.vence, pagar: `C2.sueAbrirPago(${x.l.id})` }));
+        C2.sue.liq.filter(l => !l.anulado).map(liqCalc).filter(x => x.saldo !== null && x.saldo >= 0.5).forEach(x => add('Sueldos', 'pagar', sueNom(x), (x.l.tipo === 'vacaciones' ? 'Vacaciones' + (x.l.dias ? ' ' + x.l.dias + ' días' : '') + ' · ' : ['quincena1', 'quincena2', 'sac'].includes(x.l.tipo) ? sueTipo(x.l.tipo) + (x.pag > 0.5 ? ' (lo que falta)' : '') + ' · ' : 'Sueldo ') + nomMes(x.l.periodo), x.saldo, x.l.vence ? String(x.l.vence).slice(0, 10) : finMes(x.l.periodo), `C2.sueTab='liquidaciones';C2.ir('sueldos')`, { pk: 'sue|' + x.l.id, vence: !!x.l.vence, pagar: `C2.sueAbrirPago(${x.l.id})` }));
       } catch (e) { console.warn('pendTodo sueldos', e); }
     }
     // Acuerdos de deudas
