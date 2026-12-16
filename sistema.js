@@ -7297,7 +7297,7 @@ document.addEventListener('click', async function (e) {
   const p = _dniPath(a.getAttribute('href'));
   if (!p) return;
   e.preventDefault(); e.stopPropagation();
-  if (!puedeDescargar()) { soloAdminDescarga(); return; }   // v3.9.253: los adjuntos los ven solo los administradores
+  if (!ME || ME.rol === 'invitado') { toast('🔒 El invitado no puede descargar el DNI ni el título', 'wa'); return; }   // v3.9.263: DNI y título del datero los descargan todos los usuarios (pedido del dueño 16/12)
   const w = window.open('about:blank', '_blank');
   try {
     const { data, error } = await SB.storage.from('datero-dni').createSignedUrl(p, 600);
