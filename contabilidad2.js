@@ -3314,17 +3314,28 @@
   // ── v3.9.242: FICHA del trámite en Contabilidad (como John Deere): lo que cobra, los gastos a pagar y lo pagado ──
   const cbaLiq = id => (C2.caja.cba.liq || []).find(l => String(l.tramite_id) === String(id));
   const cbaEgr = () => C2.caja.cba.con.filter(c => c.tipo === 'egreso' && c.activo !== false);
+  // v3.9.257: cada gasto es «Ganancia» (la diferencia cobro − pago es mía) o «Liquidar» (la diferencia es del cliente: se le devuelve o la paga).
+  // Por defecto se liquidan Aranceles, Sellados y Rentas. «Devolución al cliente» es el renglón que arma el botón Liquidar.
+  const cbaLqDef = c => !!c && /arancel|sellado|renta/.test(cbaNomN(c.nombre));
+  const cbaEsDev = c => !!c && /^devolucion al cliente/.test(cbaNomN(c.nombre));
   C2.cbaCalc = function (t) {
     const l = cbaLiq(t.id), ms = C2.caja.movs.filter(m => !m.anulado && String(m.cba_tramite_id) === String(t.id));
     const pagCon = {}; ms.filter(m => m.tipo === 'egreso').forEach(m => { pagCon[m.cba_concepto_id] = (pagCon[m.cba_concepto_id] || 0) + (num(m.monto) || 0); });
     // v3.9.243: cada gasto tiene lo que se le cobra al cliente (c) y lo que se paga (m). Sin c (fichas viejas) = m.
-    const G = l ? Object.entries(l.gastos || {}).map(([cid, g]) => { const m = num(g && g.m) || 0, c = g && num(g.c) !== null && g.c !== undefined ? num(g.c) || 0 : m, pag = r2(pagCon[cid] || 0); const stock = !!(g && Array.isArray(g.fm) && g.fm.length); return { cid, con: cbaC(cid), m, c, f: (g && g.f) || '', pag, stock, fm: stock ? g.fm : null, pend: stock ? 0 : Math.max(r2(m - pag), 0) }; }).filter(g => g.m > 0 || g.c > 0) : [];
-    const gTot = r2(G.reduce((a, g) => a + g.m, 0)), gCob = r2(G.reduce((a, g) => a + g.c, 0)), gPend = r2(G.reduce((a, g) => a + g.pend, 0));
-    const hon = l ? num(l.honorario) || 0 : 0, total = l ? (num(l.cobrar) !== null ? num(l.cobrar) : r2(hon + gCob)) : 0;
+    const G = l ? Object.entries(l.gastos || {}).map(([cid, g]) => { const con = cbaC(cid), m = num(g && g.m) || 0, c = g && num(g.c) !== null && g.c !== undefined ? num(g.c) || 0 : m, pag = r2(pagCon[cid] || 0); const stock = !!(g && Array.isArray(g.fm) && g.fm.length), dev = cbaEsDev(con);
+      const lq = !stock && !dev && (g && g.lq !== undefined ? !!g.lq : cbaLqDef(con));
+      return { cid, con, m, c, f: (g && g.f) || '', pag, stock, dev, lq, fm: stock ? g.fm : null, pend: stock ? 0 : Math.max(r2(m - pag), 0), demas: stock ? 0 : Math.max(r2(pag - m), 0) }; }).filter(g => g.m > 0 || g.c > 0 || g.pag > 0) : [];
+    const B = G.filter(g => !g.dev);
+    const gTot = r2(B.reduce((a, g) => a + g.m, 0)), gCob = r2(B.reduce((a, g) => a + g.c, 0)), gPend = r2(G.reduce((a, g) => a + g.pend, 0));
+    const liqSaldo = r2(B.filter(g => g.lq).reduce((a, g) => a + g.c - g.m, 0));   // + = hay que devolver al cliente · − = el cliente debe
+    const LQ = l && l.liquidacion && typeof l.liquidacion === 'object' ? l.liquidacion : null;
+    const deb = LQ && num(LQ.saldo) < -0.5 ? r2(-num(LQ.saldo)) : 0;
+    const hon = l ? num(l.honorario) || 0 : 0, total = l ? r2((num(l.cobrar) !== null ? num(l.cobrar) : r2(hon + gCob)) + deb) : 0;
     const cobrado = r2(ms.filter(m => m.tipo === 'ingreso').reduce((a, m) => a + (num(m.monto) || 0), 0));
     const efSin = !t.ef_no && !t.ef_cerrado && (num(t.ef_monto) || 0) > 0 && !ms.some(cbaEsEF) ? num(t.ef_monto) : 0;   // EF entregado que todavía no entró a Caja (ya figura aparte)
     const falta = l && !t.cancelado ? Math.max(r2(total - cobrado - efSin), 0) : 0;
-    return { t, liq: l, ms, G, gTot, gCob, gPend, hon, total, cobrado, efSin, falta, ganancia: r2(total - gTot), egresos: r2(ms.filter(m => m.tipo === 'egreso').reduce((a, m) => a + (num(m.monto) || 0), 0)) };
+    const liqCambio = !!LQ && Math.abs(num(LQ.saldo) - liqSaldo) >= 0.5;
+    return { t, liq: l, ms, G, gTot, gCob, gPend, hon, total, cobrado, efSin, falta, liqSaldo, LQ, deb, liqCambio, ganancia: r2(total - deb - gTot - liqSaldo), egresos: r2(ms.filter(m => m.tipo === 'egreso').reduce((a, m) => a + (num(m.monto) || 0), 0)) };
   };
   // gastos del presupuesto vinculado → conceptos de Córdoba (por nombre). v3.9.251: todos los renglones del presupuesto (los que no tienen concepto se crean al guardar)
   const CBA_PRESUP = [['certificacion', /escriban|certific/, 'Escribanía / certificación de firmas'], ['formularios', /formulario/, 'Formularios'], ['arancel_registro', /arancel/, 'Aranceles del registro'],
@@ -3343,6 +3354,12 @@
     const pref = xs.find(p => (auto ? /auto/i : /moto/i).test(p.codigo)) || xs[0];
     return pref ? pref.codigo : null;
   };
+  C2._cbaGanTxt = (d, lq, dev) => { d = r2(d);
+    if (dev) return '<span class="c2-f">devolución</span>';
+    if (!lq) return `<span class="${d < 0 ? 'neg' : d > 0 ? 'pos' : ''}">${$c(d)}</span>`;
+    return Math.abs(d) < 0.5 ? '<span class="c2-f">$0</span>' : d > 0 ? `<span style="color:#1d4ed8" title="Le cobraste de más: se le devuelve">devolver ${$c(d)}</span>` : `<span style="color:#b45309" title="Le cobraste de menos: te lo paga">debe ${$c(-d)}</span>`; };
+  C2.cbaLqTog = function (cid) { const r = document.getElementById('c2cb-row-' + cid), b = document.getElementById('c2cb-lqb-' + cid); if (!r || !b) return;
+    const on = r.dataset.lq !== '1'; r.dataset.lq = on ? '1' : '0'; b.className = 'c2-b ' + (on ? 'bl' : 'gr'); b.textContent = on ? '🤝 Liquidar' : '💰 Ganancia'; C2.cbaTot(); };
   C2.cbaFicha = async function (id) {
     const t = cbaT(id); if (!t) return;
     if (!C2.caja.cba.liqOk) { toast('Falta correr sql/cba_ficha_gastos.sql en Supabase', 'warn'); return; }
@@ -3370,22 +3387,22 @@
       const vacio = !ver && !(num(m) > 0) && !(num(cb) > 0), pagado = x && x.m > 0 && x.pend < 0.5 && !x.stock, stock = !!(x && x.stock);
       let est = '';
       if (stock) est = '<span class="c2-b gy" title="Formularios del stock: no se pagan en Caja">🗂️ del stock</span>';
-      else if (pagado) est = '<span class="c2-b gr">✅ pagado</span>';
+      else if (pagado) est = '<span class="c2-b gr">✅ pagado</span>' + (x.demas >= 0.5 ? `<div class="c2-f" style="font-size:var(--c2-fs-xs);color:var(--c2-neg,#b91c1c)" title="Se pagó más de lo que cuesta">pagado ${$c(x.pag)} · a recuperar ${$c(x.demas)}</div>` : '');
       else if (x && x.pend >= 0.5) { const fp = progF(x), a = apEstado('pp|cba|' + t.id + '|' + x.cid, fp, x.pend);
         est = (fp ? `<span class="c2-b ${fp < hoy() ? 're' : 'bl'}" title="Aparece en Pagos del día de ese día">📅 ${fD(fp)}</span> ${a.ok && !a.sinSQL ? '<span class="c2-b gr">✅ aprobado</span>' : a.sinSQL ? '' : '<span class="c2-b am">⏳ aprobar</span>'}` : '<span class="c2-b gy">sin programar</span>')
           + (x.pag > 0 ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">pagado ${$c(x.pag)} · falta ${$c(x.pend)}</div>` : ''); }
       else if (num(m) > 0) est = '<span class="c2-b gy">sin programar</span>';
       C2._cbaEst[c.id] = num(m) > 0 ? est : '';
       if (!est && num(cb) > 0) est = '<span class="c2-b gy">no se paga</span>';
-      const gan = (num(cb) || 0) - (num(m) || 0);
+      const gan = (num(cb) || 0) - (num(m) || 0), dev = cbaEsDev(c), lqOn = !stock && !dev && (g && g.lq !== undefined ? !!g.lq : cbaLqDef(c));
       const inp = (iid, v, ph, ro) => `<input type="text" inputmode="decimal" id="${iid}" value="${v || v === 0 && !vacio ? fmtIn(v) : ''}" placeholder="${ro ? '—' : ph}" style="width:120px;text-align:right${ro ? ';' + roSt : ''}"${ro ? ' readonly tabindex="-1" title="' + (iid.indexOf('c2cb-m-') === 0 ? 'Sale del costo de los formularios del stock' : 'Lo cobrado al cliente no se modifica') + '"' : ' oninput="C2.cbaTot()"'}>`;
       const sid = /^\d+$/.test(String(c.id)) ? c.id : `'${c.id}'`;
-      return `<tr id="c2cb-row-${c.id}" data-cid="${c.id}"${vacio ? ' style="display:none"' : ''}>
+      return `<tr id="c2cb-row-${c.id}" data-cid="${c.id}" data-lq="${lqOn ? 1 : 0}"${dev ? ' data-dev="1"' : ''}${vacio ? ' style="display:none"' : ''}>
         <td>${w && !pagado && !stock ? `<input type="checkbox" id="c2cb-sel-${c.id}" style="width:17px;height:17px" title="Tildar para mandar a Pagos del día">` : ''}</td>
         <td><b>${esc(c.nombre)}</b>${c.pv !== undefined || C2._cbaNew[c.id] ? ' <span class="c2-f" style="font-size:var(--c2-fs-xs)">(nuevo)</span>' : ''}</td>
         <td class="n">${w ? inp('c2cb-c-' + c.id, cb, '$ 0', lock) : (cb ? $c(cb) : '—')}</td>
         <td class="n">${w ? inp('c2cb-m-' + c.id, m, '$ 0', stock) : (m ? $c(m) : '—')}</td>
-        <td class="n ${gan < 0 ? 'neg' : gan > 0 ? 'pos' : ''}" id="c2cb-g-${c.id}" style="font-weight:800">${vacio ? '' : $c(gan)}</td>
+        <td class="n" style="white-space:nowrap"><div id="c2cb-g-${c.id}" style="font-weight:800">${vacio ? '' : C2._cbaGanTxt(gan, lqOn, dev)}</div>${stock || dev ? '' : `<button type="button" id="c2cb-lqb-${c.id}" class="c2-b ${lqOn ? 'bl' : 'gr'}" style="border:none;cursor:${w ? 'pointer' : 'default'};margin-top:3px" title="${w ? 'Tocá para cambiar: Ganancia = la diferencia es tuya · Liquidar = la diferencia es del cliente' : ''}"${w ? ` onclick="C2.cbaLqTog('${c.id}')"` : ''}>${lqOn ? '🤝 Liquidar' : '💰 Ganancia'}</button>`}</td>
         <td id="c2cb-e-${c.id}" style="white-space:nowrap">${est}</td>
         <td class="n">${w && x && x.pend >= 0.5 && C2.caja.ok ? `<button class="c2-btn pri" style="padding:3px 9px;white-space:nowrap" onclick="C2.cbaPagar(${t.id},${sid})">💸 Pagar</button>` : ''}</td></tr>`; };
     C2._cbaFilaG = filaG;
@@ -3401,7 +3418,12 @@
         <div class="c2-f" style="font-size:var(--c2-fs-xs);margin:2px 0 6px">El costo sale del último pedido recibido de cada formulario y pasa a <b>Pago yo</b> de Formularios. No se pagan en Caja (ya estaban comprados).${pre && !(fG && fG.fm) && fmIni ? ' Arranca con los del presupuesto: revisalos.' : ''}</div>
         <div id="c2cb-fm-l" style="display:flex;flex-direction:column;gap:6px">${(fmIni || []).map(z => C2._cbaFmFila(z.p, z.n, z.de)).join('')}</div>
         <button class="c2-btn" type="button" style="margin-top:6px;padding:4px 11px;font-size:var(--c2-fs-sm)" onclick="C2.cbaFmAgregar()">＋ Formulario</button></div>` : '';
-    C2._cbaK = { cobrado: y.cobrado, efSin: y.efSin, cancel: !!t.cancelado };
+    C2._cbaK = { cobrado: y.cobrado, efSin: y.efSin, cancel: !!t.cancelado, deb: y.deb, LQ: y.LQ };
+    // v3.9.257: liquidación con el cliente (los renglones «Liquidar»): se arma en vivo y se fija con el botón Liquidar
+    const lqBox = `<div id="c2cb-lqbox" style="margin-top:10px;padding:10px 12px;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe">
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b>🤝 Liquidación con el cliente</b><span id="c2cb-lq-res" style="font-weight:800"></span></div>
+        <div id="c2cb-lq-det" class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:4px"></div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><span id="c2cb-lq-est" style="font-size:var(--c2-fs-sm)"></span>${w ? `<button class="c2-btn pri" style="margin-left:auto" onclick="C2.cbaLiquidar(${t.id})">${y.LQ ? 'Liquidar de nuevo' : 'Liquidar'}</button>` : ''}</div></div>`;
     const kpi = (lbl, vid, v, sid, sub, color) => `<div style="background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px${color ? ';border-left:4px solid ' + color : ''}"><div style="font-size:var(--c2-fs-xs);color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em">${lbl}</div><div id="${vid}" style="font-size:1.35em;font-weight:900;font-variant-numeric:tabular-nums;margin-top:2px">${v}</div><div id="${sid}" class="c2-f" style="font-size:var(--c2-fs-xs)">${sub}</div></div>`;
     const movs = y.ms.slice().sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))).map(m => `<tr><td>${fD(m.fecha)}</td><td>${esc((cbaC(m.cba_concepto_id) || {}).nombre || '—')}</td><td class="n ${m.tipo === 'ingreso' ? 'pos' : 'neg'}">${m.tipo === 'ingreso' ? '+' : '−'}${$c(num(m.monto))}</td><td class="c2-f" style="font-size:var(--c2-fs-xs)">${esc((cuenta(m.cuenta_id) || {}).nombre || '')}</td></tr>`).join('');
     C2._cbaId = t.id;
@@ -3426,6 +3448,7 @@
           <tr class="tot"><td></td><td>Total gastos</td><td class="n" id="c2cb-ctot">${$c(y.gCob)}</td><td class="n" id="c2cb-gtot">${$c(y.gTot)}</td><td class="n" id="c2cb-gg">${$c(r2(y.gCob - y.gTot))}</td><td></td><td></td></tr></tbody></table></div>
         ${w ? `<div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="c2cb-add" onchange="C2.cbaAgregar(this)" style="border:1.5px solid var(--line);border-radius:8px;padding:5px 8px"><option value="">＋ Agregar gasto…</option>${vacios.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}<option value="__nuevo">➕ Otro gasto (nuevo)…</option></select>
           <span id="c2cb-nw" style="display:none;gap:6px;align-items:center"><input type="text" id="c2cb-nv" placeholder="Nombre del gasto" style="border:1.5px solid var(--line);border-radius:8px;padding:5px 8px" onkeydown="if(event.key==='Enter')C2.cbaNuevo()"><button class="c2-btn" type="button" onclick="C2.cbaNuevo()">Agregar</button></span></div>` : ''}
+        ${lqBox}
         ${fmBox}
         ${w ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;padding:10px;background:var(--c2-pend-bg, #fef9c3);border-radius:10px"><b>📅 Mandar los tildados a Pagos del día del</b><input type="date" id="c2cb-pf" value="" style="border:1.5px solid var(--line);border-radius:8px;padding:5px 8px"><button class="c2-btn pri" onclick="C2.cbaProgramar(${t.id})">Mandar</button><button class="c2-btn" onclick="C2.cbaProgramar(${t.id},true)">Sacar de Pagos del día</button><button class="c2-btn" onclick="document.querySelectorAll('[id^=c2cb-sel-]').forEach(x=>{const m=document.getElementById('c2cb-m-'+x.id.slice(9));x.checked=!!(m&&C2._numIn(m.value)>0)})">Tildar los que pago</button><span class="c2-f" style="font-size:var(--c2-fs-xs)">Al tocar Mandar también se guarda la ficha.</span></div>` : ''}</div>
       ${movs ? `<details style="margin-bottom:6px"><summary style="cursor:pointer;font-size:var(--c2-fs-sm)">Movimientos de Caja del trámite (${y.ms.length})</summary><table class="c2-t" style="margin-top:6px"><tbody>${movs}</tbody></table></details>` : ''}
@@ -3470,19 +3493,25 @@
     if (fcid !== null && fcid !== undefined && FMx) { const mi = document.getElementById('c2cb-m-' + fcid);
       if (mi) { if (FMx.fm.length) { mi.value = fmtIn(FMx.costo); mi.readOnly = true; mi.style.background = '#f1f5f9'; } else if (mi.readOnly && !mi.dataset.lockC) { mi.readOnly = false; mi.style.background = ''; } }
       if (FMx.fm.length) { const r = document.getElementById('c2cb-row-' + fcid); if (r) r.style.display = ''; } }
-    let gt = 0, ct = 0;
-    cs.forEach(cid => { const m = numIn(val('c2cb-m-' + cid)) || 0, cb = numIn(val('c2cb-c-' + cid)) || 0; gt += m; ct += cb;
-      const g = document.getElementById('c2cb-g-' + cid); if (g) { const d = r2(cb - m); g.textContent = m || cb ? $c(d) : ''; g.className = 'n ' + (d < 0 ? 'neg' : d > 0 ? 'pos' : ''); }
+    let gt = 0, ct = 0, liq = 0, ganG = 0; const det = [];
+    cs.forEach(cid => { const m = numIn(val('c2cb-m-' + cid)) || 0, cb = numIn(val('c2cb-c-' + cid)) || 0, rw = document.getElementById('c2cb-row-' + cid), lq = !!rw && rw.dataset.lq === '1', dev = !!rw && rw.dataset.dev === '1', d = r2(cb - m);
+      if (!dev) { gt += m; ct += cb; if (lq) liq += d; else ganG += d; }
+      if (lq && Math.abs(d) >= 0.5 && rw && rw.style.display !== 'none') det.push(esc(((rw.querySelector('b') || {}).textContent || '').trim()) + ': ' + (d > 0 ? 'devolver ' + $c(d) : 'debe ' + $c(-d)));
+      const g = document.getElementById('c2cb-g-' + cid); if (g) g.innerHTML = m || cb ? C2._cbaGanTxt(d, lq, dev) : '';
       const e = document.getElementById('c2cb-e-' + cid); if (e && C2._cbaEst) { const stock = String(cid) === String(fcid) && FMx && FMx.fm.length; const o = C2._cbaEst[cid] || ''; const h = stock ? '<span class="c2-b gy" title="Formularios del stock: no se pagan en Caja">🗂️ del stock</span>' : m > 0 ? (o && !/del stock/.test(o) ? o : '<span class="c2-b gy">sin programar</span>') : cb > 0 ? '<span class="c2-b gy">no se paga</span>' : ''; if (e.innerHTML !== h) e.innerHTML = h; } });
-    gt = r2(gt); ct = r2(ct);
-    const hon = numIn(val('c2cb-hon')) || 0, auto = r2(hon + ct), cobS = val('c2cb-cob'), tot = cobS ? numIn(cobS) || 0 : auto, gan = r2(tot - gt), K = C2._cbaK || {};
+    gt = r2(gt); ct = r2(ct); liq = r2(liq); ganG = r2(ganG);
+    const K = C2._cbaK || {}, hon = numIn(val('c2cb-hon')) || 0, auto = r2(hon + ct), cobS = val('c2cb-cob'), tot = r2((cobS ? numIn(cobS) || 0 : auto) + (K.deb || 0)), gan = r2(tot - (K.deb || 0) - gt - liq);
+    { const res = document.getElementById('c2cb-lq-res'), de = document.getElementById('c2cb-lq-det'), es = document.getElementById('c2cb-lq-est');
+      if (res) { res.textContent = liq >= 0.5 ? 'Hay que devolverle ' + $c(liq) : liq <= -0.5 ? 'El cliente debe ' + $c(-liq) : 'Sin diferencias'; res.style.color = liq >= 0.5 ? '#1d4ed8' : liq <= -0.5 ? '#b45309' : ''; }
+      if (de) de.innerHTML = det.length ? det.join(' · ') : 'Los gastos marcados «🤝 Liquidar» no tienen diferencia entre lo cobrado y lo pagado.';
+      if (es) { const L = K.LQ; es.innerHTML = !L ? 'Cuando el trámite esté terminado, tocá <b>Liquidar</b>.' : Math.abs(num(L.saldo) - liq) >= 0.5 ? `<span style="color:var(--c2-neg,#b91c1c)">⚠️ Cambió desde la liquidación del ${fD(L.f)} (${num(L.saldo) > 0 ? 'devolver ' + $c(num(L.saldo)) : num(L.saldo) < 0 ? 'debía ' + $c(-num(L.saldo)) : 'sin diferencias'}): volvé a liquidar.</span>` : `✅ Liquidado el ${fD(L.f)}${L.por ? ' por ' + esc(L.por) : ''}.`; } }
     const set = (id, v, cls) => { const e = document.getElementById(id); if (e) { e.textContent = v; if (cls !== undefined) e.className = cls; } };
     set('c2cb-auto', cobS ? 'automático sería ' + montoTxt(auto) : '');
-    set('c2cb-gtot', $c(gt)); set('c2cb-ctot', $c(ct)); set('c2cb-gg', $c(r2(ct - gt)), 'n ' + (ct - gt < 0 ? 'neg' : 'pos'));
-    set('c2cb-k-tot', $c(tot)); set('c2cb-k-totsub', cobS ? 'monto fijo cargado' : 'honorarios ' + $c(hon) + ' + gastos ' + $c(ct));
+    set('c2cb-gtot', $c(gt)); set('c2cb-ctot', $c(ct)); set('c2cb-gg', $c(ganG), 'n ' + (ganG < 0 ? 'neg' : 'pos'));
+    set('c2cb-k-tot', $c(tot)); set('c2cb-k-totsub', (cobS ? 'monto fijo cargado' : 'honorarios ' + $c(hon) + ' + gastos ' + $c(ct)) + (K.deb ? ' + liquidación ' + $c(K.deb) : ''));
     set('c2cb-k-pag', $c(gt));
     const ge = document.getElementById('c2cb-gan'); if (ge) { ge.textContent = $c(gan); ge.style.color = gan < 0 ? 'var(--c2-neg, #b91c1c)' : 'var(--c2-pos, #15803d)'; }
-    set('c2cb-k-pct', tot > 0 ? Math.round(gan / tot * 100) + ' % de lo que cobra · honorarios ' + $c(hon) + ' + gastos ' + $c(r2(ct - gt)) : '');
+    set('c2cb-k-pct', tot > 0 ? Math.round(gan / tot * 100) + ' % de lo que cobra · honorarios ' + $c(hon) + ' + gastos ' + $c(ganG) + (Math.abs(liq) >= 0.5 ? ' · sin lo que se liquida' : '') : '');
     const falta = K.cancel ? 0 : Math.max(r2(tot - (K.cobrado || 0) - (K.efSin || 0)), 0);
     set('c2cb-falta', falta >= 0.5 ? 'falta cobrar ' + $c(falta) : '✓ cobrado todo', falta >= 0.5 ? 'neg' : 'pos');
   };
@@ -3496,9 +3525,9 @@
     if (!sacar && !/^\d{4}-\d{2}-\d{2}$/.test(f || '')) { const e = document.getElementById('c2cb-pf'); if (e) { e.style.borderColor = 'var(--c2-neg)'; e.focus(); } return mErr('Elegí el día de Pagos del día al que van los tildados'); }
     C2._cbaFset = {}; sel.forEach(cid => { C2._cbaFset[cid] = f; });
     const claves = sel.map(cid => 'cba|' + id + '|' + cid).filter(k => progDe(k));
-    if (claves.length) { const r = await SB.from('c2_pagos_prog').delete().in('clave', claves); if (!r.error) C2.pp.items = C2.pp.items.filter(x => !claves.includes(x.clave)); }
+    C2._cbaDel = claves;   // v3.9.257: se sacan las programaciones viejas recién cuando la ficha se guardó bien
     C2._cbaMsg = sacar ? sel.length + (sel.length !== 1 ? ' gastos quedaron' : ' gasto quedó') + ' sin programar ✓' : sel.length + (sel.length !== 1 ? ' gastos mandados' : ' gasto mandado') + ' a Pagos del día del ' + fD(f) + ' ✓';
-    try { await C2.cbaGuardar(id); } finally { C2._cbaFset = null; }
+    try { await C2.cbaGuardar(id); } finally { C2._cbaFset = null; C2._cbaDel = null; }
   };
   C2.cbaGuardar = async function (id) {
     if (!C2.puedeEscribir()) return;
@@ -3515,13 +3544,14 @@
       const preC = C2._cbaPreC && C2._cbaPreC[cid] !== undefined ? C2._cbaPreC[cid] : 0;
       const m = esFm ? FMx.costo : numIn(val('c2cb-m-' + cid)) || 0;
       const cb = C2._cbaLock ? (gAnt ? (gAnt.c !== undefined && gAnt.c !== null ? num(gAnt.c) || 0 : num(gAnt.m) || 0) : preC) : numIn(val('c2cb-c-' + cid)) || 0;   // v3.9.250/251: lo cobrado queda como estaba (o como vino del presupuesto)
-      if (!m && !cb && !esFm) continue;
+      if (!m && !cb && !esFm && !(gAnt && cbaEsDev(c))) continue;
       if (m < 0 || cb < 0) return mErr('Los montos de ' + c.nombre + ' no pueden ser negativos');
       const pag = c.nuevo ? 0 : C2.caja.movs.filter(z => !z.anulado && z.tipo === 'egreso' && String(z.cba_tramite_id) === String(id) && String(z.cba_concepto_id) === String(cid)).reduce((a, z) => a + (num(z.monto) || 0), 0);
-      if (!esFm && m < pag - 0.5) return mErr(c.nombre + ': no puede ser menor a lo ya pagado (' + $c(pag) + ')');
+      // v3.9.257: puede ser menor a lo ya pagado: lo pagado de más queda «a recuperar» en la ficha
       const fAnt = gAnt ? gAnt.f || '' : '';
       const fp = C2._cbaFset && C2._cbaFset[cid] !== undefined ? C2._cbaFset[cid] : fAnt;   // v3.9.246: la fecha solo la ponen Mandar / Sacar
       const e = { m, c: cb, f: m && !esFm ? fp : '' }; if (esFm) e.fm = FMx.fm;   // v3.9.251: formularios del stock
+      { const rw = document.getElementById('c2cb-row-' + cid); if (rw && !esFm && !rw.dataset.dev) e.lq = rw.dataset.lq === '1'; }   // v3.9.257: Ganancia / Liquidar
       if (c.nuevo) nuevos.push({ nombre: c.nombre, e }); else gastos[cid] = e;
     }
     bloquear(true); mErr('');
@@ -3539,11 +3569,55 @@
     const row = { tramite_id: Number(id), honorario: fijo ? l.honorario : C2._cbaLock && C2._cbaPre ? num(C2._cbaPre.honorarios) : numIn(val('c2cb-hon')), cobrar: fijo ? l.cobrar : cobS ? numIn(cobS) : null, gastos, obs: String(val('c2cb-obs') || '').trim() || null, actualizado_por: quien(), updated_at: new Date().toISOString() };
     const r = await SB.from('c2_cba_liq').upsert(row, { onConflict: 'tramite_id' });
     C2._cbaFset = null;
-    if (r.error) { bloquear(false); return mErr(/c2_cba_liq/.test(errTxt(r.error)) ? 'Falta correr sql/cba_ficha_gastos.sql en Supabase' : 'Error: ' + errTxt(r.error)); }
+    if (r.error) { bloquear(false); C2._cbaMsg = null; C2._cbaLuego = null; return mErr(/c2_cba_liq/.test(errTxt(r.error)) ? 'Falta correr sql/cba_ficha_gastos.sql en Supabase' : 'Error: ' + errTxt(r.error)); }
+    if (C2._cbaDel && C2._cbaDel.length) { const cl = C2._cbaDel; C2._cbaDel = null; const d = await SB.from('c2_pagos_prog').delete().in('clave', cl); if (!d.error) C2.pp.items = C2.pp.items.filter(x => !cl.includes(x.clave)); }
     if (typeof registrarHistorial === 'function') registrarHistorial('cba_tramites', id, [{ campo: 'Ficha en Contabilidad (cobro y gastos)', ant: l ? JSON.stringify({ h: l.honorario, c: l.cobrar, g: l.gastos }) : null, nuevo: JSON.stringify({ h: row.honorario, c: row.cobrar, g: row.gastos }) }]);
     const L = C2.caja.cba.liq, i = L.findIndex(x => String(x.tramite_id) === String(id)); if (i >= 0) L[i] = { ...L[i], ...row }; else L.push(row);
     C2._cbaCorr = null;
-    bloquear(false); toast(C2._cbaMsg || 'Ficha guardada ✓', 'ok'); C2._cbaMsg = null; C2.cerrarModal(); C2.render(); C2.cbaFicha(id);
+    bloquear(false);
+    if (C2._cbaLuego === 'liquidar') { C2._cbaLuego = null; C2._cbaMsg = null; C2.cerrarModal(); C2.render(); C2.cbaLiqModal(id); return; }
+    toast(C2._cbaMsg || 'Ficha guardada ✓', 'ok'); C2._cbaMsg = null; C2.cerrarModal(); C2.render(); C2.cbaFicha(id);
+  };
+  // ── v3.9.257: LIQUIDAR con el cliente: guarda la ficha y fija el saldo de los renglones «Liquidar».
+  //    Hay que devolver → renglón «Devolución al cliente» a Pagos del día (con aprobación). El cliente debe → se suma a lo que falta cobrar.
+  C2.cbaLiquidar = async function (id) { if (!C2.puedeEscribir()) return; C2._cbaLuego = 'liquidar'; try { await C2.cbaGuardar(id); } finally { C2._cbaLuego = null; } };
+  C2.cbaLiqModal = function (id) {
+    const t = cbaT(id); if (!t) return; const y = C2.cbaCalc(t), s0 = y.liqSaldo;
+    const det = y.G.filter(g => g.lq && Math.abs(g.c - g.m) >= 0.5).map(g => `<tr><td>${esc((g.con || {}).nombre || '')}</td><td class="n">${$c(g.c)}</td><td class="n">${$c(g.m)}</td><td class="n" style="font-weight:800">${C2._cbaGanTxt(g.c - g.m, true, false)}</td></tr>`).join('');
+    const dev = y.G.find(g => g.dev), devPag = dev ? dev.pag : 0;
+    C2.modal('🤝 Liquidar · ' + esc(t.dominio || '—'), `
+      <div style="font-size:var(--c2-fs);margin-bottom:8px">${esc(t.comprador || '')}${t.agencia ? ' · ' + esc(t.agencia) : ''}</div>
+      ${det ? `<table class="c2-t"><thead><tr><th>Gasto</th><th class="n">Le cobré</th><th class="n">Pagué</th><th class="n">Diferencia</th></tr></thead><tbody>${det}</tbody></table>` : '<div class="c2-f">Los gastos a liquidar no tienen diferencia.</div>'}
+      <div style="margin:12px 0 6px;font-size:1.15em;font-weight:900;color:${s0 >= 0.5 ? '#1d4ed8' : s0 <= -0.5 ? '#b45309' : 'inherit'}">${s0 >= 0.5 ? 'Hay que devolverle ' + $c(s0) : s0 <= -0.5 ? 'El cliente debe ' + $c(-s0) : 'Sin diferencias'}</div>
+      ${s0 >= 0.5 ? `<label class="c2m-l" style="max-width:240px">Día de Pagos del día para devolver<input type="date" id="c2lq-f" value="${hoy()}"></label><div class="c2-f" style="font-size:var(--c2-fs-sm)">Se agrega el gasto «Devolución al cliente» y va a Pagos del día de ese día; se paga con 💸 Pagar como los demás.${devPag ? ' Ya se le devolvió ' + $c(devPag) + '.' : ''}</div>`
+        : s0 <= -0.5 ? `<div class="c2-f" style="font-size:var(--c2-fs-sm)">Se suma a lo que falta cobrar del trámite: queda «falta cobrar» hasta que entre la plata en Caja.</div>` : '<div class="c2-f" style="font-size:var(--c2-fs-sm)">Queda marcado como liquidado.</div>'}`,
+      `<button class="c2-btn" onclick="C2.cerrarModal();C2.cbaFicha(${t.id})">Volver</button><button class="c2-btn pri" onclick="C2.cbaLiqConf(${t.id})">Confirmar liquidación</button>`);
+  };
+  C2.cbaLiqConf = async function (id) {
+    if (!C2.puedeEscribir()) return;
+    const t = cbaT(id), l = cbaLiq(id); if (!t || !l) return;
+    const y = C2.cbaCalc(t), s0 = y.liqSaldo, gastos = { ...(l.gastos || {}) };
+    let devC = C2.caja.cba.con.find(c => c.tipo === 'egreso' && cbaEsDev(c));
+    const devPag = devC ? C2.caja.movs.filter(z => !z.anulado && z.tipo === 'egreso' && String(z.cba_tramite_id) === String(id) && String(z.cba_concepto_id) === String(devC.id)).reduce((a, z) => a + (num(z.monto) || 0), 0) : 0;
+    let f = '';
+    if (s0 >= 0.5) { f = val('c2lq-f'); if (!/^\d{4}-\d{2}-\d{2}$/.test(f || '')) return mErr('Elegí el día para devolver'); }
+    bloquear(true); mErr('');
+    try {
+      if (s0 >= 0.5 && !devC) { const orden = C2.caja.cba.con.filter(x => x.tipo === 'egreso').reduce((a, x) => Math.max(a, x.orden || 0), 0) + 1;
+        const r = await SB.from('cba_conceptos').insert({ tipo: 'egreso', nombre: 'Devolución al cliente', orden, creado_por: quien() }).select().single(); if (r.error) throw r.error; devC = r.data; C2.caja.cba.con.push(devC); }
+      if (devC && devC.activo === false) { const u = await SB.from('cba_conceptos').update({ activo: true }).eq('id', devC.id); if (u.error) throw u.error; devC.activo = true; }
+      if (devC) { if (s0 >= 0.5) gastos[devC.id] = { m: s0, c: 0, f };
+        else if (devPag > 0) gastos[devC.id] = { m: 0, c: 0, f: '' };   // ya se le había devuelto algo: queda a recuperar
+        else delete gastos[devC.id]; }
+    } catch (er) { bloquear(false); return mErr('No se pudo armar la devolución: ' + errTxt(er)); }
+    const liquidacion = { saldo: s0, f: hoy(), at: new Date().toISOString(), por: quien() };
+    const r = await SB.from('c2_cba_liq').update({ gastos, liquidacion, actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('tramite_id', Number(id));
+    bloquear(false);
+    if (r.error) return mErr(/liquidacion/.test(errTxt(r.error)) ? 'Falta correr el SQL sql/cba_liquidacion.sql' : 'No se pudo liquidar: ' + errTxt(r.error));
+    if (typeof registrarHistorial === 'function') registrarHistorial('cba_tramites', id, [{ campo: 'Liquidación con el cliente', ant: l.liquidacion ? JSON.stringify(l.liquidacion) : null, nuevo: JSON.stringify(liquidacion) }]);
+    l.gastos = gastos; l.liquidacion = liquidacion;
+    toast(s0 >= 0.5 ? 'Liquidado: devolución a Pagos del día del ' + fD(f) + ' ✓' : s0 <= -0.5 ? 'Liquidado: el cliente debe ' + $c(-s0) + ' ✓' : 'Liquidado ✓', 'ok');
+    C2.cerrarModal(); C2.render(); C2.cbaFicha(id);
   };
   // pagar un gasto del trámite: sale de Caja y queda en Córdoba → Plata del trámite (mismo concepto)
   C2.cbaPagar = function (tid, cid) {
