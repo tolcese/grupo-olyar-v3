@@ -660,6 +660,7 @@
   C2.navAbierto = g => (g in C2._navAb) ? !!C2._navAb[g] : g === grupoDe(C2.seccion);
   C2.navToggle = function (g) { C2._navAb[g] = !C2.navAbierto(g); try { localStorage.setItem('c2NavAb', JSON.stringify(C2._navAb)); } catch (e) {} C2.render(); };
   C2.render = function () {
+    clearTimeout(C2._avisoT); C2._avisoT = setTimeout(() => C2.avisoPagos(), 4000);   // v3.9.255
     const root = document.getElementById('v-contabilidad2');
     if (!root) return;
     css();
@@ -7993,6 +7994,31 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     Object.values(A).forEach(o => { o[0] = r2(o[0]); o[1] = r2(o[1]); });
     return { desde, hasta, ing: r2(ing), egr: r2(egr), areas: A };
   };
+  // v3.9.255: lo que hay que pagar hasta una fecha (lo cargado a mano + lo programado + lo «a pagar» automático), con una clave fija por pago
+  function pagosLista(hasta) {
+    const apTxt = e => e.sinSQL ? '' : e.ok ? 'aprobado' : e.cambio ? 'cambió' : 'falta aprobar';
+    const pagos = [];
+    if (C2.pg.ok) C2.pg.items.filter(p => p.estado !== 'descartado' && String(p.fecha) <= hasta).map(C2.pgCalc).filter(x => x.falta >= 0.5)
+      .forEach(x => { const a = apDePago(x.p); pagos.push({ clave: String(a.clave || 'pg:' + x.p.id), f: String(x.p.fecha).slice(0, 10), area: 'Pagos del día', quien: x.p.a_quien || '', det: x.p.detalle || '', monto: r2(x.falta), ap: apTxt(apEstado(a.clave, a.fecha, a.monto)) }); });
+    progPend().concat(autoPend()).filter(x => x.f <= hasta).forEach(x => { const a = apDeProg(x), pk = String((x.p && x.p.pk) || ''); pagos.push({ clave: String(a.clave || pk || (x.r && x.r.clave) || ''), f: x.f, area: x.p.area, quien: x.p.quien, det: x.p.det, monto: r2(x.p.monto), ap: apTxt(apEstado(a.clave, a.fecha, a.monto)), ref: /^cba\|/.test(pk) ? 'cba:' + pk.split('|')[1] : null }); });
+    pagos.sort((a, b) => a.f.localeCompare(b.f) || b.monto - a.monto);
+    return pagos;
+  }
+  // v3.9.255: avisa a la base los pagos de acá a 7 días; si aparece uno nuevo para hoy o atrasado, la base manda el aviso (sistema + mail)
+  C2.avisoPagos = async function () {
+    try {
+      if (!C2.cargado || C2.cargando || !C2.pg.ok || !C2.caja.ok) return;
+      if (!C2._cargadoAt || Date.now() - Date.parse(C2._cargadoAt) > 3 * 3600e3) return;
+      const ps = C2.puedeSeccion; C2.puedeSeccion = () => true;
+      let L; try { L = pagosLista(enDias(7)); } finally { C2.puedeSeccion = ps; }
+      const items = L.filter(p => p.clave).map(p => ({ clave: p.clave + '@' + p.f, f: p.f, area: p.area, quien: p.quien, det: p.det, monto: p.monto }));
+      const sig = items.map(x => x.clave).sort().join('|');
+      if (sig === C2._avisoSig) return;
+      const r = await SB.rpc('c2_pagos_aviso', { p_items: items });
+      if (!r.error) C2._avisoSig = sig;
+      else if (!/c2_pagos_aviso|does not exist|schema cache/i.test(errTxt(r.error))) console.warn('aviso pagos', r.error);
+    } catch (e) { console.warn('aviso pagos', e); }
+  };
   C2.fotoContable = function () {
     const hoyF = hoy(), en7 = enDias(7), ym = hoyF.slice(0, 7);
     const sumD = (f, n) => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -8003,11 +8029,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       const desde8 = sumD(hoyF, -8), desc = {};
       C2.caja.movs.filter(m => String(m.fecha) >= desde8 || String(m.created_at || '').slice(0, 10) >= desde8 || String(m.anulado_at || '').slice(0, 10) >= desde8).forEach(m => { try { desc[m.id] = descMov(m); } catch (e) { } });
       // Pagos del día: vencidos + próximos 7 días (lo cargado a mano + lo programado + lo «a pagar» automático)
-      const pagos = [];
-      if (C2.pg.ok) C2.pg.items.filter(p => p.estado !== 'descartado' && String(p.fecha) <= en7).map(C2.pgCalc).filter(x => x.falta >= 0.5)
-        .forEach(x => { const a = apDePago(x.p); pagos.push({ f: String(x.p.fecha).slice(0, 10), area: 'Pagos del día', quien: x.p.a_quien || '', det: x.p.detalle || '', monto: r2(x.falta), ap: apTxt(apEstado(a.clave, a.fecha, a.monto)) }); });
-      progPend().concat(autoPend()).filter(x => x.f <= en7).forEach(x => { const a = apDeProg(x), pk = String((x.p && x.p.pk) || ''); pagos.push({ f: x.f, area: x.p.area, quien: x.p.quien, det: x.p.det, monto: r2(x.p.monto), ap: apTxt(apEstado(a.clave, a.fecha, a.monto)), ref: /^cba\|/.test(pk) ? 'cba:' + pk.split('|')[1] : null }); });
-      pagos.sort((a, b) => a.f.localeCompare(b.f) || b.monto - a.monto);
+      const pagos = pagosLista(en7);
       // lo que falta cobrar, por área (y lo de más de 30 días)
       const T = C2.pendTodo(), lim30 = sumD(hoyF, -30), cobrar = {}, viejas = [];
       T.filter(p => p.tipo === 'cobrar').forEach(p => { const o = cobrar[p.area] || (cobrar[p.area] = { n: 0, monto: 0, n30: 0, m30: 0 }); o.n++; o.monto = r2(o.monto + p.monto);

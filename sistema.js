@@ -667,7 +667,8 @@ async function enterApp() {
   setTimeout(() => { const badge = document.getElementById('prend-rech-badge'); if (badge) badge.style.display = RECORDS.filter(r => r.prendaRechazada && !r.fechaReingresoPrend).length ? '' : 'none'; }, 1500);
   // v3.9.206: la copia diaria la hace la tarea de Supabase (03:17); ya no se dispara al entrar
   setTimeout(() => { try { mailsIniciar(); } catch (e) {} }, 2500);
-  setTimeout(() => { try { rbsIniciar(); } catch (e) {} }, 4000);   // v3.9.241: avisos de Banco Santander   // v3.9.121: aviso de documentación recibida (CAT)
+  setTimeout(() => { try { rbsIniciar(); } catch (e) {} }, 4000);
+  setTimeout(() => { try { pavIniciar(); } catch (e) {} }, 5000);   // v3.9.255: avisos de pagos del día   // v3.9.241: avisos de Banco Santander   // v3.9.121: aviso de documentación recibida (CAT)
   setTimeout(() => { try { cumpleIniciar(); } catch (e) {} }, 1200);   // v3.9.175: modo cumpleaños
   setTimeout(() => { try { semaforoIniciar(); } catch (e) {} }, 1800);   // v3.9.176: semáforo de usuarios (administrador)
   setTimeout(() => { try { accesoIniciar(); } catch (e) {} }, 2200);   // v3.9.178: aviso antes de que se corte por horario
@@ -14545,6 +14546,43 @@ function _rbsBadge() {
   b.textContent = RBS.sinVer > 99 ? '99+' : String(RBS.sinVer); b.style.display = RBS.sinVer ? '' : 'none';
 }
 // avisos: al entrar y cada 2 minutos busca lo nuevo (lo que hizo uno mismo no avisa)
+// ══ v3.9.255: AVISO DE PAGO NUEVO PARA HOY (tabla c2_pagos_avisos · SQL sql/pagos_aviso.sql) · Terce, Gustavo y admin ══
+const PAV = { ult: 0, timer: null };
+const _pavPuede = () => !!(typeof ME !== 'undefined' && ME && ['tolcese', 'golcese', 'admin'].includes(ME.usr));
+const _pavVisto = () => { try { return Number(localStorage.getItem('olyar_pav_visto_' + ME.usr)) || 0; } catch (e) { return 0; } };
+async function pavIniciar() {
+  if (!_pavPuede()) return;
+  const buscar = async (primera) => {
+    try {
+      const desde = Math.max(PAV.ult, _pavVisto());
+      const r = await SB.from('c2_pagos_avisos').select('id,f,area,quien,det,monto,usuario').eq('nuevo', true).gt('id', desde).order('id').limit(100);
+      if (r.error || !r.data || !r.data.length) return;
+      PAV.ult = Math.max(PAV.ult, ...r.data.map(x => Number(x.id)));
+      if (primera && !desde) { try { localStorage.setItem('olyar_pav_visto_' + ME.usr, String(PAV.ult)); } catch (e) {} return; }   // primera vez en esta compu: no muestra lo viejo
+      const L = r.data.filter(x => x.usuario !== ME.usr);
+      if (!L.length) return;
+      const $m = v => '$ ' + Math.round(Number(v) || 0).toLocaleString('es-AR');
+      const x = L[L.length - 1], tot = L.reduce((a, y) => a + (Number(y.monto) || 0), 0);
+      const txt = L.length > 1 ? `${L.length} pagos nuevos para hoy · ${$m(tot)}` : `Pago nuevo para hoy · ${$m(x.monto)}`;
+      const sub = L.length > 1 ? 'Pagos del día' : [x.quien, x.det].filter(Boolean).join(' · ');
+      _pavCartel(`💸 <b>${_rbsEsc(txt)}</b><br>${_rbsEsc(sub)}`);
+      try { _mailsSonido(); } catch (e) {}
+      try { if ('Notification' in window && Notification.permission === 'granted') { const n = new Notification('💸 Pagos del día', { body: txt + '\n' + sub, tag: 'olyar-pav', renotify: true }); n.onclick = () => { window.focus(); pavAbrir(); n.close(); }; } } catch (e) {}
+    } catch (e) {}
+  };
+  await buscar(true);
+  clearInterval(PAV.timer); PAV.timer = setInterval(() => buscar(false), 120000);
+}
+function pavAbrir() {
+  try { localStorage.setItem('olyar_pav_visto_' + ME.usr, String(PAV.ult)); } catch (e) {}
+  const c = document.getElementById('pav-cartel'); if (c) c.remove();
+  try { irAModoPrincipal('contabilidad2'); setTimeout(() => { try { C2.ir('pagos'); } catch (e) {} }, 300); } catch (e) {}
+}
+function _pavCartel(html) {
+  let c = document.getElementById('pav-cartel');
+  if (!c) { c = document.createElement('div'); c.id = 'pav-cartel'; c.style.cssText = 'position:fixed;right:18px;top:220px;z-index:99998;background:#0f1f3d;color:#fff;border-radius:12px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:340px;font-size:13.5px;line-height:1.35;display:flex;gap:10px;align-items:flex-start;cursor:pointer'; document.body.appendChild(c); }
+  c.innerHTML = `<div style="flex:1" onclick="pavAbrir()">${html}<div style="font-size:11.5px;opacity:.85;margin-top:4px">Tocá para ver Pagos del día</div></div><button onclick="event.stopPropagation();try{localStorage.setItem('olyar_pav_visto_'+ME.usr,String(PAV.ult))}catch(e){};this.parentElement.remove()" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;line-height:1">×</button>`;
+}
 async function rbsIniciar() {
   if (!_rbsPuede()) return;
   const buscar = async (primera) => {
