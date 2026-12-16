@@ -3634,7 +3634,9 @@
         <label class="c2m-l">Fecha<input type="date" id="c2cbp-f" value="${hoy()}" max="${hoy()}"></label>
         <label class="c2m-l">Cuenta<select id="c2cbp-c">${optCuentas(C2._ultCuenta || '')}</select></label>
         <label class="c2m-l">Detalle<input type="text" id="c2cbp-d" value="${esc(c.nombre + ' · ' + (t.dominio || ''))}"></label>
-      </div><div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Sale de Caja y bancos y queda en Córdoba → Plata del trámite.</div>`,
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:var(--c2-fs-sm)"><input type="checkbox" id="c2cbp-parc" style="width:16px;height:16px"> Es un pago parcial (lo que falta sigue en Pagos del día)</label>
+      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Sale de Caja y bancos y queda en Córdoba → Plata del trámite. Si pagás <b>menos</b> y no es parcial, lo pagado pasa a ser el «Pago yo» de este gasto y no queda nada en Pagos del día.</div>`,
       `<button class="c2-btn" onclick="C2.cbaFicha(${tid})">‹ Volver</button><button class="c2-btn pri" onclick="C2.cbaConfirmarPago(${tid},${cid})">Registrar pago</button>`);
   };
   C2.cbaConfirmarPago = async function (tid, cid) {
@@ -3647,7 +3649,21 @@
     bloquear(true); mErr('');
     const r = await SB.from('c2_movimientos').insert({ fecha, tipo: 'egreso', cuenta_id: Number(cta), monto, detalle: String(val('c2cbp-d') || '').trim() || null, creado_por: quien(), cba_tramite_id: Number(tid), cba_concepto_id: Number(cid) });
     if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
-    C2._ultCuenta = cta; toast('Pago registrado en Caja ✓', 'ok');
+    C2._ultCuenta = cta;
+    // v3.9.268: pago desde Córdoba por MENOS de lo que falta (y no parcial) → el «Pago yo» pasa a ser lo pagado: deja de figurar en Pagos del día (caso NCT-404)
+    let fijo = '';
+    if (!document.getElementById('c2cbp-parc').checked && monto < g.pend - 0.5) {
+      const l = cbaLiq(tid), G = l && l.gastos ? JSON.parse(JSON.stringify(l.gastos)) : null, e = G && G[cid];
+      if (e && !e.fm) {
+        const nuevoM = r2(num(e.m) - (g.pend - monto)); e.m = nuevoM; e.f = '';
+        const u = await SB.from('c2_cba_liq').update({ gastos: G, actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('tramite_id', Number(tid));
+        if (!u.error) { l.gastos = G; fijo = ' · «Pago yo» queda en ' + $c(nuevoM);
+          if (typeof registrarHistorial === 'function') registrarHistorial('cba_tramites', tid, [{ campo: 'Pago yo (pagado desde Córdoba)', ant: String(num(g.m)), nuevo: String(nuevoM) }]);
+          const k = 'cba|' + tid + '|' + cid; if (progDe(k)) { const d = await SB.from('c2_pagos_prog').delete().eq('clave', k); if (!d.error) C2.pp.items = C2.pp.items.filter(x => x.clave !== k); } }
+        else fijo = ' · no se pudo actualizar el «Pago yo» (' + errTxt(u.error) + ')';
+      }
+    }
+    toast('Pago registrado en Caja ✓' + fijo, fijo.indexOf('no se pudo') >= 0 ? 'warn' : 'ok');
     await cargarCaja(); C2.cerrarModal(); C2.render();
   };
 
