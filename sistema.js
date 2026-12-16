@@ -668,7 +668,8 @@ async function enterApp() {
   // v3.9.206: la copia diaria la hace la tarea de Supabase (03:17); ya no se dispara al entrar
   setTimeout(() => { try { mailsIniciar(); } catch (e) {} }, 2500);
   setTimeout(() => { try { rbsIniciar(); } catch (e) {} }, 4000);
-  setTimeout(() => { try { pavIniciar(); } catch (e) {} }, 5000);   // v3.9.255: avisos de pagos del día   // v3.9.241: avisos de Banco Santander   // v3.9.121: aviso de documentación recibida (CAT)
+  setTimeout(() => { try { pavIniciar(); } catch (e) {} }, 5000);
+  setTimeout(() => { try { alrIniciar(); } catch (e) {} }, 3000);   // v3.9.258: 🔔 alertas con historial   // v3.9.255: avisos de pagos del día   // v3.9.241: avisos de Banco Santander   // v3.9.121: aviso de documentación recibida (CAT)
   setTimeout(() => { try { cumpleIniciar(); } catch (e) {} }, 1200);   // v3.9.175: modo cumpleaños
   setTimeout(() => { try { semaforoIniciar(); } catch (e) {} }, 1800);   // v3.9.176: semáforo de usuarios (administrador)
   setTimeout(() => { try { accesoIniciar(); } catch (e) {} }, 2200);   // v3.9.178: aviso antes de que se corte por horario
@@ -14546,6 +14547,82 @@ function _rbsBadge() {
   b.textContent = RBS.sinVer > 99 ? '99+' : String(RBS.sinVer); b.style.display = RBS.sinVer ? '' : 'none';
 }
 // avisos: al entrar y cada 2 minutos busca lo nuevo (lo que hizo uno mismo no avisa)
+// ══ v3.9.258: 🔔 ALERTAS CON HISTORIAL (tabla alertas · SQL sql/alertas.sql) ══
+// Las arma la base: Banco Santander → tolcese, golcese, admin · Caja, Pagos del día y Comercializadora → admin, tolcese · mails enviados → los tres.
+const ALR = { visto: 0, antes: 0, timer: null, tipo: '', q: '', lista: [], ok: null };
+const ALR_TIPOS = { banco: ['🏦', 'Banco Santander'], caja: ['💰', 'Caja'], pagos: ['💸', 'Pagos del día'], comercial: ['🚗', 'Comercializadora'], mail: ['📧', 'Mails enviados'] };
+const _alrPuede = () => !!(typeof ME !== 'undefined' && ME && ['tolcese', 'golcese', 'admin'].includes(ME.usr));
+function _alrBadge(n) {
+  const b = document.getElementById('tb-alertas'), e = document.getElementById('tb-alertas-n'); if (!b) return;
+  b.style.display = _alrPuede() && ALR.ok ? '' : 'none';
+  if (e) { e.textContent = n > 99 ? '99+' : String(n); e.style.display = n ? '' : 'none'; }
+  b.title = n ? n + ' alerta' + (n !== 1 ? 's' : '') + ' sin ver' : 'Alertas';
+}
+async function alrIniciar() {
+  if (!_alrPuede()) { _alrBadge(0); return; }
+  try {
+    const v = await SB.from('alertas_visto').select('ult').eq('usr', ME.usr).maybeSingle();
+    if (v.error) throw v.error;
+    ALR.visto = Number(v.data && v.data.ult) || 0; ALR.ok = true;
+  } catch (e) { ALR.ok = false; _alrBadge(0); return; }   // falta correr el SQL
+  await alrContar();
+  clearInterval(ALR.timer); ALR.timer = setInterval(alrContar, 60000);
+}
+async function alrContar() {
+  try { const r = await SB.from('alertas').select('id', { count: 'exact', head: true }).gt('id', ALR.visto); if (!r.error) _alrBadge(r.count || 0); } catch (e) {}
+}
+async function abrirAlertas() {
+  let ov = document.getElementById('alr-ov');
+  if (!ov) {
+    ov = document.createElement('div'); ov.id = 'alr-ov';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:99990;background:rgba(15,31,61,.35);display:flex;justify-content:flex-end';
+    ov.onclick = e => { if (e.target === ov) ov.remove(); };
+    ov.innerHTML = `<div style="background:#fff;width:min(560px,100%);height:100%;display:flex;flex-direction:column;box-shadow:-10px 0 30px rgba(0,0,0,.2)">
+      <div style="display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--line)"><b style="font-size:17px;flex:1">🔔 Alertas</b><button class="btn btn-s" onclick="alrCargar()">🔄</button><button class="btn btn-s" onclick="document.getElementById('alr-ov').remove()">✕</button></div>
+      <div style="padding:10px 16px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px"><div id="alr-chips" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+        <input id="alr-q" type="text" placeholder="Buscar (cliente, monto, usuario…)" oninput="ALR.q=this.value;alrRender()" style="border:1.5px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px"></div>
+      <div id="alr-list" style="flex:1;overflow-y:auto;padding:6px 0"><div style="padding:20px;color:var(--muted)">Cargando…</div></div>
+      <div style="padding:8px 16px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted)">Se guardan 90 días.</div></div>`;
+    document.body.appendChild(ov);
+  }
+  await alrCargar();
+}
+async function alrCargar() {
+  const r = await SB.from('alertas').select('*').order('id', { ascending: false }).limit(500);
+  if (r.error) { const l = document.getElementById('alr-list'); if (l) l.innerHTML = '<div style="padding:20px;color:var(--red)">No se pudieron cargar las alertas.</div>'; return; }
+  ALR.lista = r.data || []; ALR.antes = ALR.visto;
+  const max = ALR.lista.reduce((a, x) => Math.max(a, Number(x.id)), 0);
+  if (max > ALR.visto) { ALR.visto = max; try { await SB.rpc('alertas_marcar', { p_id: max }); } catch (e) {} }
+  _alrBadge(0); alrRender();
+}
+function alrRender() {
+  const ch = document.getElementById('alr-chips'), l = document.getElementById('alr-list'); if (!l) return;
+  const cuenta = t => ALR.lista.filter(x => !t || x.tipo === t).length;
+  if (ch) ch.innerHTML = [['', '📋', 'Todas']].concat(Object.entries(ALR_TIPOS).map(([k, v]) => [k, v[0], v[1]])).filter(([k]) => !k || cuenta(k))
+    .map(([k, i, n]) => `<button class="btn btn-s" style="${ALR.tipo === k ? 'background:var(--navy,#0f1f3d);color:#fff;' : ''}" onclick="ALR.tipo='${k}';alrRender()">${i} ${n} (${cuenta(k)})</button>`).join('');
+  const q = String(ALR.q || '').toLowerCase().trim();
+  const L = ALR.lista.filter(x => (!ALR.tipo || x.tipo === ALR.tipo) && (!q || [x.titulo, x.detalle, x.usuario].join(' ').toLowerCase().includes(q)));
+  if (!L.length) { l.innerHTML = '<div style="padding:20px;color:var(--muted)">No hay alertas' + (ALR.tipo || q ? ' con ese filtro' : '') + '.</div>'; return; }
+  const dia = s => { const d = new Date(s), f = d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }), h = new Date(), y = new Date(Date.now() - 864e5);
+    return f === h.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }) ? 'Hoy' : f === y.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }) ? 'Ayer' : f; };
+  let ult = '', h = '';
+  L.forEach(x => { const d = dia(x.created_at); if (d !== ult) { ult = d; h += `<div style="padding:8px 16px 4px;font-size:11.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em">${_rbsEsc(d)}</div>`; }
+    const nueva = Number(x.id) > ALR.antes, t = ALR_TIPOS[x.tipo] || ['•', x.tipo], hora = new Date(x.created_at).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+    h += `<div ${x.ref ? `onclick="alrIr('${_rbsEsc(x.ref)}')" ` : ''}style="display:flex;gap:10px;padding:9px 16px;border-bottom:1px solid #f1f5f9;${x.ref ? 'cursor:pointer;' : ''}${nueva ? 'background:#eff6ff;' : ''}">
+      <div style="font-size:18px;line-height:1.2">${t[0]}</div>
+      <div style="flex:1;min-width:0"><div style="font-size:13.5px;${nueva ? 'font-weight:800' : 'font-weight:600'}">${_rbsEsc(x.titulo)}</div>${x.detalle ? `<div style="font-size:12.5px;color:var(--muted);margin-top:2px;word-break:break-word">${_rbsEsc(x.detalle)}</div>` : ''}
+      <div style="font-size:11.5px;color:var(--muted);margin-top:2px">${hora} · ${_rbsEsc(t[1])}${x.usuario ? ' · ' + _rbsEsc(x.usuario) : ''}</div></div></div>`; });
+  l.innerHTML = h;
+}
+function alrIr(ref) {
+  const ov = document.getElementById('alr-ov'); if (ov) ov.remove();
+  try {
+    if (ref.indexOf('sol:') === 0) { const id = ref.slice(4), r = (typeof RECORDS !== 'undefined' ? RECORDS : []).find(x => String(x.id) === id);
+      if (r) editRec(r.id); else toast('Esa solicitud no está en la lista cargada', 'warn'); return; }
+    if (ref === 'rbs') { abrirReporteBanco(); return; }
+    if (ref === 'caja' || ref === 'pagos') { irAModoPrincipal('contabilidad2'); setTimeout(() => { try { C2.ir(ref); } catch (e) {} }, 300); }
+  } catch (e) {}
+}
 // ══ v3.9.255: AVISO DE PAGO NUEVO PARA HOY (tabla c2_pagos_avisos · SQL sql/pagos_aviso.sql) · Terce, Gustavo y admin ══
 const PAV = { ult: 0, timer: null };
 const _pavPuede = () => !!(typeof ME !== 'undefined' && ME && ['tolcese', 'golcese', 'admin'].includes(ME.usr));
