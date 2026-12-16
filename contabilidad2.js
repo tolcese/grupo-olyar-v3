@@ -1231,8 +1231,10 @@
   const feCostoProd = (prod, f) => {
     const P = C2.fe.ped.filter(p => p.producto === prod && num((C2.fe.cos[p.id] || {}).costo_unit) !== null).sort((a, b) => String(b.fecha_recibido || '').localeCompare(String(a.fecha_recibido || '')));
     const x = P.find(p => !p.fecha_recibido || String(p.fecha_recibido).slice(0, 10) <= String(f).slice(0, 10)) || P[0];
-    return x ? num(C2.fe.cos[x.id].costo_unit) : null;
+    return x ? num(C2.fe.cos[x.id].costo_unit) : feFijo(prod);   // v3.9.256: sin pedido con costo → costo fijo del formulario
   };
+  // v3.9.256: costo fijo cargado a mano en el formulario (se usa cuando el pedido no tiene costo)
+  function feFijo(prod) { const p = (C2.fe.prods || []).find(x => x.codigo === prod); return p ? num(p.costo_fijo) : null; }
   C2.feManual = function (l, tipo, fecha) {
     const prod = l && l.form_prod, cant = Math.max(Math.round(num(l && l.form_cant) || 0), 0);
     if (!prod || !cant) return { prod: prod || null, cant: 0, unit: null, monto: 0, cobroUnit: null, cobro: 0, tipo };
@@ -1308,7 +1310,7 @@
     const F = C2.fe; if (!F.ok) return [];
     const out = [];
     F.uni.filter(u => u.estado !== 'disponible').forEach(u => {
-      const c = num((F.cos[u.pedido_id] || {}).costo_unit), anul = u.estado === 'anulado', p = anul ? null : fePrecioForm(u.producto, u.uso_tipo, u.uso_fecha);
+      const c = num((F.cos[u.pedido_id] || {}).costo_unit) ?? feFijo(u.producto), anul = u.estado === 'anulado', p = anul ? null : fePrecioForm(u.producto, u.uso_tipo, u.uso_fecha);
       out.push({ clase: 'form', fecha: u.uso_fecha, tipo: u.uso_tipo, ref: u.uso_ref, desc: u.uso_desc, txt: u.producto + ' N° ' + Number(u.numero).toLocaleString('es-AR') + (anul ? ' (anulado)' : ''),
         prod: u.producto, cant: 1, costo: c || 0, cobro: anul ? 0 : (num(p && p.cobro) || 0), sinCosto: c === null, sinCobro: !anul && !(p && num(p.cobro) !== null), anul,
         enOp: !anul && FE_EN_OP.includes(u.uso_tipo) && !!u.uso_ref });
@@ -1364,11 +1366,12 @@
     // ── parte 1: FORMULARIOS ──
     const itF = it.filter(x => x.clase === 'form');
     let valStock = 0, sinCostoStock = 0;
-    F.uni.filter(u => u.estado === 'disponible').forEach(u => { const c = num((F.cos[u.pedido_id] || {}).costo_unit); if (c === null) sinCostoStock++; else valStock += c; });
+    F.uni.filter(u => u.estado === 'disponible').forEach(u => { const c = num((F.cos[u.pedido_id] || {}).costo_unit) ?? feFijo(u.producto); if (c === null) sinCostoStock++; else valStock += c; });
     const prods = F.prods.filter(p => p.activo !== false);
     const inpP = (prod, tipo) => { const p = fePrecioForm(prod, tipo, mesIni.slice(0, 7) + '-28'), v = p ? num(p.cobro) : null; return w ? `<input class="c2-in" style="width:86px;text-align:right" value="${v === null ? '' : v}" placeholder="—" onchange="C2.feGuardarPF('${esc(prod)}','${tipo}',this.value)">` : (v === null ? '—' : $c(v)); };
-    const tablaPrecios = `<div style="overflow-x:auto"><table class="c2-t"><thead><tr><th>Producto</th>${FE_TIPOS.map(t => `<th class="n">${t[1]}</th>`).join('')}</tr></thead><tbody>
-      ${prods.map(p => `<tr><td style="font-weight:700;white-space:nowrap">${esc(p.codigo)}</td>${FE_TIPOS.map(t => `<td class="n">${inpP(p.codigo, t[0])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    const inpCF = p => { const v = num(p.costo_fijo); return w ? `<input class="c2-in" style="width:86px;text-align:right" value="${v === null ? '' : v}" placeholder="—" onchange="C2.feGuardarCF('${esc(p.codigo)}',this.value)">` : (v === null ? '—' : $c(v)); };
+    const tablaPrecios = `<div style="overflow-x:auto"><table class="c2-t"><thead><tr><th>Producto</th><th class="n" style="background:#fef3c7" title="Lo que nos cuesta cada uno cuando el pedido no tiene costo cargado">Nos cuesta</th>${FE_TIPOS.map(t => `<th class="n">${t[1]}</th>`).join('')}</tr></thead><tbody>
+      ${prods.map(p => `<tr><td style="font-weight:700;white-space:nowrap">${esc(p.codigo)}</td><td class="n" style="background:#fffbeb">${inpCF(p)}</td>${FE_TIPOS.map(t => `<td class="n">${inpP(p.codigo, t[0])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
     const inpC = (x, k, ph, ancho) => { const c = F.cos[x.id] || {}; const v = k === 'costo_unit' ? (num(c.costo_unit) ?? '') : (c[k] || ''); return w ? `<input class="c2-in" style="width:${ancho}px" value="${esc(v)}" placeholder="${ph}" onchange="C2.frmGuardar(${x.id},'${k}',this.value)">` : esc(k === 'costo_unit' ? (v === '' ? '—' : $c(v)) : v); };
     const pedidos = F.ped.length ? `<div style="overflow-x:auto"><table class="c2-t"><thead><tr><th>Llegó</th><th>Producto</th><th class="n">Cant.</th><th>Números</th><th class="n">Costo c/u</th><th class="n">Total</th><th>Proveedor</th><th>Factura</th></tr></thead><tbody>
       ${F.ped.map(x => { const n = x.cant_recibida ?? x.cantidad, c = num((F.cos[x.id] || {}).costo_unit); return `<tr><td style="white-space:nowrap">${fD(x.fecha_recibido)}</td><td style="font-weight:700">${esc(x.producto)}</td><td class="n">${n}</td>
@@ -1376,7 +1379,7 @@
         <td class="n" style="font-weight:700">${c === null ? '<span class="c2-b am">sin costo</span>' : $c(c * n)}</td><td>${inpC(x, 'proveedor', 'Proveedor', 120)}</td><td>${inpC(x, 'factura', 'N° factura', 100)}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="c2-f">Todavía no llegó ningún pedido.</div>';
     const formCuerpo = `<div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:0">${kp('Valor del stock', $c(valStock), sinCostoStock ? sinCostoStock + ' sin costo cargado' : 'disponibles a su costo')}</div>
       <h3 style="margin-top:8px">Detalle de ${esc(nomMes(mes))}</h3>${detalle(itF)}
-      <h3 style="margin-top:18px">Cuánto cobramos cada formulario, según el trámite</h3><div class="c2-f" style="font-size:var(--c2-fs-sm);margin:2px 0 8px">Precio de cobro desde ${esc(nomMes(mes))}${w ? ' (lo que cambies vale para ese mes y los siguientes; los meses anteriores quedan con el precio viejo)' : ''}. Vacío = no se cobra aparte.</div>${tablaPrecios}
+      <h3 style="margin-top:18px">Cuánto cobramos cada formulario, según el trámite</h3><div class="c2-f" style="font-size:var(--c2-fs-sm);margin:2px 0 8px">Precio de cobro desde ${esc(nomMes(mes))}${w ? ' (lo que cambies vale para ese mes y los siguientes; los meses anteriores quedan con el precio viejo)' : ''}. Vacío = no se cobra aparte. <b>Nos cuesta</b>: lo que pagamos cada formulario; se usa cuando el pedido recibido no tiene costo (si lo tiene, manda el del pedido).</div>${tablaPrecios}
       <h3 style="margin-top:18px">Lo que nos cuesta: pedidos recibidos</h3><div class="c2-f" style="font-size:var(--c2-fs-sm);margin:2px 0 8px">Costo por unidad de cada pedido (se guarda al salir del casillero).</div>${pedidos}`;
 
     // ── parte 2: ESCRIBANÍA (una tarjeta por escribanía) ──
@@ -1405,6 +1408,16 @@
     const F = C2.fe, i = F.fp.findIndex(r => r.producto === prod && r.uso_tipo === tipo && String(r.desde) === desde);
     const row = { producto: prod, uso_tipo: tipo, desde, cobro: val }; if (i >= 0) F.fp[i] = row; else F.fp.push(row);
     toast('Precio guardado ✓', 'ok'); C2.render();
+  };
+  // v3.9.256: costo fijo de un formulario (form_productos.costo_fijo)
+  C2.feGuardarCF = async function (prod, v) {
+    if (!C2.puedeEscribir()) return;
+    const val = numIn(v);
+    if (val !== null && val < 0) { toast('El costo no puede ser negativo', 'er'); return; }
+    const { error } = await SB.from('form_productos').update({ costo_fijo: val }).eq('codigo', prod);
+    if (error) { toast(/costo_fijo/.test(errTxt(error)) ? 'Falta correr el SQL sql/formularios_costo_fijo.sql' : 'No se guardó: ' + errTxt(error), 'er'); return; }
+    const p = (C2.fe.prods || []).find(x => x.codigo === prod); if (p) p.costo_fijo = val;
+    toast('Costo guardado ✓', 'ok'); C2.render();
   };
   C2.feGuardarPA = async function (actoId, k, v) {
     if (!C2.puedeEscribir()) return;
@@ -3493,7 +3506,7 @@
     const l = cbaLiq(id), gastos = {};
     const cids = [...document.querySelectorAll('#c2-modal tr[data-cid]')].map(r => r.getAttribute('data-cid'));
     const FMx = cbaFmLeer(), fcid = C2._cbaFmCid;
-    if (FMx && FMx.sinCosto.length) return mErr('Falta el costo de ' + FMx.sinCosto.join(', ') + ' (se carga en el pedido, en Formularios) o sacalo de la lista');
+    if (FMx && FMx.sinCosto.length) return mErr('Falta el costo de ' + FMx.sinCosto.join(', ') + ': cargalo en Contabilidad → Formularios, columna «Nos cuesta» (o en el pedido), o sacalo de la lista');
     const nuevos = [];
     for (const cid of cids) {
       const c = cbaC(cid) || (C2._cbaNew && C2._cbaNew[cid] ? { id: cid, nombre: C2._cbaNew[cid].nombre, nuevo: true } : null); if (!c || gastos[cid]) continue;
