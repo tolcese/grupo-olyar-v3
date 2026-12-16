@@ -465,7 +465,6 @@ let ME = null;
 let RECORDS = [];
 let CLIENTES_DATA = {};
 let CONT_DATA = {};
-let GASTOS_DATA = [];
 
 // ══════════════════════════════════════════════
 // HISTORIAL
@@ -491,107 +490,6 @@ function diffObjetos(viejo, nuevo, campos) {
   }).map(f => ({ campo: f, ant: viejo?.[f] ?? null, nuevo: nuevo?.[f] ?? null }));
 }
 
-// ══════════════════════════════════════════════
-// GASTOS
-// ══════════════════════════════════════════════
-async function loadGastos() {
-  const { data, error } = await SB.from('gastos').select('*').order('fecha', { ascending: false });
-  if (error) return;
-  GASTOS_DATA = data || [];
-  renderGastos();
-}
-
-function renderGastos() {
-  const tbody = document.getElementById('gastos-tbody');
-  const empty = document.getElementById('gastos-empty');
-  const totalBar = document.getElementById('gastos-total-bar');
-  if (!tbody) return;
-
-  if (!GASTOS_DATA.length) {
-    tbody.innerHTML = '';
-    empty.style.display = '';
-    totalBar.style.display = 'none';
-    return;
-  }
-  empty.style.display = 'none';
-
-  const fmt = v => '$' + Number(v).toLocaleString('es-AR');
-  const fmtFecha = v => v ? v.split('-').reverse().join('/') : '—';
-  const total = GASTOS_DATA.reduce((acc, g) => acc + (parseFloat(g.monto) || 0), 0);
-
-  tbody.innerHTML = GASTOS_DATA.map(g => `
-    <tr style="border-bottom:1px solid var(--line)">
-      <td style="padding:9px 14px;white-space:nowrap;font-size:12px">${fmtFecha(g.fecha)}</td>
-      <td style="padding:9px 14px;font-weight:600">${g.descripcion}</td>
-      <td style="padding:9px 14px;color:var(--muted);font-size:12px">${g.categoria || '—'}</td>
-      <td style="padding:9px 14px;text-align:right;font-family:monospace;font-weight:700;color:var(--red)">${fmt(g.monto)}</td>
-      <td style="padding:9px 14px;text-align:center">
-        <button class="ibtn" onclick="abrirModalGasto('${g.id}')" title="Editar">✏️</button>
-      </td>
-    </tr>`).join('');
-
-  document.getElementById('gastos-total-valor').textContent = fmt(total);
-  totalBar.style.display = '';
-}
-
-function abrirModalGasto(id) {
-  document.getElementById('gasto-id').value = id || '';
-  document.getElementById('gasto-modal-titulo').textContent = id ? 'Editar gasto' : 'Nuevo gasto';
-  document.getElementById('gasto-btn-del').style.display = id ? '' : 'none';
-  document.getElementById('gasto-desc').value = '';
-  document.getElementById('gasto-monto').value = '';
-  document.getElementById('gasto-fecha').value = hoyLocal();
-  document.getElementById('gasto-cat').value = '';
-
-  if (id) {
-    const g = GASTOS_DATA.find(x => String(x.id) === String(id));
-    if (g) {
-      document.getElementById('gasto-desc').value  = g.descripcion || '';
-      document.getElementById('gasto-monto').value = g.monto || '';
-      document.getElementById('gasto-fecha').value = g.fecha || '';
-      document.getElementById('gasto-cat').value   = g.categoria || '';
-    }
-  }
-  document.getElementById('gasto-modal-overlay').classList.add('open');
-}
-
-function cerrarModalGasto() {
-  document.getElementById('gasto-modal-overlay').classList.remove('open');
-}
-
-async function guardarGasto() {
-  const desc  = document.getElementById('gasto-desc').value.trim();
-  const monto = parseFloat(document.getElementById('gasto-monto').value);
-  const fecha = document.getElementById('gasto-fecha').value;
-  if (!desc)        { toast('La descripción es obligatoria', 'er'); return; }
-  if (!monto || monto <= 0) { toast('El monto es obligatorio', 'er'); return; }
-  if (!fecha)       { toast('La fecha es obligatoria', 'er'); return; }
-
-  const id   = document.getElementById('gasto-id').value;
-  const data = { descripcion: desc, monto, fecha, categoria: document.getElementById('gasto-cat').value.trim() || null };
-
-  if (id) {
-    const { error } = await SB.from('gastos').update(data).eq('id', id);
-    if (error) { toast('Error al guardar', 'er'); return; }
-  } else {
-    const { error } = await SB.from('gastos').insert(data);
-    if (error) { toast('Error al guardar', 'er'); return; }
-  }
-
-  cerrarModalGasto();
-  await loadGastos();
-  toast('Guardado ✓', 'ok');
-}
-
-async function eliminarGasto() {
-  const id = document.getElementById('gasto-id').value;
-  if (!borrarOPedir('gasto', id, '')) return;   // v3.9.165
-  if (!id || !confirm('¿Eliminar este gasto?')) return;
-  await SB.from('gastos').delete().eq('id', id);
-  cerrarModalGasto();
-  await loadGastos();
-  toast('Eliminado ✓', 'ok');
-}
 let LISTS = { banco:['COLUMBIA','SAN CRISTOBAL'], concesionaria:[], provincia:[], localidad:[], marca:[], descripcion:[], dni:[], nombrecliente:[], dominio:[], tasa:[] };
 let editId = null;
 
@@ -690,7 +588,8 @@ async function enterApp() {
   iniciarAutoActualizacion();
   iniciarLogoutInactividad();
   setTimeout(() => { try { pedInicio(); } catch (e) {} }, 2000);   // v3.9.218: Mi espacio + pedidos pendientes
-  document.body.classList.toggle('no-descarga', ME.rol !== 'admin');   // v3.9.253: botones de descarga en gris
+  document.body.classList.toggle('no-descarga', ME.rol !== 'admin');
+  try { const _fd = document.getElementById('f-fecha-desde'); if (_fd && !_fd.value) { const _d = new Date(); _d.setDate(_d.getDate() - 30); _fd.value = _d.getFullYear() + '-' + String(_d.getMonth() + 1).padStart(2, '0') + '-' + String(_d.getDate()).padStart(2, '0'); window._COMER_DESDE_AUTO = _fd.value; } } catch (e) {}   // v3.9.254: Comer arranca con los últimos 30 días   // v3.9.253: botones de descarga en gris
   document.getElementById('tb-role').textContent = ME.rol === 'admin' ? '⚡ Admin' : ME.rol === 'invitado' ? '👁️ Invitado' : ME.rol === 'presupuestos' ? '📄 Presupuestos' : ME.rol === 'usuario_presupuestos' ? '👤+ Presupuestos' : ME.rol === 'administracion' ? '🏢 Administración' : ME.rol === 'usuario_administracion' ? '👤+ Administración' : '👤 Usuario';
   if (ME.rol === 'admin') {
     document.getElementById('sb-usuarios').style.display = '';
@@ -746,16 +645,16 @@ async function enterApp() {
     initPresupRealtime(); initSolRealtime();
   } else if (ME.rol === 'usuario_presupuestos') {
     await Promise.all([loadLists(), loadRecords(), loadClientes(), loadContabilidad(), loadConcesionarias(), loadCreditos(), loadCoefBancoSilencioso()]);
-    Promise.all([loadGestores(), loadDatero(), loadGastos(), loadPorcentajesBanco()]).catch(()=>{});
+    Promise.all([loadGestores(), loadDatero(), loadPorcentajesBanco()]).catch(()=>{});
     await loadPresupuestos();
     initPresupRealtime(); initSolRealtime();
   } else if (ME.rol === 'administracion' || ME.rol === 'usuario_administracion') {
     await Promise.all([loadLists(), loadRecords(), loadClientes(), loadContabilidad(), loadConcesionarias(), loadCreditos(), loadCoefBancoSilencioso()]);
-    Promise.all([loadGestores(), loadDatero(), loadGastos(), loadPorcentajesBanco()]).catch(()=>{});
+    Promise.all([loadGestores(), loadDatero(), loadPorcentajesBanco()]).catch(()=>{});
     initPresupRealtime(); initSolRealtime();
   } else {
     await Promise.all([loadLists(), loadRecords(), loadClientes(), loadContabilidad(), loadConcesionarias(), loadCreditos(), loadCoefBancoSilencioso()]);
-    Promise.all([loadGestores(), loadDatero(), loadGastos(), loadPorcentajesBanco()]).catch(()=>{});
+    Promise.all([loadGestores(), loadDatero(), loadPorcentajesBanco()]).catch(()=>{});
     initPresupRealtime(); initSolRealtime();
   }
   SB.from('coeficientes').select('*').eq('id',1).single().then(({data}) => {
@@ -4052,7 +3951,6 @@ async function saveCliente() {
     toast('Cliente guardado ✓', 'ok');
     closeClienteEdit();
     renderClientes();
-    renderContabilidad();
   } catch(e) { toast('Error: ' + e.message, 'er'); }
 }
 
@@ -5336,7 +5234,7 @@ function abrirCopas(tab, modo) {
 const BORR_TIPOS = {
   presupuesto:  { n: 'Presupuesto', t: 'presupuestos', f: id => eliminarPresupuesto(id) },
   presup_soc:   { n: 'Presupuesto de sociedad', t: 'presupuestos_sociedades', f: id => eliminarPresupuestoSoc(id) },
-  gasto:        { n: 'Gasto', t: 'gastos', f: id => { const i = document.getElementById('gasto-id'); if (i) i.value = id; return eliminarGasto(); } },
+  gasto:        { n: 'Gasto (Contabilidad vieja)', t: 'gastos', f: async id => { const { error } = await SB.from('gastos').delete().eq('id', id); if (error) throw error; } },   // v3.9.254: la pantalla vieja se borró
   calendario:   { n: 'Evento del calendario', t: 'calendario', f: id => eliminarEventoCalendarioDirecto(id) },
   tramite:      { n: 'Trámite', t: 'tramites', f: id => eliminarTramite(id) },
   credito:      { n: 'Crédito', t: 'creditos', f: id => delCredito(id) },
@@ -9122,13 +9020,7 @@ function initDateroMirror() {
 }
 // ══════════════════════════════════════════════
 
-async function openContabilidad() {
-  showV('contabilidad');
-}
 
-function closeContabilidad() {
-  showV('sol');
-}
 
 async function loadContabilidad() {
   try {
@@ -9161,652 +9053,21 @@ async function loadContabilidad() {
   } catch(e) {}
 }
 
-function renderPrendasCobradas() {
-  const tbody = document.getElementById('cobradas-tbody');
-  const empty = document.getElementById('cobradas-empty');
-  if (!tbody) return;
 
-  // Solo operaciones AVANZA con fecha_pago_banco cargada
-  const data = RECORDS.filter(r => {
-    if ((r.estado||'').toUpperCase() !== 'AVANZA') return false;
-    const c = CONT_DATA[r.id] || {};
-    return !!c.fechaPagoBanco;
-  });
 
-  if (!data.length) {
-    tbody.innerHTML = '';
-    empty.style.display = '';
-    const _tcob = document.getElementById('cobradas-total-retrib');
-    if (_tcob) _tcob.textContent = '$0';
-    return;
-  }
-  empty.style.display = 'none';
 
-  const val = v => v || '—';
-  const mon = v => v ? '$' + Number(String(v).replace(/[$,]/g,'')).toLocaleString('es-AR') : '—';
-  const fmtF = v => v ? v.split('-').reverse().join('/') : '—';
 
-  tbody.innerHTML = data.map((r, i) => {
-    const c = CONT_DATA[r.id] || {};
-    return `
-    <tr style="border-bottom:1px solid var(--line)" onmouseenter="this.style.background='var(--surface)'" onmouseleave="this.style.background=''">
-      <td style="padding:9px 12px;color:var(--muted);font-size:11px">${i+1}</td>
-      <td style="padding:9px 12px;white-space:nowrap">${fmtF(r.fecha)}</td>
-      <td style="padding:9px 12px;font-weight:600">${colorBanco(r.banco)}</td>
-      <td style="padding:9px 12px">${val(r.concesionaria)}</td>
-      <td style="padding:9px 12px">${val(r.localidad)}</td>
-      <td style="padding:9px 12px">${val(r.provincia)}</td>
-      <td style="padding:9px 12px;font-weight:700">${val(r.nombrecliente)}</td>
-      <td style="padding:9px 12px;color:var(--blue);font-weight:600">${val(r.gestorAsignado)}</td>
-      <td style="padding:9px 12px">${val(r.descripcion)}</td>
-      <td style="padding:9px 12px;font-family:monospace">${val(r.tasa)}</td>
-      <td style="padding:9px 12px;font-family:monospace;font-weight:600;color:var(--green)">${mon(c.retribBanco)}</td>
-      <td style="padding:9px 12px">
-        <input type="date" value="${c.fechaPagoBanco||''}" style="font-size:11px;padding:3px 6px;border:1.5px solid var(--line);border-radius:6px;font-family:Inter,sans-serif;cursor:pointer;color:var(--green);font-weight:700" onchange="saveCobFechaPago('${r.id}',this.value)">
-      </td>
-    </tr>`;
-  }).join('');
 
-  // Total Retribución Banco
-  const totalRetribCob = data.reduce((acc, r) => acc + (parseFloat(String((CONT_DATA[r.id]||{}).retribBanco||0).replace(/[$,]/g,'')) || 0), 0);
-  const totalElCob = document.getElementById('cobradas-total-retrib');
-  if (totalElCob) totalElCob.textContent = '$' + Math.round(totalRetribCob).toLocaleString('es-AR');
-}
 
-function renderCobranzaBanco() {
-  const tbody = document.getElementById('cob-tbody');
-  const empty = document.getElementById('cob-empty');
-  if (!tbody) return;
 
-  const data = RECORDS.filter(r => {
-    if ((r.estado||'').toUpperCase() !== 'AVANZA') return false;
-    const c = CONT_DATA[r.id] || {};
-    return !c.fechaPagoBanco; // Solo las que NO tienen fecha de pago
-  });
 
-  if (!data.length) {
-    tbody.innerHTML = '';
-    empty.style.display = '';
-    return;
-  }
-  empty.style.display = 'none';
 
-  const isAdmin = ME?.rol === 'admin';
-  const val = v => v || '—';
-  const mon = v => v ? '$' + Number(String(v).replace(/[$,]/g,'')).toLocaleString('es-AR') : '—';
-  const fmtF = v => v ? v.split('-').reverse().join('/') : '—';
 
-  tbody.innerHTML = data.map((r, i) => {
-    const c = CONT_DATA[r.id] || {};
-    return `
-    <tr style="border-bottom:1px solid var(--line)" onmouseenter="this.style.background='var(--surface)'" onmouseleave="this.style.background=''">
-      <td style="padding:9px 12px;color:var(--muted);font-size:11px">${i+1}</td>
-      <td style="padding:9px 12px;white-space:nowrap">${fmtF(r.fecha)}</td>
-      <td style="padding:9px 12px;font-weight:600">${colorBanco(r.banco)}</td>
-      <td style="padding:9px 12px">${val(r.concesionaria)}</td>
-      <td style="padding:9px 12px">${val(r.localidad)}</td>
-      <td style="padding:9px 12px">${val(r.provincia)}</td>
-      <td style="padding:9px 12px;font-weight:700">${val(r.nombrecliente)}</td>
-      <td style="padding:9px 12px;color:var(--blue);font-weight:600">${val(r.gestorAsignado)}</td>
-      <td style="padding:9px 12px">${val(r.descripcion)}</td>
-      <td style="padding:9px 12px;font-family:monospace">${val(r.tasa)}</td>
-      <td style="padding:9px 12px;font-family:monospace;font-weight:600;color:var(--green)">${mon(c.retribBanco)}</td>
-      <td style="padding:9px 12px">
-        ${isAdmin
-          ? `<input type="date" value="${c.fechaPagoBanco||''}" style="font-size:11px;padding:3px 6px;border:1.5px solid var(--line);border-radius:6px;font-family:Inter,sans-serif;cursor:pointer" onchange="saveCobFechaPago('${r.id}',this.value)">`
-          : (c.fechaPagoBanco ? fmtF(c.fechaPagoBanco) : '—')
-        }
-      </td>
-    </tr>`;
-  }).join('');
 
-  // Total Retribución Banco
-  const totalRetrib = data.reduce((acc, r) => acc + (parseFloat(String((CONT_DATA[r.id]||{}).retribBanco||0).replace(/[$,]/g,'')) || 0), 0);
-  const totalEl = document.getElementById('cob-total-retrib');
-  if (totalEl) totalEl.textContent = '$' + Math.round(totalRetrib).toLocaleString('es-AR');
-}
 
-async function saveCobFechaPago(id, fecha) {
-  const val = fecha || null;
-  const { error } = await SB.from('contabilidad').update({ fecha_pago_banco: val }).eq('solicitud_id', id);
-  if (error) { toast('Error al guardar fecha', 'er'); return; }
-  if (CONT_DATA[id]) CONT_DATA[id].fechaPagoBanco = val;
-  if (LT_DATA[id]) LT_DATA[id].fechaPagoBanco = val;
-  toast('Fecha guardada ✓', 'ok');
-  renderPrendasCobradas();
-  renderCobranzaBanco();
-  renderContabilidad();
-}
 
-async function saveContFechaPagoBanco(id, fecha) {
-  const val = fecha || null;
-  const { error } = await SB.from('contabilidad').update({ fecha_pago_banco: val }).eq('solicitud_id', id);
-  if (error) { toast('Error al guardar fecha', 'er'); return; }
-  if (CONT_DATA[id]) CONT_DATA[id].fechaPagoBanco = val;
-  if (LT_DATA[id]) LT_DATA[id].fechaPagoBanco = val;
-  toast('Fecha guardada ✓', 'ok');
-}
 
-function limpiarFiltrosCont() {
-  document.getElementById('cont-f-desde').value = '';
-  document.getElementById('cont-f-hasta').value = '';
-  document.getElementById('cont-srch').value = '';
-  renderContabilidad();
-}
 
-async function exportarHistoricoExcel() {
-  if (typeof soloAdminDescarga === 'function' && !soloAdminDescarga()) return;   // v3.9.253: solo el administrador descarga
-  const q     = (document.getElementById('hist-srch')?.value || '').toLowerCase();
-  const desde = document.getElementById('hist-f-desde')?.value || '';
-  const hasta = document.getElementById('hist-f-hasta')?.value || '';
-
-  let data = RECORDS.filter(r => (r.estado||'').toUpperCase() === 'AVANZA');
-  if (q) data = data.filter(r => [r.nombrecliente, r.banco, r.dni, r.concesionaria, r.provincia, r.localidad].some(v => (v||'').toLowerCase().includes(q)));
-  if (desde) data = data.filter(r => r.fecha && r.fecha >= desde);
-  if (hasta) data = data.filter(r => r.fecha && r.fecha <= hasta);
-
-  if (!data.length) return alert('No hay registros para exportar');
-
-  const fmtD = v => v ? v.split('-').reverse().join('/') : '';
-  const num  = v => parseFloat(String(v||0).replace(/[$,]/g,'')) || 0;
-
-  const rows = data.map((r, i) => {
-    const c = CONT_DATA[r.id] || {};
-    return {
-      '#': i + 1,
-      'Fecha': fmtD(r.fecha),
-      'Banco': r.banco || '',
-      'Concesionaria': r.concesionaria || '',
-      'Localidad': r.localidad || '',
-      'Provincia': r.provincia || '',
-      'Cliente': r.nombrecliente || '',
-      'DNI': r.dni || '',
-      'Dominio': r.dominio || '',
-      'Gestor': r.gestorAsignado || '',
-      'Descripción': r.descripcion || '',
-      'Tipo CTA': r.tipocta || '',
-      'Importe': num(r.importe),
-      'Tasa': r.tasa || '',
-      'A Liquidar': num(c.aLiquidar),
-      '1,2 Imp. Crédito': num(c.impCredito),
-      'Gastos Gestoría': num(c.gastosGestoria),
-      'Com. Lukaya': num(c.comLukaya),
-      'Fecha Liq.': fmtD(c.fechaLiq),
-      'Com. Operativo': num(c.comOperativo),
-      'Com. Gestor': num(c.comGestora),
-      'Retrib. Banco': num(c.retribBanco),
-      'Pagos Extras': num(c.pagosExtras),
-      'Ganancia': num(c.ganancia),
-      'Pagado': c.pagado ? 'Sí' : 'No',
-      'Fecha Pago': fmtD(c.fechaPagado),
-      'Pago Gest.': c.pagoGest ? 'Sí' : 'No',
-      'Fecha Pago Gest.': fmtD(c.fechaPagoGest),
-      'Fecha Pago Banco': fmtD(c.fechaPagoBanco),
-      'Observaciones': c.obs || ''
-    };
-  });
-
-  if (!window.XLSX) {
-    await new Promise((res, rej) => {
-      const s = document.createElement('script');
-      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
-      s.onload = res; s.onerror = rej;
-      document.head.appendChild(s);
-    });
-  }
-
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.json_to_sheet(rows);
-
-  // Ancho de columnas
-  ws['!cols'] = [
-    {wch:4},{wch:10},{wch:12},{wch:20},{wch:12},{wch:12},{wch:22},{wch:10},{wch:9},{wch:20},
-    {wch:20},{wch:7},{wch:12},{wch:6},{wch:12},{wch:14},{wch:13},{wch:12},{wch:10},{wch:13},
-    {wch:11},{wch:13},{wch:12},{wch:11},{wch:7},{wch:10},{wch:9},{wch:14},{wch:14},{wch:20}
-  ];
-
-  XLSX.utils.book_append_sheet(wb, ws, 'Liquidaciones');
-  const fecha = hoyLocal();
-  XLSX.writeFile(wb, `Liquidaciones_${fecha}.xlsx`);
-}
-
-function renderHistoricoLiquidaciones() {
-  const q     = (document.getElementById('hist-srch')?.value || '').toLowerCase();
-  const desde = document.getElementById('hist-f-desde')?.value || '';
-  const hasta = document.getElementById('hist-f-hasta')?.value || '';
-
-  let data = RECORDS.filter(r => (r.estado||'').toUpperCase() === 'AVANZA');
-  if (q) data = data.filter(r =>
-    [r.nombrecliente, r.banco, r.dni, r.concesionaria, r.provincia, r.localidad].some(v => (v||'').toLowerCase().includes(q))
-  );
-  if (desde) data = data.filter(r => r.fecha && r.fecha >= desde);
-  if (hasta) data = data.filter(r => r.fecha && r.fecha <= hasta);
-
-  const tbody = document.getElementById('hist-tbody');
-  const empty = document.getElementById('hist-empty');
-  const count = document.getElementById('hist-count');
-  if (!tbody) return;
-
-  count.textContent = data.length + ' registro' + (data.length !== 1 ? 's' : '');
-
-  if (!data.length) {
-    tbody.innerHTML = '';
-    empty.style.display = '';
-    return;
-  }
-  empty.style.display = 'none';
-
-  const mon  = v => v ? '$'+Number(String(v).replace(/[$,]/g,'')).toLocaleString('es-AR') : '—';
-  const val  = v => (v && v !== 'undefined') ? v : '—';
-  const fmtD = v => { if (!v) return '—'; if (v.includes('/')) return v; const p=v.split('-'); return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:v; };
-  const chkV = v => v ? '<span style="color:var(--green);font-weight:700">✓</span>' : '<span style="color:var(--line)">—</span>';
-
-  tbody.innerHTML = data.map((r, i) => {
-    const c = { ...(LT_DATA[r.id] || {}), ...(CONT_DATA[r.id] || {}) };
-    return `
-    <tr style="cursor:pointer" onclick="openContPanel('${r.id}')">
-      <td style="position:sticky;left:0;background:#fff;z-index:1;box-shadow:2px 0 6px rgba(0,0,0,.04)" onclick="event.stopPropagation()">
-        <div class="abtns">
-          <button class="ibtn" onclick="editLT('${r.id}')" title="Editar">✏️</button>
-        </div>
-      </td>
-      <td style="color:var(--muted);font-size:11px">${i+1}</td>
-      <td>${r.fecha ? r.fecha.split('-').reverse().join('/') : '—'}</td>
-      <td style="font-weight:600">${colorBanco(r.banco)}</td>
-      <td>${val(r.concesionaria)}</td>
-      <td>${val(r.localidad)}</td>
-      <td>${val(r.provincia)}</td>
-      <td style="font-weight:700">${val(r.nombrecliente)}</td>
-      <td style="font-family:monospace">${val(r.dni)}</td>
-      <td style="font-family:monospace">${val(r.dominio)}</td>
-      <td style="font-weight:600;color:var(--blue)">${val(r.gestorAsignado)}</td>
-      <td>${val(r.descripcion)}</td>
-      <td>${val(r.tipocta)}</td>
-      <td style="font-family:monospace">${mon(r.importe)}</td>
-      <td>${val(r.tasa)}</td>
-      <td style="font-family:monospace">${mon(c.aLiquidar)}</td>
-      <td style="font-family:monospace">${mon(c.impCredito)}</td>
-      <td style="font-family:monospace">${mon(c.gastosGestoria)}</td>
-      <td style="font-family:monospace">${mon(c.comLukaya)}</td>
-      <td>${fmtD(c.fechaLiq)}</td>
-      <td style="font-family:monospace">${mon(c.comOperativo)}</td>
-      <td style="font-family:monospace">${mon(c.comGestora)}</td>
-      <td style="font-family:monospace">${mon(c.retribBanco)}</td>
-      <td style="font-family:monospace;color:var(--green);font-weight:600">${mon(c.ganancia)}</td>
-      <td class="chk">${chkV(c.pagado)}</td>
-      <td>${fmtD(c.fechaPagado)}</td>
-      <td class="chk">${chkV(c.pagoGest)}</td>
-      <td>${fmtD(c.fechaPagoGest)}</td>
-      <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis" title="${c.obs||''}">${val(c.obs)}</td>
-    </tr>`;
-  }).join('');
-}
-
-function renderContabilidad() {
-  const q     = (document.getElementById('cont-srch')?.value || '').toLowerCase();
-  const desde = document.getElementById('cont-f-desde')?.value || '';
-  const hasta = document.getElementById('cont-f-hasta')?.value || '';
-
-  let data = RECORDS.filter(r => {
-    if ((r.estado||'').toUpperCase() !== 'AVANZA') return false;
-    const c = CONT_DATA[r.id] || {};
-    return !c.fechaPagoBanco;
-  });
-  if (q) data = data.filter(r =>
-    [r.nombrecliente, r.banco, r.dni, r.concesionaria, r.provincia, r.localidad].some(v => (v||'').toLowerCase().includes(q))
-  );
-  if (desde) data = data.filter(r => r.fecha && r.fecha >= desde);
-  if (hasta) data = data.filter(r => r.fecha && r.fecha <= hasta);
-
-  const tbody = document.getElementById('cont-tbody');
-  const empty = document.getElementById('cont-empty');
-  const count = document.getElementById('cont-count');
-  const isAdmin = ME?.rol === 'admin';
-
-  count.textContent = data.length + ' registro' + (data.length !== 1 ? 's' : '');
-
-  if (!data.length) {
-    tbody.innerHTML = '';
-    empty.style.display = '';
-    setTimeout(initContMirror, 50);
-    return;
-  }
-  empty.style.display = 'none';
-
-  const mon  = v => v ? '$'+Number(String(v).replace(/[$,]/g,'')).toLocaleString('es-AR') : '—';
-  const val  = v => (v && v !== 'undefined') ? v : '—';
-  const fmtD = v => { if (!v) return '—'; if (v.includes('/')) return v; const p=v.split('-'); return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:v; };
-  const chkV = v => v ? '<span style="color:var(--green);font-weight:700">✓</span>' : '<span style="color:var(--line)">—</span>';
-
-  tbody.innerHTML = data.map((r, i) => {
-    const c  = CONT_DATA[r.id] || {};
-    const cd = CLIENTES_DATA[r.dni] || {};
-    return `
-    <tr style="cursor:pointer" onclick="openContPanel('${r.id}')">
-      <td style="position:sticky;left:0;background:#fff;z-index:1;box-shadow:2px 0 6px rgba(0,0,0,.04)" onclick="event.stopPropagation()">
-        <div class="abtns">
-          <button class="ibtn" onclick="editCont('${r.id}')" title="Editar">✏️</button>
-        </div>
-      </td>
-      <td style="color:var(--muted);font-size:11px">${i+1}</td>
-      <td>${r.fecha ? r.fecha.split('-').reverse().join('/') : '—'}</td>
-      <td style="font-weight:600">${colorBanco(r.banco)}</td>
-      <td>${val(r.concesionaria)}</td>
-      <td>${val(r.localidad)}</td>
-      <td>${val(r.provincia)}</td>
-      <td style="font-weight:700">${val(r.nombrecliente)}</td>
-      <td style="font-family:monospace">${val(r.dni)}</td>
-      <td style="font-family:monospace">${val(r.dominio)}</td>
-      <td style="font-weight:600;color:var(--blue)">${val(r.gestorAsignado)}</td>
-      <td>${val(r.descripcion)}</td>
-      <td>${val(r.tipocta)}</td>
-      <td style="font-family:monospace">${mon(r.importe)}</td>
-      <td>${val(r.tasa)}</td>
-      <td style="font-family:monospace">${mon(c.aLiquidar)}</td>
-      <td style="font-family:monospace">${mon(c.impCredito)}</td>
-      <td style="font-family:monospace">${mon(c.gastosGestoria)}</td>
-      <td style="font-family:monospace">${mon(c.comLukaya)}</td>
-      <td>${fmtD(c.fechaLiq)}</td>
-      <td style="font-family:monospace">${mon(c.comOperativo)}</td>
-      <td style="font-family:monospace">${mon(c.comGestora)}</td>
-      <td style="font-family:monospace">${mon(c.retribBanco)}</td>
-      <td style="font-family:monospace;color:var(--green);font-weight:600">${mon(c.ganancia)}</td>
-      <td class="chk">${chkV(c.pagado)}</td>
-      <td>${fmtD(c.fechaPagado)}</td>
-      <td class="chk">${chkV(c.pagoGest)}</td>
-      <td>${fmtD(c.fechaPagoGest)}</td>
-      <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis" title="${c.obs||''}">${val(c.obs)}</td>
-    </tr>`;
-  }).join('');
-
-  setTimeout(initContMirror, 50);
-}
-
-
-// ══════════════════════════════════════════════
-// DETALLE TOTALES CONTABILIDAD
-// ══════════════════════════════════════════════
-function abrirDetalleTotales(key, label, src) {
-  const data = window._totalesContData || [];
-  const mon = v => v != null && v !== '' ? '$' + Math.round(parseFloat(String(v).replace(/[$,]/g,''))||0).toLocaleString('es-AR') : '—';
-  const val = v => v || '—';
-
-  document.getElementById('det-tot-title').textContent = label;
-
-  let headers, rows;
-
-  if (key === 'ganancia') {
-    headers = ['Cliente', 'Banco', 'Com. Lukaya', '−', 'Pagos Extras', '−', 'Com. Operativo', '−', 'Com. Gestor', '+', 'Retrib. Banco*', '=', 'Ganancia'];
-    rows = data.map(r => {
-      const c = CONT_DATA[r.id] || {};
-      const comLukaya = parseFloat(String(c.comLukaya||0))||0;
-      const pagEx = parseFloat(String(c.pagosExtras||0))||0;
-      const comOp = parseFloat(String(c.comOperativo||0))||0;
-      const comGest = parseFloat(String(c.comGestora||0))||0;
-      const retrib = c.fechaPagoBanco ? (parseFloat(String(c.retribBanco||0))||0) : 0;
-      const ganancia = comLukaya - pagEx - comOp - comGest + retrib;
-      return [val(r.nombrecliente), val(r.banco), mon(comLukaya), '−', mon(pagEx), '−', mon(comOp), '−', mon(comGest), '+', mon(retrib), '=', mon(ganancia)];
-    });
-  } else if (src === 'record') {
-    headers = ['Cliente', 'Banco', 'Gestor', label];
-    rows = data.map(r => [val(r.nombrecliente), val(r.banco), val(r.gestorAsignado), mon(r[key])]);
-  } else {
-    headers = ['Cliente', 'Banco', 'Gestor', label];
-    rows = data.map(r => {
-      const c = CONT_DATA[r.id] || {};
-      return [val(r.nombrecliente), val(r.banco), val(r.gestorAsignado), mon(c[key])];
-    });
-  }
-
-  const isOp = h => ['+','−','×','='].includes(h);
-  const thead = `<tr>${headers.map(h => `<th style="padding:8px 10px;font-size:10px;font-weight:700;text-transform:uppercase;color:${isOp(h)?'var(--blue)':'var(--muted)'};text-align:${isOp(h)?'center':'left'};border-bottom:2px solid var(--line);white-space:nowrap">${h}</th>`).join('')}</tr>`;
-  const tbody = rows.map(row => `<tr onmouseenter="this.style.background='var(--surface)'" onmouseleave="this.style.background=''">${row.map((cell,i) => `<td style="padding:8px 10px;font-size:12px;${isOp(headers[i])?'text-align:center;color:var(--blue);font-weight:700;':''}${i===row.length-1?'font-weight:700;color:var(--ink);font-family:monospace;':''}border-bottom:1px solid var(--line)">${cell}</td>`).join('')}</tr>`).join('');
-
-  document.getElementById('det-tot-table').innerHTML = `<thead>${thead}</thead><tbody>${tbody}</tbody>`;
-
-  if (key === 'ganancia') {
-    document.getElementById('det-tot-note').style.display = '';
-  } else {
-    document.getElementById('det-tot-note').style.display = 'none';
-  }
-
-  document.getElementById('det-tot-overlay').classList.add('open');
-}
-
-function cerrarDetalleTotales() {
-  document.getElementById('det-tot-overlay').classList.remove('open');
-}
-
-function renderTotalesCont(data) {
-  const panel = document.getElementById('cont-totales');
-  const grid  = document.getElementById('cont-totales-grid');
-  if (!panel || !grid) return;
-  if (!data.length) { panel.style.display = 'none'; return; }
-
-  const sum  = key => data.reduce((acc, r) => acc + (parseFloat(String((CONT_DATA[r.id]||{})[key]||'0').replace(/[$,]/g,'')) || 0), 0);
-  const sumR = key => data.reduce((acc, r) => acc + (parseFloat(String(r[key]||'0').replace(/[$,]/g,'')) || 0), 0);
-  const fmt  = v => '$' + Math.round(v).toLocaleString('es-AR');
-  const countPagado   = data.filter(r => (CONT_DATA[r.id]||{}).pagado).length;
-  const countPagoGest = data.filter(r => (CONT_DATA[r.id]||{}).pagoGest).length;
-
-  const items = [
-    { label:'Imp. Solicitado',    value: fmt(sumR('importe')),        key:'importe',        src:'record' },
-    { label:'A liquidar agencia', value: fmt(sum('aLiquidar')),       key:'aLiquidar',      src:'cont' },
-    { label:'1,2 Imp. Crédito',   value: fmt(sum('impCredito')),      key:'impCredito',     src:'cont' },
-    { label:'Gastos Gestoría',    value: fmt(sum('gastosGestoria')),  key:'gastosGestoria', src:'cont' },
-    { label:'Comisión LUKAYA',    value: fmt(sum('comLukaya')),       key:'comLukaya',      src:'cont' },
-    { label:'Pagos Extras',       value: fmt(sum('pagosExtras')),     key:'pagosExtras',    src:'cont' },
-    { label:'Com. Operativo',     value: fmt(sum('comOperativo')),    key:'comOperativo',   src:'cont' },
-    { label:'Com. Gestor',        value: fmt(sum('comGestora')),      key:'comGestora',     src:'cont' },
-    { label:'Retrib. Banco',      value: fmt(sum('retribBanco')),     key:'retribBanco',    src:'cont' },
-    { label:'Ganancia LUKAYA',    value: fmt(data.reduce((acc, r) => { const c = CONT_DATA[r.id]||{}; const comLukaya=parseFloat(String(c.comLukaya||0))||0; const comOp=parseFloat(String(c.comOperativo||0))||0; const comGest=parseFloat(String(c.comGestora||0))||0; const pagEx=parseFloat(String(c.pagosExtras||0))||0; const retrib=c.fechaPagoBanco?(parseFloat(String(c.retribBanco||0))||0):0; return acc+comLukaya-comOp-comGest-pagEx+retrib; }, 0)), key:'ganancia', src:'formula', highlight: true },
-    { label:'Pago agencia',       value: countPagado + ' / ' + data.length },
-    { label:'Pago com. gest.',    value: countPagoGest + ' / ' + data.length },
-  ];
-
-  // Store data for detail modal
-  window._totalesContData = data;
-
-  grid.innerHTML = items.map(item => `
-    <div onclick="${item.key ? `abrirDetalleTotales('${item.key}','${item.label}','${item.src||'cont'}')` : ''}" 
-         style="background:var(--surface);border-radius:8px;padding:10px 12px;border:1px solid var(--line)${item.highlight?';border-color:var(--green)':''};${item.key?'cursor:pointer;transition:all .12s':''}${item.key?';':''}"
-         ${item.key?`onmouseenter="this.style.borderColor='var(--blue)';this.style.background='var(--blue-soft)'" onmouseleave="this.style.borderColor='${item.highlight?'var(--green)':'var(--line)'}';this.style.background='var(--surface)'"`:''}>
-      <div style="font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">${item.label}</div>
-      <div style="font-size:14px;font-weight:700;color:${item.highlight?'var(--green)':'var(--ink)'};font-family:monospace">${item.value}</div>
-    </div>`).join('');
-
-  panel.style.display = '';
-
-  // Cajón Ganancia Lukaya menos Gastos
-  const netoPanel = document.getElementById('cont-totales-neto');
-  const netoGrid  = document.getElementById('cont-totales-neto-grid');
-  if (netoPanel && netoGrid) {
-    const gananciaLukaya = data.reduce((acc, r) => {
-      const c = CONT_DATA[r.id] || {};
-      const comLukaya = parseFloat(String(c.comLukaya||0))||0;
-      const comOp = parseFloat(String(c.comOperativo||0))||0;
-      const comGest = parseFloat(String(c.comGestora||0))||0;
-      const pagEx = parseFloat(String(c.pagosExtras||0))||0;
-      const retrib = c.fechaPagoBanco ? (parseFloat(String(c.retribBanco||0))||0) : 0;
-      return acc + comLukaya - comOp - comGest - pagEx + retrib;
-    }, 0);
-    const totalGastos = GASTOS_DATA.reduce((acc, g) => acc + (parseFloat(g.monto) || 0), 0);
-    const neto = gananciaLukaya - totalGastos;
-    const fmtN = v => '$' + Math.round(v).toLocaleString('es-AR');
-    netoGrid.innerHTML = [
-      { label: 'Ganancia LUKAYA', value: fmtN(gananciaLukaya), color: 'var(--green)' },
-      { label: 'Total Gastos',    value: fmtN(totalGastos),    color: 'var(--red)' },
-      { label: 'Ganancia Neta',   value: fmtN(neto),           color: neto >= 0 ? 'var(--green)' : 'var(--red)', bold: true },
-    ].map(item => `
-      <div style="background:var(--surface);border-radius:8px;padding:10px 12px;border:1px solid var(--line)${item.bold?';border-color:var(--green)':''}">
-        <div style="font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">${item.label}</div>
-        <div style="font-size:15px;font-weight:${item.bold?'800':'700'};color:${item.color};font-family:monospace">${item.value}</div>
-      </div>`).join('');
-    netoPanel.style.display = '';
-  }
-}
-
-async function editCont(id) {
-  const r = RECORDS.find(x => x.id === id);
-  // Siempre leer desde Supabase para tener el dato más actualizado
-  try {
-    const { data: fresh } = await SB.from('contabilidad').select('*').eq('solicitud_id', id).single();
-    if (fresh) {
-      CONT_DATA[id] = { ...(CONT_DATA[id]||{}), aLiquidar: fresh.a_liquidar, impCredito: fresh.imp_credito, gastosGestoria: fresh.gastos_gestoria, comLukaya: fresh.com_lukaya, fechaLiq: fresh.fecha_liq, comComercial: fresh.com_comercial, comOperativo: fresh.com_operativo, pagosExtras: fresh.pagos_extras, comGestora: fresh.com_gestora, retribBanco: fresh.retrib_banco, ganancia: fresh.ganancia, pagado: fresh.pagado, fechaPagado: fresh.fecha_pagado, pagoGest: fresh.pago_gest, fechaPagoGest: fresh.fecha_pago_gest, obs: fresh.obs };
-      LT_DATA[id] = CONT_DATA[id];
-    }
-  } catch(e) {}
-  const c = CONT_DATA[id] || {};
-  const cd = CLIENTES_DATA[r?.dni] || {};
-  const val = v => (v && v !== 'undefined') ? v : '—';
-  const mon = v => v ? '$'+Number(String(v).replace(/[$,]/g,'')).toLocaleString('es-AR') : '—';
-
-  document.getElementById('cont-edit-id').value = id;
-  document.getElementById('cont-edit-nombre').textContent = r ? (r.nombrecliente||id) : id;
-
-  // Mostrar datos del registro en el encabezado del modal
-  const infoEl = document.getElementById('cont-edit-info');
-  if (infoEl && r) {
-    infoEl.innerHTML = `
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:var(--surface);border-radius:10px;padding:14px;margin-bottom:16px;font-size:12px">
-        <div><span style="color:var(--muted);font-weight:600;display:block;font-size:10px;text-transform:uppercase;letter-spacing:.05em">Fecha</span>${r.fecha ? r.fecha.split('-').reverse().join('/') : '—'}</div>
-        <div><span style="color:var(--muted);font-weight:600;display:block;font-size:10px;text-transform:uppercase;letter-spacing:.05em">Año</span>${val(r.anio)}</div>
-        <div><span style="color:var(--muted);font-weight:600;display:block;font-size:10px;text-transform:uppercase;letter-spacing:.05em">Estado</span>${val(r.estado)}</div>
-        <div><span style="color:var(--muted);font-weight:600;display:block;font-size:10px;text-transform:uppercase;letter-spacing:.05em">Banco</span>${colorBanco(r.banco)}</div>
-        <div><span style="color:var(--muted);font-weight:600;display:block;font-size:10px;text-transform:uppercase;letter-spacing:.05em">Concesionaria</span>${val(r.concesionaria)}</div>
-        <div><span style="color:var(--muted);font-weight:600;display:block;font-size:10px;text-transform:uppercase;letter-spacing:.05em">Provincia</span>${val(r.provincia)}</div>
-        <div><span style="color:var(--muted);font-weight:600;display:block;font-size:10px;text-transform:uppercase;letter-spacing:.05em">Localidad</span>${val(r.localidad)}</div>
-        <div><span style="color:var(--muted);font-weight:600;display:block;font-size:10px;text-transform:uppercase;letter-spacing:.05em">DNI</span>${val(r.dni)}</div>
-        <div><span style="color:var(--muted);font-weight:600;display:block;font-size:10px;text-transform:uppercase;letter-spacing:.05em">Teléfono</span>${val(cd.telefono)}</div>
-        <div><span style="color:var(--muted);font-weight:600;display:block;font-size:10px;text-transform:uppercase;letter-spacing:.05em">Email</span>${val(cd.email)}</div>
-        <div><span style="color:var(--muted);font-weight:600;display:block;font-size:10px;text-transform:uppercase;letter-spacing:.05em">Dominio</span>${val(r.dominio)}</div>
-        <div><span style="color:var(--muted);font-weight:600;display:block;font-size:10px;text-transform:uppercase;letter-spacing:.05em">Vehículo</span>${val(r.descripcion)}</div>
-        <div><span style="color:var(--muted);font-weight:600;display:block;font-size:10px;text-transform:uppercase;letter-spacing:.05em">Tipo CTA</span>${val(r.tipocta)}</div>
-        <div><span style="color:var(--muted);font-weight:600;display:block;font-size:10px;text-transform:uppercase;letter-spacing:.05em">Imp. Solicitado</span>${mon(r.importe)}</div>
-        <div><span style="color:var(--muted);font-weight:600;display:block;font-size:10px;text-transform:uppercase;letter-spacing:.05em">Tasa</span>${val(r.tasa)}</div>
-        <div><span style="color:var(--muted);font-weight:600;display:block;font-size:10px;text-transform:uppercase;letter-spacing:.05em">Gestor asignado</span><b style="color:var(--blue)">${val(r.gestorAsignado)}</b></div>
-      </div>`;
-  }
-
-  document.getElementById('cont-gastos-gestoria').value = c.gastosGestoria || '';
-  document.getElementById('cont-com-operativo').value = c.comOperativo || '';
-  document.getElementById('cont-pagos-extras').value  = c.pagosExtras  || '';
-  document.getElementById('cont-fecha-liq').value     = c.fechaLiq     || '';
-  document.getElementById('cont-pagado').checked      = !!c.pagado;
-  document.getElementById('cont-fecha-pagado').value  = c.fechaPagado  || '';
-  document.getElementById('cont-pago-gest').checked   = !!c.pagoGest;
-  document.getElementById('cont-fecha-pago-gest').value = c.fechaPagoGest || '';
-  document.getElementById('cont-obs').value           = c.obs          || '';
-
-  // Recalcular desde el importe actual de la solicitud
-  if (c.impCredito || c.comLukaya || c.ganancia || c.aLiquidar) {
-    const importe = parseFloat(String(r?.importe||0).replace(/[$,]/g,'')) || 0;
-    const impCredito  = importe ? Math.round(importe * COEFICIENTES.impCredito / 100) : (c.impCredito || 0);
-    const comLukaya   = importe ? Math.round((importe * getComLukayaPct(_bancoOp(r)) / 100) - impCredito) : (c.comLukaya || 0);
-    const comGestora  = importe ? Math.round(importe * COEFICIENTES.comGestor / 100) : (c.comGestora || 0);
-    // Usar valor guardado de retribBanco si existe, sino calcular desde coeficiente
-    const retribBanco = c.retribBanco != null ? c.retribBanco : (importe ? Math.round(importe * COEFICIENTES.retribBanco / 100) : 0);
-    const gastosGest  = parseFloat(String(c.gastosGestoria||0)) || 0;
-    const comComercial = parseFloat(String(c.comComercial||0)) || 0;
-    const comOperativo = parseFloat(String(c.comOperativo||0)) || 0;
-    const pagosExtras  = parseFloat(String(c.pagosExtras||0)) || 0;
-    const ganancia    = Math.round(comLukaya - comComercial - comOperativo - comGestora + retribBanco - pagosExtras);
-    const aLiquidar   = c.aLiquidar != null ? c.aLiquidar : (importe ? Math.round(importe - comLukaya - gastosGest - impCredito) : 0);
-    document.getElementById('cont-imp-credito').value  = impCredito  || '';
-    document.getElementById('cont-com-lukaya').value   = c.comLukaya  != null ? c.comLukaya  : (comLukaya  || '');
-    document.getElementById('cont-com-gestora').value  = c.comGestora != null ? c.comGestora : (comGestora || '');
-    document.getElementById('cont-retrib-banco').value = retribBanco || '';
-    document.getElementById('cont-ganancia').value     = c.ganancia  != null ? c.ganancia   : (ganancia   || '');
-    document.getElementById('cont-a-liquidar').value   = aLiquidar   || '';
-  } else {
-    // Registro nuevo sin datos contables — calcular y guardar automáticamente
-    setTimeout(() => { calcContLiquidar(); saveContEdit(true); }, 100);
-  }
-  document.getElementById('cont-edit-overlay').classList.add('open');
-}
-
-async function recargarLiquidaciones() {
-  const btn = document.querySelector('[onclick="recargarLiquidaciones()"]');
-  if (btn) { btn.disabled = true; btn.textContent = '⏳ Actualizando...'; }
-  await Promise.all([loadRecords(), loadContabilidad()]);
-
-  // Auto-calcular y guardar registros AVANZA sin datos contables
-  const sinDatos = RECORDS.filter(r => {
-    if ((r.estado||'').toUpperCase() !== 'AVANZA') return false;
-    const c = CONT_DATA[r.id] || {};
-    return !c.aLiquidar && !c.comLukaya && !c.impCredito;
-  });
-  for (const r of sinDatos) {
-    const importe = parseFloat(String(r.importe||0).replace(/[$,]/g,'')) || 0;
-    if (!importe) continue;
-    const impCredito  = Math.round(importe * COEFICIENTES.impCredito / 100);
-    const comLukaya   = Math.round((importe * getComLukayaPct(_bancoOp(r)) / 100) - impCredito);
-    const comGestora  = Math.round(importe * COEFICIENTES.comGestor / 100);
-    const retribBanco = Math.round(importe * COEFICIENTES.retribBanco / 100);
-    const ganancia    = Math.round(comLukaya - comGestora + retribBanco);
-    const aLiquidar   = Math.round(importe - comLukaya - impCredito);
-    const existing = CONT_DATA[r.id] || {};
-    const data = {
-      solicitud_id: r.id,
-      a_liquidar: aLiquidar, imp_credito: impCredito,
-      gastos_gestoria: null, com_lukaya: comLukaya, fecha_liq: existing.fechaLiq ?? null,
-      com_comercial: null, com_operativo: existing.comOperativo ?? null, com_gestora: comGestora,
-      retrib_banco: retribBanco, ganancia,
-      pagado: existing.pagado ?? false, fecha_pagado: existing.fechaPagado ?? null, pago_gest: existing.pagoGest ?? false, fecha_pago_gest: existing.fechaPagoGest ?? null, fecha_pago_banco: existing.fechaPagoBanco ?? null, obs: existing.obs ?? null
-    };
-    try {
-      await SB.from('contabilidad').upsert(data, { onConflict: 'solicitud_id' });
-      CONT_DATA[r.id] = { aLiquidar, impCredito, gastosGestoria: null, comLukaya, comGestora, retribBanco, ganancia, pagado: false, pagoGest: false };
-    } catch(e) {}
-  }
-
-  renderContabilidad();
-  if (btn) { btn.disabled = false; btn.textContent = '🔄 Actualizar'; }
-  toast('Datos actualizados ✓', 'ok');
-}
-
-function showContTab(tab) {
-  ['liquidaciones','totales','gastos','cobranza','cobradas','coeficientes','cupos','historico'].forEach(t => {
-    const panelId = t === 'cupos' ? 'cont-panel-cupos' : t === 'historico' ? 'cont-panel-historico' : 'cont-tab-'+t;
-    const el = document.getElementById(panelId);
-    if (el) el.style.display = t === tab ? '' : 'none';
-    const btnId = t === 'liquidaciones' ? 'cont-tab-liq' : t === 'totales' ? 'cont-tab-tot' : t === 'gastos' ? 'cont-tab-gas' : t === 'cobranza' ? 'cont-tab-cob' : t === 'cobradas' ? 'cont-btn-cobradas' : t === 'cupos' ? 'cont-tab-cupos' : t === 'historico' ? 'cont-tab-historico' : 'cont-tab-coef';
-    const btn = document.getElementById(btnId);
-    if (btn) {
-      btn.style.borderBottomColor = t === tab ? 'var(--blue)' : 'transparent';
-      btn.style.color = t === tab ? 'var(--blue)' : 'var(--muted)';
-      btn.style.fontWeight = t === tab ? '700' : '600';
-    }
-  });
-  if (tab === 'liquidaciones') { renderContabilidad(); setTimeout(initContMirror, 100); }
-  if (tab === 'totales') renderTotalesTab();
-  if (tab === 'gastos') loadGastos();
-  if (tab === 'cobranza') renderCobranzaBanco();
-  if (tab === 'cobradas') renderPrendasCobradas();
-  if (tab === 'coeficientes') loadCoeficientes();
-  if (tab === 'cupos') loadCupos();
-  if (tab === 'historico') renderHistoricoLiquidaciones();
-}
-
-function renderTotalesTab() {
-  const desde = document.getElementById('tot-f-desde')?.value || '';
-  const hasta = document.getElementById('tot-f-hasta')?.value || '';
-  const panel = document.getElementById('cont-totales');
-  const empty = document.getElementById('cont-totales-empty');
-
-  let data = RECORDS.filter(r => (r.estado||'').toUpperCase() === 'AVANZA');
-  if (desde) data = data.filter(r => r.fecha && r.fecha >= desde);
-  if (hasta) data = data.filter(r => r.fecha && r.fecha <= hasta);
-
-  if (!data.length) {
-    panel.style.display = 'none';
-    empty.style.display = '';
-    return;
-  }
-  empty.style.display = 'none';
-  renderTotalesCont(data);
-  panel.style.display = '';
-}
 
 // ══════════════════════════════════════════════
 // COEFICIENTES
@@ -10136,117 +9397,11 @@ async function guardarCoeficientes() {
   } catch(e) { toast('Error: ' + e.message, 'er'); }
 }
 
-function calcContGanancia() {
-  const comLukaya    = parseFloat(document.getElementById('cont-com-lukaya').value||0) || 0;
-  const comComercial = 0;
-  const comOperativo = parseFloat(document.getElementById('cont-com-operativo').value||0) || 0;
-  const comGestora   = parseFloat(document.getElementById('cont-com-gestora').value||0) || 0;
-  const retribBanco  = parseFloat(document.getElementById('cont-retrib-banco').value||0) || 0;
-  const pagosExtras  = parseFloat(document.getElementById('cont-pagos-extras').value||0) || 0;
-  const ganancia = Math.round(comLukaya - comComercial - comOperativo - comGestora + retribBanco - pagosExtras);
-  document.getElementById('cont-ganancia').value = ganancia.toFixed(2);
-}
 
-function calcContLiquidar() {
-  const r        = RECORDS.find(x => x.id === document.getElementById('cont-edit-id').value);
-  const importe  = parseFloat(r?.importe||0) || 0;
-  // 1,2 Imp. Crédito
-  const impCredito = Math.round(importe * COEFICIENTES.impCredito / 100);
-  document.getElementById('cont-imp-credito').value = impCredito.toFixed(2);
-  // Comisión LUKAYA — solo calcular si el campo está vacío
-  const comLukayaCalc = Math.round((importe * getComLukayaPct(_bancoOp(r)) / 100) - impCredito);
-  if (!document.getElementById('cont-com-lukaya').value) {
-    document.getElementById('cont-com-lukaya').value = comLukayaCalc.toFixed(2);
-  }
-  const comLukaya = parseFloat(document.getElementById('cont-com-lukaya').value||0) || comLukayaCalc;
-  // Comisión gestor — solo calcular si el campo está vacío
-  const comGestoraCalc = Math.round(importe * COEFICIENTES.comGestor / 100);
-  if (!document.getElementById('cont-com-gestora').value) {
-    document.getElementById('cont-com-gestora').value = comGestoraCalc.toFixed(2);
-  }
-  const comGestora = parseFloat(document.getElementById('cont-com-gestora').value||0) || 0;
-  // Retribución banco — solo calcular si el campo está vacío (respeta valor manual)
-  const retribBancoCalc = Math.round(importe * COEFICIENTES.retribBanco / 100);
-  if (!document.getElementById('cont-retrib-banco').value) {
-    document.getElementById('cont-retrib-banco').value = retribBancoCalc.toFixed(2);
-  }
-  const retribBanco = parseFloat(document.getElementById('cont-retrib-banco').value||0) || retribBancoCalc;
-  // Ganancia LUKAYA
-  const comComercial = 0;
-  const comOperativo = parseFloat(document.getElementById('cont-com-operativo').value||0) || 0;
-  const pagosExtras = parseFloat(document.getElementById('cont-pagos-extras').value||0) || 0;
-  const ganancia = Math.round(comLukaya - comComercial - comOperativo - comGestora + retribBanco - pagosExtras);
-  document.getElementById('cont-ganancia').value = ganancia.toFixed(2);
-  // A liquidar agencia
-  const gastosGest = parseFloat(document.getElementById('cont-gastos-gestoria').value||0) || 0;
-  const resultado  = Math.round(importe - comLukaya - gastosGest - impCredito);
-  document.getElementById('cont-a-liquidar').value = resultado.toFixed(2);
-}
 
-function closeContEdit() {
-  document.getElementById('cont-edit-overlay').classList.remove('open');
-}
 
-async function saveContEdit(silent = false) {
-  if (!requireEdit()) return;
-  const id = document.getElementById('cont-edit-id').value;
-  const n = v => { const p = parseFloat(String(v||'').replace(/[$,]/g,'')); return isNaN(p) ? null : p; };
-  const row = {
-    solicitud_id:    id,
-    a_liquidar:      n(document.getElementById('cont-a-liquidar').value),
-    imp_credito:     n(document.getElementById('cont-imp-credito').value),
-    gastos_gestoria: n(document.getElementById('cont-gastos-gestoria').value),
-    com_lukaya:      n(document.getElementById('cont-com-lukaya').value),
-    fecha_liq:       document.getElementById('cont-fecha-liq').value || null,
-    com_comercial:   null,
-    com_operativo:   n(document.getElementById('cont-com-operativo').value),
-    com_gestora:     n(document.getElementById('cont-com-gestora').value),
-    retrib_banco:    n(document.getElementById('cont-retrib-banco').value),
-    pagos_extras:    n(document.getElementById('cont-pagos-extras').value),
-    fecha_pago_banco: (CONT_DATA[id]||{}).fechaPagoBanco || null,
-    ganancia:        n(document.getElementById('cont-ganancia').value),
-    pagado:          document.getElementById('cont-pagado').checked,
-    fecha_pagado:    document.getElementById('cont-fecha-pagado').value || null,
-    pago_gest:       document.getElementById('cont-pago-gest').checked,
-    fecha_pago_gest: document.getElementById('cont-fecha-pago-gest').value || null,
-    obs:             document.getElementById('cont-obs').value || null,
-  };
-  try {
-    const viejoCont = { ...CONT_DATA[id] };
-    const { error } = await SB.from('contabilidad').upsert(row, { onConflict: 'solicitud_id' });
-    if (error) throw error;
-    CONT_DATA[id] = {
-      aLiquidar: row.a_liquidar, impCredito: row.imp_credito,
-      gastosGestoria: row.gastos_gestoria, comLukaya: row.com_lukaya,
-      fechaLiq: row.fecha_liq, comComercial: row.com_comercial,
-      comOperativo: row.com_operativo, pagosExtras: row.pagos_extras, comGestora: row.com_gestora,
-      retribBanco: row.retrib_banco, ganancia: row.ganancia,
-      fechaPagoBanco: row.fecha_pago_banco,
-      pagado: row.pagado, fechaPagado: row.fecha_pagado,
-      pagoGest: row.pago_gest, fechaPagoGest: row.fecha_pago_gest, obs: row.obs
-    };
-    const cambiosCont = diffObjetos(viejoCont, CONT_DATA[id], ['aLiquidar','impCredito','gastosGestoria','comLukaya','fechaLiq','comComercial','comOperativo','comGestora','retribBanco','ganancia','pagado','fechaPagado','pagoGest','obs']);
-    registrarHistorial('contabilidad', id, cambiosCont);
-    if (!silent) { toast('Guardado ✓', 'ok'); closeContEdit(); }
-    renderContabilidad();
-  } catch(e) { if (!silent) toast('Error: ' + e.message, 'er'); }
-}
 
-function openContPanel(id) {
-  editCont(id);
-}
 
-function initContMirror() {
-  const scroll = document.getElementById('cont-scroll');
-  const mirror = document.getElementById('cont-mirror');
-  const inner  = document.getElementById('cont-mirror-inner');
-  if (!scroll || !mirror || !inner) return;
-  inner.style.width = scroll.scrollWidth + 'px';
-  mirror.style.display = scroll.scrollWidth > scroll.clientWidth + 2 ? 'block' : 'none';
-  let syncing = false;
-  scroll.onscroll = () => { if (syncing) return; syncing = true; mirror.scrollLeft = scroll.scrollLeft; syncing = false; };
-  mirror.onscroll = () => { if (syncing) return; syncing = true; scroll.scrollLeft = mirror.scrollLeft; syncing = false; };
-}
 
 // ══════════════════════════════════════════════
 // PRENDAS
@@ -11061,7 +10216,7 @@ function aplicarModoSidebar(modo) {
     document.getElementById('sb-calc-galicia-mail').style.display = ME?.usr === 'claudionieva' ? '' : 'none';
     { const _bop=document.getElementById('btn-orden-pago'); if (_bop) _bop.style.display = _puedeOrdenPago() ? '' : 'none'; }
     document.getElementById('sb-genpdf').style.display = ME?.rol === 'user' ? '' : 'none';
-    document.getElementById('sb-contabilidad').style.display = ['claudionieva','golcese','tolcese','Invitado'].includes(ME?.usr) ? '' : 'none';
+    document.getElementById('sb-contabilidad').style.display = 'none';   // v3.9.254: la Contabilidad vieja se borró
     document.getElementById('sb-administracion').style.display = (['administracion','usuario_administracion'].includes(ME?.rol) && !['abarco','yohanavarro','rrodriguez'].includes(ME?.usr)) ? '' : 'none';
   } else if (modo === 'contabilidad') {
     // Mostrar solo: Contabilidad, Mi cuenta, Cerrar sesión
@@ -11708,6 +10863,7 @@ function showV(v) {
   if (v === 'contabilidad' && _CONTAB_VIEJA_OCULTA) { if (typeof _puedeContabilidad2 === 'function' && _puedeContabilidad2()) { toast('La Contabilidad vieja se reemplazó por la nueva', 'warn'); return abrirContabilidad2(); } toast('No tenés permisos para acceder a esta sección', 'warn'); return; }   // v3.9.207
   if (v === 'contabilidad' && (_bloqContab() || !(ME?.rol === 'admin' || ['claudionieva','golcese','tolcese','Invitado'].includes(ME?.usr)))) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
   if (v === 'contabilidad2' && !_puedeContabilidad2() && window._c2Solo !== 'empleados' && !(window.C2 && C2.solo === 'empleados')) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }   // v3.9.168: Empleados se abre aunque no vea Contabilidad
+  if (v === 'coeficientes' && ME?.rol !== 'admin') { toast('Solo los administradores cambian coeficientes y cupos', 'warn'); return; }   // v3.9.254
   if (v === 'cordoba' && !_puedeCordoba()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
   if (v === 'administracion' && ['abarco','yohanavarro'].includes(ME?.usr)) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
   if (v === 'reportes') {
@@ -11745,7 +10901,7 @@ function showV(v) {
       showRepTab(_TB.tab || 'tablero');
     }
   }
-  ['sol','gestores','concesionarias','prendas','prenda-edit','nueva','usuarios','config','micuenta','reportes','backup','contabilidad','contabilidad2','cordoba','formularios','escribania','areas','rbs','creditos','bancos','datero','calendario','presupuestos','historico-presup','calculadores','codigopostal','genpdf','envios-gestor','administracion','calc-galicia-mail','sociedades','soc-nueva','soc-seguimiento','soc-seguimiento-lista','soc-presupuestos','soc-presupuesto-form','panel-principal','seguros','seguros-nueva','central-deudores','copas','copa-form','mails','permisos','prendas-finalizadas','prendas-entregadas','prendas-canceladas','miespacio'].forEach(id => {
+  ['sol','gestores','concesionarias','prendas','prenda-edit','nueva','usuarios','config','micuenta','reportes','backup','coeficientes','contabilidad2','cordoba','formularios','escribania','areas','rbs','creditos','bancos','datero','calendario','presupuestos','historico-presup','calculadores','codigopostal','genpdf','envios-gestor','administracion','calc-galicia-mail','sociedades','soc-nueva','soc-seguimiento','soc-seguimiento-lista','soc-presupuestos','soc-presupuesto-form','panel-principal','seguros','seguros-nueva','central-deudores','copas','copa-form','mails','permisos','prendas-finalizadas','prendas-entregadas','prendas-canceladas','miespacio'].forEach(id => {
     const el = document.getElementById('v-'+id);
     if (el) el.style.display = id===v ? '' : 'none';
 
@@ -11754,12 +10910,6 @@ function showV(v) {
   });
   { const _td = document.getElementById('tn-deldia'); if (_td) _td.classList.toggle('active', v === 'reportes' && _repModo === 'deldia'); }   // v3.9.154
   // Ocultar paneles sueltos al cambiar de sección
-  if (v !== 'contabilidad') {
-    ['cont-panel-cupos','cont-panel-historico'].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.style.display = 'none';
-    });
-  }
   closeAllDD();
   if (v==='copas')    { loadCopas(); }
   if (v==='copas' || v==='copa-form') aplicarSidebarCopas();   // v3.9.84: sidebar con en curso / finalizadas
@@ -11810,7 +10960,7 @@ function showV(v) {
   }
   if (v==='calendario') { loadCalendario(); }
   if (v==='creditos') { showCredTab('creditos'); setTimeout(checkRecordatoriosCreditos, 300); }
-  if (v==='contabilidad') { setTimeout(() => showContTab('liquidaciones'), 100); }
+  if (v==='coeficientes') { loadCoeficientes(); loadCupos(); }   // v3.9.254: lo que quedó de la Contabilidad vieja
   if (v==='calculadores') { initCalcTabla(); }
   if (v==='codigopostal') { initCP(); }
   if (v==='presupuestos') { loadPresupuestos(); }
@@ -11825,15 +10975,6 @@ function showV(v) {
   if (v==='administracion') { loadAdministracion(); }
   if (v !== 'datero') closeDateroPanel();
 
-  // v3.9.35: Coeficientes e Histórico de Contabilidad están fuera de v-contabilidad en el HTML:
-  // al salir de Contabilidad se ocultan; al entrar se vuelve a la pestaña Liquidaciones
-  if (v !== 'contabilidad') {
-    ['cont-tab-coeficientes','cont-panel-historico'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = 'none'; });
-  }
-  if (v === 'contabilidad') {
-    showContTab('liquidaciones');
-    recargarLiquidaciones();
-  }
 
 }
 
@@ -12023,8 +11164,6 @@ async function autoCalcContabilidad() {
   }
 
   // Re-renderizar si contabilidad o reportes están visibles
-  const vCont = document.getElementById('v-contabilidad');
-  if (vCont && vCont.style.display !== 'none') renderContabilidad();
   const tabRep = document.getElementById('rep-comisiones');
   if (tabRep && tabRep.style.display !== 'none') _renderReportesInterno();
   _tabRefrescar();   // v3.9.155: comisiones del tablero
@@ -12580,7 +11719,6 @@ async function saveRecord() {
             if (ridx >= 0) RECORDS[ridx].importe = importeViejo;
             rec.importe = importeViejo;
             toast('Importe revertido al valor anterior', 'wa');
-            renderContabilidad();
             btn.disabled = false;
             btn.innerHTML = '💾 Guardar cambios';
             editId = null;
@@ -12603,7 +11741,6 @@ async function saveRecord() {
             CONT_DATA[rec.id] = { ...c, aLiquidar, impCredito, comLukaya, comGestora, retribBanco, ganancia };
             toast('Contabilidad recalculada ✓', 'ok');
           }
-          renderContabilidad();
         }
       } else {
         autoCalcContabilidad();
@@ -12715,7 +11852,10 @@ function renderTable() {
   if (fProv) data=data.filter(r=>r.provincia===fProv);
   const fDesde = document.getElementById('f-fecha-desde')?.value||'';
   const fHasta = document.getElementById('f-fecha-hasta')?.value||'';
-  if (fDesde) data=data.filter(r=>r.fecha && r.fecha >= fDesde);
+  // v3.9.254: al entrar se ven los últimos 30 días; si se busca un cliente, se busca en todas
+  const _auto30 = !!fDesde && fDesde === window._COMER_DESDE_AUTO && !fHasta;
+  const _vt = document.getElementById('f-ver-todo'); if (_vt) _vt.style.display = _auto30 ? '' : 'none';
+  if (fDesde && !(_auto30 && q)) data=data.filter(r=>r.fecha && r.fecha >= fDesde);
   if (fHasta) data=data.filter(r=>r.fecha && r.fecha <= fHasta);
 
   // Filtro % faltante — solo solicitudes APROBADAS con vehiculo e importe
@@ -12758,7 +11898,7 @@ function renderTable() {
   renderTable._keepPage = false;
   buildTheadSol();
   renderTablePage();
-  document.getElementById('ph-count').textContent=`${data.length} registro${data.length!==1?'s':''}`;
+  document.getElementById('ph-count').textContent=`${data.length} registro${data.length!==1?'s':''}` + (_auto30 ? (q ? ' · buscando en todas' : ' · últimos 30 días') : '');
   renderStats(data);
 }
 
@@ -12810,7 +11950,7 @@ function renderTablePage() {
         <td class="td-bold" style="white-space:nowrap">${r.nombrecliente||'—'}</td>
         <td class="td-mono">${r.dni||'—'}</td>
         <td class="chk" onclick="event.stopPropagation()" style="text-align:center"><input type="checkbox" ${r.relevamiento?'checked':''} ${canEdit()?'':'disabled'} onchange="toggleRelevamiento('${r.id}',this.checked)" style="cursor:pointer;width:16px;height:16px;accent-color:var(--green)" title="Relevamiento realizado"></td>
-        <td>${r.concesionaria||'—'}</td>
+        <td class="td-trunc" title="${esc(r.concesionaria||'')}">${r.concesionaria||'—'}</td>
         <td>${r.provincia||'—'}</td>
         <td>${r.marca||'—'}</td>
         <td style="white-space:nowrap">${r.descripcion||'—'}</td>
@@ -13386,8 +12526,6 @@ async function saveLTEdit() {
     toast('Guardado ✓', 'ok');
     closeLTEdit();
     renderLiqTerceros();
-    renderContabilidad();
-    renderHistoricoLiquidaciones();
     renderSidebarPV();
     if (currentLTId === id) openLTPanel(id);
   } catch(e) { toast('Error: ' + e.message, 'er'); }
@@ -15280,9 +14418,6 @@ setInterval(() => {
   // Modales abiertos
   if (document.getElementById('gestoria-overlay')?.classList.contains('open')) {
     loadRecordsCambios().then(() => renderGestoria()).catch(() => {});
-  }
-  if (document.getElementById('cont-overlay')?.classList.contains('open')) {
-    if (typeof recargarLiquidaciones === 'function') recargarLiquidaciones();
   }
   // Vistas de prendas (full-view): recargar datos y refrescar todas
   const _prendaVisible = ['v-prendas','v-prendas-entregadas','v-prendas-finalizadas','v-prendas-canceladas']

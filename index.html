@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.253</title>
+<title>Grupo Olyar — Solicitudes v3.9.254</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.253';
+    var APP_VER='v3.9.254';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -270,6 +270,9 @@ tbody tr:hover td{background:#f8faff;}
 .mstat{display:inline-block;font-weight:800;font-size:16px;line-height:1;cursor:default}
 .mstat.ap{color:#059669}.mstat.re{color:#dc2626}.mstat.av{color:#d97706}.mstat.ca{font-size:14px}
 td.mcell{text-align:center}
+#tbody td{padding-top:7px;padding-bottom:7px}   /* v3.9.254: filas más bajas en Comer */
+#tbody td.td-trunc{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#v-coeficientes table{min-width:0!important}   /* v3.9.254 */
 .mcell-empty{color:#d0d7e2}
 .bank-block .fc label{font-size:11px}
 
@@ -1023,6 +1026,7 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
         <input type="date" class="fsel" id="f-fecha-desde" onchange="renderTable()" title="Desde">
         <input type="date" class="fsel" id="f-fecha-hasta" onchange="renderTable()" title="Hasta">
         <button class="btn btn-s" style="font-size:12px;padding:7px 12px" onclick="clearFechas()">✕ Fechas</button>
+        <button class="btn btn-s" id="f-ver-todo" style="font-size:12px;padding:7px 12px;display:none" onclick="clearFechas()" title="Se muestran los últimos 30 días: tocá para ver todas las solicitudes">📋 Ver todo</button>
       </div>
       <div class="toolbar" style="margin-top:8px">
         <select class="fsel" id="f-conc" onchange="renderTable()">
@@ -3787,311 +3791,12 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
     </div>
 
     <div id="v-contabilidad2" style="display:none"></div>
-    <div id="v-contabilidad" style="display:none">
+    <div id="v-coeficientes" style="display:none">   <!-- v3.9.254: lo que quedó de la Contabilidad vieja (solo administradores) -->
       <div class="ph">
-        <div><div class="ph-t">🧾 Contabilidad</div><div class="ph-s">Gestión contable y coeficientes</div></div>
+        <div><div class="ph-t">⚙️ Coeficientes y cupos</div><div class="ph-s">Porcentajes de los cálculos y cupos por banco. Antes estaban en la Contabilidad vieja.</div></div>
+        <button class="btn btn-s" onclick="irAModoPrincipal('contabilidad2')">← Volver a Contabilidad</button>
       </div>
-      <!-- TABS -->
-      <div style="display:flex;gap:4px;margin-bottom:20px;border-bottom:2px solid var(--line);padding-bottom:0">
-        <button id="cont-tab-liq" onclick="showContTab('liquidaciones')" style="padding:10px 22px;border:none;border-bottom:3px solid var(--blue);background:none;cursor:pointer;font-size:13px;font-weight:700;color:var(--blue);margin-bottom:-2px">💰 Liquidaciones</button>
-        <button id="cont-tab-tot" onclick="showContTab('totales')" style="padding:10px 22px;border:none;border-bottom:3px solid transparent;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:-2px">📊 Totales</button>
-        <button id="cont-tab-gas" onclick="showContTab('gastos')" style="padding:10px 22px;border:none;border-bottom:3px solid transparent;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:-2px">💸 Gastos</button>
-        <button id="cont-tab-cob" onclick="showContTab('cobranza')" style="padding:10px 22px;border:none;border-bottom:3px solid transparent;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:-2px">🏦 Prendas a cobrar</button>
-        <button id="cont-btn-cobradas" onclick="showContTab('cobradas')" style="padding:10px 22px;border:none;border-bottom:3px solid transparent;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:-2px">✅ Prendas Cobradas</button>
-        <button id="cont-tab-coef" onclick="showContTab('coeficientes')" style="padding:10px 22px;border:none;border-bottom:3px solid transparent;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:-2px">⚙️ Cambio de Coeficientes</button>
-        <button id="cont-tab-cupos" onclick="showContTab('cupos')" style="padding:10px 22px;border:none;border-bottom:3px solid transparent;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:-2px">🏧 Cupos</button>
-        <button id="cont-tab-historico" onclick="showContTab('historico')" style="padding:10px 22px;border:none;border-bottom:3px solid transparent;background:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:-2px">📋 Histórico Liquidaciones</button>
-      </div>
-
-      <!-- TAB LIQUIDACIONES -->
-      <div id="cont-tab-liquidaciones">
-
-        <!-- FILTROS -->
-        <div class="card" style="margin-bottom:16px;padding:16px 20px">
-          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-            <div style="display:flex;align-items:center;gap:8px">
-              <span style="font-size:12px;font-weight:600;color:var(--muted)">DESDE</span>
-              <input type="date" id="cont-f-desde" onchange="renderContabilidad()" style="font-size:12px;padding:6px 10px;border:1.5px solid var(--line);border-radius:8px">
-            </div>
-            <div style="display:flex;align-items:center;gap:8px">
-              <span style="font-size:12px;font-weight:600;color:var(--muted)">HASTA</span>
-              <input type="date" id="cont-f-hasta" onchange="renderContabilidad()" style="font-size:12px;padding:6px 10px;border:1.5px solid var(--line);border-radius:8px">
-            </div>
-            <div class="searchbox" style="min-width:200px">
-              <span style="color:var(--muted)">🔍</span>
-              <input id="cont-srch" placeholder="Buscar cliente, banco..." oninput="renderContabilidad()">
-            </div>
-            <button class="btn btn-s" onclick="limpiarFiltrosCont()">✕ Limpiar</button>
-            <button class="btn btn-s" onclick="recargarLiquidaciones()">🔄 Actualizar</button>
-            <div id="cont-count" style="font-size:12px;color:var(--muted)">—</div>
-          </div>
-        </div>
-
-        <!-- PANEL TOTALES --> 
-        <div style="overflow-x:auto;border-radius:12px;border:1.5px solid var(--line)">
-          <div class="cont-scroll-x" id="cont-scroll">
-            <table class="cont-table">
-              <thead>
-                <tr>
-                  <th>Acciones</th>
-                  <th>#</th>
-                  <th>Fecha solicitud</th>
-                  <th>Banco</th>
-                  <th>Concesionaria</th>
-                  <th>Localidad</th>
-                  <th>Provincia</th>
-                  <th>Cliente</th>
-                  <th>DNI</th>
-                  <th>Dominio</th>
-                  <th>Gestor</th>
-                  <th>Vehículo</th>
-                  <th>Tipo CTA</th>
-                  <th>Imp. Solicitado</th>
-                  <th>Tasa</th>
-                  <th>A liquidar agencia</th>
-                  <th>1,2 Imp. Crédito</th>
-                  <th>Gastos Gestoría</th>
-                  <th>Comisión LUKAYA</th>
-                  <th>Fecha liquidación</th>
-                  <th>Comisión operativo</th>
-                  <th>Comisión gestor</th>
-                  <th>Retribución banco</th>
-                  <th>Ganancia LUKAYA</th>
-                  <th>Pago agencia</th>
-                  <th>Fecha pago agencia</th>
-                  <th>Pago com. gest.</th>
-                  <th>Fecha pagado com. gest.</th>
-                  <th>Observaciones</th>
-                </tr>
-              </thead>
-              <tbody id="cont-tbody"></tbody>
-            </table>
-          </div>
-        </div>
-        <div id="cont-empty" class="empty-state" style="display:none">
-          <div class="ei">🧾</div>
-          <h3>Sin registros contables</h3>
-          <p>Se generan automáticamente desde las solicitudes con estado AVANZA</p>
-        </div>
-        <div class="cont-scroll-mirror" id="cont-mirror" style="margin-top:4px">
-          <div class="cont-scroll-mirror-inner" id="cont-mirror-inner"></div>
-        </div>
-      </div>
-
-      <!-- TAB TOTALES -->
-      <div id="cont-tab-totales" style="display:none">
-        <div class="card" style="margin-bottom:16px;padding:16px 20px">
-          <div style="font-size:12px;font-weight:700;color:var(--ink2);margin-bottom:12px">Filtrá por período para ver los totales</div>
-          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-            <div style="display:flex;align-items:center;gap:8px">
-              <span style="font-size:12px;font-weight:600;color:var(--muted)">DESDE</span>
-              <input type="date" id="tot-f-desde" onchange="renderTotalesTab()" style="font-size:12px;padding:6px 10px;border:1.5px solid var(--line);border-radius:8px">
-            </div>
-            <div style="display:flex;align-items:center;gap:8px">
-              <span style="font-size:12px;font-weight:600;color:var(--muted)">HASTA</span>
-              <input type="date" id="tot-f-hasta" onchange="renderTotalesTab()" style="font-size:12px;padding:6px 10px;border:1.5px solid var(--line);border-radius:8px">
-            </div>
-            <button class="btn btn-s" onclick="document.getElementById('tot-f-desde').value='';document.getElementById('tot-f-hasta').value='';renderTotalesTab()">✕ Limpiar</button>
-          </div>
-        </div>
-        <div id="cont-totales" class="card" style="padding:16px 20px;display:none">
-          <div style="font-size:12px;font-weight:700;color:var(--ink2);margin-bottom:12px;text-transform:uppercase;letter-spacing:.05em">📊 Totales del período</div>
-          <div id="cont-totales-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px"></div>
-        </div>
-        <div id="cont-totales-neto" class="card" style="padding:16px 20px;display:none;margin-top:16px;border-color:var(--green)">
-          <div style="font-size:12px;font-weight:700;color:var(--ink2);margin-bottom:12px;text-transform:uppercase;letter-spacing:.05em">💰 Ganancia Lukaya menos Gastos</div>
-          <div id="cont-totales-neto-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px"></div>
-        </div>
-        <div id="cont-totales-empty" style="text-align:center;color:var(--muted);padding:40px;font-size:13px">Seleccioná un rango de fechas para ver los totales</div>
-      </div>
-
-      <!-- TAB GASTOS -->
-      <div id="cont-tab-gastos" style="display:none">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px">
-          <div style="font-size:13px;font-weight:600;color:var(--ink2)">Gastos Generales</div>
-          <button class="btn btn-p" onclick="abrirModalGasto(null)">＋ Agregar gasto</button>
-        </div>
-        <div class="card" style="padding:0;overflow:hidden">
-          <table style="width:100%;border-collapse:collapse;font-size:13px">
-            <thead>
-              <tr style="background:var(--surface);border-bottom:1.5px solid var(--line)">
-                <th style="padding:10px 14px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase">Fecha</th>
-                <th style="padding:10px 14px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase">Descripción</th>
-                <th style="padding:10px 14px;text-align:left;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase">Categoría</th>
-                <th style="padding:10px 14px;text-align:right;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase">Monto</th>
-                <th style="padding:10px 14px;text-align:center;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase">Acciones</th>
-              </tr>
-            </thead>
-            <tbody id="gastos-tbody"></tbody>
-          </table>
-          <div id="gastos-empty" style="display:none;text-align:center;padding:40px;color:var(--muted);font-size:13px">
-            <div style="font-size:32px;margin-bottom:8px">💸</div>
-            <div>Sin gastos registrados</div>
-          </div>
-        </div>
-        <div id="gastos-total-bar" style="display:none;margin-top:12px;text-align:right;font-size:13px;font-weight:700;color:var(--ink)">
-          Total gastos: <span id="gastos-total-valor" style="color:var(--red);font-family:monospace"></span>
-        </div>
-      </div>
-
-      <!-- MODAL GASTO -->
-      <div class="overlay" id="gasto-modal-overlay" onclick="if(event.target===this)cerrarModalGasto()">
-        <div class="modal" style="max-width:420px">
-          <div class="mh">
-            <div class="mh-t" id="gasto-modal-titulo">Nuevo gasto</div>
-            <button class="xbtn" onclick="cerrarModalGasto()">×</button>
-          </div>
-          <div style="padding:20px;display:flex;flex-direction:column;gap:14px">
-            <input type="hidden" id="gasto-id">
-            <div class="fc">
-              <label>Descripción *</label>
-              <input id="gasto-desc" placeholder="Descripción del gasto" style="width:100%;padding:8px 12px;border:1.5px solid var(--line);border-radius:8px;font-family:Inter,sans-serif;font-size:13.5px">
-            </div>
-            <div class="fg" style="grid-template-columns:1fr 1fr">
-              <div class="fc">
-                <label>Monto *</label>
-                <input type="number" id="gasto-monto" min="0" placeholder="$ 0" style="width:100%;padding:8px 12px;border:1.5px solid var(--line);border-radius:8px;font-family:Inter,sans-serif;font-size:13.5px">
-              </div>
-              <div class="fc">
-                <label>Fecha *</label>
-                <input type="date" id="gasto-fecha" style="width:100%;padding:8px 12px;border:1.5px solid var(--line);border-radius:8px;font-family:Inter,sans-serif;font-size:13.5px">
-              </div>
-            </div>
-            <div class="fc">
-              <label>Categoría (opcional)</label>
-              <input id="gasto-cat" placeholder="Ej: Alquiler, Sueldos, Servicios..." style="width:100%;padding:8px 12px;border:1.5px solid var(--line);border-radius:8px;font-family:Inter,sans-serif;font-size:13.5px">
-            </div>
-            <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:4px">
-              <button class="btn btn-s" id="gasto-btn-del" style="display:none;color:var(--red);border-color:var(--red)" onclick="eliminarGasto()">🗑️ Eliminar</button>
-              <button class="btn btn-s" onclick="cerrarModalGasto()">Cancelar</button>
-              <button class="btn btn-p" onclick="guardarGasto()">💾 Guardar</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- TAB COEFICIENTES -->
-      <!-- TAB COBRANZA BANCO -->
-      <div id="cont-tab-cobranza" style="display:none">
-        <div style="overflow-x:auto;border-radius:12px;border:1.5px solid var(--line)">
-          <table style="width:100%;border-collapse:collapse;font-size:12px;min-width:1200px">
-            <thead>
-              <tr style="background:var(--surface);border-bottom:1.5px solid var(--line)">
-                <th style="padding:9px 12px;text-align:left;font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;white-space:nowrap">#</th>
-                <th style="padding:9px 12px;text-align:left;font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;white-space:nowrap">Fecha solicitud</th>
-                <th style="padding:9px 12px;text-align:left;font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;white-space:nowrap">Banco</th>
-                <th style="padding:9px 12px;text-align:left;font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;white-space:nowrap">Concesionaria</th>
-                <th style="padding:9px 12px;text-align:left;font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;white-space:nowrap">Localidad</th>
-                <th style="padding:9px 12px;text-align:left;font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;white-space:nowrap">Provincia</th>
-                <th style="padding:9px 12px;text-align:left;font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;white-space:nowrap">Cliente</th>
-                <th style="padding:9px 12px;text-align:left;font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;white-space:nowrap">Gestor</th>
-                <th style="padding:9px 12px;text-align:left;font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;white-space:nowrap">Vehículo</th>
-                <th style="padding:9px 12px;text-align:left;font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;white-space:nowrap">Tasa</th>
-                <th style="padding:9px 12px;text-align:left;font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;white-space:nowrap">Retribución Banco</th>
-                <th style="padding:9px 12px;text-align:left;font-size:9.5px;font-weight:700;color:var(--blue);text-transform:uppercase;white-space:nowrap">Fecha de pago Banco</th>
-              </tr>
-            </thead>
-            <tbody id="cob-tbody"></tbody>
-          </table>
-        </div>
-        <div id="cob-total-row" style="padding:12px 16px;text-align:right;border-top:2px solid var(--line);font-size:13px;font-weight:700;color:var(--ink)">
-          Total Retribución Banco: <span id="cob-total-retrib" style="color:var(--green);font-size:15px">$0</span>
-        </div>
-        <div id="cob-empty" style="display:none;text-align:center;padding:60px 20px;color:var(--muted)">
-          <div style="font-size:48px;margin-bottom:12px">🏦</div>
-          <div style="font-size:15px;font-weight:700;color:var(--ink2)">Sin registros</div>
-        </div>
-      </div>
-
-      <!-- TAB PRENDAS COBRADAS -->
-      <div id="cont-tab-cobradas" style="display:none">
-        <div style="overflow-x:auto;border-radius:12px;border:1.5px solid var(--line)">
-          <table style="width:100%;border-collapse:collapse;font-size:12px;min-width:1200px">
-            <thead>
-              <tr style="background:var(--surface);border-bottom:1.5px solid var(--line)">
-                <th style="padding:9px 12px;text-align:left;font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;white-space:nowrap">#</th>
-                <th style="padding:9px 12px;text-align:left;font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;white-space:nowrap">Fecha solicitud</th>
-                <th style="padding:9px 12px;text-align:left;font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;white-space:nowrap">Banco</th>
-                <th style="padding:9px 12px;text-align:left;font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;white-space:nowrap">Concesionaria</th>
-                <th style="padding:9px 12px;text-align:left;font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;white-space:nowrap">Localidad</th>
-                <th style="padding:9px 12px;text-align:left;font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;white-space:nowrap">Provincia</th>
-                <th style="padding:9px 12px;text-align:left;font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;white-space:nowrap">Cliente</th>
-                <th style="padding:9px 12px;text-align:left;font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;white-space:nowrap">Gestor</th>
-                <th style="padding:9px 12px;text-align:left;font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;white-space:nowrap">Vehículo</th>
-                <th style="padding:9px 12px;text-align:left;font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;white-space:nowrap">Tasa</th>
-                <th style="padding:9px 12px;text-align:left;font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;white-space:nowrap">Retribución Banco</th>
-                <th style="padding:9px 12px;text-align:left;font-size:9.5px;font-weight:700;color:var(--green);text-transform:uppercase;white-space:nowrap">Fecha de pago Banco</th>
-              </tr>
-            </thead>
-            <tbody id="cobradas-tbody"></tbody>
-          </table>
-        </div>
-        <div id="cobradas-total-row" style="padding:12px 16px;text-align:right;border-top:2px solid var(--line);font-size:13px;font-weight:700;color:var(--ink)">
-          Total Retribución Banco: <span id="cobradas-total-retrib" style="color:var(--green);font-size:15px">$0</span>
-        </div>
-        <div id="cobradas-empty" style="display:none;text-align:center;padding:60px 20px;color:var(--muted)">
-          <div style="font-size:48px;margin-bottom:12px">✅</div>
-          <div style="font-size:15px;font-weight:700;color:var(--ink2)">Sin prendas cobradas</div>
-          <div style="font-size:13px;margin-top:6px">Aparecen acá las operaciones con fecha de pago banco cargada</div>
-        </div>
-      </div>
-
-      <div id="cont-panel-cupos" style="display:none">
-          <div class="card-t">🏧 Cupos por banco</div>
-          <div class="card-s" style="margin-bottom:20px">Cupo disponible por banco. Se descuenta cuando una solicitud pasa a <strong>Avanza</strong> y se recupera al marcarla como <strong>Entregada</strong>.</div>
-          <div id="cupos-loading" style="text-align:center;color:var(--muted);padding:20px"><span class="spinner"></span> Cargando...</div>
-          <div id="cupos-table" style="display:none">
-            <table style="width:100%;border-collapse:collapse;font-size:13px">
-              <thead>
-                <tr style="border-bottom:2px solid var(--line)">
-                  <th style="text-align:left;padding:10px 12px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em">Banco</th>
-                  <th style="text-align:right;padding:10px 12px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em">Cupo Total</th>
-                  <th style="text-align:right;padding:10px 12px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em">En uso (Avanza)</th>
-                  <th style="text-align:right;padding:10px 12px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em">Disponible</th>
-                  <th style="padding:10px 12px"></th>
-                </tr>
-              </thead>
-              <tbody id="cupos-tbody"></tbody>
-            </table>
-          </div>
-          <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--line)">
-            <div class="card-t" style="font-size:13px;margin-bottom:12px">➕ Agregar banco</div>
-            <div style="display:flex;gap:10px;align-items:flex-end">
-              <div class="fc" style="flex:2"><label>Banco</label><input id="cupo-nuevo-banco" type="text" placeholder="Nombre del banco" style="padding:9px 11px;border:1.5px solid var(--line);border-radius:8px;font-size:13px;width:100%"></div>
-              <div class="fc" style="flex:1"><label>Cupo total ($)</label><input id="cupo-nuevo-total" type="number" placeholder="0" style="padding:9px 11px;border:1.5px solid var(--line);border-radius:8px;font-size:13px;width:100%"></div>
-              <button onclick="agregarCupo()" style="padding:9px 18px;background:var(--blue);color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;white-space:nowrap">Agregar</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div id="cont-panel-historico" style="display:none">
-        <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap">
-          <span id="hist-count" style="font-size:12px;color:var(--muted)"></span>
-          <input id="hist-srch" placeholder="Buscar cliente, banco..." oninput="renderHistoricoLiquidaciones()" style="padding:7px 11px;border:1.5px solid var(--line);border-radius:8px;font-size:13px;width:220px">
-          <input type="date" id="hist-f-desde" onchange="renderHistoricoLiquidaciones()" style="font-size:12px;padding:6px 10px;border:1.5px solid var(--line);border-radius:8px">
-          <input type="date" id="hist-f-hasta" onchange="renderHistoricoLiquidaciones()" style="font-size:12px;padding:6px 10px;border:1.5px solid var(--line);border-radius:8px">
-          <button class="btn btn-s" onclick="document.getElementById('hist-f-desde').value='';document.getElementById('hist-f-hasta').value='';renderHistoricoLiquidaciones()">✕ Limpiar</button>
-          <button data-dl="1" class="btn btn-s" onclick="exportarHistoricoExcel()" style="background:#1d6fce;color:#fff;border-color:#1d6fce">📥 Exportar Excel</button>
-        </div>
-        <div style="overflow-x:auto">
-          <table class="tbl" style="min-width:1400px">
-            <thead><tr>
-              <th style="position:sticky;left:0;background:#fff;z-index:2"></th>
-              <th>#</th><th>Fecha</th><th>Banco</th><th>Concesionaria</th><th>Localidad</th><th>Provincia</th>
-              <th>Cliente</th><th>DNI</th><th>Dominio</th><th>Gestor</th><th>Descripción</th><th>Tipo Cta</th>
-              <th>Importe</th><th>Tasa</th><th>A Liquidar</th><th>1,2 Imp.Cred.</th><th>Gastos Gest.</th>
-              <th>Com. Lukaya</th><th>Fecha Liq.</th><th>Com. Op.</th><th>Com. Gestor</th>
-              <th>Retrib. Banco</th><th>Ganancia</th><th>Pagado</th><th>Fecha Pago</th>
-              <th>Pago Gest.</th><th>Fecha Pago Gest.</th><th>Obs</th>
-            </tr></thead>
-            <tbody id="hist-tbody"></tbody>
-          </table>
-        </div>
-        <div id="hist-empty" style="display:none;text-align:center;padding:40px;color:var(--muted)">No hay registros</div>
-      </div>
-
-      <div id="cont-tab-coeficientes" style="display:none">
+      <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start">
         <div class="card" style="max-width:520px">
           <div class="card-t">📊 Coeficientes de cálculo</div>
           <div class="card-s" style="margin-bottom:20px">Estos valores se usan en los cálculos automáticos de Liquidaciones. Cambiá el valor y guardá — los próximos cálculos usarán el nuevo coeficiente.</div>
@@ -4156,7 +3861,35 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
             </div>
           </div>
         </div>
+        <div class="card" style="flex:1;min-width:340px">
+          <div class="card-t">🏧 Cupos por banco</div>
+          <div class="card-s" style="margin-bottom:20px">Cupo disponible por banco. Se descuenta cuando una solicitud pasa a <strong>Avanza</strong> y se recupera al marcarla como <strong>Entregada</strong>.</div>
+          <div id="cupos-loading" style="text-align:center;color:var(--muted);padding:20px"><span class="spinner"></span> Cargando...</div>
+          <div id="cupos-table" style="display:none">
+            <table style="width:100%;border-collapse:collapse;font-size:13px">
+              <thead>
+                <tr style="border-bottom:2px solid var(--line)">
+                  <th style="text-align:left;padding:10px 12px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em">Banco</th>
+                  <th style="text-align:right;padding:10px 12px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em">Cupo Total</th>
+                  <th style="text-align:right;padding:10px 12px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em">En uso (Avanza)</th>
+                  <th style="text-align:right;padding:10px 12px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em">Disponible</th>
+                  <th style="padding:10px 12px"></th>
+                </tr>
+              </thead>
+              <tbody id="cupos-tbody"></tbody>
+            </table>
+          </div>
+          <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--line)">
+            <div class="card-t" style="font-size:13px;margin-bottom:12px">➕ Agregar banco</div>
+            <div style="display:flex;gap:10px;align-items:flex-end">
+              <div class="fc" style="flex:2"><label>Banco</label><input id="cupo-nuevo-banco" type="text" placeholder="Nombre del banco" style="padding:9px 11px;border:1.5px solid var(--line);border-radius:8px;font-size:13px;width:100%"></div>
+              <div class="fc" style="flex:1"><label>Cupo total ($)</label><input id="cupo-nuevo-total" type="number" placeholder="0" style="padding:9px 11px;border:1.5px solid var(--line);border-radius:8px;font-size:13px;width:100%"></div>
+              <button onclick="agregarCupo()" style="padding:9px 18px;background:var(--blue);color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;white-space:nowrap">Agregar</button>
+            </div>
+          </div>
+        </div>
       </div>
+    </div>
     </div>
 
   </div>
@@ -4919,50 +4652,6 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
   </div>
 </div>
 
-<!-- MODAL EDITAR CONTABILIDAD -->
-<div class="overlay" id="cont-edit-overlay" onclick="if(event.target===this)closeContEdit()" style="z-index:700">
-  <div class="modal" style="max-width:720px;max-height:92vh;overflow-y:auto" onclick="event.stopPropagation()">
-    <div class="mh">
-      <div>
-        <div class="mt">✏️ Editar registro contable</div>
-        <div style="font-size:11.5px;color:var(--muted);margin-top:3px" id="cont-edit-nombre">—</div>
-      </div>
-      <button class="xbtn" onclick="closeContEdit()">×</button>
-    </div>
-    <input type="hidden" id="cont-edit-id">
-    <div id="cont-edit-info"></div>
-    <div class="fg" style="grid-template-columns:repeat(2,1fr);gap:12px">
-      <div class="fc"><label>A liquidar agencia <span style="color:var(--green);font-size:10px">(calculado)</span></label><input id="cont-a-liquidar" type="number" placeholder="0" readonly style="background:#f0fdf4;font-weight:700;color:var(--green)"></div>
-      <div class="fc"><label>1,2 Imp. Crédito <span style="color:var(--green);font-size:10px">(calculado)</span></label><input id="cont-imp-credito" type="number" placeholder="0" readonly style="background:#f0fdf4;font-weight:700;color:var(--green)"></div>
-      <div class="fc"><label>Gastos Gestoría</label><input id="cont-gastos-gestoria" type="number" placeholder="0" oninput="calcContLiquidar()"></div>
-      <div class="fc"><label>Comisión LUKAYA</label><input id="cont-com-lukaya" type="number" placeholder="0" oninput="calcContGanancia()" style="font-weight:700;color:var(--green)"></div>
-      <div class="fc"><label>Fecha liquidación</label><input id="cont-fecha-liq" type="date"></div>
-      <div class="fc"><label>Comisión operativo</label><input id="cont-com-operativo" type="number" placeholder="0" oninput="calcContLiquidar()"></div>
-      <div class="fc"><label>Pagos Extras</label><input id="cont-pagos-extras" type="number" placeholder="0" oninput="calcContLiquidar()"></div>
-      <div class="fc"><label>Comisión gestor</label><input id="cont-com-gestora" type="number" placeholder="0" oninput="calcContGanancia()" style="font-weight:700;color:var(--green)"></div>
-      <div class="fc"><label>Retribución banco</label><input id="cont-retrib-banco" type="number" placeholder="0" oninput="calcContGanancia()" style="font-weight:700;color:var(--green)"></div>
-      <div class="fc"><label>Ganancia LUKAYA <span style="color:var(--green);font-size:10px">(calculado)</span></label><input id="cont-ganancia" type="number" placeholder="0" readonly style="background:#f0fdf4;font-weight:700;color:var(--green)"></div>
-      <div class="fc"><label>Pago agencia</label>
-        <div class="chk-grid" style="grid-template-columns:1fr">
-          <label class="chk-row"><input type="checkbox" id="cont-pagado"> Sí, pagado</label>
-        </div>
-      </div>
-      <div class="fc"><label>Fecha pago agencia</label><input id="cont-fecha-pagado" type="date"></div>
-      <div class="fc"><label>Pago com. gest.</label>
-        <div class="chk-grid" style="grid-template-columns:1fr">
-          <label class="chk-row"><input type="checkbox" id="cont-pago-gest"> Sí, pagado</label>
-        </div>
-      </div>
-      <div class="fc"><label>Fecha pagado com. gest.</label><input id="cont-fecha-pago-gest" type="date"></div>
-      <div class="fc span2"><label>Observaciones</label><textarea id="cont-obs" style="min-height:60px"></textarea></div>
-    </div>
-    <div class="mfoot">
-      <button class="btn btn-s" onclick="closeContEdit()">Cancelar</button>
-      <button class="btn btn-p" onclick="saveContEdit()">💾 Guardar</button>
-    </div>
-  </div>
-</div>
-
 <!-- MODAL PRENDAS -->
 <!-- MODAL EDITAR PRENDA -->
 <!-- MODAL NUEVO CRÉDITO -->
@@ -5224,22 +4913,6 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
       <button onclick="cerrarModalClima()" style="background:none;border:none;font-size:18px;cursor:pointer;color:var(--muted)">✕</button>
     </div>
     <div id="clima-modal-body" style="padding:20px 22px;max-height:80vh;overflow-y:auto"></div>
-  </div>
-</div>
-
-<!-- MODAL DETALLE TOTALES -->
-<div class="overlay" id="det-tot-overlay" onclick="if(event.target===this)cerrarDetalleTotales()" style="z-index:600">
-  <div class="modal" style="max-width:95vw;width:95vw;max-height:92vh;display:flex;flex-direction:column;padding:0" onclick="event.stopPropagation()">
-    <div class="mh" style="padding:16px 20px;border-bottom:1px solid var(--line);flex-shrink:0">
-      <div>
-        <div class="mt" id="det-tot-title">Detalle</div>
-        <div style="font-size:11px;color:var(--muted);margin-top:2px" id="det-tot-note" style="display:none">* Retrib. Banco se incluye solo cuando tiene fecha de pago banco</div>
-      </div>
-      <button class="xbtn" onclick="cerrarDetalleTotales()">×</button>
-    </div>
-    <div style="overflow:auto;flex:1;padding:16px">
-      <table id="det-tot-table" style="width:100%;border-collapse:collapse;font-size:12px"></table>
-    </div>
   </div>
 </div>
 

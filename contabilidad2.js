@@ -1063,7 +1063,8 @@
     return `
       ${kicker()}
       <div class="c2-h1">Parámetros</div>
-      <div class="c2-sub">Porcentajes que se usan en los cálculos. Son los mismos de la Contabilidad anterior: se editan ahí, en ⚙️ Cambio de Coeficientes.</div>
+      <div class="c2-sub">Porcentajes que se usan en los cálculos.${ME && ME.rol === 'admin' ? ' Se cambian en ⚙️ Coeficientes y cupos.' : ' Solo los administradores los pueden cambiar.'}</div>
+      ${ME && ME.rol === 'admin' ? `<div style="margin-top:10px"><button class="c2-btn pri" onclick="showV('coeficientes')">⚙️ Coeficientes y cupos</button></div>` : ''}
       <div class="c2-card" style="margin-top:16px">
         <h3>Generales</h3>
         <table class="c2-t" style="margin-top:8px"><tbody>
@@ -4049,6 +4050,15 @@
   const sEmp = id => C2.sue.emp.find(x => String(x.id) === String(id));
   const sCen = id => C2.sue.cen.find(x => String(x.id) === String(id));
   const sEmpl = id => C2.sue.empl.find(x => String(x.id) === String(id));
+  // v3.9.254: reparto del sueldo de un empleado entre centros de costo (c2_empleados.centros = [{c: centro_id, p: %}]; si no hay, su centro_id al 100 %)
+  const sueRep = e => { const L = e && Array.isArray(e.centros) ? e.centros.filter(x => x && x.c && num(x.p) > 0).map(x => ({ c: x.c, p: num(x.p) })) : []; return L.length ? L : e && e.centro_id ? [{ c: e.centro_id, p: 100 }] : []; };
+  const sueRepTxt = e => sueRep(e).map(x => ((sCen(x.c) || {}).nombre || '?') + (x.p !== 100 ? ' ' + String(x.p).replace('.', ',') + ' %' : '')).join(' · ');
+  const sueRepartir = (e, monto, acc) => {
+    let resto = 100; sueRep(e).forEach(x => { const c = sCen(x.c), k = c ? c.nombre : 'Sin centro de costo'; acc[k] = (acc[k] || 0) + monto * x.p / 100; resto -= x.p; });
+    if (resto > 0.01) acc['Sin centro de costo'] = (acc['Sin centro de costo'] || 0) + monto * resto / 100;
+  };
+  const sueEnCentro = (e, cid) => sueRep(e).some(x => String(x.c) === String(cid));
+  C2.sueRep = sueRep; C2.sueRepTxt = sueRepTxt;
   const sLiq = id => C2.sue.liq.find(x => String(x.id) === String(id));
   const ymDe = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
   const sueEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -4115,10 +4125,10 @@
   // números de un período (para la pantalla, la foto del mes y el cierre)
   function sueldosMes(ym, filtro) {
     const f = filtro || {};
-    const l = C2.sue.ok ? C2.sue.liq.filter(x => !x.anulado && x.periodo === ym && (!f.empresa || String(x.empresa_id) === String(f.empresa)) && (!f.centro || String(x.centro_id) === String(f.centro))).map(liqCalc) : [];
+    const l = C2.sue.ok ? C2.sue.liq.filter(x => !x.anulado && x.periodo === ym && (!f.empresa || String(x.empresa_id) === String(f.empresa)) && (!f.centro || String(x.centro_id) === String(f.centro) || (!x.centro_id && sueEnCentro(sEmpl(x.empleado_id), f.centro)))).map(liqCalc) : [];
     const s = k => Math.round(l.reduce((a, x) => a + (x[k] || 0), 0) * 100) / 100;
     const porCentro = {};
-    l.forEach(x => { const c = sCen(x.l.centro_id) || (x.empl && sCen(x.empl.centro_id));   /* v3.9.233: si la liquidación no tiene, el del empleado */ const n = c ? c.nombre : 'Sin centro de costo'; porCentro[n] = (porCentro[n] || 0) + x.costo; });
+    l.forEach(x => { const c = sCen(x.l.centro_id); if (c) porCentro[c.nombre] = (porCentro[c.nombre] || 0) + x.costo; else sueRepartir(x.empl, x.costo, porCentro); });   /* v3.9.254: si la liquidación no tiene centro, el reparto del empleado */
     return { n: l.length, haberes: s('h'), descuentos: s('d'), cargas: s('c'), costo: s('costo'), neto: s('n'), pagado: s('pag'),
       saldo: Math.round(l.reduce((a, x) => a + Math.max(x.saldo || 0, 0), 0) * 100) / 100,
       revision: l.filter(x => x.revision).length, conSaldo: l.filter(x => x.n !== null && x.saldo > 0.5).length,
@@ -4176,7 +4186,7 @@
   }
   function vistaSueldosLiq(w) {
     const S = C2.sue, f = C2.sueF;
-    if (!f.periodo) f.periodo = mesAnterior(hoy().slice(0, 7));
+    if (!f.periodo) f.periodo = hoy().slice(0, 7);   // v3.9.254: arranca en el mes actual (antes el anterior, que suele no tener liquidaciones)
     const M = sueldosMes(f.periodo, f);
     const lista = M.lista.filter(x => !f.estado || (f.estado === 'revision' ? x.revision : x.estado === f.estado))
       .sort((a, b) => sueNom(a).localeCompare(sueNom(b)) || a.l.id - b.l.id);
@@ -4186,7 +4196,7 @@
     const dobles = sueGastosDobles();
     const filas = lista.map(x => `<tr class="click" onclick="C2.sueAbrir(${x.l.empleado_id},${x.l.id})">
         <td style="font-weight:700">${sueEsc(sueNom(x))}${x.l.tipo && x.l.tipo !== 'mensual' ? ` <span class="c2-b gy">${sueTipo(x.l.tipo)}${x.l.dias ? ' · ' + x.l.dias + ' días' : ''}</span>` : ''}</td>
-        <td>${sueEsc((sCen(x.l.centro_id) || {}).nombre || '—')}</td>
+        <td>${sueEsc((sCen(x.l.centro_id) || {}).nombre || (x.empl && sueRepTxt(x.empl)) || '—')}</td>
         <td class="n">${x.n === null ? '<span class="c2-f">falta</span>' : $c(x.n)}</td><td class="n">${$c(x.pag)}</td>
         <td class="n" style="font-weight:700">${x.saldo === null ? '—' : $c(Math.max(x.saldo, 0))}</td><td>${sueBadge(x)}</td></tr>`).join('');
     const sel = (k, opts, ph) => `<select onchange="C2.sueFiltrar('${k}',this.value)">${ph}${opts}</select>`;
@@ -4334,7 +4344,8 @@
       if (tipo === 'emp') row.cuit = c.v; else row.cuil = c.v || null;
       if (c.v && A.lista().some(o => String(o.id) !== String(id) && (o.cuit || o.cuil) === c.v)) return mErr('Ese ' + (tipo === 'emp' ? 'CUIT' : 'CUIL') + ' ya está cargado');
     }
-    if (tipo === 'empl') { row.empresa_id = val('sue-a-emp') ? Number(val('sue-a-emp')) : null; row.centro_id = val('sue-a-cen') ? Number(val('sue-a-cen')) : null; row.observaciones = String(val('sue-a-obs') || '').trim() || null; }
+    if (tipo === 'empl') { row.empresa_id = val('sue-a-emp') ? Number(val('sue-a-emp')) : null; row.centro_id = val('sue-a-cen') ? Number(val('sue-a-cen')) : null; row.observaciones = String(val('sue-a-obs') || '').trim() || null;
+      { const ex = id ? sEmpl(id) : null; if (C2.sue.empl.some(o => 'centros' in o) && (!ex || String(ex.centro_id || '') !== String(row.centro_id || ''))) row.centros = row.centro_id ? [{ c: row.centro_id, p: 100 }] : null; } }   // v3.9.254
     if (tipo === 'empl' && sueRapOk()) {   // v3.9.121
       const t = String(val('sue-a-sueldo') || '').trim(), v = t ? numIn(t) : null;
       if (t && (v === null || v < 0)) return mErr('El sueldo no es válido');
@@ -4684,7 +4695,7 @@
   function sueAPagarMes(f, w) {
     const per = f.periodo; if (!per || per > hoy().slice(0, 7)) return '';
     const E = C2.sue.empl.filter(e => e.activo !== false && !e.prueba && (num(e.sueldo) || C2.sue.liq.some(l => !l.anulado && String(l.empleado_id) === String(e.id) && l.periodo === per)))
-      .filter(e => (!f.empresa || String(e.empresa_id) === String(f.empresa)) && (!f.centro || String(e.centro_id) === String(f.centro)))
+      .filter(e => (!f.empresa || String(e.empresa_id) === String(f.empresa)) && (!f.centro || sueEnCentro(e, f.centro)))
       .sort((x, y) => String(x.nombre).localeCompare(String(y.nombre), 'es'));
     if (!E.length) return '';
     const R = E.map(e => sueQuinEstado(e, per));
@@ -4692,13 +4703,13 @@
     const cel = q => q.st === 'pagada' ? `<span class="c2-b gr">✓ pagada</span><div class="c2-f" style="font-size:var(--c2-fs-xs)">${$c(q.pag)}${q.mens ? ' · mes completo' : ''}</div>`
       : q.st === 'cargada' ? `<span class="c2-b am">falta ${$c(q.falta)}</span><div class="c2-f" style="font-size:var(--c2-fs-xs)">${q.x && q.x.l.vence ? '📅 en Pagos del día del ' + fD(String(q.x.l.vence).slice(0, 10)) : `cargada${q.mens ? ' (mes completo)' : ''}, sin pagar todo`}</div>`
       : `<span class="c2-b gy">falta ${$c(q.falta)}</span>`;
-    const porCen = {}; R.forEach(r => { const n = (sCen(r.e.centro_id) || {}).nombre || 'Sin centro'; porCen[n] = (porCen[n] || 0) + r.total; });
+    const porCen = {}; R.forEach(r => sueRepartir(r.e, r.total, porCen));
     const faltaQ = t => R.filter(r => r[t === 'quincena1' ? 'a' : 'b'].st === 'falta').length;
     return `<div class="c2-card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">
         <div><h3>💸 A pagar en ${esc(nomMes(per))}</h3><div class="c2-sub">Con el sueldo cargado en cada empleado, en dos quincenas (sueldo ÷ 2). Pagado ${$c(T.pag)} de ${$c(T.total)} · <b style="color:${T.falta > 0.5 ? 'var(--c2-neg)' : 'var(--c2-pos)'}">falta ${$c(T.falta)}</b></div></div>
         ${w ? `<div style="display:flex;gap:8px;flex-wrap:wrap">${['quincena1', 'quincena2'].map((t, i) => faltaQ(t) ? `<button class="c2-btn${i === 0 && faltaQ('quincena1') || i === 1 && !faltaQ('quincena1') ? ' pri' : ''}" onclick="C2.suePagarTodos('${t}','${per}')">💸 Pagar ${i ? '2da' : '1ra'} quincena a todos (${faltaQ(t)})</button><button class="c2-btn" onclick="C2.suePagarTodos('${t}','${per}',true)" title="Queda cargada sin pagar y aparece en Pagos del día del día que elijas, para aprobar">📅 Mandar ${i ? '2da' : '1ra'} quincena a Pagos del día</button>` : '').join('')}</div>` : ''}</div>
       <div style="overflow-x:auto;margin-top:8px"><table class="c2-t" style="min-width:0"><thead><tr><th>Empleado</th><th>Centro de costo</th><th class="n">Sueldo</th><th>1ra quincena</th><th>2da quincena</th><th class="n">Falta</th></tr></thead><tbody>
-        ${R.map(r => `<tr class="click" onclick="C2.sueAbrir(${r.e.id})"><td style="font-weight:700">${sueEsc(r.e.nombre)}</td><td>${sueEsc((sCen(r.e.centro_id) || {}).nombre || '—')}</td><td class="n">${r.s ? $c(r.s) : '<span class="c2-f">sin cargar</span>'}</td><td>${cel(r.a)}</td><td>${cel(r.b)}</td><td class="n" style="font-weight:800">${r.falta > 0.5 ? $c(r.falta) : '—'}</td></tr>`).join('')}
+        ${R.map(r => `<tr class="click" onclick="C2.sueAbrir(${r.e.id})"><td style="font-weight:700">${sueEsc(r.e.nombre)}</td><td>${sueEsc(sueRepTxt(r.e) || '—')}</td><td class="n">${r.s ? $c(r.s) : '<span class="c2-f">sin cargar</span>'}</td><td>${cel(r.a)}</td><td>${cel(r.b)}</td><td class="n" style="font-weight:800">${r.falta > 0.5 ? $c(r.falta) : '—'}</td></tr>`).join('')}
         <tr class="tot"><td colspan="2">Total (${R.length})</td><td class="n">${$c(T.total)}</td><td></td><td></td><td class="n">${$c(T.falta)}</td></tr></tbody></table></div>
       <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">🏢 Por área: ${Object.keys(porCen).sort().map(k => esc(k) + ' <b>' + $c(porCen[k]) + '</b>').join(' · ')}</div></div>`;
   }
@@ -7995,7 +8006,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       const pagos = [];
       if (C2.pg.ok) C2.pg.items.filter(p => p.estado !== 'descartado' && String(p.fecha) <= en7).map(C2.pgCalc).filter(x => x.falta >= 0.5)
         .forEach(x => { const a = apDePago(x.p); pagos.push({ f: String(x.p.fecha).slice(0, 10), area: 'Pagos del día', quien: x.p.a_quien || '', det: x.p.detalle || '', monto: r2(x.falta), ap: apTxt(apEstado(a.clave, a.fecha, a.monto)) }); });
-      progPend().concat(autoPend()).filter(x => x.f <= en7).forEach(x => { const a = apDeProg(x); pagos.push({ f: x.f, area: x.p.area, quien: x.p.quien, det: x.p.det, monto: r2(x.p.monto), ap: apTxt(apEstado(a.clave, a.fecha, a.monto)) }); });
+      progPend().concat(autoPend()).filter(x => x.f <= en7).forEach(x => { const a = apDeProg(x), pk = String((x.p && x.p.pk) || ''); pagos.push({ f: x.f, area: x.p.area, quien: x.p.quien, det: x.p.det, monto: r2(x.p.monto), ap: apTxt(apEstado(a.clave, a.fecha, a.monto)), ref: /^cba\|/.test(pk) ? 'cba:' + pk.split('|')[1] : null }); });
       pagos.sort((a, b) => a.f.localeCompare(b.f) || b.monto - a.monto);
       // lo que falta cobrar, por área (y lo de más de 30 días)
       const T = C2.pendTodo(), lim30 = sumD(hoyF, -30), cobrar = {}, viejas = [];
@@ -8016,8 +8027,15 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       // semana actual (lunes a hoy) contra los mismos días de la semana anterior
       const dw = (new Date(hoyF + 'T12:00:00').getDay() + 6) % 7, lun = sumD(hoyF, -dw);
       const semana = { act: fotoSemana(lun, hoyF), ant: fotoSemana(sumD(lun, -7), sumD(hoyF, -7)) };
-      let nt = 0; try { nt = r2(C2.noTocar().total || 0); } catch (e) { }
-      return { v: 1, dia: hoyF, tomada: new Date().toISOString(), cargado: C2._cargadoAt || null, usuario: quien(), desc, pagos, noTocar: nt, cobrar, viejas: viejas.slice(0, 20), esperan: sinFecha, mes: rMes, mesAnt: rAnt, socios, semana };
+      let nt = 0, ntCubre = 0;
+      try {
+        const N = C2.noTocar(); nt = r2(N.total || 0);
+        // v3.9.254: los gastos de un trámite que el cliente ya pagó están dentro de «no se puede tocar»: no se restan dos veces
+        const resta = {}; N.L.filter(o => !o.excl).forEach(o => { resta[o.ref] = o.saldo; });
+        pagos.forEach(p => { if (p.ref && resta[p.ref] > 0) { const c = Math.min(p.monto, resta[p.ref]); resta[p.ref] -= c; p.cubre = r2(c); ntCubre += c; } });
+        ntCubre = r2(ntCubre);
+      } catch (e) { }
+      return { v: 1, ntCubre, dia: hoyF, tomada: new Date().toISOString(), cargado: C2._cargadoAt || null, usuario: quien(), desc, pagos, noTocar: nt, cobrar, viejas: viejas.slice(0, 20), esperan: sinFecha, mes: rMes, mesAnt: rAnt, socios, semana };
     } finally { C2.puedeSeccion = ps; }
   };
   C2.fotoGuardar = async function () {
@@ -8560,14 +8578,16 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const secDatos = `${faltan.length ? `<div class="c2-note" style="background:var(--c2-pend-bg);margin-bottom:12px">⚠️ Ficha incompleta: falta ${esc(faltan.join(', '))}.${w ? ` <a href="#" onclick="C2.empEditar(${e.id});return false">Completar ›</a>` : ''}</div>` : ''}
         <div class="c2-card"><h3>Datos personales</h3>${grid(dato('DNI', esc(e.dni)) + dato('CUIL', esc(e.cuil)) + dato('Nacimiento', e.fecha_nacimiento ? fD(e.fecha_nacimiento) + (edad !== null ? ' · ' + edad + ' años' : '') : '') + dato('Teléfono', esc(e.telefono)) + dato('Email', esc(e.email)) + dato('Domicilio', esc(e.domicilio)) + dato('Contacto de emergencia', esc(e.contacto_emergencia)) + dato('Obra social', esc(e.obra_social)))}</div>`;
     const secTrabajo = `<div class="c2-grid2" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
-        <div class="c2-card"><h3>Trabajo</h3>${grid(dato('Puesto', esc(e.puesto)) + dato('Empresa', esc(emp ? emp.nombre : '')) + dato('Centro de costo', esc(cen ? cen.nombre : '')) + dato('Ingreso', fD(e.fecha_ingreso)) + (e.fecha_egreso ? dato('Egreso', fD(e.fecha_egreso)) : '') + dato('Sueldo', num(e.sueldo) ? $c(num(e.sueldo)) : '') + dato('CBU / alias', esc(e.cbu)) + dato('Días de vacaciones por año', num(e.dias_vacaciones) ? e.dias_vacaciones + ' (a mano)' : diasLey(e.fecha_ingreso, x.per) + ' (por ley)'))}
+        <div class="c2-card"><h3>Trabajo</h3>${grid(dato('Puesto', esc(e.puesto)) + dato('Empresa', esc(emp ? emp.nombre : '')) + dato('Centro de costo', esc(C2.sueRepTxt(e))) + dato('Ingreso', fD(e.fecha_ingreso)) + (e.fecha_egreso ? dato('Egreso', fD(e.fecha_egreso)) : '') + dato('Sueldo', num(e.sueldo) ? $c(num(e.sueldo)) : '') + dato('CBU / alias', esc(e.cbu)) + dato('Días de vacaciones por año', num(e.dias_vacaciones) ? e.dias_vacaciones + ' (a mano)' : diasLey(e.fecha_ingreso, x.per) + ' (por ley)'))}
           ${e.observaciones ? `<div class="c2-sub" style="margin-top:10px">${esc(e.observaciones)}</div>` : ''}</div>
         <div class="c2-card"><h3>Usuario del sistema</h3>${usrFicha(e)}</div>
         <div class="c2-card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3 style="margin:0">🕘 Horario de trabajo</h3>${w ? `<button class="c2-btn" onclick="C2.horChico(${e.id})">✏️ Horario</button>` : ''}</div>${horFicha(e)}</div>
       </div>`;
     const secVac = `<div class="c2-card"><h3>🏖️ Vacaciones</h3>
         <table class="c2-t" style="margin-top:8px"><thead><tr><th>Año</th><th class="n">Le corresponden</th><th class="n">Tomados</th><th class="n">Quedan</th></tr></thead><tbody>
-          ${pers.map(p => { const c = diasCorr(e, p), t = num(e.vac_desde) && p < num(e.vac_desde) ? 0 : x.tomados(p); return `<tr><td><b>${p}</b></td><td class="n">${c}</td><td class="n">${t}</td><td class="n" style="font-weight:800;color:${c - t > 0 ? 'var(--c2-pos)' : 'inherit'}">${c - t}</td></tr>`; }).join('')}</tbody></table>
+          ${pers.map(p => { const c = diasCorr(e, p), t = x.tomados(p);
+            if (num(e.vac_desde) && p < num(e.vac_desde)) return `<tr title="Antes de empezar a contar en el sistema: se muestran los días tomados de ese período, sin saldo"><td><b>${p}</b></td><td class="n c2-f">—</td><td class="n">${t || 0}</td><td class="n c2-f">—</td></tr>`;   // v3.9.254
+            return `<tr><td><b>${p}</b></td><td class="n">${c}</td><td class="n">${t}</td><td class="n" style="font-weight:800;color:${c - t > 0 ? 'var(--c2-pos)' : 'inherit'}">${c - t}</td></tr>`; }).join('')}</tbody></table>
         <div style="overflow-x:auto;margin-top:12px">${x.vacs.length ? `<table class="c2-t"><thead><tr><th>Fechas</th><th class="n">Días</th><th>Año</th><th>Observación</th><th></th></tr></thead><tbody>${filasVac}</tbody></table>` : '<div class="c2-sub">Todavía no tiene vacaciones cargadas.</div>'}</div></div>` + ausFicha(e, w);
     const secPagos = `<div class="c2-card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><h3>💸 Pagos históricos</h3>${C2.puedeSeccion('sueldos') && !C2.solo ? `<a href="#" onclick="C2.sueEmpl=${e.id};C2.ir('sueldos');return false">Ver sus liquidaciones en Sueldos ›</a>` : ''}</div>
         ${Object.keys(porAnio).length ? `<div class="c2-sub" style="margin-top:4px">${Object.keys(porAnio).sort().reverse().map(y => `${y}: <b>${$c(porAnio[y])}</b>`).join(' · ')}</div>` : ''}
@@ -8843,6 +8863,34 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     await cargarVacaciones(); C2.render();
   };
 
+  // v3.9.254: reparto del sueldo entre centros de costo (hasta 3) · el puesto propone el centro
+  const _nrm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const centroDePuesto = p => { const n = _nrm(p); if (!n) return null; const L = C2.sue.cen.filter(c => c.activo !== false);
+    return (L.find(c => _nrm(c.nombre) === n) || L.find(c => n.startsWith(_nrm(c.nombre)) || _nrm(c.nombre).startsWith(n)) || {}).id || null; };
+  function empRepCampos(e) {
+    const R = C2.sueRep(e), filas = [0, 1, 2].map(i => { const x = R[i] || {};
+      return `<div style="display:grid;grid-template-columns:1fr 90px;gap:6px;margin-top:${i ? 6 : 0}px"><select id="c2em-rep${i}" onchange="C2.empRepSuma()"><option value="">${i ? '— otro centro (opcional) —' : '— sin centro —'}</option>${C2.sue.cen.filter(c => c.activo !== false || String(c.id) === String(x.c || '')).map(c => `<option value="${c.id}"${String(c.id) === String(x.c || '') ? ' selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select>
+        <input type="text" inputmode="decimal" id="c2em-repp${i}" placeholder="%" value="${x.c ? String(x.p).replace('.', ',') : ''}" oninput="C2.empRepSuma()"></div>`; }).join('');
+    return `<label class="c2m-l" style="grid-column:1/-1">Centro de costo (si trabaja para varias áreas, repartí el sueldo en %)${filas}<span class="c2-f" id="c2em-repsuma" style="font-size:var(--c2-fs-xs);font-weight:400">Con un solo centro no hace falta el %: va al 100 %.</span></label>`;
+  }
+  function empRepLeer() {
+    const L = []; for (let i = 0; i < 3; i++) { const c = val('c2em-rep' + i), t = String(val('c2em-repp' + i) || '').trim(); if (!c) continue; const p = t ? numIn(t) : null; L.push({ c: Number(c), p }); }
+    if (new Set(L.map(x => x.c)).size !== L.length) return { err: 'Elegiste el mismo centro de costo dos veces', L: [] };
+    if (L.length === 1 && (L[0].p === null || L[0].p === 0)) L[0].p = 100;
+    if (L.some(x => x.p === null || !(x.p > 0) || x.p > 100)) return { err: 'Poné el % de cada centro de costo (entre 1 y 100)', L: [] };
+    const tot = Math.round(L.reduce((a, x) => a + x.p, 0) * 100) / 100;
+    if (L.length && Math.abs(tot - 100) > 0.01) return { err: 'Los % de los centros de costo tienen que sumar 100 (ahora suman ' + String(tot).replace('.', ',') + ')', L: [] };
+    return { L: L.map(x => ({ c: x.c, p: Math.round(x.p * 100) / 100 })) };
+  }
+  C2.empRepSuma = function () {
+    const o = document.getElementById('c2em-repsuma'); if (!o) return;
+    let n = 0, tot = 0; for (let i = 0; i < 3; i++) { if (!val('c2em-rep' + i)) continue; n++; tot += numIn(String(val('c2em-repp' + i) || '')) || 0; }
+    o.innerHTML = n <= 1 ? 'Con un solo centro no hace falta el %: va al 100 %.' : `Suman <b style="color:${Math.abs(tot - 100) > 0.01 ? 'var(--c2-neg)' : 'var(--c2-pos)'}">${String(Math.round(tot * 100) / 100).replace('.', ',')} %</b> (tienen que sumar 100).`;
+  };
+  C2.empPuestoCambio = function () {   // si todavía no eligió centro, el puesto lo propone
+    const s0 = document.getElementById('c2em-rep0'); if (!s0 || s0.value || val('c2em-rep1')) return;
+    const c = centroDePuesto(val('c2em-puesto')); if (c) { s0.value = String(c); C2.empRepSuma(); }
+  };
   const EMP_CAMPOS = [['nombre', 'Nombre y apellido *', 'text'], ['dni', 'DNI', 'text'], ['cuil', 'CUIL', 'text'], ['fecha_nacimiento', 'Fecha de nacimiento', 'date'],
     ['telefono', 'Teléfono', 'text'], ['email', 'Email', 'text'], ['domicilio', 'Domicilio', 'text'], ['contacto_emergencia', 'Contacto de emergencia (nombre y teléfono)', 'text'],
     ['obra_social', 'Obra social', 'text'], ['puesto', 'Puesto', 'text'], ['fecha_ingreso', 'Fecha de ingreso', 'date'], ['fecha_egreso', 'Fecha de egreso (si ya no trabaja)', 'date'],
@@ -8852,9 +8900,9 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const e = id ? sEmpl(id) : null;
     const opt = (L, sel, ph) => `<option value="">${ph}</option>` + L.map(x => `<option value="${x.id}"${String(x.id) === String(sel || '') ? ' selected' : ''}>${esc(x.nombre)}</option>`).join('');
     C2.modal(e ? '✏️ Ficha de ' + esc(e.nombre) : '＋ Nuevo empleado', `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
-      ${EMP_CAMPOS.map(([k, t, tp]) => `<label class="c2m-l"${k === 'nombre' || k === 'domicilio' || k === 'contacto_emergencia' ? ' style="grid-column:1/-1"' : ''}>${t}<input type="${tp === 'date' ? 'date' : 'text'}"${tp === 'num' || tp === 'int' ? ' inputmode="decimal"' : ''} id="c2em-${k}" value="${esc(e ? (tp === 'num' ? fmtIn(num(e[k])) : e[k] ?? '') : '')}"></label>`).join('')}
+      ${EMP_CAMPOS.map(([k, t, tp]) => `<label class="c2m-l"${k === 'nombre' || k === 'domicilio' || k === 'contacto_emergencia' ? ' style="grid-column:1/-1"' : ''}>${t}<input type="${tp === 'date' ? 'date' : 'text'}"${tp === 'num' || tp === 'int' ? ' inputmode="decimal"' : ''} id="c2em-${k}"${k === 'puesto' ? ' onchange="C2.empPuestoCambio()"' : ''} value="${esc(e ? (tp === 'num' ? fmtIn(num(e[k])) : e[k] ?? '') : '')}"></label>`).join('')}
       <label class="c2m-l">Empresa<select id="c2em-empresa_id">${opt(C2.sue.emp, e && e.empresa_id, '— sin empresa —')}</select></label>
-      <label class="c2m-l">Centro de costo<select id="c2em-centro_id">${opt(C2.sue.cen, e && e.centro_id, '— sin centro —')}</select></label>
+      ${C2.sue.empl.some(x => 'centros' in x) ? empRepCampos(e) : `<label class="c2m-l">Centro de costo<select id="c2em-centro_id">${opt(C2.sue.cen, e && e.centro_id, '— sin centro —')}</select></label>`}
       ${C2.usrs.ok && (e || !manEsAdmin()) ? `<label class="c2m-l" style="grid-column:1/-1">Usuario del sistema (para el calendario y el cumpleaños)<select id="c2em-usr"><option value="">— sin usuario —</option>${C2.usrs.items.map(u => `<option value="${esc(u.usr)}"${e && e.usr === u.usr ? ' selected' : ''}>${esc(u.nom || u.usr)} (${esc(u.usr)})</option>`).join('')}</select></label>` : ''}
       ${!e && manEsAdmin() ? empUsrCampos() : ''}
       <label class="c2m-l" style="grid-column:1/-1">Observaciones<input type="text" id="c2em-observaciones" value="${esc(e ? e.observaciones || '' : '')}"></label>
@@ -8868,7 +8916,8 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const row = {};
     EMP_CAMPOS.forEach(([k, , tp]) => { const v = String(val('c2em-' + k) || '').trim(); row[k] = !v ? null : tp === 'num' ? numIn(v) : tp === 'int' ? Math.round(Number(v)) || null : v; });
     row.empresa_id = val('c2em-empresa_id') ? Number(val('c2em-empresa_id')) : null;
-    row.centro_id = val('c2em-centro_id') ? Number(val('c2em-centro_id')) : null;
+    if (document.getElementById('c2em-rep0')) { const r = empRepLeer(); if (r.err) return mErr(r.err); row.centros = r.L.length ? r.L : null; row.centro_id = r.L.length ? r.L.slice().sort((a, b) => b.p - a.p)[0].c : null; }   // v3.9.254
+    else row.centro_id = val('c2em-centro_id') ? Number(val('c2em-centro_id')) : null;
     row.observaciones = String(val('c2em-observaciones') || '').trim() || null;
     row.activo = !!val('c2em-activo');
     if (document.getElementById('c2em-prueba')) row.prueba = !!val('c2em-prueba');   // v3.9.234
