@@ -7598,6 +7598,51 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px">${grupo.map(card).join('')}</div>`;
   }
 
+  // v3.9.270: 💰 plata real que se puede retirar hoy (decisión del dueño 16/12: cuadro aparte, la ganancia no cambia; Sí/No general para restar la plata de clientes)
+  C2.sgPlataReal = function () {
+    if (!C2.caja.ok || !C2.pg.ok) return null;
+    const ps = C2.puedeSeccion; C2.puedeSeccion = () => true;
+    try {
+      const en7 = enDias(7), ctas = C2.caja.cuentas.filter(c => c.activa), cuentas = r2(ctas.reduce((a, c) => a + C2.saldoCuenta(c), 0));
+      const pagos = pagosLista(en7), aPagar = r2(pagos.reduce((a, p) => a + (num(p.monto) || 0), 0));
+      const ech = r2(echComprometido() - echEmitidos().filter(e => String(e.fecha_pago) <= en7).reduce((a, e) => a + (num(e.monto) || 0), 0));   // los de 7 días ya están en «a pagar»
+      const N = C2.noTocar(), resta = {}; let cubre = 0;
+      N.L.filter(o => !o.excl).forEach(o => { resta[o.ref] = o.saldo; });
+      pagos.forEach(p => { if (p.ref && resta[p.ref] > 0) { const x = Math.min(p.monto, resta[p.ref]); resta[p.ref] -= x; cubre += x; } });
+      const si = String((C2.soc.cfg || {}).socios_restar_nt || 'si') !== 'no', nt = r2(N.total || 0);
+      const v = r2(cuentas - aPagar - ech - (si ? nt - cubre : 0));
+      return { cuentas, aPagar, nPagos: pagos.length, ech, nt, cubre: r2(cubre), si, v };
+    } finally { C2.puedeSeccion = ps; }
+  };
+  C2.sgRestarNT = async function (si) {
+    if (!C2.puedeEscribir()) return;
+    const ant = String((C2.soc.cfg || {}).socios_restar_nt || 'si');
+    const r = await SB.from('c2_soc_config').upsert([{ clave: 'socios_restar_nt', valor: si ? 'si' : 'no', actualizado_por: quien(), updated_at: new Date().toISOString() }], { onConflict: 'clave' });
+    if (r.error) { toast('Error: ' + errTxt(r.error), 'er'); return; }
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_soc_config', 'socios_restar_nt', [{ campo: 'Socios · restar plata de clientes', ant, nuevo: si ? 'si' : 'no' }]);
+    C2.soc.cfg = C2.soc.cfg || {}; C2.soc.cfg.socios_restar_nt = si ? 'si' : 'no'; C2.render();
+  };
+  function sgPlataRealHTML() {
+    let P = null; try { P = C2.sgPlataReal(); } catch (e) { console.warn('plata real', e); }
+    if (!P) return '';
+    const w = C2.puedeEscribir(), b = (on, t, v) => `<button class="c2-btn${on ? ' pri' : ''}" style="padding:3px 12px"${w && !on ? ` onclick="C2.sgRestarNT(${v})"` : on ? '' : ' disabled'}>${t}</button>`;
+    const fila = (t, v, sub, st) => `<tr${st ? ' style="' + st + '"' : ''}><td>${t}${sub ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${sub}</div>` : ''}</td><td class="n">${v}</td></tr>`;
+    return `<div class="c2-card" style="max-width:760px">
+      <h3>💰 Plata que se puede retirar hoy</h3>
+      <div class="c2-sub">La plata real de hoy, aparte de la ganancia del mes (la ganancia no cambia). Sirve para saber cuánto se puede sacar sin dejar de pagar nada.</div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0">Restar la plata de clientes que no se puede tocar: ${b(P.si, 'Sí', true)}${b(!P.si, 'No', false)}</div>
+      <table class="c2-t" style="margin-top:4px"><tbody>
+        ${fila('En cuentas (bancos + efectivo)', $c(P.cuentas), 'Caja y bancos, hoy')}
+        ${fila('− A pagar: vencido y próximos 7 días', $c(-P.aPagar), P.nPagos + ' pago' + (P.nPagos !== 1 ? 's' : '') + ' de Pagos del día (con e-cheq que se debitan en la semana)')}
+        ${P.ech >= 0.5 ? fila('− E-cheq que se debitan más adelante', $c(-P.ech), 'Todavía no bajaron de la cuenta') : ''}
+        ${fila('− Plata de clientes que no se puede tocar', P.si ? $c(-P.nt) : `<span class="c2-f" style="text-decoration:line-through">${$c(-P.nt)}</span>`, P.si ? 'Sociedades, John Deere, Córdoba y lo agregado a mano (Pagos del día → ver detalle)' : 'No se resta (elegiste «No»)')}
+        ${P.si && P.cubre >= 0.5 ? fila('+ Gastos de trámites que el cliente ya pagó', $c(P.cubre), 'Están en «a pagar» y en «no se puede tocar»: no se restan dos veces') : ''}
+        <tr class="tot"><td>Se puede retirar</td><td class="n ${P.v < 0 ? 'neg' : 'pos'}">${$c(P.v)}</td></tr>
+        ${fila('A cada socio (' + SOCIO_PCT + ' %)', $c(P.v * SOCIO_PCT / 100), '', 'color:var(--muted)')}
+      </tbody></table>
+      ${P.v < 0 ? `<div class="c2-note" style="background:var(--c2-neg-bg);margin-top:8px">Hoy no alcanza: faltan ${$c(-P.v)} para cubrir lo que hay que pagar${P.si ? ' sin tocar la plata de clientes' : ''}.</div>` : ''}
+    </div>`;
+  }
   function vistaSgReparto(ym) {
     const R = C2.sgReparto(ym);
     const col = s => R[s];
@@ -7620,6 +7665,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         </tbody></table>
         <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Cuentan todos los gastos del mes, pagados o no. ${R.G.cerrado ? '' : 'La ganancia puede cambiar hasta que se cierre el mes en Cierres de mes.'}</div>
       </div>
+      ${sgPlataRealHTML()}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px">
         ${SOCIOS.map(([s, n]) => `<div class="c2-card"><h3>${n} · retiros y pagos</h3><table class="c2-t" style="margin-top:8px"><tbody>${det(s)}</tbody></table></div>`).join('')}
       </div>`;
