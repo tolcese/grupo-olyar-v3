@@ -11,7 +11,7 @@
   'use strict';
   const FE = window.FE = window.FE || {};
   if (FE.version) return;
-  FE.version = '3.9.287';
+  FE.version = '3.9.288';
 
   // Feriados nacionales y días no laborables (bancos y registros cerrados).
   // 2027: calendario oficial publicado; los trasladables ya van en el lunes al que se mueven. Los días puente se agregan acá cuando salga el decreto.
@@ -87,6 +87,7 @@
 .fe-eq .q{font-size:11px;font-weight:800;color:#64748b;margin-bottom:2px}
 .fe-eq ol{margin:0;padding:0;list-style:none}.fe-eq li{display:flex;gap:4px;padding:2px 0}.fe-eq li b{margin-inline-start:auto;font-variant-numeric:tabular-nums}
 .fe-eq p{margin:0;color:#64748b}
+.fe-eq .nota{margin-top:6px;font-size:11px;color:#64748b;line-height:1.3}
 #fe-hoy-bt{display:none}
 #fe-dia-ab{position:fixed;inset:0;z-index:9995;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px}
 #fe-dia-ab .fe-ab{background:#fff;color:#0f172a;border-radius:16px;padding:16px 18px;width:min(420px,100%);max-height:86vh;overflow:auto;box-shadow:0 14px 40px rgba(0,0,0,.35)}
@@ -174,9 +175,9 @@
   // ── columna del día, a la izquierda del Panel principal (v3.9.287) ──
   const FR = [];
   function franja(o) { FR.push(o); }
-  const SET = { hoy: [], tuyo: [] };   // tarjetas que rotan: { e, t, s } (t y s ya escapados)
+  const SET = { hoy: [], datos: [], tuyo: [] };   // tarjetas que rotan: { e, t, s } (t y s ya escapados)
   let EQ = null;                         // tarjeta del equipo (solo admins), html armado
-  const SETS = [['hoy', '📅 Un día como hoy'], ['tuyo', '🔥 Lo tuyo']];
+  const SETS = [['hoy', '📅 Un día como hoy'], ['datos', '🎲 Datos del día'], ['tuyo', '🔥 Lo tuyo']];
   const sinMov = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
   function abrir(titulo, L) {
     const v = document.getElementById('fe-dia-ab'); if (v) v.remove();
@@ -578,15 +579,6 @@
       if (pren) p.push((pren === 1 ? 'se entregó ' : 'se entregaron ') + cuantos(pren, TIPO.prenda));
       SET.hoy.push(it('🕰️', 'Hace un año', 'El ' + dm(a) + '/' + a.slice(0, 4) + ' ' + lista(p) + '.'));
     }
-    // este mes contra el anterior
-    const mes = d.slice(0, 7), dAnt = diaD(mes + '-01'); dAnt.setMonth(dAnt.getMonth() - 1);
-    const mesAnt = ymd(dAnt).slice(0, 7);
-    const nMes = RECORDS.filter(r => { const f = fSol(r); return f.slice(0, 7) === mes && f <= d; }).length;
-    const nAnt = RECORDS.filter(r => fSol(r).slice(0, 7) === mesAnt).length;
-    if (nMes || nAnt) {
-      const dif = nMes - nAnt;
-      SET.hoy.push(it('📈', 'Este mes', 'Llevamos ' + cuantos(nMes, TIPO.solicitud) + '. En todo ' + MESES[dAnt.getMonth()] + ' fueron ' + nf(nAnt) + (dif > 0 ? ': ya son ' + nf(dif) + ' más.' : '.')));
-    }
     // el día de la semana que más se carga en el año
     const W = [0, 0, 0, 0, 0, 0, 0]; let tot = 0;
     RECORDS.forEach(r => { const f = fSol(r); if (f.slice(0, 4) !== Y || f > d) return; W[diaD(f).getDay()]++; tot++; });
@@ -595,6 +587,104 @@
       const plural = { lunes: 'lunes', martes: 'martes', 'miércoles': 'miércoles', jueves: 'jueves', viernes: 'viernes', 'sábado': 'sábados', domingo: 'domingos' }[DIAS[w]];
       SET.hoy.push(it('🗓️', 'El día que más se carga', 'Los ' + plural + ': el ' + pc + '% de las solicitudes de ' + Y + '.'));
     }
+  }
+  // datos del día: uno por categoría, cambian cada día (lista fija, revisada a mano)
+  const DATOS = [
+    ['🌎', 'En el mundo', [
+      'El Everest mide 8.849 metros: es la medición que hicieron juntos China y Nepal en 2020.',
+      'El océano Pacífico es más grande que toda la tierra firme del planeta junta.',
+      'Rusia tiene 11 husos horarios: cuando en un extremo es de noche, en el otro ya amaneció.',
+      'La Antártida es el desierto más grande del mundo: casi no llueve ni nieva.',
+      'El lago Baikal, en Rusia, es el más profundo del mundo: pasa los 1.600 metros.',
+      'El Vaticano es el país más chico del mundo: mide menos de medio kilómetro cuadrado.',
+      'En Venus un día dura más que un año: tarda más en girar sobre sí mismo que en dar la vuelta al Sol.',
+      'La luz del Sol tarda unos 8 minutos en llegar a la Tierra.',
+      'Para la botánica, la banana es una baya y la frutilla no.',
+      'Los pulpos tienen tres corazones.',
+      'La fosa de las Marianas, en el Pacífico, tiene casi 11.000 metros de profundidad.',
+      'Australia es más ancha que la Luna: unos 4.000 km de punta a punta, contra 3.474 km.',
+      'Los tiburones existen desde antes que los árboles.',
+      'La guerra más corta de la historia fue entre Gran Bretaña y Zanzíbar en 1896: duró menos de una hora.',
+      'Cleopatra vivió más cerca de la llegada a la Luna que de la construcción de la Gran Pirámide.',
+      'El 15 de noviembre de 2022 la población mundial llegó a 8.000 millones, según la ONU.'
+    ]],
+    ['🇦🇷', 'En Argentina', [
+      'El Aconcagua es la montaña más alta fuera de Asia: casi 7.000 metros.',
+      'Argentina es el octavo país más grande del mundo.',
+      'Las Cataratas del Iguazú tienen unos 275 saltos.',
+      'La Avenida 9 de Julio, en Buenos Aires, es una de las más anchas del mundo.',
+      'En 1892, en Necochea, se resolvió el primer crimen del mundo con una huella digital, con el sistema de Juan Vucetich.',
+      'La birome la patentó en Argentina Ladislao Biro, en 1943.',
+      'El primer colectivo salió en Buenos Aires el 24 de septiembre de 1928: eran taxis que llevaban a varios pasajeros.',
+      'El subte de Buenos Aires, inaugurado en 1913, fue el primero de Latinoamérica.',
+      'Argentina ganó tres Mundiales: 1978, 1986 y 2022.',
+      'Cinco argentinos ganaron el Nobel: Saavedra Lamas, Houssay, Leloir, Pérez Esquivel y Milstein.',
+      'La Ruta 40 recorre más de 5.000 km y cruza 11 provincias.',
+      'Belgrano izó la bandera por primera vez el 27 de febrero de 1812, en Rosario.',
+      'El primer largometraje animado del mundo es argentino: "El Apóstol", de Quirino Cristiani, de 1917.',
+      'En Neuquén se encontró el Argentinosaurus, uno de los dinosaurios más grandes que se conocen.',
+      'Argentina es el principal productor y exportador de yerba mate del mundo.',
+      'René Favaloro desarrolló la técnica del bypass coronario en 1967.'
+    ]],
+    ['🏔️', 'En Córdoba', [
+      'La Universidad Nacional de Córdoba se fundó en 1613: es la más antigua del país.',
+      'La Manzana Jesuítica y las Estancias Jesuíticas son Patrimonio de la Humanidad desde el año 2000.',
+      'A Córdoba le dicen "La Docta" por su universidad.',
+      'El cuarteto nació el 4 de junio de 1943 con el Cuarteto Leo, y en 2025 la Unesco lo declaró Patrimonio de la Humanidad.',
+      'Mar Chiquita, o Ansenuza, es el lago salado más grande de Sudamérica, y desde 2022 es Parque Nacional.',
+      'El Champaquí es el cerro más alto de Córdoba: pasa los 2.700 metros.',
+      'La Fábrica Militar de Aviones abrió en Córdoba en 1927. Ahí se hizo el Pulqui I, el primer avión a reacción fabricado en Argentina.',
+      'IKA fabricó en Córdoba el Torino, desde 1966.',
+      'El Observatorio Astronómico de Córdoba se fundó en 1871, impulsado por Sarmiento.',
+      'El Che Guevara pasó parte de su infancia en Alta Gracia.',
+      'El cerro Uritorco, en Capilla del Monte, es famoso por las historias de ovnis.',
+      'La Reforma Universitaria de 1918 empezó en Córdoba y se extendió por Latinoamérica.',
+      'El Estadio Mario Kempes fue sede del Mundial 78.',
+      'Desde 1984 el Rally Argentina del Mundial se corrió en las sierras de Córdoba.',
+      'Villa General Belgrano hace cada octubre la Fiesta Nacional de la Cerveza.'
+    ]],
+    ['🚗', 'Autos', [
+      'El primer auto patentado fue el de Karl Benz, el 29 de enero de 1886.',
+      'En 1888 Bertha Benz hizo el primer viaje largo en auto: unos 100 km, sin avisarle a su marido.',
+      'El Toyota Corolla es el auto más vendido de la historia: pasó los 50 millones en 2021.',
+      'Del Volkswagen Escarabajo se fabricaron más de 21 millones.',
+      'Del Ford T se fabricaron más de 15 millones entre 1908 y 1927.',
+      'La primera multa por exceso de velocidad fue en Inglaterra en 1896: el auto iba a unos 13 km/h, donde se permitían 3.',
+      'El cinturón de seguridad de tres puntos lo inventó Nils Bohlin en Volvo, en 1959, y Volvo dejó la patente libre.',
+      'El limpiaparabrisas lo inventó Mary Anderson, en 1903.',
+      'El primer semáforo eléctrico se instaló en Cleveland, Estados Unidos, en 1914.',
+      'En Argentina se manejó por la izquierda hasta el 10 de junio de 1945: por eso ese día es el Día de la Seguridad Vial.',
+      'Fangio ganó cinco campeonatos de Fórmula 1: 1951, 1954, 1955, 1956 y 1957.',
+      'En 1969 tres Torino corrieron las 84 horas de Nürburgring: uno dio más vueltas que nadie y terminó cuarto por una sanción.',
+      'Las patentes del Mercosur empezaron a usarse en Argentina en 2016.',
+      'Lamborghini empezó fabricando tractores.',
+      'Peugeot hacía molinillos de pimienta antes que autos, y todavía los fabrica.',
+      'El caballito de Ferrari venía del avión de Francesco Baracca, un piloto italiano de la Primera Guerra Mundial.',
+      'La primera carrera de Fórmula 1 se corrió en Silverstone, Inglaterra, el 13 de mayo de 1950.'
+    ]],
+    ['😄', 'Para reírse', [
+      'Los wombats hacen caca en forma de cubitos.',
+      'Las nutrias marinas duermen de la mano para que la corriente no las separe.',
+      'En inglés, a un grupo de flamencos se le dice "flamboyance".',
+      'El animal nacional de Escocia es el unicornio.',
+      'Un gato llamado Stubbs fue alcalde honorario de un pueblo de Alaska durante unos 20 años.',
+      'En Suiza está prohibido tener un solo cobayo: la ley dice que necesitan compañía.',
+      'Hacia 1830 el ketchup se vendía como remedio, en pastillas.',
+      'Los cuervos reconocen caras humanas y se acuerdan de quién los molestó.',
+      'El plástico de burbujas se inventó para ser papel de pared.',
+      'La masa Play-Doh nació como limpiador de papel tapiz.',
+      'Las ratas se ríen cuando les hacen cosquillas, con un sonido que no escuchamos.',
+      'Los koalas duermen hasta 20 horas por día.',
+      'Los delfines duermen con medio cerebro por vez.',
+      'El nombre Bluetooth viene de un rey vikingo, Harald "Diente Azul".',
+      'Algunos pingüinos le regalan piedritas a su pareja para armar el nido.',
+      'Napoleón no era petiso: medía cerca de 1,69 m, normal para su época.'
+    ]]
+  ];
+  FE.DATOS = DATOS;
+  function datosDelDia() {
+    const d = hoy(), n = difDias(d.slice(0, 4) + '-01-01', d);
+    DATOS.forEach(([e, t, L], i) => SET.datos.push(it(e, h(t), h(L[(n + i * 5) % L.length]))));
   }
   // fecha en que se dio de alta el caso, si el sistema la tiene a mano (para casos sin cambios anteriores)
   function alta(ent, id) {
@@ -605,6 +695,25 @@
       if (ent === 'cba_tramites' && typeof CBA !== 'undefined' && CBA && CBA.rows) { const r = CBA.rows.find(x => String(x.id) === String(id)); return r ? nF(r.ingreso_oficina) : ''; }
     } catch (e) {}
     return '';
+  }
+  // quién cargó cada operación. Las copias y sociedades no guardan quién las cargó, así que no cuentan
+  const DUENO = { solicitud: 1, prenda: 1, cba_tramites: 1 };
+  const norm = q => String(q || '').trim().toLowerCase();
+  async function duenos(L) {
+    const out = {};
+    const cba = L.filter(x => x.entidad === 'cba_tramites').map(x => String(x.entidad_id));
+    let filas = [];
+    if (cba.length) {
+      if (typeof CBA !== 'undefined' && CBA && Array.isArray(CBA.rows) && cba.every(id => CBA.rows.some(r => String(r.id) === id))) filas = CBA.rows;
+      else { try { filas = await traer(() => SB.from('cba_tramites').select('id,creado_por').in('id', [...new Set(cba)]).order('id')); } catch (e) { filas = []; } }
+    }
+    L.forEach(x => {
+      const k = x.entidad + '|' + x.entidad_id; let q = '';
+      if ((x.entidad === 'solicitud' || x.entidad === 'prenda') && typeof RECORDS !== 'undefined') { const r = RECORDS.find(y => String(y.id) === String(x.entidad_id)); q = r ? r.usuario : ''; }
+      else if (x.entidad === 'cba_tramites') { const r = filas.find(y => String(y.id) === String(x.entidad_id)); q = r ? r.creado_por : ''; }
+      if (q && q !== '—') out[k] = q;
+    });
+    return out;
   }
   async function elDia() {
     const u = yo(); if (!u || u.rol === 'invitado') return;
@@ -621,12 +730,6 @@
       (porDia[f] = porDia[f] || new Set()).add(k);
       if (f === prev && !ops.has(k)) ops.set(k, x);
     });
-    // lo que avanzó el último día hábil
-    if (ops.size) {
-      const c = {}; ops.forEach(x => { c[x.entidad] = (c[x.entidad] || 0) + 1; });
-      const det = Object.keys(TIPO).filter(e => c[e]).map(e => cuantos(c[e], TIPO[e]));
-      SET.tuyo.push(it('✅', cuando + ' avanzaste ' + cuantos(ops.size, ['operación', 'operaciones']), lista(det) + '.'));
-    }
     // racha de días hábiles seguidos con algún cambio
     let n = 0, desde = prev;
     for (let x = prev, i = 0; i < 400 && x >= ini; i++, x = sumar(x, -1)) { if (!habil(x)) continue; if (!activos.has(x)) break; n++; desde = x; }
@@ -650,34 +753,47 @@
     const mes = prev.slice(0, 7), delMes = Object.keys(porDia).filter(f => f.slice(0, 7) === mes).sort();
     if (delMes.length >= 2) {
       const m = delMes.reduce((a, f) => porDia[f].size > porDia[a].size ? f : a, delMes[0]);
-      if (porDia[m].size >= 2) SET.tuyo.push(it('⭐', 'Tu mejor día de ' + MESES[Number(mes.slice(5)) - 1], 'El ' + DIAS[diaD(m).getDay()] + ' ' + Number(m.slice(8)) + ', con ' + cuantos(porDia[m].size, ['operación', 'operaciones']) + '.'));
+      if (porDia[m].size >= 2) SET.tuyo.push(it('⭐', 'Tu mejor día de ' + MESES[Number(mes.slice(5)) - 1], 'El ' + DIAS[diaD(m).getDay()] + ' ' + Number(m.slice(8)) + ' moviste ' + cuantos(porDia[m].size, ['operación', 'operaciones']) + '.'));
     }
     // días con movimiento en el año
     const enAnio = [...activos].filter(f => f.slice(0, 4) === Y).length;
     if (enAnio >= 5) SET.tuyo.push(it('📆', 'En ' + Y, 'Moviste algo en ' + nf(enAnio) + ' días.'));
-    // el equipo: solo admins. Quién avanzó más operaciones y quién cargó más solicitudes nuevas
-    if (esAdmin()) {
-      try {
-        const todos = await traer(() => SB.from('historial_cambios').select('entidad,entidad_id,campo,valor_nuevo,usuario,created_at').in('entidad', Object.keys(AVANCE)).gte('created_at', isoDia(prev)).lt('created_at', isoDia(sumar(prev, 1))).order('created_at'));
-        const R = {}; todos.forEach(x => { if (!x.usuario || x.usuario === '—' || !esAvance(x)) return; (R[x.usuario] = R[x.usuario] || new Set()).add(x.entidad + '|' + x.entidad_id); });
-        const av = Object.entries(R).map(([q, s]) => [q, s.size]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    // lo que avanzó el último día hábil, contado para quien cargó la operación (no para quien la cambió)
+    try {
+      const todos = await traer(() => SB.from('historial_cambios').select('entidad,entidad_id,campo,valor_nuevo,created_at').in('entidad', Object.keys(DUENO)).gte('created_at', isoDia(prev)).lt('created_at', isoDia(sumar(prev, 1))).order('created_at'));
+      const av = new Map(); todos.forEach(x => { if (esAvance(x)) av.set(x.entidad + '|' + x.entidad_id, x); });
+      const dueno = await duenos([...av.values()]);
+      const yoSoy = new Set(quienes.map(norm));
+      const R = {}, mias = {}; let nMias = 0;
+      av.forEach((x, k) => {
+        const q = dueno[k]; if (!q) return;
+        (R[q] = R[q] || 0); R[q]++;
+        if (yoSoy.has(norm(q))) { mias[x.entidad] = (mias[x.entidad] || 0) + 1; nMias++; }
+      });
+      if (nMias) {
+        const det = Object.keys(TIPO).filter(e => mias[e]).map(e => cuantos(mias[e], TIPO[e]));
+        SET.tuyo.unshift(it('✅', cuando + (nMias === 1 ? ' avanzó 1 de tus operaciones' : ' avanzaron ' + nf(nMias) + ' de tus operaciones'), lista(det) + ' que cargaste vos.'));
+      }
+      // el equipo: solo admins. Operaciones que avanzaron por quien las cargó, y quién cargó más solicitudes nuevas
+      if (esAdmin()) {
+        const ranking = Object.entries(R).sort((a, b) => b[1] - a[1]).slice(0, 3);
         const C = {};
-        if (typeof RECORDS !== 'undefined') RECORDS.forEach(r => { if (r.usuario && nF(r.fechaReg) === prev) C[r.usuario] = (C[r.usuario] || 0) + 1; });
+        if (typeof RECORDS !== 'undefined') RECORDS.forEach(r => { if (r.usuario && r.usuario !== '—' && nF(r.fechaReg) === prev) C[r.usuario] = (C[r.usuario] || 0) + 1; });
         const ca = Object.entries(C).sort((a, b) => b[1] - a[1]).slice(0, 3);
-        if (av.length || ca.length) {
+        if (ranking.length || ca.length) {
           const med = ['🥇', '🥈', '🥉'];
           const ol = L => L.length ? '<ol>' + L.map((x, i) => `<li>${med[i]} ${h(primerNom(x[0]))}<b>${nf(x[1])}</b></li>`).join('') + '</ol>' : '<p>Nadie</p>';
-          EQ = `<div class="fe-eq"><div class="h">🏆 ${cuando} en el equipo</div><div class="cols"><div><div class="q">Avanzaron</div>${ol(av)}</div><div><div class="q">Cargaron</div>${ol(ca)}</div></div></div>`;
+          EQ = `<div class="fe-eq"><div class="h">🏆 ${cuando} en el equipo</div><div class="cols"><div><div class="q">Avanzaron</div>${ol(ranking)}</div><div><div class="q">Cargaron</div>${ol(ca)}</div></div><div class="nota">Avanzaron: operaciones que se movieron, contadas para quien las cargó.</div></div>`;
         }
-      } catch (e) { console.warn('fechas · equipo:', e); }
-    }
+      }
+    } catch (e) { console.warn('fechas · avanzaron:', e); }
   }
 
   // ── arranque (lo llama sistema.js después de entrar) ──
   FE.iniciar = async function () {
     if (!yo() || typeof SB === 'undefined') return;
     if (FE._pruebaPedida && esAdmin()) { FE.prueba = FE._pruebaPedida; try { toast('🧪 Fechas especiales en modo prueba: ' + FE.prueba.split('-').reverse().join('/'), 'warn'); } catch (e) {} }
-    css(); FR.length = 0; SET.hoy = []; SET.tuyo = []; EQ = null;
+    css(); FR.length = 0; SET.hoy = []; SET.datos = []; SET.tuyo = []; EQ = null;
     try { feriados(); } catch (e) { console.warn('fechas · feriados:', e); }
     try { anioNuevo(); } catch (e) { console.warn('fechas · año nuevo:', e); }
     pintar();
@@ -686,7 +802,7 @@
     try { await aniversarios(); } catch (e) { console.warn('fechas · aniversarios:', e); }
     pintar();
     try { hitos(); } catch (e) { console.warn('fechas · hitos:', e); }
-    try { efemeride(); delSistema(); } catch (e) { console.warn('fechas · el día:', e); }
+    try { efemeride(); delSistema(); datosDelDia(); } catch (e) { console.warn('fechas · el día:', e); }
     pintar();
     try { await elDia(); } catch (e) { console.warn('fechas · el día:', e); }
     pintar();
