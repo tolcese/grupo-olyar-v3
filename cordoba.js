@@ -74,7 +74,7 @@
     ['entrega_doc_cliente', 'Entrega doc a cliente', 'fecha'],
     ['obs', 'Obs', 'obs']
   ];
-  const NOMBRE = Object.fromEntries(COLS.map(c => [c[0], c[1]]));
+  const NOMBRE = Object.fromEntries(COLS.map(c => [c[0], c[1]])); NOMBRE.gastos_detalle = 'Gastos · detalle'; NOMBRE.gastos_importe = 'Gastos · importe';   // v3.9.285
   NOMBRE.ef_monto = 'EF entregado'; NOMBRE.telefono = 'WhatsApp'; NOMBRE.presupuesto_id = 'Presupuesto vinculado'; NOMBRE.ef_no = 'EF entregado (NO)'; NOMBRE.escribania_txt = 'Escribanía (texto)';
   // v3.9.124: ESTADO DEL TRÁMITE — las fechas de seguimiento de siempre, en orden, como pasos con tilde + fecha (igual que Copias Registrales).
   // No cambia la base: el tilde es "tiene fecha". Estado actual = último paso con fecha.
@@ -598,12 +598,22 @@
     try { document.getElementById('v-cordoba').scrollIntoView({ block: 'start' }); } catch (e) {}
     setTimeout(() => { const i = document.getElementById('cba-dominio'); if (i && !id) i.focus(); }, 30);
   };
+  CBA.duplicar = function (id) {   // v3.9.285
+    const r = CBA.rows.find(x => String(x.id) === String(id)); if (!r) return;
+    if (CBA._sucio && !confirm('Hay cambios sin guardar en este trámite. ¿Duplicar igual (se pierden)?')) return;
+    CBA._dup = r; CBA.formId = null; CBA.movForm = null; CBA._sucio = false; CBA.render(); CBA._dup = null;
+    try { document.getElementById('v-cordoba').scrollIntoView({ block: 'start' }); } catch (e) {}
+    setTimeout(() => { const i = document.getElementById('cba-dominio'); if (i) i.focus(); }, 30);
+    toast('Duplicado: poné el dominio y guardá', 'ok');
+  };
+  CBA.irSeguimiento = function () { const e = document.querySelector('#v-cordoba .pe-et-steps'); if (e) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => { const o = document.getElementById('cba-obs'); if (o) o.focus({ preventScroll: true }); }, 400); };
   CBA.volver = function () { cerrar(); const deAlDia = CBA._deAlDia && CBA.modo === 'form'; CBA.modo = deAlDia ? 'aldia' : 'lista'; CBA._deAlDia = false; CBA.formId = null; CBA.movForm = null; CBA.render(); };
 
   function vistaForm() {
     const id = CBA.formId;
     const r = id ? CBA.rows.find(x => String(x.id) === String(id)) : null;
-    const d = r || { ingreso_oficina: hoy() };
+    const dup = !r && CBA._dup ? CBA._dup : null;   // v3.9.285: 📋 Duplicar (como Sociedad): copia los datos del cliente, no el dominio ni los pasos ni la plata
+    const d = r || (dup ? { ingreso_oficina: hoy(), agencia: dup.agencia, comprador: dup.comprador, dni: dup.dni, telefono: dup.telefono, vehiculo: dup.vehiculo, tramite: dup.tramite, registro: dup.registro, ef_no: dup.ef_no } : { ingreso_oficina: hoy() });
     const fe = (k, t) => `<label>${t}<input type="date" id="cba-${k}" value="${d[k] ? String(d[k]).slice(0, 10) : ''}" max="${hoy()}"></label>`;
     const tx = (k, t, extra) => `<label>${t}<input type="text" id="cba-${k}" value="${esc(d[k] || '')}" ${extra || ''}></label>`;
     const sh = (n, t, sub) => `<div class="cba-sh"><span class="n">${n}</span><span class="t">${t}</span>${sub ? `<span class="s">${sub}</span>` : ''}</div>`;
@@ -638,7 +648,12 @@
       </div>
       <div class="cba-mini" style="margin-top:8px">Estado actual: <span id="cba-estado-txt">${(u => u ? `<b>${esc(u.estado)}</b> · ${fD(u.fecha)}` : '<b>Ingresado</b> (sin pasos completos)')(estadoDe(d))}</span></div>
       <div id="cba-fmal"></div>
-      ${sh(4, '📝 Observaciones')}
+      ${sh(4, '💸 Gastos', 'como en Sociedad')}
+      <div class="g">
+        ${tx('gastos_detalle', 'Detalle', 'placeholder="Detalle del gasto"')}
+        <label>Importe ($)<input type="text" inputmode="decimal" id="cba-gastos_importe" placeholder="0" value="${num(d.gastos_importe) ? Math.round(num(d.gastos_importe)).toLocaleString('es-AR') : ''}"></label>
+      </div>
+      ${sh(5, '📝 Observaciones')}
       <textarea id="cba-obs" rows="3" style="width:100%;box-sizing:border-box">${esc(d.obs || '')}</textarea>`;
     const meta = r ? `<span class="meta">Cargó ${esc(r.creado_por || '—')} el ${fD(String(r.created_at).slice(0, 10))}${r.actualizado_por ? ` · última edición: ${esc(r.actualizado_por)} ${fD(String(r.updated_at).slice(0, 10))}` : ''}</span>` : '<span class="meta">* obligatorio</span>';
     const titulo = r ? `✏️ ${esc(r.dominio)} · ${esc(r.tramite || 'Trámite')}` : '➕ Nuevo ingreso';
@@ -673,21 +688,42 @@
           ${puedeEd('tramites') ? (canc(r) ? `<button class="btn2" onclick="CBA.reactivar(${r.id})">↩ Reactivar trámite</button>` : (r.terminado ? `<button class="btn2" onclick="CBA.setTerminado(${r.id},false)">↩ Reabrir trámite</button>` : !r.entrega_doc_cliente ? `<button class="btn2" onclick="CBA.setTerminado(${r.id},true)">✔ Marcar como terminado</button>` : '') + (!finDe(r) ? `<button class="btn2 canc" onclick="CBA.cancelar(${r.id})">🚫 Cancelado / No avanzado</button>` : '')) : ''}
         </div>
       </aside>`;
+    } else {   // v3.9.285: resumen al costado también al cargar uno nuevo (como Sociedad)
+      aside = `<aside class="cba-aside">
+        <div class="cba-asb">
+          <div class="cba-mini" style="color:#cbd5e1">Estado</div>
+          <div style="margin:4px 0 8px"><span class="cba-est">🆕 Nuevo ingreso</span></div>
+          <div class="cba-mini" style="color:#cbd5e1">${dup ? 'Duplicado de ' + esc(dup.dominio || 'otro trámite') + ': revisá los datos y poné el dominio.' : 'Completá los datos y tocá 💾 Guardar.'}</div>
+        </div>
+        <div class="cba-asr"><span>Ingreso oficina</span><b>${fD(d.ingreso_oficina)}</b></div>
+        <div class="cba-asr"><span>Presupuesto</span><b><span class="cba-mini">se busca al poner dominio, comprador o DNI</span></b></div>
+        <div class="cba-mini" style="margin-top:8px">La plata (ingresos y egresos a Caja) se carga después de guardar.</div>
+        <div class="cba-acc"><button class="btn2 pri" onclick="CBA.guardar()">💾 Guardar</button></div>
+      </aside>`;
     }
+    const fEsc = r && typeof abrirFormEscOp === 'function' && typeof _puedeFormularios === 'function' && (_puedeFormularios() || (typeof _puedeEscribania === 'function' && _puedeEscribania()));
+    const acc = puedeEd('tramites') ? `<div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${r ? `<button class="btn btn-s" onclick="CBA.duplicar(${r.id})">📋 Duplicar</button>
+          <button class="btn btn-s" onclick="CBA.irSeguimiento()">📝 Seguimiento</button>
+          ${fEsc ? `<button class="btn btn-s" onclick="CBA.formEsc(${r.id})">📄 Formularios y escribanía</button>` : ''}
+          ${puedeBorrar() ? `<button class="btn btn-s" onclick="CBA.borrar(${r.id})" style="color:var(--red)">🗑️ Eliminar</button>` : ''}` : ''}
+          <button class="btn btn-p" onclick="CBA.guardar(${r ? r.id : ''})">💾 Guardar</button>
+        </div>` : '';
     return `<div class="ph">
         <div style="display:flex;align-items:center;gap:12px">
           <button class="btn btn-s" onclick="CBA.volver()" style="padding:6px 12px">← Volver</button>
           <div><div class="ph-t">${titulo}</div><div class="ph-s">📍 Córdoba · ${r ? 'completá o corregí los datos del trámite' : 'cargá los datos del nuevo trámite'}</div></div>
         </div>
+        ${acc}
       </div>
-      <div class="cba-lay${r ? '' : ' solo'}">
+      <div class="cba-lay">
         <div class="cba-main">
           <div class="cba-form cba-f" id="cba-datos">${html}
             <div class="err" id="cba-err"></div>
             <div class="ft">${meta}${r && puedeBorrar() ? `<button class="btn2 del" onclick="CBA.borrar(${r.id})">🗑 Borrar</button>` : ''}<button class="btn2" onclick="CBA.volver()">Cancelar</button><button class="btn2 pri" onclick="CBA.guardar(${r ? r.id : 'null'})">Guardar</button></div>
           </div>
           <div class="cba-form cba-f">
-            <div class="cba-sh"><span class="n">5</span><span class="t">💰 Plata del trámite</span></div>
+            <div class="cba-sh"><span class="n">6</span><span class="t">💰 Plata del trámite</span></div>
             <div class="cba-mini">Ingresos (efectivo entregado, honorarios) y egresos (presentación de prenda, sellado…). Se guardan al instante en Caja y bancos, aparte del botón Guardar.</div>
             ${r ? `<div id="cba-movs">${movsHTML(r)}</div>` : '<div class="cba-nota">Guardá el trámite primero; después vas a poder cargar la plata.</div>'}
           </div>
@@ -725,8 +761,10 @@
       escribania: fe('escribania'), escribania_txt: t('escribania_txt'), control: fe('control'), entrega: fe('entrega'), a_quien: t('a_quien'),
       ingreso_registro: fe('ingreso_registro'), retiro_prenda: fe('retiro_prenda'), retiro_doc: fe('retiro_doc'),
       entrega_prenda_agencia: fe('entrega_prenda_agencia'), entrega_doc_cliente: fe('entrega_doc_cliente'),
-      obs: String(v('cba-obs') || '').trim() || null
+      obs: String(v('cba-obs') || '').trim() || null,
+      gastos_detalle: t('gastos_detalle'), gastos_importe: null   // v3.9.285
     };
+    { const gi = String(v('cba-gastos_importe') || '').trim(); if (gi) { row.gastos_importe = numIn(gi); if (row.gastos_importe === null || row.gastos_importe < 0) return err('El importe de gastos no es válido'); } }
     if (!row.ingreso_oficina) return err('Poné la fecha de ingreso a la oficina');
     if (!row.dominio) return err('Poné el dominio');
     if (!row.ef_no) {
@@ -748,7 +786,7 @@
       row.registro = await valorLista('registro');
       if (id) {
         const ant = CBA.rows.find(x => String(x.id) === String(id)) || {};
-        const norm = (k, x) => x === null || x === undefined || x === '' ? '' : (k === 'ef_monto' ? String(num(x)) : String(x).slice(0, k === 'obs' ? 99999 : 500));
+        const norm = (k, x) => x === null || x === undefined || x === '' ? '' : (k === 'ef_monto' || k === 'gastos_importe' ? String(num(x)) : String(x).slice(0, k === 'obs' ? 99999 : 500));
         const cambios = Object.keys(row).filter(k => norm(k, ant[k]) !== norm(k, row[k]) && !(k === 'ef_no' && !!ant[k] === row[k]))
           .map(k => ({ campo: NOMBRE[k] || k, ant: ant[k] ?? null, nuevo: row[k] }));
         if (!cambios.length) { CBA.volver(); return; }
@@ -765,7 +803,7 @@
       }
       CBA.modo = 'lista'; CBA.formId = null;
       await CBA.cargar(true);
-    } catch (e) { bloquear(false); const m = String(e.message || e); err(/telefono|terminado|ef_cerrado/i.test(m) && /column|schema/i.test(m) ? 'Falta correr cba_mejoras.sql en Supabase. No se guardó.' : 'Error: ' + m); }
+    } catch (e) { bloquear(false); const m = String(e.message || e); err(/gastos_detalle|gastos_importe/i.test(m) && /column|schema/i.test(m) ? 'Falta correr cba_gastos.sql en Supabase. No se guardó.' : /telefono|terminado|ef_cerrado/i.test(m) && /column|schema/i.test(m) ? 'Falta correr cba_mejoras.sql en Supabase. No se guardó.' : 'Error: ' + m); }
   };
 
   CBA.borrar = function (id) {

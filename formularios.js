@@ -484,6 +484,7 @@
     else { while (u.sel.length < c) { const L = libres.filter(n => !u.sel.includes(n)); if (!L.length) break; const ult = u.sel.length ? u.sel[u.sel.length - 1] : -1; u.sel.push(L.find(n => n > ult) ?? L[0]); } }
     FRM.uRender();
   };
+  // v3.9.285: el desplegable muestra solo los trámites EN CURSO (sin cancelados ni finalizados), pedido del dueño 17/12
   // v3.9.173: para Sociedad, Copia, Empleado, Informe, Cancelación y Córdoba se elige un trámite existente por su número (desplegable)
   const OPS_NRO = ['sociedad', 'johndeere', 'copia', 'empleado', 'informe', 'cancelacion', 'restopais', 'cordoba'];
   FRM.opsC = {}; FRM.opsQ = '';
@@ -493,14 +494,14 @@
     let r, L = [];
     try {
       if (tipo === 'sociedad' || tipo === 'johndeere') {   // v3.9.180: John Deere aparte (están en la misma tabla)
-        r = await _sbAll(() => SB.from('sociedades').select('id,nro_tramite,nombre_sociedad,cuit,tipo,cancelado').order('id', { ascending: false }));
-        L = (r.data || []).filter(x => !x.cancelado && (tipo === 'johndeere') === (x.tipo === 'johndeere')).map(x => ({ id: x.id, txt: [x.nro_tramite || 'sin N°', x.nombre_sociedad, x.cuit].filter(Boolean).join(' · ') }));
+        r = await _sbAll(() => SB.from('sociedades').select('id,nro_tramite,nombre_sociedad,cuit,tipo,cancelado,terminado,prenda_fecha_envio,prenda_fecha_entrega').order('id', { ascending: false }));
+        L = (r.data || []).filter(x => !x.cancelado && !x.terminado && !(x.prenda_fecha_envio && x.prenda_fecha_entrega) && (tipo === 'johndeere') === (x.tipo === 'johndeere')).map(x => ({ id: x.id, txt: [x.nro_tramite || 'sin N°', x.nombre_sociedad, x.cuit].filter(Boolean).join(' · ') }));
       } else if (tipo === 'cordoba') {
-        r = await _sbAll(() => SB.from('cba_tramites').select('id,nro_tramite,dominio,comprador,tramite,cancelado').order('id', { ascending: false }));
-        L = (r.data || []).filter(x => !x.cancelado).map(x => ({ id: x.id, txt: [x.nro_tramite || 'sin N°', x.dominio, x.comprador, x.tramite].filter(Boolean).join(' · ') }));
+        r = await _sbAll(() => SB.from('cba_tramites').select('id,nro_tramite,dominio,comprador,tramite,cancelado,terminado,entrega_doc_cliente').order('id', { ascending: false }));
+        L = (r.data || []).filter(x => !x.cancelado && !x.terminado && !x.entrega_doc_cliente).map(x => ({ id: x.id, txt: [x.nro_tramite || 'sin N°', x.dominio, x.comprador, x.tramite].filter(Boolean).join(' · ') }));
       } else {
-        r = await _sbAll(() => SB.from('copas_registrales').select('id,nro_tramite,nombre,dominio,cancelado').eq('tipo', tipo).order('id', { ascending: false }));
-        L = (r.data || []).filter(x => !x.cancelado).map(x => ({ id: x.id, txt: [x.nro_tramite || 'sin N°', x.dominio, x.nombre].filter(Boolean).join(' · ') }));
+        r = await _sbAll(() => SB.from('copas_registrales').select('id,nro_tramite,nombre,dominio,cancelado,fecha_entregada').eq('tipo', tipo).order('id', { ascending: false }));
+        L = (r.data || []).filter(x => !x.cancelado && !x.fecha_entregada).map(x => ({ id: x.id, txt: [x.nro_tramite || 'sin N°', x.dominio, x.nombre].filter(Boolean).join(' · ') }));
       }
       if (r && r.error) throw r.error;
       FRM.opsC[tipo] = { L };
@@ -515,8 +516,8 @@
     const q = FRM.opsQ.trim().toLowerCase(), L = C.L.filter(x => !q || x.txt.toLowerCase().includes(q));
     return `<div class="frm-grid" style="grid-template-columns:1fr 2fr">
         <label>Filtrar<input id="fu-oq" value="${esc(FRM.opsQ)}" placeholder="N°, dominio, nombre…" oninput="FRM.opsQ=this.value;clearTimeout(FRM._t);FRM._t=setTimeout(()=>{FRM.uRender();const i=document.getElementById('fu-oq');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)"></label>
-        <label>N° de trámite de ${esc(tipoMin(u.tipo))} *<select id="fu-op" onchange="FRM.elegirOp(this.value)"><option value="">— elegí el trámite (${L.length}) —</option>${L.map(x => `<option value="${esc(x.id)}">${esc(x.txt)}</option>`).join('')}</select></label>
-      </div>${!C.L.length ? `<div class="frm-gr">No hay trámites de ${esc(tipoMin(u.tipo))} cargados.</div>` : ''}`;
+        <label>N° de trámite de ${esc(tipoMin(u.tipo))} *<select id="fu-op" onchange="FRM.elegirOp(this.value)"><option value="">— elegí el trámite en curso (${L.length}) —</option>${L.map(x => `<option value="${esc(x.id)}">${esc(x.txt)}</option>`).join('')}</select></label>
+      </div>${!C.L.length ? `<div class="frm-gr">No hay trámites de ${esc(tipoMin(u.tipo))} en curso.</div>` : ''}`;
   }
   FRM.elegirOp = function (id) {
     const u = FRM.u; if (!u || !id) return;
