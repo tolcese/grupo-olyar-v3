@@ -10886,8 +10886,10 @@ function ingresoBtnRender() {
   if (!b) { b = document.createElement('button'); b.id = 'ingreso-btn'; b.type = 'button'; b.style.display = 'none'; b.onclick = ingresoClick; b.innerHTML = '<img id="ingreso-img" alt="">'; pp.appendChild(b); }
   const i = document.getElementById('ingreso-img');
   if (!i) return;
-  if (!ME) { b.style.display = 'none'; return; }
   const adm = _ingresoEsAdmin();
+  // v3.9.294: por ahora solo lo ven los admin (usuario admin y rol admin); el resto no lo ve
+  if (!ME || !adm) { b.style.display = 'none'; pp.classList.remove('con-ingreso'); return; }
+  pp.classList.add('con-ingreso');
   const src = adm ? 'icons/ingreso-control.png' : 'icons/ingreso-registro.png';
   const t = adm ? 'Control de Ingreso y Salida' : 'Registro de Ingreso y Salida';
   if (i.getAttribute('src') !== src) i.setAttribute('src', src);
