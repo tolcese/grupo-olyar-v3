@@ -70,11 +70,11 @@
   const dias = f => { if (!f) return null; const d = new Date(String(f).slice(0, 10) + 'T00:00:00'); if (isNaN(d)) return null; const h = new Date(); h.setHours(0, 0, 0, 0); return Math.floor((h - d) / 86400000); };
 
   // v3.9.96: si el usuario tiene permisos cargados (Usuarios → 🔐 Permisos), mandan esos; si no, las reglas de siempre
-  const _pn = k => typeof permNivel === 'function' ? permNivel('contab.' + k) : null;
+  const _pn = k => typeof permNivel === 'function' ? permNivel('contab.' + (k === 'echeqs' ? 'caja' : k)) : null;   // v3.9.271: E-cheq usa el permiso de Caja
   const _pConf = () => typeof permConfigurado === 'function' && permConfigurado();
   // v3.9.113: sin permisos cargados, cada sección sigue la regla vieja (permLegacy en index): Copias Registrales la ven
   //           admin, malvarez, tolcese y el rol Administración (que de Contabilidad solo ve esa sección)
-  const _pLeg = k => typeof permLegacy === 'function' ? permLegacy(ME, 'contab.' + k) : 'editar';
+  const _pLeg = k => typeof permLegacy === 'function' ? permLegacy(ME, 'contab.' + (k === 'echeqs' ? 'caja' : k)) : 'editar';
   C2.puedeSeccion = k => k === 'inicio' ? true : k === 'empleados' ? !!(C2.puedeEmpleados && C2.puedeEmpleados()) : _pConf() ? (_pn(k) || 'no') !== 'no' : _pLeg(k) !== 'no';
   C2.puede = () => _pConf() ? !!(typeof permVeModulo === 'function' && permVeModulo('contab')) :
     (typeof _bloqContab !== 'function' || !_bloqContab()) && (typeof canEdit !== 'function' || canEdit()) &&
@@ -553,6 +553,7 @@
     ['calendario', 'Calendario de pagos', 2],   // v3.9.167
     ['caja', 'Caja y bancos', 2],
     ['gastos', 'Gastos', 4],
+    ['echeqs', 'E-cheq emitidos', 2],   // v3.9.271
     ['sueldos', 'Sueldos', 4],
     ['empleados', 'Empleados', 4],   // v3.9.168
     ['tramites', 'Trámites', 4],
@@ -578,7 +579,7 @@
     ['', ['inicio']],   // v3.9.146: Inicio arriba de todo, sin título de grupo
     ['Día a día', ['pagos', 'calendario', 'caja', 'cobrarpagar', 'facturas']],
     ['Operaciones', ['liquidacion', 'tramites', 'copias', 'empbanco', 'infbanco', 'cancel', 'restopais', 'sociedades', 'johndeere']],
-    ['Costos', ['gastos', 'sueldos', 'empleados', 'acuerdos', 'formularios', 'escribania']],
+    ['Costos', ['gastos', 'echeqs', 'sueldos', 'empleados', 'acuerdos', 'formularios', 'escribania']],
     ['Fin de mes', ['resumen', 'iva', 'ganancias', 'socios', 'cierres']],
     ['Configuración', ['parametros', 'controles']]
   ];
@@ -608,6 +609,7 @@
     prueba('johndeere', () => C2.soc.ok ? { n: C2.soc.socs.filter(s => socTipo(s) === 'johndeere').filter(socEnContab).map(C2.socCalc).filter(x => x.estado === 'sin' && x.fin).length, t: 'operaciones de John Deere finalizadas sin facturar', c: 'am' } : null);
     prueba('pagos', () => C2.pg.ok ? { n: C2.pg.items.filter(p => p.estado !== 'descartado' && String(p.fecha) <= hoy() && !echClaves()['pg:' + p.id]).map(C2.pgCalc).filter(x => x.falta >= 0.5).length + C2.progPend().filter(x => x.f <= hoy() && !echClaves()[x.r.clave]).length, t: 'pagos de hoy o vencidos sin pagar', c: 'rj' } : null);   // v3.9.167
     if (C2.ech.ok) { const n = echEmitidos().filter(e => String(e.fecha_pago) <= hoy()).length; if (n) out.pagos = { n: (out.pagos ? out.pagos.n : 0) + n, t: 'pagos de hoy o vencidos sin pagar (con e-cheq a marcar como debitados)', c: 'rj' }; }   // v3.9.269
+    if (C2.ech.ok) { const n = echEmitidos().filter(e => String(e.fecha_pago) <= hoy()).length + echPendCaja().length; if (n) out.echeqs = { n, t: 'e-cheq de hoy o vencidos sin marcar, o debitados sin registrar en Caja', c: 'rj' }; }   // v3.9.271
     prueba('calendario', () => C2.pg.ok ? { n: C2.pg.items.filter(p => p.estado !== 'descartado' && String(p.fecha) < hoy()).map(C2.pgCalc).filter(x => x.falta >= 0.5).length + C2.progPend().filter(x => x.f < hoy()).length, t: 'vencimientos pasados sin pagar', c: 'rj' } : null);
     prueba('acuerdos', () => C2.acu.ok ? { n: C2.acu.acs.filter(a => !a.cancelado).map(C2.acuCalc).reduce((s, x) => s + x.venc.length, 0), t: 'cuotas de acuerdos vencidas sin pagar', c: 'rj' } : null);
     prueba('socios', () => C2.sg.ok && C2.puedeSeccion('socios') ? { n: C2.sg.items.filter(g => !g.anulado && g.socio !== 'oficina' && g.periodo <= hoy().slice(0, 7)).map(C2.sgCalc).filter(x => !x.ok).length, t: 'retiros o pagos de socios sin pagar', c: 'am' } : null);
@@ -692,6 +694,7 @@
     else if (C2.seccion === 'cobrarpagar') body = vistaCobrarPagar();
     else if (C2.seccion === 'facturas') body = vistaFacturas();   // v3.9.201
     else if (C2.seccion === 'gastos') body = vistaGastos();
+    else if (C2.seccion === 'echeqs') body = `${kicker()}<div class="c2-h1">🧾 E-cheq emitidos</div><div class="c2-sub">Los e-cheq de Santander y Galicia que se emitieron: qué paga cada uno y cuándo se debita. También están en Caja y bancos.${C2.puedeEscribir() ? '' : SOLO_LECT}</div>` + vistaEcheqs(C2.puedeEscribir());   // v3.9.271
     else if (C2.seccion === 'sueldos') body = vistaSueldos();
     else if (C2.seccion === 'empleados') body = vistaEmpleados();   // v3.9.168
     else if (C2.seccion === 'tramites') body = vistaTramites();
@@ -4985,7 +4988,7 @@
   function iniParaHacer() {
     if (!C2.cargado) return '';
     const P = pendientesNav(), ord = { rj: 0, am: 1, gy: 2 };
-    const xs = Object.entries(P).filter(([k, v]) => v && v.n && C2.puedeSeccion(k) && k !== 'cobrarpagar').sort((a, b) => (ord[a[1].c] ?? 3) - (ord[b[1].c] ?? 3) || b[1].n - a[1].n);
+    const xs = Object.entries(P).filter(([k, v]) => v && v.n && C2.puedeSeccion(k) && k !== 'cobrarpagar' && k !== 'echeqs').sort((a, b) => (ord[a[1].c] ?? 3) - (ord[b[1].c] ?? 3) || b[1].n - a[1].n);
     if (!xs.length) return `<div class="c2-card" style="margin-top:12px"><h3>📝 Para hacer</h3><div class="c2-sub">🎉 No hay nada pendiente.</div></div>`;
     const tit = k => (SECCIONES.find(x => x[0] === k) || [, k])[1];
     return `<div class="c2-card" style="margin-top:12px"><h3>📝 Para hacer</h3><div class="c2-sub">Lo pendiente en cada sección, lo más urgente primero.</div>
@@ -8417,7 +8420,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         <td style="white-space:nowrap"><b>${fD(e.fecha_pago)}</b><div class="c2-f" style="font-size:var(--c2-fs-xs)">emitido ${fD(e.fecha_emision)}</div></td>
         <td style="white-space:nowrap">N° ${esc(e.numero)}<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(echCta(e))}</div></td>
         <td><b>${esc(e.beneficiario)}</b>${e.cuit ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">CUIT ${esc(e.cuit)}</div>` : ''}</td>
-        <td>${e.pago_det ? `<div>💸 ${esc(e.pago_det)}</div>` : e.gasto_cat_id ? `<div>${esc((gcat(e.gasto_cat_id) || {}).nombre || 'Gasto')}</div>` : ''}${e.concepto ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(e.concepto)}</div>` : ''}${e.estado === 'anulado' && e.motivo_anulacion ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">Motivo: ${esc(e.motivo_anulacion)}</div>` : ''}</td>
+        <td>${e.pago_det ? `<div>💸 ${esc(e.pago_det)}</div>` : ''}${e.gasto_cat_id ? `<div${e.pago_det ? ' class="c2-f" style="font-size:var(--c2-fs-xs)"' : ''}>${esc((gcat(e.gasto_cat_id) || {}).nombre || 'Gasto')}</div>` : ''}${e.concepto ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(e.concepto)}</div>` : ''}${e.estado === 'anulado' && e.motivo_anulacion ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">Motivo: ${esc(e.motivo_anulacion)}</div>` : ''}</td>
         <td class="n" style="font-weight:800">${$c(num(e.monto))}</td><td>${badge(e)}</td><td class="n" style="white-space:nowrap">${acc(e)}</td></tr>`).join('');
     return `
       <div class="c2-kpis">
@@ -8440,6 +8443,9 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   }
 
   // ── alta / corrección ──
+  // v3.9.271: primero se elige si paga algo ya pendiente o algo nuevo (que se carga como gasto a pagar en Pagos del día)
+  const ECH_MARCA = '🧾 Se paga con e-cheq N° ';
+  const echPgPropio = k => { if (!/^pg:/.test(k || '')) return null; const p = pgDe(k.slice(3)); return p && String(p.obs || '').startsWith(ECH_MARCA) && !(C2.pgCalc(p).pagadoCaja >= 0.5) ? p : null; };
   C2.echEditar = function (id) {
     if (!C2.puedeEscribir()) return;
     if (!C2.ech.ok) { toast(C2.ech.err === 'faltaSQL' ? 'Falta correr echeqs.sql en Supabase' : 'No se pudieron cargar los e-cheq', 'warn'); return; }
@@ -8447,10 +8453,19 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     if (e && e.estado !== 'emitido') { toast('Solo se corrigen los e-cheq sin debitar', 'warn'); return; }
     const ctas = C2.caja.cuentas.filter(c => c.activa && c.tipo !== 'efectivo');
     const P = echPagables(id), cats = C2.caja.gcat.filter(c => c.activa !== false), kq = k => esc(k);
+    const modo = e ? (e.pago_clave ? 'pend' : 'nuevo') : '';
     C2._echP = P;
+    const radio = (v, t, s) => `<label style="display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer"><input type="radio" name="c2ec-t" value="${v}"${modo === v ? ' checked' : ''} onchange="C2.echModo('${v}')" style="margin-top:3px"><span><b>${t}</b><br><small class="c2-f">${s}</small></span></label>`;
     C2.modal(e ? '✏️ E-cheq N° ' + esc(e.numero) : '🧾 Nuevo e-cheq', `
+      <div class="c2m-l" style="margin-bottom:6px">¿Qué paga este e-cheq? *</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
+        ${radio('pend', 'Algo ya pendiente de abonar', 'Está en Pagos del día o en Cobrar y pagar')}
+        ${radio('nuevo', 'Algo nuevo', 'Se carga el gasto a pagar con los datos del e-cheq')}
+      </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
-        <label class="c2m-l" style="grid-column:1/-1">Qué paga<select id="c2ec-p" onchange="C2.echElegirPago(this.value)"><option value="">— Ningún pago cargado (gasto suelto) —</option>${P.map(o => `<option value="${kq(o.k)}"${e && e.pago_clave === o.k ? ' selected' : ''}>${fD(o.f)} · ${esc(o.quien ? o.quien + ' · ' : '')}${esc(o.det)} · ${$c(o.monto)}</option>`).join('')}${e && e.pago_clave && !P.some(o => o.k === e.pago_clave) ? `<option value="${kq(e.pago_clave)}" selected>${esc(e.pago_det || e.pago_clave)} (ya no está pendiente)</option>` : ''}</select></label>
+        <label class="c2m-l" id="c2ec-pl" style="grid-column:1/-1${modo === 'pend' ? '' : ';display:none'}">Qué pago pendiente *<select id="c2ec-p" onchange="C2.echElegirPago(this.value)"><option value="">${P.length ? '— elegí el pago —' : '— no hay pagos pendientes: elegí «Algo nuevo» —'}</option>${P.map(o => `<option value="${kq(o.k)}"${e && e.pago_clave === o.k ? ' selected' : ''}>${fD(o.f)} · ${esc(o.quien ? o.quien + ' · ' : '')}${esc(o.det)} · ${$c(o.monto)}</option>`).join('')}${e && e.pago_clave && !P.some(o => o.k === e.pago_clave) ? `<option value="${kq(e.pago_clave)}" selected>${esc(e.pago_det || e.pago_clave)} (ya no está pendiente)</option>` : ''}</select></label>
+        <label class="c2m-l c2ec-nv"${modo === 'nuevo' ? '' : ' style="display:none"'}>Qué es *<input type="text" id="c2ec-q" value="" placeholder="Ej.: alquiler oficina enero"></label>
+        <label class="c2m-l c2ec-nv"${modo === 'nuevo' ? '' : ' style="display:none"'}>Categoría de gasto *<select id="c2ec-g"><option value="">— elegí —</option>${cats.map(c => `<option value="${c.id}"${e && String(e.gasto_cat_id) === String(c.id) ? ' selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></label>
         <label class="c2m-l">N° de e-cheq *<input type="text" id="c2ec-n" value="${esc(e ? e.numero : '')}" placeholder="Ej.: 12345678"></label>
         <label class="c2m-l">Sale de la cuenta *<select id="c2ec-c"><option value="">— elegí —</option>${ctas.map(c => `<option value="${c.id}"${e && String(e.cuenta_id) === String(c.id) ? ' selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></label>
         <label class="c2m-l">A quién *<input type="text" id="c2ec-b" value="${esc(e ? e.beneficiario : '')}" placeholder="Ej.: Ecogas"></label>
@@ -8458,14 +8473,18 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         <label class="c2m-l">Monto *<input type="text" inputmode="decimal" id="c2ec-m" value="${e ? fmt2(num(e.monto)) : ''}" placeholder="$ 0"></label>
         <label class="c2m-l">Fecha de emisión<input type="date" id="c2ec-fe" value="${esc(e ? String(e.fecha_emision).slice(0, 10) : hoy())}" max="${hoy()}"></label>
         <label class="c2m-l">Fecha de pago (se debita) *<input type="date" id="c2ec-fp" value="${esc(e ? String(e.fecha_pago).slice(0, 10) : '')}"></label>
-        <label class="c2m-l" id="c2ec-gl"${e && e.pago_clave ? ' style="display:none"' : ''}>Categoría de gasto<select id="c2ec-g"><option value="">— Sin categoría (no suma en Gastos) —</option>${cats.map(c => `<option value="${c.id}"${e && String(e.gasto_cat_id) === String(c.id) ? ' selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></label>
-        <label class="c2m-l" style="grid-column:1/-1">Concepto / detalle<input type="text" id="c2ec-d" value="${esc(e ? e.concepto || '' : '')}" placeholder="Ej.: factura 0001-00001234"></label>
+        <label class="c2m-l">Concepto / detalle<input type="text" id="c2ec-d" value="${esc(e ? e.concepto || '' : '')}" placeholder="Ej.: factura 0001-00001234"></label>
       </div>
-      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">No mueve Caja ahora: queda comprometido en la cuenta y aparece en Pagos del día el día de pago. Si paga un gasto que no está en la lista, primero cargalo en Pagos del día o programalo en Cobrar y pagar.</div>`,
+      <div class="c2-f" id="c2ec-ay" style="font-size:var(--c2-fs-sm);margin-top:8px">${modo === 'nuevo' ? 'Se carga el gasto en Pagos del día para la fecha de pago. Queda pendiente y se paga solo cuando marcás el e-cheq ✓ Debitado.' : 'No mueve Caja ahora: queda comprometido en la cuenta y aparece en Pagos del día el día de pago.'}</div>`,
       `<button class="c2-btn pri" onclick="C2.echGuardar(${e ? e.id : 'null'})">Guardar</button>`);
   };
+  C2.echModo = function (v) {
+    const pl = document.getElementById('c2ec-pl'); if (pl) pl.style.display = v === 'pend' ? '' : 'none';
+    document.querySelectorAll('.c2ec-nv').forEach(x => { x.style.display = v === 'nuevo' ? '' : 'none'; });
+    const ay = document.getElementById('c2ec-ay'); if (ay) ay.textContent = v === 'nuevo' ? 'Se carga el gasto en Pagos del día para la fecha de pago. Queda pendiente y se paga solo cuando marcás el e-cheq ✓ Debitado.' : 'No mueve Caja ahora: queda comprometido en la cuenta y aparece en Pagos del día el día de pago.';
+  };
   C2.echElegirPago = function (k) {
-    const o = (C2._echP || []).find(x => x.k === k), gl = document.getElementById('c2ec-gl'); if (gl) gl.style.display = k ? 'none' : '';
+    const o = (C2._echP || []).find(x => x.k === k);
     if (!o) return;
     const m = document.getElementById('c2ec-m'), b = document.getElementById('c2ec-b'), d = document.getElementById('c2ec-d');
     if (m && !numIn(m.value)) m.value = fmt2(o.monto);
@@ -8474,26 +8493,52 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   };
   C2.echGuardar = async function (id) {
     if (!C2.puedeEscribir()) return;
-    const e = id ? echDe(id) : null, k = val('c2ec-p') || null, o = k ? (C2._echP || []).find(x => x.k === k) : null;
+    const e = id ? echDe(id) : null, t = (document.querySelector('input[name="c2ec-t"]:checked') || {}).value || '';
+    let k = t === 'pend' ? (val('c2ec-p') || null) : null;
+    const o = k ? (C2._echP || []).find(x => x.k === k) : null, nuevo = t === 'nuevo', que = String(val('c2ec-q') || '').trim(), cat = Number(val('c2ec-g')) || null;
     const row = { numero: String(val('c2ec-n') || '').trim(), cuenta_id: Number(val('c2ec-c')) || null, beneficiario: String(val('c2ec-b') || '').trim(), cuit: String(val('c2ec-cu') || '').trim() || null,
       monto: numIn(val('c2ec-m')), fecha_emision: val('c2ec-fe') || hoy(), fecha_pago: val('c2ec-fp'), concepto: String(val('c2ec-d') || '').trim() || null,
-      pago_clave: k, pago_det: k ? (o ? (o.quien ? o.quien + ' · ' : '') + o.det : (e && e.pago_det) || null) : null, gasto_cat_id: k ? null : (Number(val('c2ec-g')) || null) };
+      pago_clave: k, pago_det: k ? (o ? (o.quien ? o.quien + ' · ' : '') + o.det : (e && e.pago_det) || null) : null,
+      gasto_cat_id: nuevo ? cat : (e && e.pago_clave === k ? e.gasto_cat_id || null : null) };
+    if (!t) return mErr('Elegí si paga algo ya pendiente de abonar o algo nuevo');
+    if (t === 'pend' && !k) return mErr('Elegí qué pago pendiente paga');
+    if (nuevo && !que) return mErr('Poné qué es el gasto nuevo');
+    if (nuevo && !cat) return mErr('Elegí la categoría de gasto');
     if (!row.numero) return mErr('Poné el número del e-cheq');
     if (!row.cuenta_id) return mErr('Elegí de qué cuenta sale');
     if (!row.beneficiario) return mErr('Poné a quién se le paga');
     if (!row.monto || row.monto <= 0) return mErr('El monto tiene que ser mayor a cero');
     if (!row.fecha_pago) return mErr('Poné la fecha de pago');
     if (row.fecha_pago < row.fecha_emision) return mErr('La fecha de pago no puede ser anterior a la de emisión');
-    if (o && row.monto > o.monto + 0.5) return mErr('El e-cheq (' + $c(row.monto) + ') supera lo que falta pagar de ese gasto (' + $c(o.monto) + ')');
+    const propio = k && e && e.pago_clave === k ? echPgPropio(k) : null;   // gasto que se cargó junto con este e-cheq: se corrige con él
+    if (o && !propio && row.monto > o.monto + 0.5) return mErr('El e-cheq (' + $c(row.monto) + ') supera lo que falta pagar de ese gasto (' + $c(o.monto) + ')');
     if (C2.ech.items.some(x => x.estado !== 'anulado' && String(x.id) !== String(id) && String(x.cuenta_id) === String(row.cuenta_id) && String(x.numero).trim() === row.numero)) return mErr('Ya hay un e-cheq N° ' + row.numero + ' de esa cuenta');
     bloquear(true); mErr('');
+    let pgNuevo = null;
+    if (nuevo) {   // se carga el gasto a pagar en Pagos del día
+      const g = await SB.from('c2_pagos').insert({ detalle: que, fecha: row.fecha_pago, monto: row.monto, a_quien: row.beneficiario, repite: 'no', pagado_terce: 0, estado: 'pendiente', obs: ECH_MARCA + row.numero, creado_por: quien() }).select().single();
+      if (g.error) { bloquear(false); return mErr('No se pudo cargar el gasto: ' + errTxt(g.error)); }
+      pgNuevo = g.data; k = 'pg:' + pgNuevo.id;
+      Object.assign(row, { pago_clave: k, pago_det: row.beneficiario + ' · ' + que });
+    } else if (propio) {
+      const g = await SB.from('c2_pagos').update({ fecha: row.fecha_pago, monto: row.monto, a_quien: row.beneficiario, obs: ECH_MARCA + row.numero, actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('id', propio.id);
+      if (g.error) { bloquear(false); return mErr('No se pudo corregir el gasto: ' + errTxt(g.error)); }
+      row.pago_det = row.beneficiario + ' · ' + propio.detalle;
+    }
     const r = e ? await SB.from('c2_echeqs').update(Object.assign(row, { actualizado_por: quien(), updated_at: new Date().toISOString() })).eq('id', e.id).eq('estado', 'emitido').select()
       : await SB.from('c2_echeqs').insert(Object.assign(row, { creado_por: quien() })).select();
-    if (r.error) { bloquear(false); return mErr(/c2_echeqs/.test(errTxt(r.error)) ? 'Falta correr echeqs.sql en Supabase' : 'Error: ' + errTxt(r.error)); }
-    if (e && !(r.data || []).length) { bloquear(false); return mErr('Ese e-cheq ya no está sin debitar. Tocá 🔄 Actualizar datos.'); }
-    if (typeof registrarHistorial === 'function') registrarHistorial('c2_echeqs', e ? e.id : ((r.data || [])[0] || {}).id, [{ campo: e ? 'e-cheq · corregido' : 'e-cheq · emitido', ant: e ? e.numero + ' · ' + e.monto + ' · ' + e.fecha_pago : null, nuevo: row.numero + ' · ' + row.beneficiario + ' · ' + row.monto + ' · ' + row.fecha_pago }]);
-    C2.cerrarModal(); toast(e ? 'E-cheq corregido ✓' : 'E-cheq cargado ✓ Queda comprometido hasta que se debite', 'ok');
-    await cargarEcheqs(); C2.render();
+    const malo = r.error ? (/c2_echeqs/.test(errTxt(r.error)) ? 'Falta correr echeqs.sql en Supabase' : 'Error: ' + errTxt(r.error)) : e && !(r.data || []).length ? 'Ese e-cheq ya no está sin debitar. Tocá 🔄 Actualizar datos.' : '';
+    if (malo) {
+      if (pgNuevo) await SB.from('c2_pagos').update({ estado: 'descartado', obs: 'No se guardó el e-cheq', actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('id', pgNuevo.id);   // que no quede el gasto suelto
+      bloquear(false); return mErr(malo);
+    }
+    if (typeof registrarHistorial === 'function') {
+      if (pgNuevo) registrarHistorial('c2_pagos', pgNuevo.id, [{ campo: 'pago · nuevo', ant: null, nuevo: row.fecha_pago + ' · ' + que + ' · ' + row.monto + ' · con e-cheq N° ' + row.numero }]);
+      registrarHistorial('c2_echeqs', e ? e.id : ((r.data || [])[0] || {}).id, [{ campo: e ? 'e-cheq · corregido' : 'e-cheq · emitido', ant: e ? e.numero + ' · ' + e.monto + ' · ' + e.fecha_pago : null, nuevo: row.numero + ' · ' + row.beneficiario + ' · ' + row.monto + ' · ' + row.fecha_pago }]);
+    }
+    C2.cerrarModal(); toast(e ? 'E-cheq corregido ✓' : pgNuevo ? 'E-cheq y gasto cargados ✓ El gasto queda pendiente hasta que se debite' : 'E-cheq cargado ✓ Queda comprometido hasta que se debite', 'ok');
+    if (pgNuevo || propio) await cargarPagos(); else await cargarEcheqs();
+    C2.render();
   };
 
   // ── ✓ Debitado: baja de la cuenta ──
