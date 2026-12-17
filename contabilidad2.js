@@ -2435,7 +2435,7 @@
       ${w ? `<div style="display:flex;gap:8px;margin-top:10px"><input type="text" id="c2fv-n" placeholder="Anotá el seguimiento: «le escribí por WhatsApp», «paga el viernes»…" style="flex:1"><button class="c2-btn" onclick="C2.facNota('${esc(o.key)}')">＋ Agregar nota</button></div>` : ''}
       ${notas.length ? `<table class="c2-t" style="margin-top:8px"><tbody>${notas.map(n => `<tr><td style="white-space:nowrap;width:1%">${fD(String(n.f || '').slice(0, 10))}</td><td>${esc(n.t || '')}<div class="c2-l2">${esc(n.u || '')}</div></td></tr>`).join('')}</tbody></table>` : '<div class="c2-f" style="margin-top:6px">Sin notas todavía.</div>'}`}`,
       [o.manual ? '' : `<button class="c2-btn" onclick="C2.cerrarModal();${esc(o.ir)}">Ir a la operación ›</button>`,
-        w && o.manual && !o.anulada && !cobros.length ? `<button class="c2-btn" onclick="C2.facNueva('${o.id}')">✏️ Editar</button><button class="c2-btn" onclick="C2.facAnular('${o.id}')">Anular</button>` : '',
+        w && o.manual && !o.anulada && !cobros.length ? `<button class="c2-btn" onclick="C2.facNueva('${o.id}')">✏️ Editar</button><button class="c2-btn" onclick="C2.facAnular('${o.id}')">Anular</button>` : w && o.manual && !o.anulada && puedeVolverFac() ? btnVolver(`C2.facAnular('${o.id}')`) : '',
         w && C2.ret.ok && !o.anulada && o.saldo >= 0.5 && o.cobrado >= 0.5 ? `<button class="c2-btn" onclick="C2.retCargar('${esc(o.key)}')">🧾 Cargar retenciones</button>` : '',   // v3.9.204
         w && !o.anulada && o.saldo >= 0.5 ? `<button class="c2-btn pri" onclick="C2.cerrarModal();${esc(o.cobrar)}">💰 Registrar cobro</button>` : ''].join(''));
   };
@@ -2648,11 +2648,52 @@
     C2._facPre = null; C2.cerrarModal(); toast(id ? 'Factura actualizada ✓' : 'Factura ' + numero + ' creada ✓', 'ok');
     await cargarFacturas(); C2.render();
   };
+  // v3.9.273: volver a sin facturar una factura que ya tiene cobros. Solo tolcese y admin, con la contraseña de su usuario.
+  //           Los cobros (y retenciones) de esa factura se anulan en Caja con el motivo; después se anula la factura como siempre.
+  const puedeVolverFac = () => ['tolcese', 'admin'].includes(String(ME?.usr || '').toLowerCase());
+  C2.volverFac = function (o) {   // o = { numero, movs, motId, texto, ok: () => confirmación de siempre }
+    if (!puedeVolverFac()) { toast('La factura tiene cobros: anulalos primero', 'warn'); return; }
+    const cerr = o.movs.find(m => C2.mesCerrado(m.fecha)); if (cerr) { toast('Un cobro es de un mes cerrado. ' + msgCerrado(cerr.fecha), 'warn'); return; }
+    C2._vf = o;
+    const tot = o.movs.reduce((a, m) => a + (num(m.monto) || 0), 0);
+    C2.modal('🔒 Volver a sin facturar · factura ' + esc(o.numero), `
+      <div style="font-size:var(--c2-fs);margin-bottom:10px">${o.texto}</div>
+      <div class="c2-note" style="background:var(--c2-neg-bg);margin:0 0 12px">Esta factura tiene cobros por <b>${$c(tot)}</b>. Se anulan también (no se borran: quedan anulados con el motivo) y la plata sale de la cuenta:
+        <div style="margin-top:6px">${o.movs.map(m => `• ${fD(m.fecha)} · <b>${$c(num(m.monto))}</b> · ${esc(m.retId ? 'retención ' + (RET_N[m.ret] || '') : (cuenta(m.cuenta_id) || {}).nombre || '—')}`).join('<br>')}</div></div>
+      <label class="c2m-l">Motivo (obligatorio)<input type="text" id="${o.motId}" placeholder="Ej.: se facturó mal, se rehace"></label>
+      <label class="c2m-l" style="margin-top:10px">Tu contraseña (la de entrar al sistema)<input type="password" id="c2vf-pw" autocomplete="current-password" onkeydown="if(event.key==='Enter')C2.volverFacOk()"></label>`,
+      `<button class="c2-btn" style="background:var(--c2-neg);border-color:var(--c2-neg);color:#fff" onclick="C2.volverFacOk()">↩️ Volver a sin facturar</button>`);
+  };
+  C2.volverFacOk = async function () {
+    const o = C2._vf; if (!o || !puedeVolverFac()) return;
+    const mot = String(val(o.motId) || '').trim(); if (mot.length < 3) return mErr('Escribí el motivo');
+    const pw = val('c2vf-pw'); if (!pw) return mErr('Poné tu contraseña');
+    bloquear(true); mErr('');
+    const r = await SB.rpc('clave_confirmar', { p_pwd: pw });
+    if (r.error || r.data !== true) {
+      bloquear(false); const el = document.getElementById('c2vf-pw'); if (el) { el.value = ''; el.focus(); }
+      return mErr(!r.error ? 'Contraseña incorrecta' : /clave_confirmar|schema cache|does not exist/i.test(r.error.message || '') ? 'Falta correr volver_factura.sql en Supabase' : String(r.error.message || r.error));
+    }
+    const ts = new Date().toISOString(), mm = 'Factura ' + o.numero + ' vuelta a sin facturar: ' + mot;
+    for (const m of o.movs) {
+      const x = m.retId ? await SB.from('c2_retenciones').update({ anulado: true, anulado_por: quien(), anulado_at: ts, motivo_anulacion: mm }).eq('id', Number(m.retId)).eq('anulado', false)
+        : await SB.from('c2_movimientos').update({ anulado: true, anulado_por: quien(), anulado_at: ts, motivo_anulacion: mm }).eq('id', m.id).eq('anulado', false);
+      if (x.error) { bloquear(false); await cargarCaja(); await cargarRet(); C2.render(); return mErr('No se pudo anular un cobro: ' + errTxt(x.error) + ' Revisá en Caja.'); }
+      if (!m.retId) {
+        const imp = impDePago(m); if (imp) await SB.from('c2_movimientos').update({ anulado: true, anulado_por: quien(), anulado_at: ts, motivo_anulacion: 'Anulado junto con el cobro: ' + mm }).eq('id', imp.id).eq('anulado', false);
+        if (typeof registrarHistorial === 'function') registrarHistorial('c2_movimientos', m.id, [{ campo: 'anulado', ant: 'false', nuevo: 'true · ' + mm }]);
+      }
+    }
+    await cargarCaja(); await cargarRet();
+    bloquear(false); C2._vf = null;
+    await o.ok();
+  };
+  const btnVolver = (on) => `<button class="c2-btn" style="color:var(--c2-neg);border-color:var(--c2-neg-line)" title="Solo Terce: anula los cobros y la factura (pide tu contraseña)" onclick="${on}">🔒 Volver a sin facturar</button>`;
   C2.facAnular = function (id) {
     if (!C2.puedeEscribir()) return;
     const f = facM(id); if (!f) return;
-    if (facMCobros(id).length) { toast('La factura tiene cobros: primero anulá los cobros en Caja', 'warn'); return; }
     if (C2.mesCerrado(f.fecha)) { toast(msgCerrado(f.fecha), 'warn'); return; }
+    if (facMCobros(id).length) return C2.volverFac({ numero: f.numero, movs: facMCobros(id), motId: 'c2fa-mot', texto: esc(f.cliente) + ' · ' + $c(num(f.total) || 0) + '. La factura queda anulada (no se borra).', ok: () => C2.facConfirmarAnular(String(f.id)) });
     C2.modal('Anular factura ' + esc(f.numero), `<div style="margin-bottom:10px">${esc(f.cliente)} · ${$c(num(f.total) || 0)}. Queda en la lista como anulada (no se borra).</div>
       <label class="c2m-l">Motivo<input type="text" id="c2fa-mot" placeholder="Por qué se anula"></label>`,
       `<button class="c2-btn pri" onclick="C2.facConfirmarAnular('${f.id}')">Anular</button>`);
@@ -2818,7 +2859,7 @@
     const filaFac = x => `<tr><td>${colorBanco(x.f.banco)}</td><td style="font-weight:700">${esc(rfMeses(x))}</td><td>${x.ops.length}</td><td class="n">${$c(x.neto)}</td><td class="n">${$c(x.iva)}</td><td class="n" style="font-weight:700">${$c(x.total)}</td>
         <td>${x.cobrada ? `<span class="c2-b gr">Cobrada ${fD(x.fechaCobro)}</span>` : x.cobrado ? `<span class="c2-b am">Cobro parcial · falta ${$c(x.saldo)}</span>` : `<span class="c2-b am">Facturada · sin cobrar</span>`}
           <div class="c2-f" style="font-size:var(--c2-fs-xs)">Factura ${esc(x.f.numero)} del ${fD(x.f.fecha)}${x.movs.length ? ' · cobros: ' + x.movs.map(m => fD(m.fecha) + ' ' + $c(num(m.monto)) + (m.ret ? ' (retención)' : '') + (w && !m.ret ? ` <a href="#" onclick="C2.abrirAnular('${m.id}');return false">anular</a>` : '')).join(' · ') : ''}</div></td>
-        <td style="text-align:right;white-space:nowrap">${w && !x.cobrada ? `<button class="c2-btn pri" style="padding:3px 10px;font-size:var(--c2-fs-sm)" onclick="C2.rfCobrar(${x.f.id})">💰 Registrar cobro</button>` : ''}${w && !x.movs.length ? ` <button class="c2-btn" style="padding:3px 10px;font-size:var(--c2-fs-sm);color:var(--c2-neg);border-color:var(--c2-neg-line)" onclick="C2.rfAnular(${x.f.id})">Anular</button>` : ''}</td></tr>`;
+        <td style="text-align:right;white-space:nowrap">${w && !x.cobrada ? `<button class="c2-btn pri" style="padding:3px 10px;font-size:var(--c2-fs-sm)" onclick="C2.rfCobrar(${x.f.id})">💰 Registrar cobro</button>` : ''}${w && !x.movs.length ? ` <button class="c2-btn" style="padding:3px 10px;font-size:var(--c2-fs-sm);color:var(--c2-neg);border-color:var(--c2-neg-line)" onclick="C2.rfAnular(${x.f.id})">Anular</button>` : w && puedeVolverFac() ? ` <button class="c2-btn" style="padding:3px 10px;font-size:var(--c2-fs-sm);color:var(--c2-neg);border-color:var(--c2-neg-line)" title="Solo Terce: anula los cobros y la factura (pide tu contraseña)" onclick="C2.rfAnular(${x.f.id})">🔒 Volver</button>` : ''}</td></tr>`;
     return `<div class="c2-card" style="border-color:var(--c2-acc)">
       <h3>🧾 Facturas de retribución</h3>
       <div class="c2-sub">Solo ${esc(rfBancos().map(bancoDisplay).join(', '))} paga retribución. Se le factura una vez por mes lo liquidado el mes anterior: ${pct(C2.coef.retribBanco)} + ${RF_IVA} % de IVA. La ganancia es el ${pct(C2.coef.retribBanco)} y cuenta en el mes en que el banco paga; el IVA va a la sección IVA en el mes de la factura.</div>
@@ -2903,7 +2944,7 @@
     if (!C2.puedeEscribir()) return;
     const f = rfDe(id); if (!f) return;
     if (C2.mesCerrado(f.fecha)) { toast(msgCerrado(f.fecha), 'warn'); return; }
-    if (rfCalc(f).movs.length) { toast('La factura tiene cobros: anulalos primero', 'warn'); return; }
+    if (rfCalc(f).movs.length) return C2.volverFac({ numero: f.numero, movs: rfCalc(f).movs, motId: 'c2ra-mot', texto: 'Las operaciones de esta factura vuelven a quedar <b>sin facturar</b>. La factura no se borra: queda anulada.', ok: () => C2.rfConfirmarAnular(f.id) });
     C2.modal('Anular factura ' + esc(f.numero), `
       <div style="font-size:var(--c2-fs);margin-bottom:10px">Las operaciones de esta factura vuelven a quedar <b>sin facturar</b>. La factura no se borra: queda anulada.</div>
       <label class="c2m-l">Motivo (obligatorio)<input type="text" id="c2ra-mot" placeholder="Ej.: número mal cargado"></label>`,
@@ -6163,7 +6204,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         <div style="overflow-x:auto"><table class="c2-t" style="min-width:720px"><thead><tr><th>Dominio</th><th>Nombre</th><th class="n">Honorario</th><th class="n">IVA</th><th class="n">Envío</th><th class="n">Formularios</th><th class="n">Legalización</th><th class="n">Total</th></tr></thead><tbody>${x.copias.map(c => { const p = copPartes(c); return `<tr class="click" onclick="C2.copAbrir('${esc(c.id)}')"><td style="font-weight:800">${esc(c.dominio || '—')}</td><td>${esc(c.nombre || '')}</td><td class="n">${$c(p.honorario)}</td><td class="n">${$c(p.iva)}</td><td class="n">${$c(p.envio)}</td><td class="n">${$c(p.form)}</td><td class="n">${$c(p.legal)}</td><td class="n" style="font-weight:700">${$c(p.total)}</td></tr>`; }).join('') || '<tr><td colspan="8" class="c2-f">Sin copias</td></tr>'}
           ${x.copias.length ? `<tr class="tot"><td colspan="2">Total factura (${x.copias.length} copia${x.copias.length !== 1 ? 's' : ''})</td><td class="n">${$c(x.P.honorario)}</td><td class="n">${$c(x.P.iva)}</td><td class="n">${$c(x.P.envio)}</td><td class="n">${$c(x.P.form)}</td><td class="n">${$c(x.P.legal)}</td><td class="n">${$c(x.total)}</td></tr>` : ''}</tbody></table></div>
         ${x.movs.length ? `<div class="c2-sub" style="margin-top:8px">Cobros: ${x.movs.map(m => `${fD(m.fecha)} ${$c(num(m.monto))} (${esc(m.ret ? 'retención ' + RET_N[m.ret] : (cuenta(m.cuenta_id) || {}).nombre || '—')})${w ? ` <a href="#" onclick="C2.abrirAnular('${m.id}');return false">anular</a>` : ''}`).join(' · ')}</div>` : ''}
-        ${w && !x.f.anulada ? `<div style="display:flex;gap:8px;margin-top:10px">${x.saldo >= 0.5 && C2.caja.ok ? `<button class="c2-btn pri" onclick="C2.copCobrar(${x.f.id})">💰 Registrar cobro</button>` : ''}${!x.movs.length ? `<button class="c2-btn" style="color:var(--c2-neg);border-color:var(--c2-neg-line)" onclick="C2.copAnularFac(${x.f.id})">Anular factura</button>` : ''}</div>` : ''}
+        ${w && !x.f.anulada ? `<div style="display:flex;gap:8px;margin-top:10px">${x.saldo >= 0.5 && C2.caja.ok ? `<button class="c2-btn pri" onclick="C2.copCobrar(${x.f.id})">💰 Registrar cobro</button>` : ''}${!x.movs.length ? `<button class="c2-btn" style="color:var(--c2-neg);border-color:var(--c2-neg-line)" onclick="C2.copAnularFac(${x.f.id})">Anular factura</button>` : puedeVolverFac() ? btnVolver(`C2.copAnularFac(${x.f.id})`) : ''}</div>` : ''}
       </td></tr>`;
       return `<tr class="click" onclick="C2.copFacId=${ab ? 'null' : x.f.id};C2.render()">
         <td${st}>${fD(x.f.fecha)}</td><td style="font-weight:700"${st}>${esc(x.f.numero)}</td><td${st}>${x.copias.length}</td>
@@ -6218,7 +6259,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     if (!C2.puedeEscribir()) return;
     const f = copFac(facId); if (!f) return;
     if (C2.mesCerrado(f.fecha)) { toast(msgCerrado(f.fecha), 'warn'); return; }
-    if (facMovs(f.id).length) { toast('La factura tiene cobros: anulalos primero', 'warn'); return; }
+    if (facMovs(f.id).length) return C2.volverFac({ numero: f.numero, movs: facMovs(f.id), motId: 'c2ca-mot', texto: 'Las copias de esta factura vuelven a quedar <b>sin facturar</b>. La factura no se borra: queda anulada.', ok: () => C2.copConfirmarAnularFac(f.id) });
     C2.modal('Anular factura ' + esc(f.numero), `
       <div style="font-size:var(--c2-fs);margin-bottom:10px">Las copias de esta factura vuelven a quedar <b>sin facturar</b>. La factura no se borra: queda anulada.</div>
       <label class="c2m-l">Motivo (obligatorio)<input type="text" id="c2ca-mot" placeholder="Ej.: número mal cargado"></label>`,
@@ -6543,7 +6584,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
               <tr><td>Factura</td><td class="n" style="font-weight:700">${esc(x.fac.numero)} · ${fD(x.fac.fecha)}</td></tr>
               <tr><td>Cobrado</td><td class="n pos">${$c(x.cobrado)}</td></tr>
               <tr class="tot"><td>Saldo a cobrar</td><td class="n">${$c(Math.max(x.saldo, 0))}</td></tr></tbody></table>
-              ${w ? `<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">${x.saldo >= 0.5 && C2.caja.ok ? `<button class="c2-btn pri" onclick="C2.socCobrar('${esc(s.id)}')">💰 Registrar cobro</button>` : ''}${!x.cobros.length && !bloq ? `<button class="c2-btn" style="color:var(--c2-neg);border-color:var(--c2-neg-line)" onclick="C2.socAnularFac('${esc(s.id)}')">Anular factura</button>` : ''}</div>` : ''}`
+              ${w ? `<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">${x.saldo >= 0.5 && C2.caja.ok ? `<button class="c2-btn pri" onclick="C2.socCobrar('${esc(s.id)}')">💰 Registrar cobro</button>` : ''}${!x.cobros.length && !bloq ? `<button class="c2-btn" style="color:var(--c2-neg);border-color:var(--c2-neg-line)" onclick="C2.socAnularFac('${esc(s.id)}')">Anular factura</button>` : !bloq && puedeVolverFac() ? btnVolver(`C2.socAnularFac('${esc(s.id)}')`) : ''}</div>` : ''}`
             : !x.honorario && w ? '<div class="c2-note" style="margin-top:10px;background:var(--c2-pend-bg)">Cargá el honorario con ✏️ Cargar montos para poder facturar.</div>' : ''}
           </div>
           <div class="c2-card">
@@ -6858,7 +6899,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
           ${g.ops.map(x => `<tr class="click" onclick="C2.socTab='operaciones';C2.socAbrir('${esc(x.s.id)}')"><td style="font-weight:700">${esc(x.s.nombre_sociedad || '—')}${x.s.nro_tramite ? ' · ' + esc(x.s.nro_tramite) : ''}</td><td>${esc(jdTrNom(x.s.tipo_tramite) || '—')}</td><td class="n">${$c(x.honorario)}</td><td class="n">${$c(x.iva)}</td><td class="n">${$c(x.total)}</td><td class="n">${x.saldo >= 0.5 ? $c(x.saldo) : ''}</td></tr>`).join('')}
           <tr class="tot"><td colspan="2">Total factura (${g.ops.length} operaci${g.ops.length !== 1 ? 'ones' : 'ón'})</td><td class="n">${$c(g.h)}</td><td class="n">${$c(g.i)}</td><td class="n">${$c(g.total)}</td><td class="n">${g.saldo >= 0.5 ? $c(g.saldo) : ''}</td></tr></tbody></table></div>
         ${g.movs.length ? `<div class="c2-sub" style="margin-top:8px">Cobros: ${g.movs.map(m => `${fD(m.fecha)} ${$c(num(m.monto))} (${esc(m.ret ? 'retención ' + RET_N[m.ret] : (cuenta(m.cuenta_id) || {}).nombre || '—')})${w ? ` <a href="#" onclick="C2.abrirAnular('${m.id}');return false">anular</a>` : ''}`).join(' · ')}</div>` : ''}
-        ${w ? `<div style="display:flex;gap:8px;margin-top:10px">${g.saldo >= 0.5 && C2.caja.ok ? `<button class="c2-btn pri" onclick="C2.socPagado('${esc(g.ops[0].s.id)}')">💰 Pagado</button>` : ''}${!g.movs.length ? `<button class="c2-btn" style="color:var(--c2-neg);border-color:var(--c2-neg-line)" onclick="C2.jdAnularFac('${esc(g.ops[0].s.id)}')">Anular factura</button>` : ''}</div>` : ''}
+        ${w ? `<div style="display:flex;gap:8px;margin-top:10px">${g.saldo >= 0.5 && C2.caja.ok ? `<button class="c2-btn pri" onclick="C2.socPagado('${esc(g.ops[0].s.id)}')">💰 Pagado</button>` : ''}${!g.movs.length ? `<button class="c2-btn" style="color:var(--c2-neg);border-color:var(--c2-neg-line)" onclick="C2.jdAnularFac('${esc(g.ops[0].s.id)}')">Anular factura</button>` : !C2.mesCerrado(g.fecha) && puedeVolverFac() ? btnVolver(`C2.jdAnularFac('${esc(g.ops[0].s.id)}')`) : ''}</div>` : ''}
       </td></tr>`;
       return `<tr class="click" onclick="C2.jdFacK=${ab ? 'null' : `'${esc(k).replace(/'/g, '')}'`};C2.render()">
         <td>${fD(g.fecha)}</td><td style="font-weight:700">${esc(g.numero)}</td><td>${g.ops.length}</td>
@@ -6884,8 +6925,8 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const s = socDe(id); if (!s) return;
     const x = C2.socCalc(s); if (!x.facturada) return;
     const g = jdFacs().find(f => String(f.numero).trim().toLowerCase() === String(x.fac.numero).trim().toLowerCase()); if (!g) return;
-    if (g.movs.length) { toast('La factura tiene cobros: anulalos primero', 'warn'); return; }
     if (C2.mesCerrado(g.fecha)) { toast(msgCerrado(g.fecha), 'warn'); return; }
+    if (g.movs.length) return C2.volverFac({ numero: g.numero, movs: g.movs, motId: 'c2ja-mot', texto: 'Las ' + g.ops.length + ' operaciones de esta factura vuelven a quedar <b>sin facturar</b>.', ok: () => C2.jdConfirmarAnular(String(id)) });
     C2.modal('Anular factura ' + esc(g.numero), `
       <div style="font-size:var(--c2-fs);margin-bottom:10px">Las ${g.ops.length} operaciones de esta factura vuelven a quedar <b>sin facturar</b>. Queda registrado en el historial.</div>
       <label class="c2m-l">Motivo (obligatorio)<input type="text" id="c2ja-mot" placeholder="Ej.: número mal cargado"></label>`,
@@ -7030,7 +7071,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const x = C2.socCalc(s);
     if (!x.facturada) return;
     if (C2.mesCerrado(x.fac.fecha)) { toast(msgCerrado(x.fac.fecha), 'warn'); return; }
-    if (x.cobros.length) { toast('La factura tiene cobros: anulalos primero', 'warn'); return; }
+    if (x.cobros.length) return C2.volverFac({ numero: x.fac.numero, movs: x.cobros, motId: 'c2sa-mot', texto: 'La operación vuelve a quedar <b>sin facturar</b> y se puede corregir el honorario.', ok: () => C2.socConfirmarAnularFac(String(s.id)) });
     C2.modal('Anular factura ' + esc(x.fac.numero), `
       <div style="font-size:var(--c2-fs);margin-bottom:10px">La operación vuelve a quedar <b>sin facturar</b> y se puede corregir el honorario. Queda registrado en el historial.</div>
       <label class="c2m-l">Motivo (obligatorio)<input type="text" id="c2sa-mot" placeholder="Ej.: número mal cargado"></label>`,
