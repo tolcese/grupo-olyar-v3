@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.280</title>
+<title>Grupo Olyar — Solicitudes v3.9.281</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.280';
+    var APP_VER='v3.9.281';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -673,6 +673,12 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
 .btn-asignar:hover{background:var(--blue);color:#fff;}
 /* v3.9.217: Usuarios y permisos se entra desde Empleados (no desde el menú) */
 #sb-usuarios{display:none!important}
+/* v3.9.281: pantallas chicas (notebooks y monitores viejos): se achica todo un poco para que entre (no en celular) */
+@media (min-width:769px) and (max-width:1440px){html{zoom:.9}#app{min-height:calc(100vh / .9)}}
+@media (min-width:769px) and (max-height:760px){html{zoom:.85}#app{min-height:calc(100vh / .85)}}
+@media (min-width:769px) and (max-width:1200px){html{zoom:.8}#app{min-height:calc(100vh / .8)}}
+@media (min-width:769px) and (max-height:620px){html{zoom:.78}#app{min-height:calc(100vh / .78)}}
+@media (min-width:769px){.overlay .modal{max-height:calc(100vh - 32px)}#app{max-width:none}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script><!-- v3.9.207: versión fija (antes @2 = la última que saliera) -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
