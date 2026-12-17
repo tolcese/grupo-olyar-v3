@@ -11,7 +11,7 @@
   'use strict';
   const FE = window.FE = window.FE || {};
   if (FE.version) return;
-  FE.version = '3.9.260';
+  FE.version = '3.9.286';
 
   // Feriados nacionales y días no laborables (bancos y registros cerrados).
   // 2027: calendario oficial publicado; los trasladables ya van en el lunes al que se mueven. Los días puente se agregan acá cuando salga el decreto.
@@ -68,7 +68,9 @@
 .fe-fr.am{background:#fef3c7;border-color:#fde68a;color:#78350f}
 .fe-fr.ro{background:#fee2e2;border-color:#fecaca;color:#7f1d1d}
 .fe-fr.vd{background:#dcfce7;border-color:#bbf7d0;color:#14532d}
-.fe-fr.am button,.fe-fr.ro button,.fe-fr.vd button{background:#0f172a;color:#fff}
+.fe-fr.bl{background:#fff;border-color:#e2e8f0;color:#0f172a}
+.fe-adm{display:inline-block;margin-inline-start:6px;font-size:10.5px;font-weight:800;background:#fef3c7;color:#78350f;border-radius:99px;padding:1px 8px;vertical-align:1px}
+.fe-fr.am button,.fe-fr.ro button,.fe-fr.vd button,.fe-fr.bl button{background:#0f172a;color:#fff}
 .fe-num{font-variant-numeric:tabular-nums;font-weight:900}
 #fe-ov{position:fixed;inset:0;z-index:9999;background:radial-gradient(circle at 50% 28%,#1e1b4b 0%,#020617 78%);display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff}
 #fe-card{position:relative;z-index:3;width:min(460px,92vw);max-height:92vh;overflow:auto;text-align:center;padding:26px 22px}
@@ -382,6 +384,204 @@
     }
   }
 
+  // 6 · el día (v3.9.284): un día como hoy, hace un año, lo propio del último día hábil y el ranking del equipo (solo admins)
+  // Efemérides: una lista fija, solo hechos con fecha segura. Los días sin dato no muestran la franja.
+  const EFEM = {
+    '01-01': [2002, '💶', 'Empezaron a circular los billetes y monedas de euro.'],
+    '01-09': [2007, '📱', 'Apple presentó el primer iPhone.'],
+    '01-15': [2001, '📚', 'Nació Wikipedia.'],
+    '01-21': [1976, '✈️', 'El Concorde hizo sus primeros vuelos comerciales.'],
+    '01-22': [1970, '✈️', 'El Boeing 747 hizo su primer vuelo comercial, de Nueva York a Londres.'],
+    '01-24': [1984, '💻', 'Salió a la venta la primera Macintosh.'],
+    '01-29': [1886, '🚗', 'Karl Benz patentó su automóvil, considerado el primero de la historia.'],
+    '02-03': [1813, '⚔️', 'San Martín ganó el combate de San Lorenzo.'],
+    '02-04': [2004, '👥', 'Nació Facebook.'],
+    '02-12': [1809, '🐢', 'Nació Charles Darwin.'],
+    '02-15': [1811, '🏫', 'Nació Domingo Faustino Sarmiento.'],
+    '02-27': [1812, '🇦🇷', 'Belgrano izó por primera vez la bandera, a orillas del Paraná, en Rosario.'],
+    '03-10': [1876, '☎️', 'Alexander Graham Bell hizo la primera llamada por teléfono.'],
+    '03-14': [1879, '🧠', 'Nació Albert Einstein.'],
+    '03-17': [1834, '🚗', 'Nació Gottlieb Daimler, pionero del motor a nafta.'],
+    '03-18': [1858, '⛽', 'Nació Rudolf Diesel, el del motor diésel.'],
+    '03-21': [2006, '🐦', 'Se publicó el primer tuit.'],
+    '03-26': [1991, '🤝', 'Argentina, Brasil, Paraguay y Uruguay firmaron el tratado que creó el Mercosur.'],
+    '03-31': [1889, '🗼', 'Se inauguró la Torre Eiffel.'],
+    '04-01': [1991, '💵', 'Empezó a regir la Convertibilidad: un peso, un dólar.'],
+    '04-02': [1982, '🇦🇷', 'Comenzó la guerra de Malvinas.'],
+    '04-03': [1973, '📞', 'Se hizo la primera llamada desde un teléfono celular.'],
+    '04-04': [1975, '💾', 'Se fundó Microsoft.'],
+    '04-12': [1961, '🚀', 'Yuri Gagarin fue la primera persona en viajar al espacio.'],
+    '04-15': [1912, '🚢', 'Se hundió el Titanic.'],
+    '04-17': [1964, '🐎', 'Ford presentó el primer Mustang.'],
+    '04-23': [2005, '▶️', 'Se subió el primer video a YouTube.'],
+    '05-01': [1994, '🏎️', 'Murió Ayrton Senna en el circuito de Imola.'],
+    '05-06': [1994, '🚆', 'Se inauguró el túnel bajo el Canal de la Mancha.'],
+    '05-08': [1886, '🥤', 'Se vendió la primera Coca-Cola, en una farmacia de Atlanta.'],
+    '05-09': [1967, '❤️', 'René Favaloro hizo el primer bypass coronario con su técnica.'],
+    '05-13': [1950, '🏁', 'Se corrió la primera carrera del Mundial de Fórmula 1, en Silverstone.'],
+    '05-20': [1927, '✈️', 'Charles Lindbergh despegó para cruzar solo el Atlántico sin escalas.'],
+    '05-23': [1936, '🏛️', 'Se inauguró el Obelisco de Buenos Aires.'],
+    '05-24': [1883, '🌉', 'Se inauguró el puente de Brooklyn.'],
+    '05-25': [1810, '🇦🇷', 'Se formó la Primera Junta.'],
+    '05-27': [1937, '🌉', 'Se inauguró el puente Golden Gate.'],
+    '06-11': [1904, '🚗', 'Se fundó el Automóvil Club Argentino.'],
+    '06-15': [1844, '🛞', 'Charles Goodyear patentó el caucho vulcanizado, base de las cubiertas.'],
+    '06-16': [1903, '🚗', 'Se fundó Ford Motor Company.'],
+    '06-20': [1820, '🇦🇷', 'Murió Manuel Belgrano.'],
+    '06-24': [1911, '🏎️', 'Nació Juan Manuel Fangio, en Balcarce.'],
+    '06-25': [1978, '⚽', 'Argentina ganó su primer Mundial.'],
+    '06-27': [1967, '🏧', 'Se instaló el primer cajero automático, en Londres.'],
+    '06-29': [1986, '⚽', 'Argentina ganó el Mundial de México.'],
+    '07-01': [2003, '🔋', 'Se fundó Tesla.'],
+    '07-04': [1776, '🇺🇸', 'Estados Unidos declaró su independencia.'],
+    '07-06': [1573, '⛪', 'Jerónimo Luis de Cabrera fundó Córdoba.'],
+    '07-09': [1816, '🇦🇷', 'Se declaró la Independencia en Tucumán.'],
+    '07-11': [1899, '🚗', 'Se fundó Fiat, en Turín.'],
+    '07-17': [1995, '🏎️', 'Murió Juan Manuel Fangio.'],
+    '07-20': [1969, '🌕', 'El Apolo 11 llegó a la Luna.'],
+    '07-30': [1863, '🚗', 'Nació Henry Ford.'],
+    '08-04': [1957, '🏆', 'Fangio ganó en Nürburgring y se aseguró su quinto título de Fórmula 1.'],
+    '08-05': [1888, '🚗', 'Bertha Benz hizo el primer viaje largo en auto: unos 100 km.'],
+    '08-06': [1991, '🌐', 'Se publicó la primera página web.'],
+    '08-15': [1914, '🚢', 'Se inauguró el Canal de Panamá.'],
+    '08-17': [1850, '🇦🇷', 'Murió José de San Martín.'],
+    '08-24': [1899, '📖', 'Nació Jorge Luis Borges.'],
+    '08-26': [1914, '📖', 'Nació Julio Cortázar.'],
+    '09-03': [1875, '🚗', 'Nació Ferdinand Porsche.'],
+    '09-04': [1998, '🔎', 'Se fundó Google.'],
+    '09-11': [1888, '🍎', 'Murió Sarmiento. Por eso es el Día del Maestro.'],
+    '09-28': [1928, '🧪', 'Alexander Fleming descubrió la penicilina.'],
+    '09-29': [1899, '🖊️', 'Nació Ladislao Biro, inventor de la birome. Por eso es el Día del Inventor.'],
+    '10-01': [1908, '🚗', 'Salió el Ford T, el auto que se fabricó en serie.'],
+    '10-04': [1957, '🛰️', 'Se lanzó el Sputnik, el primer satélite artificial.'],
+    '10-12': [1492, '⛵', 'Colón llegó a América.'],
+    '10-24': [2003, '✈️', 'El Concorde hizo su último vuelo comercial.'],
+    '10-26': [1891, '🏦', 'Se fundó el Banco de la Nación Argentina.'],
+    '10-28': [1886, '🗽', 'Se inauguró la Estatua de la Libertad.'],
+    '10-30': [1983, '🗳️', 'Argentina volvió a votar presidente.'],
+    '11-08': [1895, '🩻', 'Wilhelm Röntgen descubrió los rayos X.'],
+    '11-09': [1989, '🧱', 'Cayó el Muro de Berlín.'],
+    '11-11': [1926, '🛣️', 'Nació la Ruta 66, en Estados Unidos.'],
+    '11-17': [1869, '🚢', 'Se inauguró el Canal de Suez.'],
+    '11-20': [1845, '🇦🇷', 'Se libró el combate de la Vuelta de Obligado.'],
+    '11-25': [1844, '🚗', 'Nació Karl Benz.'],
+    '12-01': [1913, '🚇', 'Se inauguró la línea A del subte de Buenos Aires, la primera de América Latina.'],
+    '12-03': [1992, '💬', 'Se mandó el primer mensaje de texto (SMS).'],
+    '12-10': [1868, '🚦', 'Se instaló el primer semáforo, a gas, en Londres.'],
+    '12-17': [1903, '✈️', 'Los hermanos Wright hicieron el primer vuelo con motor. Duró 12 segundos.'],
+    '12-18': [2022, '⚽', 'Argentina ganó el Mundial de Qatar.'],
+    '12-23': [1947, '📻', 'Se presentó el transistor, la base de toda la electrónica.']
+  };
+  FE.EFEM = EFEM;
+  const QUIETO = 15;   // días sin cambios para contar un caso como destrabado
+  // qué cambios cuentan como "avanzar" una operación
+  const AVANCE = {
+    solicitud: /^estado$/,
+    prenda: /^(enProceso|presentada|finalizada|entregada)$/,
+    copas_registrales: /^estado$/,
+    sociedades: /^Terminada$/,
+    cba_tramites: /^(Terminado|Control|Entrega|Fecha ingreso registro|Retiro prenda|Retiro doc|Entrega de prenda agencia|Entrega doc a cliente)$/
+  };
+  const TIPO = { solicitud: ['solicitud', 'solicitudes'], prenda: ['prenda', 'prendas'], copas_registrales: ['copia', 'copias'], sociedades: ['sociedad', 'sociedades'], cba_tramites: ['trámite de Córdoba', 'trámites de Córdoba'] };
+  const esAvance = x => { const re = AVANCE[x.entidad]; const v = String(x.valor_nuevo == null ? '' : x.valor_nuevo).trim(); return !!(re && re.test(String(x.campo || '')) && v && !/^(false|0|null|no)$/i.test(v) && !/reabiert/i.test(v)); };
+  const isoDia = s => new Date(s + 'T00:00:00').toISOString();   // medianoche local → hora del servidor
+  const diaDe = t => { const d = new Date(t); return isNaN(d) ? '' : ymd(d); };
+  const ultimoHabil = d => { let x = sumar(d, -1); for (let i = 0; i < 12 && !habil(x); i++) x = sumar(x, -1); return x; };
+  const lista = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1];
+  const cuantos = (n, t) => nf(n) + ' ' + t[n === 1 ? 0 : 1];
+  const primerNom = s => String(s || "").trim().split(/\s+/)[0];
+  const traer = async q => { const r = typeof _sbAll === 'function' ? await _sbAll(q) : await q(); return (r && r.data) || []; };
+
+  function efemeride() {
+    const e = EFEM[hoy().slice(5)]; if (!e) return;
+    franja({ k: 'efem', orden: 5, e: e[1], t: 'Un día como hoy, en ' + e[0], s: h(e[2]) });
+  }
+  function haceUnAnio() {
+    if (typeof RECORDS === 'undefined' || !RECORDS.length || !veArea('comercial')) return;
+    const d = hoy(), a = (Number(d.slice(0, 4)) - 1) + d.slice(4);
+    const sol = RECORDS.filter(r => (nF(r.fechaReg) || nF(r.fecha)) === a).length;
+    const pren = RECORDS.filter(r => typeof etFechaPaso === 'function' && nF(etFechaPaso(r, 'prenda_entregada')) === a).length;
+    if (!sol && !pren) return;
+    const p = [];
+    if (sol) p.push((sol === 1 ? 'se cargó ' : 'se cargaron ') + cuantos(sol, TIPO.solicitud));
+    if (pren) p.push((pren === 1 ? 'se entregó ' : 'se entregaron ') + cuantos(pren, TIPO.prenda));
+    franja({ k: 'haceanio', orden: 6, e: '🕰️', t: 'Hace un año en el sistema', s: 'El ' + dm(a) + '/' + a.slice(0, 4) + ' ' + lista(p) + '.' });
+  }
+  // fecha en que se dio de alta el caso, si el sistema la tiene a mano (para casos sin cambios anteriores)
+  function alta(ent, id) {
+    try {
+      if ((ent === 'solicitud' || ent === 'prenda') && typeof RECORDS !== 'undefined') { const r = RECORDS.find(x => String(x.id) === String(id)); return r ? (nF(r.fechaReg) || nF(r.fecha)) : ''; }
+      if (ent === 'copas_registrales' && typeof COPAS_CACHE !== 'undefined') { const r = (COPAS_CACHE || []).find(x => String(x.id) === String(id)); return r ? nF(r.fechaPedido) : ''; }
+      if (ent === 'sociedades' && typeof SOC_TODAS !== 'undefined') { const r = (SOC_TODAS || []).find(x => String(x.id) === String(id)); return r ? nF(r.fecha) : ''; }
+      if (ent === 'cba_tramites' && typeof CBA !== 'undefined' && CBA && CBA.rows) { const r = CBA.rows.find(x => String(x.id) === String(id)); return r ? nF(r.ingreso_oficina) : ''; }
+    } catch (e) {}
+    return '';
+  }
+  async function elDia() {
+    const u = yo(); if (!u || u.rol === 'invitado') return;
+    const d = hoy(), prev = ultimoHabil(d), ini = sumar(prev, -45);
+    const cuando = prev === sumar(d, -1) ? 'Ayer' : 'El ' + DIAS[diaD(prev).getDay()];
+    const quienes = [...new Set([u.nom, u.usr].filter(Boolean))];
+    // lo propio: todos los cambios de los últimos 45 días
+    const mios = await traer(() => SB.from('historial_cambios').select('entidad,entidad_id,campo,valor_nuevo,created_at').in('usuario', quienes).gte('created_at', isoDia(ini)).lt('created_at', isoDia(d)).order('created_at'));
+    const activos = new Set(), porDia = {}, ops = new Map();
+    mios.forEach(x => {
+      const f = diaDe(x.created_at); if (!f) return; activos.add(f);
+      if (!esAvance(x)) return;
+      const k = x.entidad + '|' + x.entidad_id;
+      (porDia[f] = porDia[f] || new Set()).add(k);
+      if (f === prev && !ops.has(k)) ops.set(k, x);
+    });
+    // ayer avanzaste
+    if (ops.size) {
+      const c = {}; ops.forEach(x => { c[x.entidad] = (c[x.entidad] || 0) + 1; });
+      const det = Object.keys(TIPO).filter(e => c[e]).map(e => cuantos(c[e], TIPO[e]));
+      const mes = prev.slice(0, 7), delMes = Object.keys(porDia).filter(f => f.slice(0, 7) === mes);
+      const mejor = delMes.length >= 3 && delMes.every(f => f === prev || porDia[f].size < ops.size);
+      franja({ k: 'avance', orden: 7, tono: 'vd', e: '✅', t: cuando + ' avanzaste ' + cuantos(ops.size, ['operación', 'operaciones']), s: lista(det) + '.' + (mejor ? ' Tu mejor día de ' + MESES[Number(mes.slice(5)) - 1] + '.' : '') });
+    }
+    // racha de días hábiles seguidos con algún cambio
+    let n = 0, desde = prev;
+    for (let x = prev, i = 0; i < 45; i++, x = sumar(x, -1)) { if (!habil(x)) continue; if (!activos.has(x)) break; n++; desde = x; }
+    if (n >= 3) franja({ k: 'racha', orden: 8, tono: 'am', e: '🔥', t: nf(n) + ' días hábiles seguidos', s: 'Moviste algo todos los días hábiles desde el ' + DIAS[diaD(desde).getDay()] + ' ' + dm(desde) + '.' });
+    // destrabados: casos que movió ayer y llevaban más de 15 días sin cambios
+    if (ops.size) {
+      try {
+        const ids = [...new Set([...ops.values()].map(x => String(x.entidad_id)))];
+        const ents = [...new Set([...ops.values()].map(x => x.entidad))];
+        const antes = await traer(() => SB.from('historial_cambios').select('entidad,entidad_id,created_at').in('entidad', ents).in('entidad_id', ids).gte('created_at', isoDia(sumar(prev, -400))).lt('created_at', isoDia(prev)).order('created_at'));
+        const ult = {}; antes.forEach(x => { ult[x.entidad + '|' + x.entidad_id] = diaDe(x.created_at); });
+        const dest = [];
+        ops.forEach((x, k) => { const f = ult[k] || alta(x.entidad, x.entidad_id); if (f && f < prev && difDias(f, prev) > QUIETO) dest.push({ e: x.entidad, dias: difDias(f, prev) }); });
+        if (dest.length) {
+          const s = dest.length === 1 ? (TIPO[dest[0].e][0].charAt(0).toUpperCase() + TIPO[dest[0].e][0].slice(1)) + ' que llevaba ' + nf(dest[0].dias) + ' días sin cambios.' : 'Llevaban más de ' + QUIETO + ' días sin cambios.';
+          franja({ k: 'destrabe', orden: 9, e: '🔓', t: 'Destrabaste ' + cuantos(dest.length, ['caso', 'casos']), s });
+        }
+      } catch (e) { console.warn('fechas · destrabados:', e); }
+    }
+    // ranking del equipo: solo admins
+    if (esAdmin()) {
+      try {
+        const todos = await traer(() => SB.from('historial_cambios').select('entidad,entidad_id,campo,valor_nuevo,usuario,created_at').in('entidad', Object.keys(AVANCE)).gte('created_at', isoDia(prev)).lt('created_at', isoDia(sumar(prev, 1))).order('created_at'));
+        const R = {}; todos.forEach(x => { if (!x.usuario || x.usuario === '—' || !esAvance(x)) return; (R[x.usuario] = R[x.usuario] || new Set()).add(x.entidad + '|' + x.entidad_id); });
+        const top = Object.entries(R).map(([q, s]) => [q, s.size]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+        // simulaciones: bancos cargados en "Bancos / Simulaciones" de las solicitudes que cada uno cargó ese día
+        let sim = null;
+        if (typeof RECORDS !== 'undefined' && RECORDS.length) {
+          const S = {};
+          RECORDS.forEach(r => { if (!r.usuario || nF(r.fechaReg) !== prev) return; const b = (typeof getBancos === 'function' ? getBancos(r) : (r.bancos || [])).filter(x => x && x.banco).length; if (!b) return; const s = S[r.usuario] = S[r.usuario] || { b: 0, s: 0 }; s.b += b; s.s++; });
+          const m = Object.entries(S).sort((a, b) => b[1].b - a[1].b || b[1].s - a[1].s)[0]; if (m) sim = m;
+        }
+        if (top.length || sim) {
+          const med = ['🥇', '🥈', '🥉'];
+          let s = top.length ? top.map((x, i) => med[i] + ' ' + h(primerNom(x[0])) + ' <b style="display:inline">' + nf(x[1]) + '</b>').join(' &nbsp;·&nbsp; ') : 'Nadie avanzó operaciones.';
+          if (sim) s += '<br>🧮 Más simulaciones cargadas en solicitudes: ' + h(primerNom(sim[0])) + ', ' + cuantos(sim[1].b, ['banco', 'bancos']) + ' en ' + cuantos(sim[1].s, TIPO.solicitud) + '.';
+          franja({ k: 'ranking', orden: 6.5, tono: 'bl', e: '🏆', t: cuando + ' en el equipo <span class="fe-adm">Solo admins</span>', s });
+        }
+      } catch (e) { console.warn('fechas · ranking:', e); }
+    }
+  }
+
   // ── arranque (lo llama sistema.js después de entrar) ──
   FE.iniciar = async function () {
     if (!yo() || typeof SB === 'undefined') return;
@@ -395,6 +595,10 @@
     try { await aniversarios(); } catch (e) { console.warn('fechas · aniversarios:', e); }
     pintar();
     try { hitos(); } catch (e) { console.warn('fechas · hitos:', e); }
+    try { efemeride(); haceUnAnio(); } catch (e) { console.warn('fechas · el día:', e); }
+    pintar();
+    try { await elDia(); } catch (e) { console.warn('fechas · el día:', e); }
+    pintar();
     // los hitos se revisan cada 15 minutos (alguien puede llegar al número mientras el sistema está abierto)
     if (!FE._int) FE._int = setInterval(() => { try { hitos(); } catch (e) {} }, 15 * 60000);
   };
