@@ -8313,7 +8313,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         <div class="c2-kpi" style="border-color:${disp < 0 ? 'var(--c2-neg)' : 'var(--c2-pos)'}"><div class="l">Disponible</div><div class="v" style="color:${disp < 0 ? 'var(--c2-neg)' : 'var(--c2-pos)'}">${$c(disp)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">bancos + efectivo − no tocar − a pagar</div></div>
       </div>` : ''}
       ${verCaja && C2.pg.verNT ? vistaNoTocar(NT, w) : ''}
-      ${venc.length + prVenc.length + ecVenc.length ? `<div class="c2-note" style="background:var(--c2-neg-bg);margin:0 0 12px">⏰ ${venc.length + prVenc.length + ecVenc.length} pago${venc.length + prVenc.length + ecVenc.length === 1 ? '' : 's'} de días anteriores sin pagar (${$c(venc.reduce((a, x) => a + x.falta, 0) + prTot(prVenc) + ecTot(ecVenc))}). Están arriba en rojo.${ecVenc.length ? ' Los 🧾 e-cheq: si el banco ya los cobró, tocá ✓ Debitado.' : ''}</div>` : ''}
+      ${venc.length + prVenc.length + ecVenc.length ? `<div class="c2-note" style="background:var(--c2-neg-bg);margin:0 0 12px">⏰ ${venc.length + prVenc.length + ecVenc.length} pago${venc.length + prVenc.length + ecVenc.length === 1 ? '' : 's'} de días anteriores sin pagar (${$c(venc.reduce((a, x) => a + x.falta, 0) + prTot(prVenc) + ecTot(ecVenc))}). Están arriba en rojo.${ecVenc.length ? ' Los 🧾 e-cheq: si el banco ya los cobró, tocá 💸 Pagar.' : ''}</div>` : ''}
       ${echPendCaja().length ? `<div class="c2-note" style="background:var(--c2-pend-bg);margin:0 0 12px">⚠️ ${echPendCaja().length} e-cheq debitado${echPendCaja().length !== 1 ? 's' : ''} sin registrar en Caja. <a href="#" onclick="C2.cajaTab='echeq';C2.ir('caja');return false"><b>Ver e-cheq</b></a></div>` : ''}
       ${(() => { const pendAp = venc.concat(L).filter(x => x.falta >= 0.5).map(x => { const a = apDePago(x.p); return apEstado(a.clave, a.fecha, a.monto); }).concat(prVenc.concat(prDia).map(x => { const a = apDeProg(x); return apEstado(a.clave, a.fecha, a.monto); })).filter(e => !e.ok && !e.sinSQL).length;
         const nSel = Object.keys(C2.ap.sel).length;
@@ -8364,7 +8364,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   };
 
   // ══ v3.9.269: 🧾 E-CHEQ EMITIDOS (decisiones del dueño 16/12/2026 · SQL echeqs.sql) ══
-  // Solo e-cheq (Santander y Galicia). Resta de la cuenta el día que se debita (botón ✓ Debitado). Mientras tanto queda «comprometido».
+  // Solo e-cheq (Santander y Galicia). Resta de la cuenta el día que se debita (botón 💸 Pagar). Mientras tanto queda «comprometido».
   // Si paga un gasto de Pagos del día, ese gasto sigue pendiente hasta que se debita: en Pagos del día aparece el día de pago del e-cheq.
   C2.ech = { ok: false, err: null, items: [], f: { estado: 'emitido', q: '' } };
   async function cargarEcheqs() {
@@ -8413,8 +8413,8 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     if (f.q) { const q = f.q.toLowerCase(); L = L.filter(e => [e.numero, e.beneficiario, e.cuit, e.concepto, e.pago_det, echCta(e), e.monto].join(' ').toLowerCase().includes(q)); }
     L.sort((a, b) => f.estado === 'emitido' ? String(a.fecha_pago).localeCompare(String(b.fecha_pago)) || a.id - b.id : String(b.fecha_pago).localeCompare(String(a.fecha_pago)) || b.id - a.id);
     const badge = e => e.estado === 'anulado' ? '<span class="c2-b gy">Anulado</span>' : echSinCaja(e) ? '<span class="c2-b am" title="El banco ya lo cobró pero el pago todavía no está en Caja">Debitado · falta en Caja</span>' : e.estado === 'debitado' ? `<span class="c2-b gr">Debitado ${fD(e.fecha_debito)}</span>`
-      : String(e.fecha_pago) < hoyF ? '<span class="c2-b re">Vencido · sin marcar</span>' : String(e.fecha_pago) === hoyF ? '<span class="c2-b re">Se debita hoy</span>' : `<span class="c2-b bl">Se debita en ${-dias(e.fecha_pago)} d</span>`;
-    const acc = e => !w ? '' : e.estado === 'emitido' ? `<button class="c2-btn pri" style="padding:4px 10px" onclick="C2.echDebitar(${e.id})">✓ Debitado</button> <button class="c2-btn" style="padding:4px 8px" title="Corregir" onclick="C2.echEditar(${e.id})">✏️</button> <button class="c2-btn" style="padding:4px 8px" title="Anular" onclick="C2.echAnular(${e.id})">🚫</button>`
+      : String(e.fecha_pago) < hoyF ? '<span class="c2-b re">Vencido · sin pagar</span>' : String(e.fecha_pago) === hoyF ? '<span class="c2-b re">Se debita hoy</span>' : `<span class="c2-b bl">Se debita en ${-dias(e.fecha_pago)} d</span>`;
+    const acc = e => !w ? '' : e.estado === 'emitido' ? `<button class="c2-btn pri" style="padding:4px 10px" onclick="C2.echDebitar(${e.id})" title="Se debitó: registra el pago en Caja">💸 Pagar</button> <button class="c2-btn" style="padding:4px 8px" title="Corregir" onclick="C2.echEditar(${e.id})">✏️</button> <button class="c2-btn" style="padding:4px 8px" title="Anular" onclick="C2.echAnular(${e.id})">🚫</button>`
       : echSinCaja(e) ? `<button class="c2-btn pri" style="padding:4px 10px" onclick="C2.echRegistrar(${e.id})">Registrar en Caja</button> <button class="c2-btn" style="padding:4px 8px" title="No se debitó: vuelve a sin debitar" onclick="C2.echNoDebitado(${e.id})">↩️</button>` : '';
     const filas = L.map(e => `<tr${e.estado === 'emitido' && String(e.fecha_pago) < hoyF ? ' style="background:var(--c2-neg-bg)"' : ''}>
         <td style="white-space:nowrap"><b>${fD(e.fecha_pago)}</b><div class="c2-f" style="font-size:var(--c2-fs-xs)">emitido ${fD(e.fecha_emision)}</div></td>
@@ -8437,7 +8437,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
           <input id="c2-echq" placeholder="🔍 N°, a quién, concepto…" value="${esc(f.q)}" oninput="C2.ech.f.q=this.value;clearTimeout(C2._t);C2._t=setTimeout(()=>{C2.render();const i=document.getElementById('c2-echq');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)" style="min-width:220px">
           <span class="c2-kick">${L.length} e-cheq · ${$c(S(L))}</span>
         </div>
-        <div class="c2-sub" style="margin-bottom:8px">Un e-cheq no mueve Caja hasta que el banco lo cobra: ese día tocá <b>✓ Debitado</b> (también aparece en Pagos del día). Si paga un gasto de Pagos del día, ese gasto queda pendiente hasta que se debita.</div>
+        <div class="c2-sub" style="margin-bottom:8px">Un e-cheq no mueve Caja hasta que el banco lo cobra: ese día tocá <b>💸 Pagar</b> (también aparece en Pagos del día). Si se anula ese pago en Caja, el e-cheq vuelve solo a «sin debitar». Si paga un gasto de Pagos del día, ese gasto queda pendiente hasta que se debita.</div>
         <div style="overflow-x:auto">${L.length ? `<table class="c2-t ancha"><thead><tr><th>Se debita</th><th>E-cheq</th><th>A quién</th><th>Qué paga</th><th class="n">Monto</th><th>Estado</th><th></th></tr></thead><tbody>${filas}</tbody></table>` : `<div class="c2-empty">${f.estado === 'emitido' && !f.q ? '✅ No hay e-cheq sin debitar.' : 'No hay e-cheq con estos filtros.'}</div>`}</div>
       </div>`;
   }
@@ -8475,13 +8475,13 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         <label class="c2m-l">Fecha de pago (se debita) *<input type="date" id="c2ec-fp" value="${esc(e ? String(e.fecha_pago).slice(0, 10) : '')}"></label>
         <label class="c2m-l">Concepto / detalle<input type="text" id="c2ec-d" value="${esc(e ? e.concepto || '' : '')}" placeholder="Ej.: factura 0001-00001234"></label>
       </div>
-      <div class="c2-f" id="c2ec-ay" style="font-size:var(--c2-fs-sm);margin-top:8px">${modo === 'nuevo' ? 'Se carga el gasto en Pagos del día para la fecha de pago. Queda pendiente y se paga solo cuando marcás el e-cheq ✓ Debitado.' : 'No mueve Caja ahora: queda comprometido en la cuenta y aparece en Pagos del día el día de pago.'}</div>`,
+      <div class="c2-f" id="c2ec-ay" style="font-size:var(--c2-fs-sm);margin-top:8px">${modo === 'nuevo' ? 'Se carga el gasto en Pagos del día para la fecha de pago. Queda pendiente y se paga cuando tocás 💸 Pagar en el e-cheq.' : 'No mueve Caja ahora: queda comprometido en la cuenta y aparece en Pagos del día el día de pago.'}</div>`,
       `<button class="c2-btn pri" onclick="C2.echGuardar(${e ? e.id : 'null'})">Guardar</button>`);
   };
   C2.echModo = function (v) {
     const pl = document.getElementById('c2ec-pl'); if (pl) pl.style.display = v === 'pend' ? '' : 'none';
     document.querySelectorAll('.c2ec-nv').forEach(x => { x.style.display = v === 'nuevo' ? '' : 'none'; });
-    const ay = document.getElementById('c2ec-ay'); if (ay) ay.textContent = v === 'nuevo' ? 'Se carga el gasto en Pagos del día para la fecha de pago. Queda pendiente y se paga solo cuando marcás el e-cheq ✓ Debitado.' : 'No mueve Caja ahora: queda comprometido en la cuenta y aparece en Pagos del día el día de pago.';
+    const ay = document.getElementById('c2ec-ay'); if (ay) ay.textContent = v === 'nuevo' ? 'Se carga el gasto en Pagos del día para la fecha de pago. Queda pendiente y se paga cuando tocás 💸 Pagar en el e-cheq.' : 'No mueve Caja ahora: queda comprometido en la cuenta y aparece en Pagos del día el día de pago.';
   };
   C2.echElegirPago = function (k) {
     const o = (C2._echP || []).find(x => x.k === k);
@@ -8552,14 +8552,14 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       : esPg ? `Se registra el pago de <b>${esc(e.pago_det || '')}</b> por <b>${$c(num(e.monto))}</b> desde <b>${esc(echCta(e))}</b>, y deja de estar pendiente.`
       : `Queda debitado y se abre el pago de <b>${esc(e.pago_det || '')}</b> para registrarlo en Caja: elegí <b>${esc(echCta(e))}</b> y <b>${$c(num(e.monto))}</b>. Cuando lo guardes, el e-cheq se une solo.`;
     const conCat = !k || !vivo || esPg;
-    C2.modal('✓ E-cheq debitado · N° ' + esc(e.numero), `
+    C2.modal('💸 Pagar e-cheq N° ' + esc(e.numero), `
       <div style="font-size:var(--c2-fs);margin-bottom:10px">${esc(e.beneficiario)} · <b>${$c(num(e.monto))}</b> · se debitaba el ${fD(e.fecha_pago)}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
         <label class="c2m-l">Fecha en que se debitó<input type="date" id="c2ed-f" value="${fDef}" max="${hoy()}"></label>
         ${conCat ? `<label class="c2m-l">Categoría de gasto<select id="c2ed-g"><option value="">— Sin categoría (no suma en Gastos) —</option>${cats.map(c => `<option value="${c.id}"${String(e.gasto_cat_id) === String(c.id) ? ' selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></label>` : ''}
       </div>
       <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:10px">${que}</div>`,
-      `<button class="c2-btn pri" onclick="C2.echConfirmarDebito(${e.id})">✓ Se debitó</button>`);
+      `<button class="c2-btn pri" onclick="C2.echConfirmarDebito(${e.id})">💸 Pagar · se debitó</button>`);
   };
   C2.echConfirmarDebito = async function (id) {
     if (!C2.puedeEscribir()) return;
@@ -8611,6 +8611,16 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   C2.echVincular = async function () {
     try {
       if (!C2.ech.ok || !C2.caja.ok || C2._echVinc) return;
+      // v3.9.272: si se anuló en Caja el pago de un e-cheq, vuelve solo a «sin debitar» (y a Pagos del día)
+      const anul = C2.ech.items.filter(e => e.estado === 'debitado' && e.mov_id && C2.caja.movs.some(m => String(m.id) === String(e.mov_id) && m.anulado));
+      if (anul.length) {
+        C2._echVinc = true;
+        for (const e of anul) {
+          const r = await SB.from('c2_echeqs').update({ estado: 'emitido', fecha_debito: null, mov_id: null, actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('id', e.id).eq('estado', 'debitado').eq('mov_id', e.mov_id);
+          if (!r.error && typeof registrarHistorial === 'function') registrarHistorial('c2_echeqs', e.id, [{ campo: 'e-cheq · pago anulado en Caja', ant: 'debitado · mov ' + e.mov_id, nuevo: 'emitido' }]);
+        }
+        C2._echVinc = false; await cargarEcheqs(); C2.render(); return;
+      }
       const pc = echPendCaja(); if (!pc.length) return;
       C2._echVinc = true;
       const usados = new Set(C2.ech.items.filter(x => x.mov_id && echMovOk(x)).map(x => String(x.mov_id)));
@@ -8655,8 +8665,8 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const p = e.pago_det ? `paga ${esc(e.pago_det)}` : esc(e.concepto || (gcat(e.gasto_cat_id) || {}).nombre || '');
     return `<tr${v ? ' style="background:var(--c2-neg-bg)"' : ''}>${apr ? '<td></td>' : ''}<td>${v ? fD(e.fecha_pago) + '<br>' : ''}<b>🧾 ${esc(e.beneficiario)}</b><div class="c2-f" style="font-size:var(--c2-fs-xs)">E-cheq N° ${esc(e.numero)}${p ? ' · ' + p : ''}</div></td>
       <td class="n">${$c(num(e.monto))}</td><td class="n">${$c(num(e.monto))}</td><td class="n">—</td><td class="n">—</td><td class="n" style="font-weight:800">${$c(num(e.monto))}</td><td style="font-size:var(--c2-fs-xs)">${esc(echCta(e))}</td>
-      <td>${v ? '<span class="c2-b re">Vencido · sin marcar</span>' : '<span class="c2-b bl">E-cheq · se debita</span>'}</td>
-      <td class="n" style="white-space:nowrap">${w ? `<button class="c2-btn pri" style="padding:4px 10px" onclick="C2.echDebitar(${e.id})">✓ Debitado</button>` : ''}</td></tr>`;
+      <td>${v ? (String(e.fecha_pago) === hoy() ? '<span class="c2-b re">E-cheq de hoy · sin pagar</span>' : '<span class="c2-b re">Vencido · sin pagar</span>') : '<span class="c2-b bl">E-cheq · se debita</span>'}</td>
+      <td class="n" style="white-space:nowrap">${w ? `<button class="c2-btn pri" style="padding:4px 10px" onclick="C2.echDebitar(${e.id})" title="Se debitó: registra el pago en Caja">💸 Pagar</button>` : ''}</td></tr>`;
   }
 
   // ── alta / edición de un pago ──
