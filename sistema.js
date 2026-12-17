@@ -1812,6 +1812,7 @@ function verDetallePresupuesto(id) {
     ${row('Legalizaciones', mon(p.legalizaciones))}
     ${presupGastosFilas(p).map(g => row(g.texto || 'Gasto vario', mon(g.precio))).join('')}
     ${row('Honorarios', mon(p.honorarios))}
+    ${p.iva_honorarios ? row('IVA 21 % sobre honorarios', mon(p.iva_honorarios)) : ''}
     ${row('Anotaciones Personales', mon(p.anotaciones_personales))}
     ${row('Informe de Dominio', mon(p.informe_dominio))}
     ${sec('Deuda')}
@@ -1908,6 +1909,7 @@ function nuevoPresupuesto() {
     const el = document.getElementById('pf-'+id);
     if (el) el.value = '';
   });
+  { const hi = document.getElementById('pf-hon-iva'); if (hi) hi.value = 'no'; }   // v3.9.277
   // Reset formularios dinámicos
   _formulariosItems = [];
   renderFormulariosList();
@@ -1979,6 +1981,7 @@ function editarPresupuesto(id) {
   document.getElementById('pf-movilidad').value = p.movilidad || '';
   document.getElementById('pf-altas-bajas').value = p.altas_bajas || '';
   document.getElementById('pf-honorarios').value = p.honorarios || '';
+  { const hi = document.getElementById('pf-hon-iva'); if (hi) hi.value = p.hon_iva ? 'si' : 'no'; }   // v3.9.277
   document.getElementById('pf-obs').value = p.observaciones || '';
   calcPresup();
   document.querySelectorAll('#v-presupuesto-form input[inputmode="decimal"]').forEach(el=>fmtCampoMoneda(el));
@@ -2910,6 +2913,8 @@ document.addEventListener('focusout', function(e){
   }
 }, true);
 
+// v3.9.277: IVA 21 % sobre los honorarios (Sí / No en la parte 3). Se suma al total y va en línea aparte.
+function presupIvaHon() { if (document.getElementById('pf-hon-iva')?.value !== 'si') return 0; return Math.round(parseMoneda(document.getElementById('pf-honorarios')?.value) * 0.21 * 100) / 100; }
 function calcPresup() {
   const n = id => parseMoneda(document.getElementById(id)?.value);
   const val = n('pf-valuacion');
@@ -2921,7 +2926,7 @@ function calcPresup() {
     n('pf-anotaciones') + n('pf-informe-dominio') +
     n('pf-mun1-valor') + n('pf-mun2-valor') + n('pf-multas-valor') +
     n('pf-munjuicios-valor') + n('pf-rentasjuicios-valor') +
-    n('pf-movilidad') + n('pf-altas-bajas') + n('pf-honorarios');
+    n('pf-movilidad') + n('pf-altas-bajas') + n('pf-honorarios') + presupIvaHon();   // v3.9.277: + IVA de honorarios
   const hc = document.getElementById('pf-certificacion'); if (hc) hc.value = getTotalCert();
   document.getElementById('pf-total-display').textContent = '$' + total.toLocaleString('es-AR', {minimumFractionDigits:2, maximumFractionDigits:2});
   // v3.9.128: subtotales por sección y resumen de la derecha
@@ -2929,9 +2934,13 @@ function calcPresup() {
   const hon = n('pf-honorarios');
   const deuda = n('pf-mun1-valor') + n('pf-mun2-valor') + n('pf-multas-valor') + n('pf-munjuicios-valor') + n('pf-rentasjuicios-valor');
   const otros = n('pf-movilidad') + n('pf-altas-bajas');
-  const costos = total - deuda - otros - hon;
+  const ivaH = presupIvaHon();   // v3.9.277
+  { const w = document.getElementById('pf-iva-hon-w'), i = document.getElementById('pf-iva-hon'), rw = document.getElementById('pf-r-iva-w');
+    const si = document.getElementById('pf-hon-iva')?.value === 'si';
+    if (w) w.style.display = si ? '' : 'none'; if (rw) rw.style.display = si ? '' : 'none'; if (i) i.value = fmtMonedaAR(ivaH); }
+  const costos = total - deuda - otros - hon - ivaH;
   const st = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = fm(v); };
-  st('pf-sub-costos', costos + hon); st('pf-sub-deuda', deuda); st('pf-sub-otros', otros);
+  st('pf-sub-costos', costos + hon + ivaH); st('pf-r-iva', ivaH); st('pf-sub-deuda', deuda); st('pf-sub-otros', otros);
   st('pf-r-costos', costos); st('pf-r-hon', hon); st('pf-r-deuda', deuda); st('pf-r-otros', otros); st('pf-total-mbar', total);
   const pc = presupCostosForm();   // v3.9.130: ganancia con el "Me sale" de Precios
   st('pf-r-mesale', pc.me_sale); st('pf-r-gan', pc.ganancia);
@@ -2999,7 +3008,7 @@ async function presupPDF(p) {
   const ce = presupCertFilas(p); if (ce.length) ce.forEach(c => f('Certificación ' + (c.nombre || '') + (c.cant > 1 ? ' x' + c.cant : ''), c.importe)); else f('Certificación', p.certificacion);
   f('Legalizaciones' + (p.legal_cant > 1 ? ' x' + p.legal_cant : ''), p.legalizaciones);
   presupGastosFilas(p).forEach(g => f(g.texto || 'Gasto', g.precio));
-  f('Honorarios', p.honorarios, true); f('Anotaciones personales', p.anotaciones_personales); f('Informe de dominio', p.informe_dominio);
+  f('Honorarios', p.honorarios, true); f('IVA 21 % sobre honorarios', p.iva_honorarios, true); f('Anotaciones personales', p.anotaciones_personales); f('Informe de dominio', p.informe_dominio);
   doc.autoTable(Object.assign({}, base, { startY: doc.lastAutoTable.finalY + 4, head: [['Concepto', { content: 'Importe', styles: { halign: 'right' } }]], body: filas.length ? filas : [['—', '']],
     theme: 'striped', headStyles: { fillColor: [30, 41, 59] } }));
   const per = v => v ? String(v) : 'PENDIENTE';
@@ -3099,7 +3108,7 @@ async function guardarPresupuesto(opts) {
     municipalidad_juicios_periodo: t('pf-munjuicios-periodo') || 'PENDIENTE', municipalidad_juicios_valor: n('pf-munjuicios-valor'),
     rentas_juicios_periodo: t('pf-rentasjuicios-periodo') || 'PENDIENTE', rentas_juicios_valor: n('pf-rentasjuicios-valor'),
     movilidad: n('pf-movilidad'), altas_bajas: n('pf-altas-bajas'),
-    honorarios: n('pf-honorarios'), total: Math.round(total*100)/100,
+    honorarios: n('pf-honorarios'), hon_iva: document.getElementById('pf-hon-iva')?.value === 'si', iva_honorarios: presupIvaHon() || null, total: Math.round(total*100)/100,
     observaciones: t('pf-obs'), estado: _presupEstadoGuardar(t('pf-estado')),
     costos: presupCostosForm(), telefono: t('pf-telefono'),   // v3.9.129
     creado_por: ME?.usr || null
@@ -3182,6 +3191,7 @@ function imprimirPresupuesto() {
     movilidad: parseMoneda(document.getElementById('pf-movilidad').value)||0,
     altas_bajas: parseMoneda(document.getElementById('pf-altas-bajas').value)||0,
     honorarios: parseMoneda(document.getElementById('pf-honorarios').value)||0,
+    iva_honorarios: presupIvaHon() || 0,
     observaciones: document.getElementById('pf-obs').value,
     total: parseMoneda(document.getElementById('pf-total-display').textContent)||0
   };
@@ -3262,6 +3272,7 @@ function generarImpresionPresupuesto(p) {
     ${p.legalizaciones?`<tr class="row-item"><td>LEGALIZACIONES${p.legal_cant>1?' x'+p.legal_cant:''}</td><td style="text-align:right">${mon(p.legalizaciones)}</td></tr>`:''}
     ${presupGastosFilas(p).map(g => `<tr class="row-item"><td>${String(g.texto||'Gasto').toUpperCase()}</td><td style="text-align:right">${mon(g.precio)}</td></tr>`).join('')}
     ${p.honorarios?`<tr class="honorarios-row row-item"><td><b>HONORARIOS</b></td><td style="text-align:right"><b>${mon(p.honorarios)}</b></td></tr>`:''}
+    ${p.iva_honorarios?`<tr class="honorarios-row row-item"><td><b>IVA 21 % SOBRE HONORARIOS</b></td><td style="text-align:right"><b>${mon(p.iva_honorarios)}</b></td></tr>`:''}
     ${p.anotaciones_personales?`<tr class="row-item"><td>ANOTACIONES PERSONALES</td><td style="text-align:right">${mon(p.anotaciones_personales)}</td></tr>`:''}
     ${p.informe_dominio?`<tr class="row-item"><td>INFORME DE DOMINIO</td><td style="text-align:right">${mon(p.informe_dominio)}</td></tr>`:''}
   </table>
