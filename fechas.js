@@ -11,7 +11,7 @@
   'use strict';
   const FE = window.FE = window.FE || {};
   if (FE.version) return;
-  FE.version = '3.9.286';
+  FE.version = '3.9.287';
 
   // Feriados nacionales y días no laborables (bancos y registros cerrados).
   // 2027: calendario oficial publicado; los trasladables ya van en el lunes al que se mueven. Los días puente se agregan acá cuando salga el decreto.
@@ -57,20 +57,52 @@
     if (document.getElementById('fe-css')) return;
     const st = document.createElement('style'); st.id = 'fe-css';
     st.textContent = `
-#fe-franjas{display:flex;flex-direction:column;gap:10px;margin:-22px 0 22px}
-#fe-franjas:empty{display:none}
-.fe-fr{display:flex;align-items:center;gap:12px;border-radius:14px;padding:11px 14px;font-size:13.5px;line-height:1.35;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);color:#fff}
-.fe-fr .e{font-size:24px;flex:none}
-.fe-fr .t{flex:1;min-width:0}
-.fe-fr b{display:block;font-size:14.5px}
-.fe-fr button{flex:none;border:0;border-radius:10px;padding:7px 12px;font-weight:800;font-size:13px;cursor:pointer;background:#fff;color:#1e3a8a}
-.fe-fr .x{background:transparent;color:inherit;opacity:.7;padding:4px 6px;font-size:15px}
+#v-panel-principal.fe-con-col > div:first-child{margin-left:max(286px,calc(50% - 440px)) !important}
+#fe-col{position:absolute;z-index:2;top:40px;left:max(16px,calc(50% - 710px));width:250px;display:flex;flex-direction:column;gap:10px}
+#fe-col:empty{display:none}
+.fe-colt{display:flex;align-items:center;font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.88);margin:0 2px 2px}
+.fe-colt .fe-cerrar{display:none;margin-inline-start:auto;background:transparent;border:0;color:#fff;font-size:18px;cursor:pointer}
+.fe-fr,.fe-rot{border-radius:14px;padding:10px 12px;font-size:13px;line-height:1.35;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.26);color:#fff}
+.fe-fr{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.fe-fr .e{font-size:21px;flex:none}
+.fe-fr .t{flex:1 1 150px;min-width:0}
+.fe-fr b{display:block;font-size:13.5px}
+.fe-fr button{flex:none;border:0;border-radius:10px;padding:6px 11px;font-weight:800;font-size:12.5px;cursor:pointer;background:#fff;color:#1e3a8a}
+.fe-fr .x{background:transparent;color:inherit;opacity:.7;padding:2px 4px;font-size:14px;align-self:flex-start}
 .fe-fr.am{background:#fef3c7;border-color:#fde68a;color:#78350f}
 .fe-fr.ro{background:#fee2e2;border-color:#fecaca;color:#7f1d1d}
 .fe-fr.vd{background:#dcfce7;border-color:#bbf7d0;color:#14532d}
-.fe-fr.bl{background:#fff;border-color:#e2e8f0;color:#0f172a}
-.fe-adm{display:inline-block;margin-inline-start:6px;font-size:10.5px;font-weight:800;background:#fef3c7;color:#78350f;border-radius:99px;padding:1px 8px;vertical-align:1px}
-.fe-fr.am button,.fe-fr.ro button,.fe-fr.vd button,.fe-fr.bl button{background:#0f172a;color:#fff}
+.fe-fr.am button,.fe-fr.ro button,.fe-fr.vd button{background:#0f172a;color:#fff}
+.fe-rot{display:block;width:100%;text-align:left;font-family:inherit;cursor:pointer}
+.fe-rot:hover{background:rgba(255,255,255,.2)}
+.fe-rot .h,.fe-eq .h{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;opacity:.88}
+.fe-rot .mas{margin-inline-start:auto;letter-spacing:0;text-transform:none;font-weight:700}
+.fe-rot .cu{display:flex;gap:9px;align-items:flex-start;margin-top:7px;min-height:56px;transition:opacity .35s}
+.fe-rot .cu .e{font-size:21px;line-height:1.1;flex:none}
+.fe-rot .cu b{display:block;font-size:13.5px}
+.fe-rot .dots{display:flex;gap:5px;margin-top:7px}.fe-rot .dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.3)}.fe-rot .dots i.on{background:#fde68a}
+.fe-eq{border-radius:14px;padding:10px 12px;background:#fff;color:#0f172a;font-size:13px}
+.fe-eq .h{color:#78350f;opacity:1}
+.fe-eq .cols{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:7px}
+.fe-eq .q{font-size:11px;font-weight:800;color:#64748b;margin-bottom:2px}
+.fe-eq ol{margin:0;padding:0;list-style:none}.fe-eq li{display:flex;gap:4px;padding:2px 0}.fe-eq li b{margin-inline-start:auto;font-variant-numeric:tabular-nums}
+.fe-eq p{margin:0;color:#64748b}
+#fe-hoy-bt{display:none}
+#fe-dia-ab{position:fixed;inset:0;z-index:9995;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+#fe-dia-ab .fe-ab{background:#fff;color:#0f172a;border-radius:16px;padding:16px 18px;width:min(420px,100%);max-height:86vh;overflow:auto;box-shadow:0 14px 40px rgba(0,0,0,.35)}
+#fe-dia-ab .hd{display:flex;align-items:center;font-weight:800;font-size:16px}
+#fe-dia-ab .hd button{margin-inline-start:auto;background:transparent;border:0;font-size:18px;color:#64748b;cursor:pointer}
+#fe-dia-ab ul{margin:10px 0 0;padding:0;list-style:none}
+#fe-dia-ab li{display:flex;gap:10px;padding:9px 0;border-top:1px solid #eef2f7;font-size:14px;line-height:1.4}#fe-dia-ab li:first-child{border-top:0}
+#fe-dia-ab li .e{font-size:20px;flex:none}#fe-dia-ab li b{display:block}
+@media (max-width:1199px){
+#v-panel-principal.fe-con-col > div:first-child{margin-left:auto !important}
+#fe-col{position:fixed;top:0;bottom:0;left:0;width:280px;max-width:86vw;overflow:auto;padding:18px 14px;background:linear-gradient(160deg,#0f172a,#1e3a8a);box-shadow:4px 0 24px rgba(0,0,0,.35);transform:translateX(-105%);transition:transform .25s;z-index:9990}
+#fe-col.open{transform:none}
+.fe-colt .fe-cerrar{display:block}
+#fe-hoy-bt{display:block;position:fixed;left:0;top:42%;z-index:9989;border:0;border-radius:0 12px 12px 0;padding:12px 7px;background:#fde68a;color:#1e1b4b;font-weight:800;font-size:13px;writing-mode:vertical-rl;cursor:pointer;box-shadow:2px 2px 10px rgba(0,0,0,.25)}
+}
+@media (prefers-reduced-motion:reduce){.fe-rot .cu,#fe-col{transition:none}}
 .fe-num{font-variant-numeric:tabular-nums;font-weight:900}
 #fe-ov{position:fixed;inset:0;z-index:9999;background:radial-gradient(circle at 50% 28%,#1e1b4b 0%,#020617 78%);display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff}
 #fe-card{position:relative;z-index:3;width:min(460px,92vw);max-height:92vh;overflow:auto;text-align:center;padding:26px 22px}
@@ -139,24 +171,59 @@
     return (m === mf && Math.min(d, ult) === df && yf > y) ? yf - y : 0;
   }
 
-  // ── franjas del Panel principal ──
+  // ── columna del día, a la izquierda del Panel principal (v3.9.287) ──
   const FR = [];
   function franja(o) { FR.push(o); }
+  const SET = { hoy: [], tuyo: [] };   // tarjetas que rotan: { e, t, s } (t y s ya escapados)
+  let EQ = null;                         // tarjeta del equipo (solo admins), html armado
+  const SETS = [['hoy', '📅 Un día como hoy'], ['tuyo', '🔥 Lo tuyo']];
+  const sinMov = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+  function abrir(titulo, L) {
+    const v = document.getElementById('fe-dia-ab'); if (v) v.remove();
+    const ov = document.createElement('div'); ov.id = 'fe-dia-ab';
+    ov.innerHTML = `<div class="fe-ab" role="dialog" aria-label="${h(titulo)}"><div class="hd">${h(titulo)}<button type="button" aria-label="Cerrar">✕</button></div><ul>${L.map(x => `<li><span class="e">${x.e}</span><div><b>${x.t}</b>${x.s || ''}</div></li>`).join('')}</ul></div>`;
+    const cerrar = () => { ov.remove(); document.removeEventListener('keydown', esc); };
+    const esc = ev => { if (ev.key === 'Escape') cerrar(); };
+    ov.onclick = ev => { if (ev.target === ov) cerrar(); };
+    ov.querySelector('.hd button').onclick = cerrar;
+    document.addEventListener('keydown', esc);
+    document.body.appendChild(ov);
+  }
   function pintar() {
     const pp = document.getElementById('v-panel-principal'); if (!pp) return;
-    let box = document.getElementById('fe-franjas');
-    if (!box) {
-      box = document.createElement('div'); box.id = 'fe-franjas';
-      const ref = document.getElementById('pp-borrados') || document.getElementById('pp-grid');
-      if (!ref) return; ref.parentNode.insertBefore(box, ref);
-    }
+    const viejo = document.getElementById('fe-franjas'); if (viejo) viejo.remove();
+    let col = document.getElementById('fe-col');
+    if (!col) { col = document.createElement('aside'); col.id = 'fe-col'; col.setAttribute('aria-label', 'El día'); pp.appendChild(col); }
+    let bt = document.getElementById('fe-hoy-bt');
+    if (!bt) { bt = document.createElement('button'); bt.type = 'button'; bt.id = 'fe-hoy-bt'; bt.textContent = '☀️ Hoy'; bt.onclick = () => col.classList.toggle('open'); pp.appendChild(bt); }
+    (FE._rot || []).forEach(clearInterval); FE._rot = [];
     const dia = hoy();
     const L = FR.filter(f => !visto('olyar_fe_x_' + f.k + '_' + dia)).sort((a, b) => (a.orden || 9) - (b.orden || 9));
-    box.innerHTML = L.map((f, i) => `<div class="fe-fr ${f.tono || ''}" data-i="${i}"><span class="e">${f.e}</span><div class="t"><b>${f.t}</b>${f.s || ''}</div>${f.bt ? `<button type="button" data-a="bt">${h(f.bt)}</button>` : ''}<button type="button" class="x" data-a="x" title="Ocultar por hoy" aria-label="Ocultar por hoy">✕</button></div>`).join('');
-    box.querySelectorAll('.fe-fr').forEach(el => {
+    const partes = [];
+    SETS.forEach(([k, t]) => { if (SET[k].length) partes.push(`<button type="button" class="fe-rot" data-set="${k}" data-t="${h(t)}"></button>`); });
+    if (EQ) partes.push(EQ);
+    L.forEach((f, i) => partes.push(`<div class="fe-fr ${f.tono || ''}" data-i="${i}"><span class="e">${f.e}</span><div class="t"><b>${f.t}</b>${f.s || ''}</div>${f.bt ? `<button type="button" data-a="bt">${h(f.bt)}</button>` : ''}<button type="button" class="x" data-a="x" title="Ocultar por hoy" aria-label="Ocultar por hoy">✕</button></div>`));
+    if (!partes.length) { col.innerHTML = ''; pp.classList.remove('fe-con-col'); bt.style.display = 'none'; return; }
+    pp.classList.add('fe-con-col'); bt.style.display = '';
+    const d = diaD(dia);
+    col.innerHTML = `<div class="fe-colt">☀️ ${DIAS[d.getDay()]} ${d.getDate()}<button type="button" class="fe-cerrar" aria-label="Cerrar">✕</button></div>` + partes.join('');
+    col.querySelector('.fe-cerrar').onclick = () => col.classList.remove('open');
+    col.querySelectorAll('.fe-fr').forEach(el => {
       const f = L[Number(el.dataset.i)];
       el.querySelector('[data-a="x"]').onclick = () => { try { localStorage.setItem('olyar_fe_x_' + f.k + '_' + dia, '1'); } catch (e) {} el.remove(); };
       const b = el.querySelector('[data-a="bt"]'); if (b && f.fn) b.onclick = f.fn;
+    });
+    col.querySelectorAll('.fe-rot').forEach((b, n) => {
+      const S = SET[b.dataset.set], t = b.dataset.t; let i = 0, quieto = false;
+      const ver = () => { const x = S[i]; b.innerHTML = `<div class="h">${h(t)}<span class="mas">Ver todo ›</span></div><div class="cu"><span class="e">${x.e}</span><div><b>${x.t}</b>${x.s || ''}</div></div>${S.length > 1 ? `<div class="dots">${S.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</div>` : ''}`; };
+      ver();
+      b.onclick = () => abrir(t, S);
+      b.onmouseenter = () => { quieto = true; }; b.onmouseleave = () => { quieto = false; };
+      if (S.length > 1 && !sinMov()) FE._rot.push(setInterval(() => {
+        if (quieto || document.hidden) return;
+        const cu = b.querySelector('.cu'); if (cu) cu.style.opacity = '0';
+        setTimeout(() => { i = (i + 1) % S.length; ver(); }, 350);
+      }, 8000 + n * 900));
     });
   }
 
@@ -492,20 +559,42 @@
   const primerNom = s => String(s || "").trim().split(/\s+/)[0];
   const traer = async q => { const r = typeof _sbAll === 'function' ? await _sbAll(q) : await q(); return (r && r.data) || []; };
 
+  const it = (e, t, s) => ({ e, t, s });
   function efemeride() {
     const e = EFEM[hoy().slice(5)]; if (!e) return;
-    franja({ k: 'efem', orden: 5, e: e[1], t: 'Un día como hoy, en ' + e[0], s: h(e[2]) });
+    SET.hoy.push(it(e[1], 'En ' + e[0], h(e[2])));
   }
-  function haceUnAnio() {
+  // datos del sistema para "Un día como hoy" (solo quien ve Comercial: usa las solicitudes ya cargadas)
+  function delSistema() {
     if (typeof RECORDS === 'undefined' || !RECORDS.length || !veArea('comercial')) return;
-    const d = hoy(), a = (Number(d.slice(0, 4)) - 1) + d.slice(4);
-    const sol = RECORDS.filter(r => (nF(r.fechaReg) || nF(r.fecha)) === a).length;
+    const d = hoy(), Y = d.slice(0, 4), a = (Number(Y) - 1) + d.slice(4);
+    const fSol = r => nF(r.fechaReg) || nF(r.fecha);
+    // hace un año
+    const sol = RECORDS.filter(r => fSol(r) === a).length;
     const pren = RECORDS.filter(r => typeof etFechaPaso === 'function' && nF(etFechaPaso(r, 'prenda_entregada')) === a).length;
-    if (!sol && !pren) return;
-    const p = [];
-    if (sol) p.push((sol === 1 ? 'se cargó ' : 'se cargaron ') + cuantos(sol, TIPO.solicitud));
-    if (pren) p.push((pren === 1 ? 'se entregó ' : 'se entregaron ') + cuantos(pren, TIPO.prenda));
-    franja({ k: 'haceanio', orden: 6, e: '🕰️', t: 'Hace un año en el sistema', s: 'El ' + dm(a) + '/' + a.slice(0, 4) + ' ' + lista(p) + '.' });
+    if (sol || pren) {
+      const p = [];
+      if (sol) p.push((sol === 1 ? 'se cargó ' : 'se cargaron ') + cuantos(sol, TIPO.solicitud));
+      if (pren) p.push((pren === 1 ? 'se entregó ' : 'se entregaron ') + cuantos(pren, TIPO.prenda));
+      SET.hoy.push(it('🕰️', 'Hace un año', 'El ' + dm(a) + '/' + a.slice(0, 4) + ' ' + lista(p) + '.'));
+    }
+    // este mes contra el anterior
+    const mes = d.slice(0, 7), dAnt = diaD(mes + '-01'); dAnt.setMonth(dAnt.getMonth() - 1);
+    const mesAnt = ymd(dAnt).slice(0, 7);
+    const nMes = RECORDS.filter(r => { const f = fSol(r); return f.slice(0, 7) === mes && f <= d; }).length;
+    const nAnt = RECORDS.filter(r => fSol(r).slice(0, 7) === mesAnt).length;
+    if (nMes || nAnt) {
+      const dif = nMes - nAnt;
+      SET.hoy.push(it('📈', 'Este mes', 'Llevamos ' + cuantos(nMes, TIPO.solicitud) + '. En todo ' + MESES[dAnt.getMonth()] + ' fueron ' + nf(nAnt) + (dif > 0 ? ': ya son ' + nf(dif) + ' más.' : '.')));
+    }
+    // el día de la semana que más se carga en el año
+    const W = [0, 0, 0, 0, 0, 0, 0]; let tot = 0;
+    RECORDS.forEach(r => { const f = fSol(r); if (f.slice(0, 4) !== Y || f > d) return; W[diaD(f).getDay()]++; tot++; });
+    if (tot >= 20) {
+      const w = W.indexOf(Math.max(...W)), pc = Math.round(W[w] * 100 / tot);
+      const plural = { lunes: 'lunes', martes: 'martes', 'miércoles': 'miércoles', jueves: 'jueves', viernes: 'viernes', 'sábado': 'sábados', domingo: 'domingos' }[DIAS[w]];
+      SET.hoy.push(it('🗓️', 'El día que más se carga', 'Los ' + plural + ': el ' + pc + '% de las solicitudes de ' + Y + '.'));
+    }
   }
   // fecha en que se dio de alta el caso, si el sistema la tiene a mano (para casos sin cambios anteriores)
   function alta(ent, id) {
@@ -519,10 +608,10 @@
   }
   async function elDia() {
     const u = yo(); if (!u || u.rol === 'invitado') return;
-    const d = hoy(), prev = ultimoHabil(d), ini = sumar(prev, -45);
+    const d = hoy(), Y = d.slice(0, 4), prev = ultimoHabil(d);
+    const ini = [sumar(prev, -45), Y + '-01-01'].sort()[0];
     const cuando = prev === sumar(d, -1) ? 'Ayer' : 'El ' + DIAS[diaD(prev).getDay()];
     const quienes = [...new Set([u.nom, u.usr].filter(Boolean))];
-    // lo propio: todos los cambios de los últimos 45 días
     const mios = await traer(() => SB.from('historial_cambios').select('entidad,entidad_id,campo,valor_nuevo,created_at').in('usuario', quienes).gte('created_at', isoDia(ini)).lt('created_at', isoDia(d)).order('created_at'));
     const activos = new Set(), porDia = {}, ops = new Map();
     mios.forEach(x => {
@@ -532,19 +621,17 @@
       (porDia[f] = porDia[f] || new Set()).add(k);
       if (f === prev && !ops.has(k)) ops.set(k, x);
     });
-    // ayer avanzaste
+    // lo que avanzó el último día hábil
     if (ops.size) {
       const c = {}; ops.forEach(x => { c[x.entidad] = (c[x.entidad] || 0) + 1; });
       const det = Object.keys(TIPO).filter(e => c[e]).map(e => cuantos(c[e], TIPO[e]));
-      const mes = prev.slice(0, 7), delMes = Object.keys(porDia).filter(f => f.slice(0, 7) === mes);
-      const mejor = delMes.length >= 3 && delMes.every(f => f === prev || porDia[f].size < ops.size);
-      franja({ k: 'avance', orden: 7, tono: 'vd', e: '✅', t: cuando + ' avanzaste ' + cuantos(ops.size, ['operación', 'operaciones']), s: lista(det) + '.' + (mejor ? ' Tu mejor día de ' + MESES[Number(mes.slice(5)) - 1] + '.' : '') });
+      SET.tuyo.push(it('✅', cuando + ' avanzaste ' + cuantos(ops.size, ['operación', 'operaciones']), lista(det) + '.'));
     }
     // racha de días hábiles seguidos con algún cambio
     let n = 0, desde = prev;
-    for (let x = prev, i = 0; i < 45; i++, x = sumar(x, -1)) { if (!habil(x)) continue; if (!activos.has(x)) break; n++; desde = x; }
-    if (n >= 3) franja({ k: 'racha', orden: 8, tono: 'am', e: '🔥', t: nf(n) + ' días hábiles seguidos', s: 'Moviste algo todos los días hábiles desde el ' + DIAS[diaD(desde).getDay()] + ' ' + dm(desde) + '.' });
-    // destrabados: casos que movió ayer y llevaban más de 15 días sin cambios
+    for (let x = prev, i = 0; i < 400 && x >= ini; i++, x = sumar(x, -1)) { if (!habil(x)) continue; if (!activos.has(x)) break; n++; desde = x; }
+    if (n >= 3) SET.tuyo.push(it('🔥', nf(n) + ' días hábiles seguidos', 'Moviste algo todos los días hábiles desde el ' + DIAS[diaD(desde).getDay()] + ' ' + dm(desde) + '.'));
+    // casos que movió y llevaban más de 15 días sin cambios
     if (ops.size) {
       try {
         const ids = [...new Set([...ops.values()].map(x => String(x.entidad_id)))];
@@ -555,30 +642,34 @@
         ops.forEach((x, k) => { const f = ult[k] || alta(x.entidad, x.entidad_id); if (f && f < prev && difDias(f, prev) > QUIETO) dest.push({ e: x.entidad, dias: difDias(f, prev) }); });
         if (dest.length) {
           const s = dest.length === 1 ? (TIPO[dest[0].e][0].charAt(0).toUpperCase() + TIPO[dest[0].e][0].slice(1)) + ' que llevaba ' + nf(dest[0].dias) + ' días sin cambios.' : 'Llevaban más de ' + QUIETO + ' días sin cambios.';
-          franja({ k: 'destrabe', orden: 9, e: '🔓', t: 'Destrabaste ' + cuantos(dest.length, ['caso', 'casos']), s });
+          SET.tuyo.push(it('🔓', 'Destrabaste ' + cuantos(dest.length, ['caso', 'casos']), s));
         }
       } catch (e) { console.warn('fechas · destrabados:', e); }
     }
-    // ranking del equipo: solo admins
+    // mejor día del mes
+    const mes = prev.slice(0, 7), delMes = Object.keys(porDia).filter(f => f.slice(0, 7) === mes).sort();
+    if (delMes.length >= 2) {
+      const m = delMes.reduce((a, f) => porDia[f].size > porDia[a].size ? f : a, delMes[0]);
+      if (porDia[m].size >= 2) SET.tuyo.push(it('⭐', 'Tu mejor día de ' + MESES[Number(mes.slice(5)) - 1], 'El ' + DIAS[diaD(m).getDay()] + ' ' + Number(m.slice(8)) + ', con ' + cuantos(porDia[m].size, ['operación', 'operaciones']) + '.'));
+    }
+    // días con movimiento en el año
+    const enAnio = [...activos].filter(f => f.slice(0, 4) === Y).length;
+    if (enAnio >= 5) SET.tuyo.push(it('📆', 'En ' + Y, 'Moviste algo en ' + nf(enAnio) + ' días.'));
+    // el equipo: solo admins. Quién avanzó más operaciones y quién cargó más solicitudes nuevas
     if (esAdmin()) {
       try {
         const todos = await traer(() => SB.from('historial_cambios').select('entidad,entidad_id,campo,valor_nuevo,usuario,created_at').in('entidad', Object.keys(AVANCE)).gte('created_at', isoDia(prev)).lt('created_at', isoDia(sumar(prev, 1))).order('created_at'));
         const R = {}; todos.forEach(x => { if (!x.usuario || x.usuario === '—' || !esAvance(x)) return; (R[x.usuario] = R[x.usuario] || new Set()).add(x.entidad + '|' + x.entidad_id); });
-        const top = Object.entries(R).map(([q, s]) => [q, s.size]).sort((a, b) => b[1] - a[1]).slice(0, 3);
-        // simulaciones: bancos cargados en "Bancos / Simulaciones" de las solicitudes que cada uno cargó ese día
-        let sim = null;
-        if (typeof RECORDS !== 'undefined' && RECORDS.length) {
-          const S = {};
-          RECORDS.forEach(r => { if (!r.usuario || nF(r.fechaReg) !== prev) return; const b = (typeof getBancos === 'function' ? getBancos(r) : (r.bancos || [])).filter(x => x && x.banco).length; if (!b) return; const s = S[r.usuario] = S[r.usuario] || { b: 0, s: 0 }; s.b += b; s.s++; });
-          const m = Object.entries(S).sort((a, b) => b[1].b - a[1].b || b[1].s - a[1].s)[0]; if (m) sim = m;
-        }
-        if (top.length || sim) {
+        const av = Object.entries(R).map(([q, s]) => [q, s.size]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+        const C = {};
+        if (typeof RECORDS !== 'undefined') RECORDS.forEach(r => { if (r.usuario && nF(r.fechaReg) === prev) C[r.usuario] = (C[r.usuario] || 0) + 1; });
+        const ca = Object.entries(C).sort((a, b) => b[1] - a[1]).slice(0, 3);
+        if (av.length || ca.length) {
           const med = ['🥇', '🥈', '🥉'];
-          let s = top.length ? top.map((x, i) => med[i] + ' ' + h(primerNom(x[0])) + ' <b style="display:inline">' + nf(x[1]) + '</b>').join(' &nbsp;·&nbsp; ') : 'Nadie avanzó operaciones.';
-          if (sim) s += '<br>🧮 Más simulaciones cargadas en solicitudes: ' + h(primerNom(sim[0])) + ', ' + cuantos(sim[1].b, ['banco', 'bancos']) + ' en ' + cuantos(sim[1].s, TIPO.solicitud) + '.';
-          franja({ k: 'ranking', orden: 6.5, tono: 'bl', e: '🏆', t: cuando + ' en el equipo <span class="fe-adm">Solo admins</span>', s });
+          const ol = L => L.length ? '<ol>' + L.map((x, i) => `<li>${med[i]} ${h(primerNom(x[0]))}<b>${nf(x[1])}</b></li>`).join('') + '</ol>' : '<p>Nadie</p>';
+          EQ = `<div class="fe-eq"><div class="h">🏆 ${cuando} en el equipo</div><div class="cols"><div><div class="q">Avanzaron</div>${ol(av)}</div><div><div class="q">Cargaron</div>${ol(ca)}</div></div></div>`;
         }
-      } catch (e) { console.warn('fechas · ranking:', e); }
+      } catch (e) { console.warn('fechas · equipo:', e); }
     }
   }
 
@@ -586,7 +677,7 @@
   FE.iniciar = async function () {
     if (!yo() || typeof SB === 'undefined') return;
     if (FE._pruebaPedida && esAdmin()) { FE.prueba = FE._pruebaPedida; try { toast('🧪 Fechas especiales en modo prueba: ' + FE.prueba.split('-').reverse().join('/'), 'warn'); } catch (e) {} }
-    css(); FR.length = 0;
+    css(); FR.length = 0; SET.hoy = []; SET.tuyo = []; EQ = null;
     try { feriados(); } catch (e) { console.warn('fechas · feriados:', e); }
     try { anioNuevo(); } catch (e) { console.warn('fechas · año nuevo:', e); }
     pintar();
@@ -595,7 +686,7 @@
     try { await aniversarios(); } catch (e) { console.warn('fechas · aniversarios:', e); }
     pintar();
     try { hitos(); } catch (e) { console.warn('fechas · hitos:', e); }
-    try { efemeride(); haceUnAnio(); } catch (e) { console.warn('fechas · el día:', e); }
+    try { efemeride(); delSistema(); } catch (e) { console.warn('fechas · el día:', e); }
     pintar();
     try { await elDia(); } catch (e) { console.warn('fechas · el día:', e); }
     pintar();
