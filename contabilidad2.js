@@ -6795,9 +6795,10 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       <table class="c2-t" style="margin-top:12px"><tbody>
         <tr><td>Honorario</td><td class="n">${$c(x.honorario)}</td></tr>
         <tr><td>IVA ${String(C2.soc.cfg.iva).replace('.', ',')} %</td><td class="n">${$c(x.iva)}</td></tr>
-        ${x.formCobro ? `<tr><td>Formularios (${x.fm.cant} × ${esc(x.fm.prod)})</td><td class="n">${$c(x.formCobro)}</td></tr>` : ''}
+        ${x.formCobro ? `<tr><td>Formularios${x.formTxt ? ' · ' + esc(x.formTxt) : x.fm.cant ? ` (${x.fm.cant} × ${esc(x.fm.prod)})` : ''}</td><td class="n">${$c(x.formCobro)}</td></tr>` : ''}
+        ${x.reint ? `<tr><td>Gastos que se le cobran · sin IVA</td><td class="n">${$c(x.reint)}</td></tr>` : ''}
         <tr class="tot"><td>Total de la factura</td><td class="n">${$c(x.total)}</td></tr></tbody></table>
-      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Al facturar quedan fijos el honorario y el IVA. La ganancia cuenta en el mes de la fecha de la factura.</div>`,
+      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Al facturar quedan fijos el honorario, el IVA${x.reint ? ', los formularios y los gastos que se le cobran' : ''}. La ganancia cuenta en el mes de la fecha de la factura.</div>`,
       `<button class="c2-btn pri" onclick="C2.socConfirmarFactura('${esc(s.id)}')">Facturar</button>`);
   };
   C2.socConfirmarFactura = async function (id) {
@@ -6812,7 +6813,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     if (Object.values(C2.soc.liq).some(l => l.fac_numero && String(l.sociedad_id) !== String(s.id) && String(l.fac_numero).trim().toLowerCase() === numero.toLowerCase())) return mErr('Ya hay otra operación con ese número de factura');
     if (x.facturada) return mErr('Ya está facturada');
     bloquear(true); mErr('');
-    const res = await SB.from('c2_soc_liq').upsert({ sociedad_id: String(s.id), honorario: x.honorario, iva: x.iva, form_cobro: x.formCobro || null, fac_numero: numero, fac_fecha: fecha, actualizado_por: quien(), updated_at: new Date().toISOString() }, { onConflict: 'sociedad_id' });
+    const res = await SB.from('c2_soc_liq').upsert({ sociedad_id: String(s.id), honorario: x.honorario, iva: x.iva, form_cobro: x.formCobro || null, reint_cobro: x.reint || null, fac_numero: numero, fac_fecha: fecha, actualizado_por: quien(), updated_at: new Date().toISOString() }, { onConflict: 'sociedad_id' });
     if (res.error) { bloquear(false); return mErr('Error: ' + errTxt(res.error)); }
     if (typeof registrarHistorial === 'function') registrarHistorial('sociedades', s.id, [{ campo: 'contabilidad · factura', ant: null, nuevo: numero + ' · ' + x.total }]);
     C2.cerrarModal(); toast('Factura ' + numero + ' cargada ✓', 'ok');
