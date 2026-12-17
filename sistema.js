@@ -10877,7 +10877,7 @@ function volverAlPanelPrincipal() {
   showV('panel-principal');
 }
 
-// v3.9.290: botón de Ingreso y Salida en el Panel principal (admin ve "Control", el resto "Registro"). Qué hace al tocarlo: a definir.
+// v3.9.290: botón de Ingreso y Salida en el Panel principal (admin ve "Control", el resto "Registro"). v3.9.293: abre el sistema de asistencia en pestaña nueva.
 function _ingresoEsAdmin() { return !!ME && (ME.usr === 'admin' || ME.rol === 'admin'); }
 function ingresoBtnRender() {
   // v3.9.291: el botón se crea al final del Panel (no como primer hijo: fechas.js corre las tarjetas usando "> div:first-child")
@@ -10893,7 +10893,11 @@ function ingresoBtnRender() {
   if (i.getAttribute('src') !== src) i.setAttribute('src', src);
   i.alt = t; b.title = t; b.style.display = '';
 }
-function ingresoClick() { toast((_ingresoEsAdmin() ? 'Control' : 'Registro') + ' de Ingreso y Salida: próximamente', 'in'); }
+const INGRESO_URL = 'https://asistencia-grupo-olyar.github.io/';   // v3.9.293: mismo link para Control (admin) y Registro (resto)
+function ingresoClick() {
+  const a = document.createElement('a'); a.href = INGRESO_URL; a.target = '_blank'; a.rel = 'noopener';   // pestaña nueva (con "noopener", window.open devuelve null y no sirve para detectar bloqueos)
+  document.body.appendChild(a); a.click(); a.remove();
+}
 
 function showV(v) {
   if (v === 'panel-principal') { try { ingresoBtnRender(); } catch (e) {} }   // v3.9.290
