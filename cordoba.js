@@ -512,17 +512,23 @@
     CBA._cancIds = ids;
     modal('🚫 Cancelado / No avanzado', `<div style="margin-bottom:10px">${r ? `<b>${esc(r.dominio)}</b> · ${esc(r.comprador || '')}` : `<b>${ids.length}</b> trámite${ids.length === 1 ? '' : 's'} tildado${ids.length === 1 ? '' : 's'}`}</div>
       <label>Motivo (obligatorio)<input type="text" id="cba-canc-mot" placeholder="Ej.: el cliente desistió / se cayó el crédito / se hizo en otro lado"></label>
-      <div class="cba-mini" style="margin-top:8px">Pasa a la pestaña 🚫 Cancelados y deja de figurar en curso, trabado y en Poner al día. No se borra nada (los pasos y la plata quedan) y se puede reactivar.</div>`,
+      <div style="margin-top:12px;font-weight:700;font-size:12.5px">¿Se le cobran los gastos que ya se hicieron? (obligatorio)</div>
+      <label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px;cursor:pointer;font-weight:400"><input type="radio" name="cba-canc-cob" value="si" style="width:auto;margin-top:3px"><span><b>Sí, se le cobran</b> · sin honorario, solo lo que se llegó a gastar, a lo que se le cobra</span></label>
+      <label style="display:flex;gap:8px;align-items:flex-start;margin-top:4px;cursor:pointer;font-weight:400"><input type="radio" name="cba-canc-cob" value="no" style="width:auto;margin-top:3px"><span><b>No, los absorbemos</b> · quedan como costo nuestro (se ven en Contabilidad → Resumen del mes)</span></label>
+      <div class="cba-mini" style="margin-top:8px">Pasa a la pestaña 🚫 Cancelados y deja de figurar en curso, trabado y en Poner al día. No se borra nada (los pasos y la plata quedan) y se puede reactivar. Lo de los gastos se puede cambiar después en la ficha de Contabilidad.</div>`,
       `<span class="meta"></span><button class="btn2" onclick="CBA.cerrar()">Volver</button><button class="btn2 pri" onclick="CBA.confirmarCancelar()">Confirmar</button>`);
     setTimeout(() => { const i = document.getElementById('cba-canc-mot'); if (i) i.focus(); }, 30);
   };
   CBA.confirmarCancelar = async function () {
     const ids = CBA._cancIds || [], mot = String(v('cba-canc-mot') || '').trim();
     if (!ids.length) return; if (mot.length < 3) return err('Escribí el motivo');
+    const rc = document.querySelector('input[name="cba-canc-cob"]:checked');   // v3.9.275: ¿se le cobran los gastos?
+    if (!rc) return err('Elegí si se le cobran los gastos o los absorbemos');
+    const cobra = rc.value === 'si';
     bloquear(true); err('');
-    const res = await SB.from('cba_tramites').update({ cancelado: hoy(), cancelado_motivo: mot, cancelado_por: quien(), actualizado_por: quien(), updated_at: new Date().toISOString() }).in('id', ids).select('id');
-    if (res.error) { bloquear(false); return err(/cancelado/i.test(res.error.message) ? 'Falta correr cancelado.sql en Supabase' : 'Error: ' + res.error.message); }
-    if (typeof registrarHistorial === 'function') ids.forEach(i => registrarHistorial('cba_tramites', i, [{ campo: 'Cancelado / No avanzado', ant: null, nuevo: hoy() + ' · ' + mot }]));
+    const res = await SB.from('cba_tramites').update({ cancelado: hoy(), cancelado_motivo: mot, cancelado_por: quien(), cancelado_cobra: cobra, actualizado_por: quien(), updated_at: new Date().toISOString() }).in('id', ids).select('id');
+    if (res.error) { bloquear(false); return err(/cancelado_cobra/i.test(res.error.message) ? 'Falta correr cancelados_gastos.sql en Supabase' : /cancelado/i.test(res.error.message) ? 'Falta correr cancelado.sql en Supabase' : 'Error: ' + res.error.message); }
+    if (typeof registrarHistorial === 'function') ids.forEach(i => registrarHistorial('cba_tramites', i, [{ campo: 'Cancelado / No avanzado', ant: null, nuevo: hoy() + ' · ' + mot + (cobra ? ' · gastos: se le cobran' : ' · gastos: los absorbemos') }]));
     try { if (typeof _olyarNotify === 'function') _olyarNotify('cba'); } catch (e) {}
     cerrar(); CBA.selViejos = {}; toast(ids.length === 1 ? 'Trámite marcado como cancelado' : ids.length + ' trámites marcados como cancelados', 'ok');
     await CBA.cargar(true); CBA.render();
@@ -530,7 +536,7 @@
   CBA.reactivar = async function (id) {
     if (!puedeEd('tramites')) return;
     const r = CBA.rows.find(x => String(x.id) === String(id)); if (!r || !confirm('¿Reactivar el trámite ' + (r.dominio || '') + '? Vuelve a En curso.')) return;
-    const res = await SB.from('cba_tramites').update({ cancelado: null, cancelado_motivo: null, cancelado_por: null, actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('id', id);
+    const res = await SB.from('cba_tramites').update({ cancelado: null, cancelado_motivo: null, cancelado_por: null, cancelado_cobra: null, actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('id', id);
     if (res.error) { toast('Error: ' + res.error.message, 'er'); return; }
     if (typeof registrarHistorial === 'function') registrarHistorial('cba_tramites', id, [{ campo: 'Cancelado / No avanzado', ant: r.cancelado + ' · ' + (r.cancelado_motivo || ''), nuevo: 'reactivado' }]);
     toast('Trámite reactivado ✓', 'ok');

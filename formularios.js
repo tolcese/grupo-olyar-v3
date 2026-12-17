@@ -105,6 +105,50 @@
     m.innerHTML = FRM.modal ? `<div class="frm-ov" onclick="if(event.target===this)FRM.cerrar()"><div class="frm-mod">${FRM.modal}</div></div>` : '';
   };
 
+  // v3.9.276: stock con numeraciones en la primera hoja (antes estaban en las hojas 2 y 3) + PDF para imprimir
+  const rgTxt = (a, b) => a === b ? String(a) : a + ' al ' + b;
+  function filasStock() {
+    const R = resumen();
+    return FRM.prod.filter(p => p.activo !== false).map(p => { const r = R[p.codigo], rg = rangos(p.codigo); return { cod: p.codigo, disp: r.disp, camino: r.camino, min: p.minimo || 0, rg, txt: rg.map(([a, b]) => rgTxt(a, b) + (b > a ? ' (' + (b - a + 1) + ')' : '')).join(' · ') }; });
+  }
+  FRM.excelStock = async function () {
+    try {
+      if (!window.XLSX) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+      const wb = XLSX.utils.book_new(), F = filasStock();
+      const stock = [['Producto', 'Quedan', 'Numeraciones que quedan', 'En camino', 'Mínimo']];
+      F.forEach(f => stock.push([f.cod, f.disp, f.txt || '—', f.camino, f.min]));
+      const tramos = [['Producto', 'Desde', 'Hasta', 'Cantidad']];
+      F.forEach(f => f.rg.forEach(([a, b]) => tramos.push([f.cod, a, b, b - a + 1])));
+      const detalle = [['Producto', 'Número disponible']];
+      F.forEach(f => libresDe(f.cod).forEach(n => detalle.push([f.cod, n])));
+      function hoja(nombre, filas, cols) {
+        const ws = XLSX.utils.aoa_to_sheet(filas);
+        ws['!cols'] = cols.map(w => ({ wch: w }));
+        if (filas.length > 1) ws['!autofilter'] = { ref: ws['!ref'] };
+        XLSX.utils.book_append_sheet(wb, ws, nombre);
+      }
+      hoja('Stock', stock, [16, 9, 70, 11, 9]);
+      hoja('Rangos', tramos, [16, 14, 14, 10]);
+      hoja('Uno por uno', detalle, [16, 18]);
+      XLSX.writeFile(wb, 'Formularios_Stock_' + hoy() + '.xlsx');
+    } catch (e) { toast('No se pudo armar el Excel: ' + (e.message || e), 'er'); }
+  };
+  FRM.pdfStock = function () {
+    const F = filasStock(), e = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const tot = F.reduce((s, f) => s + f.disp, 0);
+    const css = `body{font-family:Arial,sans-serif;color:#1c1917;padding:18px;font-size:12px}h1{font-size:20px;margin:0}.sub{color:#57534e;margin:3px 0 14px}
+      table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #e7e5e4;padding:6px;text-align:left;vertical-align:top}th{font-size:10px;text-transform:uppercase;color:#78716c}.n{text-align:right;white-space:nowrap}.rg{line-height:1.6}.cero{color:#b91c1c;font-weight:700}
+      @media print{@page{size:A4;margin:1.4cm}body{padding:0}tr{page-break-inside:avoid}}`;
+    const html = `<html><head><title>Stock de formularios ${fD(hoy())}</title><style>${css}</style></head><body>
+      <h1>📄 Stock de formularios</h1><div class="sub">Al ${fD(hoy())} · ${tot} disponibles en total</div>
+      <table><thead><tr><th>Producto</th><th class="n">Quedan</th><th>Numeraciones que quedan</th><th class="n">En camino</th></tr></thead><tbody>
+      ${F.map(f => `<tr><td><b>${e(f.cod)}</b></td><td class="n${f.disp ? '' : ' cero'}">${f.disp}</td><td class="rg">${f.rg.length ? f.rg.map(([a, b]) => e(rgTxt(nF(a), nF(b))) + (b > a ? ' <span style="color:#78716c">(' + (b - a + 1) + ')</span>' : '')).join('<br>') : '<span class="cero">Sin stock</span>'}</td><td class="n">${f.camino || ''}</td></tr>`).join('')}
+      </tbody></table></body></html>`;
+    const win = window.open('', '_blank', 'width=900,height=1000');
+    if (!win) return toast('El navegador bloqueó la ventana: permití ventanas emergentes', 'er');
+    win.document.write(html); win.document.close(); win.focus(); setTimeout(() => win.print(), 300);
+  };
+
   function vStock(ed) {
     const R = resumen(), L = FRM.prod.filter(p => p.activo !== false).map(p => R[p.codigo]);
     const tot = L.reduce((t, r) => ({ disp: t.disp + r.disp, usadoMes: t.usadoMes + r.usadoMes, camino: t.camino + r.camino }), { disp: 0, usadoMes: 0, camino: 0 });
@@ -116,13 +160,13 @@
         <div class="frm-kpi"><span>Usados este mes</span><b>${nF(tot.usadoMes)}</b></div>
         <div class="frm-kpi ${sin ? 'mal' : ''}"><span>Productos sin stock</span><b>${sin}</b>${bajos ? `<small>${bajos} con stock bajo</small>` : ''}</div>
       </div>
-      <div class="frm-card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><div class="frm-ct">Stock por producto</div>${ed ? '<button class="frm-b chico" onclick="FRM.abrirProductos()">🗂 Productos: agregar o quitar</button>' : ''}</div><div class="frm-sub">Tocá un producto para ver qué números quedan. “Mín.”: cuando el stock llega a ese número, se marca como bajo.</div>
+      <div class="frm-card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><div class="frm-ct">Stock por producto</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button data-dl="1" class="frm-b chico pri" onclick="FRM.excelStock()">↓ Descargar stock con números (.xlsx)</button><button data-dl="1" class="frm-b chico" onclick="FRM.pdfStock()">🖨️ PDF con números</button>${ed ? '<button class="frm-b chico" onclick="FRM.abrirProductos()">🗂 Productos: agregar o quitar</button>' : ''}</div></div><div class="frm-sub">Tocá un producto para ver qué números quedan. “Mín.”: cuando el stock llega a ese número, se marca como bajo.</div>
       <table class="frm-t frm-st"><thead><tr><th>Producto</th><th class="n">Quedan</th><th class="n">En camino</th><th class="n">Usados<br>(mes)</th><th class="n">Mín.</th><th>Estado</th>${ed ? '<th></th>' : ''}</tr></thead><tbody>
       ${L.map(r => `<tr class="frm-clic" onclick="FRM.verProd('${esc(r.p.codigo)}')" title="Ver qué números quedan"><td><b style="color:var(--blue)">${esc(r.p.codigo)}</b>${r.prox === null ? '' : `<div class="frm-mini">próx. ${nF(r.prox)}</div>`}</td><td class="n"><b>${nF(r.disp)}</b></td><td class="n">${r.camino ? nF(r.camino) : '—'}</td><td class="n">${r.usadoMes || '—'}</td>
         <td class="n" onclick="event.stopPropagation()">${ed ? `<input class="frm-min" type="number" min="0" value="${r.p.minimo || 0}" onchange="FRM.minimo('${esc(r.p.codigo)}',this.value)">` : (r.p.minimo || '—')}</td><td>${estado(r)}</td>
         ${ed ? `<td class="n frm-acc2" onclick="event.stopPropagation()">${r.disp ? `<button class="frm-b chico" onclick="FRM.abrirUsar('${esc(r.p.codigo)}')">Usar</button>` : ''}<button class="frm-b chico" onclick="FRM.abrirPedido('${esc(r.p.codigo)}')">Pedir</button>${r.disp ? `<button class="frm-b chico" title="Sacar números del stock (cargados por error, perdidos…)" onclick="FRM.abrirQuitar('${esc(r.p.codigo)}')">Quitar</button>` : ''}</td>` : ''}</tr>`).join('')}
       <tr class="tot"><td>Total</td><td class="n">${nF(tot.disp)}</td><td class="n">${nF(tot.camino)}</td><td class="n">${nF(tot.usadoMes)}</td><td colspan="${ed ? 3 : 2}"></td></tr>
-      </tbody></table><div class="frm-pie"><button data-dl="1" class="frm-b" onclick="FRM.excel(this.closest('.frm-card').querySelector('table'),'Stock')">📊 Excel</button></div></div>`;
+      </tbody></table><div class="frm-pie"><button data-dl="1" class="frm-b" onclick="FRM.pdfStock()">🖨️ PDF con números</button><button data-dl="1" class="frm-b" onclick="FRM.excelStock()">↓ Descargar stock con números (.xlsx)</button></div></div>`;
   }
   FRM.verProd = function (cod) {
     const rs = rangos(cod), us = FRM.uni.filter(u => u.producto === cod && u.estado !== 'disponible').sort((a, b) => String(b.uso_fecha || '').localeCompare(String(a.uso_fecha || '')) || b.numero - a.numero).slice(0, 15);

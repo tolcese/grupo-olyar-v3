@@ -5622,11 +5622,11 @@ function _copaCancPintar(c) {
 }
 function copaCancelar(id) {
   const c = COPAS_CACHE.find(x => x.id === id); if (!c || !requireEdit()) return;
-  cancModal(_copaTxt('Copia cancelada / No avanzó'), `<b>${_copaEsc(c.nombre || '—')}</b>${c.dominio ? ' · ' + _copaEsc(String(c.dominio).toUpperCase()) : ''}${c.nroTramite ? ' · ' + _copaEsc(c.nroTramite) : ''}`, async mot => {
-    const u = cancUpd(mot), { error } = await SB.from('copas_registrales').update(Object.assign({}, u, { updated_at: new Date().toISOString() })).eq('id', id);
+  cancModal(_copaTxt('Copia cancelada / No avanzó'), `<b>${_copaEsc(c.nombre || '—')}</b>${c.dominio ? ' · ' + _copaEsc(String(c.dominio).toUpperCase()) : ''}${c.nroTramite ? ' · ' + _copaEsc(c.nroTramite) : ''}`, async (mot, cobra) => {
+    const u = cancUpd(mot, cobra), { error } = await SB.from('copas_registrales').update(Object.assign({}, u, { updated_at: new Date().toISOString() })).eq('id', id);
     if (error) return error.message;
-    Object.assign(c, { cancelado: u.cancelado, canceladoMotivo: u.cancelado_motivo, canceladoPor: u.cancelado_por });
-    if (typeof registrarHistorial === 'function') registrarHistorial('copas_registrales', id, [{ campo: 'Cancelada / No avanzó', ant: null, nuevo: u.cancelado + ' · ' + mot }]);
+    Object.assign(c, { cancelado: u.cancelado, canceladoMotivo: u.cancelado_motivo, canceladoPor: u.cancelado_por, canceladoCobra: u.cancelado_cobra });
+    if (typeof registrarHistorial === 'function') registrarHistorial('copas_registrales', id, [{ campo: 'Cancelada / No avanzó', ant: null, nuevo: u.cancelado + ' · ' + mot + (cobra ? ' · gastos: se le cobran' : ' · gastos: los absorbemos') }]);
     toast(_copaTxt('Copia marcada como cancelada'), 'ok'); COPAS_TAB = 'canc'; closeCopaForm();
   });
 }
@@ -8354,7 +8354,10 @@ function cancModal(titulo, quien, onOk) {
     <div style="margin-bottom:10px">${quien}</div>
     <label style="font-size:12px;font-weight:700;color:var(--muted)">Motivo (obligatorio)</label>
     <input type="text" id="canc-mot" placeholder="Ej.: el cliente desistió / se cayó el crédito / se hizo en otro lado" style="width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:8px;padding:9px 11px;margin-top:4px">
-    <div style="font-size:12px;color:var(--muted);margin-top:8px">Sale de las listas en curso y pasa a 🚫 Canceladas. No se borra nada y se puede reactivar.</div>
+    <div style="font-size:12px;font-weight:700;color:var(--muted);margin-top:12px">¿Se le cobran los gastos que ya se hicieron? (obligatorio)</div>
+    <label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px;cursor:pointer"><input type="radio" name="canc-cob" value="si" style="margin-top:3px"><span><b>Sí, se le cobran</b> · sin honorario, solo lo que se llegó a gastar, a lo que se le cobra</span></label>
+    <label style="display:flex;gap:8px;align-items:flex-start;margin-top:4px;cursor:pointer"><input type="radio" name="canc-cob" value="no" style="margin-top:3px"><span><b>No, los absorbemos</b> · quedan como costo nuestro (se ven en Contabilidad → Resumen del mes)</span></label>
+    <div style="font-size:12px;color:var(--muted);margin-top:8px">Sale de las listas en curso y pasa a 🚫 Canceladas. No se borra nada y se puede reactivar. Lo de los gastos se puede cambiar después en la ficha de Contabilidad.</div>
     <div id="canc-err" style="color:var(--red);font-size:12.5px;font-weight:700;margin-top:6px"></div>
     <div style="text-align:right;margin-top:14px"><button class="btn btn-s" onclick="document.getElementById('canc-modal').remove()">Volver</button> <button class="btn btn-p" id="canc-ok" onclick="cancConfirmar()">Confirmar</button></div></div></div>`;
   setTimeout(() => document.getElementById('canc-mot')?.focus(), 30);
@@ -8362,12 +8365,14 @@ function cancModal(titulo, quien, onOk) {
 async function cancConfirmar() {
   const mot = String(document.getElementById('canc-mot')?.value || '').trim(), e = document.getElementById('canc-err'), b = document.getElementById('canc-ok');
   if (mot.length < 3) { if (e) e.textContent = 'Escribí el motivo'; return; }
+  const rc = document.querySelector('input[name="canc-cob"]:checked');   // v3.9.275: ¿se le cobran los gastos?
+  if (!rc) { if (e) e.textContent = 'Elegí si se le cobran los gastos o los absorbemos'; return; }
   if (b) b.disabled = true;
-  const err = await window._cancOk(mot);
-  if (err) { if (e) e.textContent = /cancelado/i.test(err) ? 'Falta correr cancelado.sql en Supabase' : 'Error: ' + err; if (b) b.disabled = false; return; }
+  const err = await window._cancOk(mot, rc.value === 'si');
+  if (err) { if (e) e.textContent = /cancelado_cobra/i.test(err) ? 'Falta correr cancelados_gastos.sql en Supabase' : /cancelado/i.test(err) ? 'Falta correr cancelado.sql en Supabase' : 'Error: ' + err; if (b) b.disabled = false; return; }
   const m = document.getElementById('canc-modal'); if (m) m.remove();
 }
-const cancUpd = mot => mot === null ? { cancelado: null, cancelado_motivo: null, cancelado_por: null } : { cancelado: hoyLocal(), cancelado_motivo: mot, cancelado_por: ME?.nom || ME?.usr || null };
+const cancUpd = (mot, cobra) => mot === null ? { cancelado: null, cancelado_motivo: null, cancelado_por: null, cancelado_cobra: null } : { cancelado: hoyLocal(), cancelado_motivo: mot, cancelado_por: ME?.nom || ME?.usr || null, cancelado_cobra: !!cobra };   // v3.9.275: + cancelado_cobra
 
 // ══ v3.9.133: SOCIEDADES con las mejoras de Córdoba — pestañas (En curso / Por entregar / Trabadas), barra de pasos, días sin moverse,
 // indicadores, 🧹 Poner al día, control de fechas, ficha con resumen al costado, 📲 WhatsApp, presupuesto sugerido / vincular, Excel.
@@ -8482,10 +8487,10 @@ function socCancelar(varias) {
   const ids = varias ? Object.keys(window._socSelV).filter(k => window._socSelV[k]) : [document.getElementById('soc-id').value].filter(Boolean);
   if (!ids.length) return;
   const r = ids.length === 1 ? SOCIEDADES.find(x => x.id === ids[0]) : null;
-  cancModal('Cancelada / No avanzó', r ? `<b>${_copaEsc(r.nombreSociedad || '—')}</b> · ${_copaEsc(r.cuit || '')}` : `<b>${ids.length}</b> operaciones tildadas`, async mot => {
-    const { error } = await SB.from('sociedades').update(Object.assign(cancUpd(mot), { updated_at: new Date().toISOString() })).in('id', ids);
+  cancModal('Cancelada / No avanzó', r ? `<b>${_copaEsc(r.nombreSociedad || '—')}</b> · ${_copaEsc(r.cuit || '')}` : `<b>${ids.length}</b> operaciones tildadas`, async (mot, cobra) => {
+    const { error } = await SB.from('sociedades').update(Object.assign(cancUpd(mot, cobra), { updated_at: new Date().toISOString() })).in('id', ids);
     if (error) return error.message;
-    if (typeof registrarHistorial === 'function') ids.forEach(id => registrarHistorial('sociedades', id, [{ campo: 'Cancelada / No avanzó', ant: null, nuevo: hoyLocal() + ' · ' + mot }]));
+    if (typeof registrarHistorial === 'function') ids.forEach(id => registrarHistorial('sociedades', id, [{ campo: 'Cancelada / No avanzó', ant: null, nuevo: hoyLocal() + ' · ' + mot + (cobra ? ' · gastos: se le cobran' : ' · gastos: los absorbemos') }]));
     window._socSelV = {}; toast(ids.length === 1 ? 'Operación marcada como cancelada' : ids.length + ' operaciones marcadas como canceladas', 'ok');
     await loadSociedades(); if (varias) socAlDia(); else socAsideRender();
   });
