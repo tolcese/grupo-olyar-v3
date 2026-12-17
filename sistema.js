@@ -134,7 +134,7 @@ function calcPrestamoBanco(banco, tipocta, anioStr, vehiculo){
 // ── Form: bloques de banco dinámicos ──
 let _bankIdx = 0;
 // v3.9.10: Punto de Venta por banco, solo para Galicia (distinto del Punto de Venta de Liquidaciones a Terceros)
-const GALICIA_PUNTOS_VENTA = ['Sergio (Fuerza de ventas)', 'Francisco (Centro Prendario)'];
+const GALICIA_PUNTOS_VENTA = ['Sergio (Fuerza de ventas)', 'Finszo'];   // v3.9.275: 'Francisco (Centro Prendario)' pasa a 'Finszo' (las solicitudes viejas conservan el nombre anterior)
 function _esBancoGalicia(b){ return String(b||'').toUpperCase().includes('GALICIA'); }
 function toggleGaliciaPV(block){
   if(!block) return;
@@ -154,7 +154,7 @@ function bankBlockHTML(i, d){
       <div class="fc" style="flex:1;min-width:220px;max-width:320px;margin:0"><label>BANCO *</label>
         <select class="bb-banco" onchange="onBancoChange(this)">${opts}</select></div>
       <div class="fc bb-pv-wrap" style="flex:1;min-width:220px;max-width:320px;margin:0 auto 0 0;${_esGal?'':'display:none'}"><label>PUNTO DE VENTA *</label>
-        <select class="bb-pv"><option value="">— Seleccioná —</option>${GALICIA_PUNTOS_VENTA.map(o=>`<option${spv(o)}>${o}</option>`).join('')}</select></div>
+        <select class="bb-pv"><option value="">— Seleccioná —</option>${(_pv&&!GALICIA_PUNTOS_VENTA.includes(_pv)?[...GALICIA_PUNTOS_VENTA,_pv]:GALICIA_PUNTOS_VENTA).map(o=>`<option${spv(o)}>${o}</option>`).join('')}</select></div>
       <button type="button" class="btn btn-s bb-del" onclick="removeBankBlock(${i})" title="Quitar banco">🗑 Quitar</button>
     </div>
     <div class="fg bb-fields">
