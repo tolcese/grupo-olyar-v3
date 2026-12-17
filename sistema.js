@@ -10880,8 +10880,12 @@ function volverAlPanelPrincipal() {
 // v3.9.290: botón de Ingreso y Salida en el Panel principal (admin ve "Control", el resto "Registro"). Qué hace al tocarlo: a definir.
 function _ingresoEsAdmin() { return !!ME && (ME.usr === 'admin' || ME.rol === 'admin'); }
 function ingresoBtnRender() {
-  const b = document.getElementById('ingreso-btn'), i = document.getElementById('ingreso-img');
-  if (!b || !i) return;
+  // v3.9.291: el botón se crea al final del Panel (no como primer hijo: fechas.js corre las tarjetas usando "> div:first-child")
+  const pp = document.getElementById('v-panel-principal'); if (!pp) return;
+  let b = document.getElementById('ingreso-btn');
+  if (!b) { b = document.createElement('button'); b.id = 'ingreso-btn'; b.type = 'button'; b.style.display = 'none'; b.onclick = ingresoClick; b.innerHTML = '<img id="ingreso-img" alt="">'; pp.appendChild(b); }
+  const i = document.getElementById('ingreso-img');
+  if (!i) return;
   if (!ME) { b.style.display = 'none'; return; }
   const adm = _ingresoEsAdmin();
   const src = adm ? 'icons/ingreso-control.png' : 'icons/ingreso-registro.png';
