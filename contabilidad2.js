@@ -4806,7 +4806,7 @@
     const tIni = tipoIni || (Number(hoy().slice(8, 10)) <= 20 ? 'quincena1' : 'quincena2');
     C2.modal('💸 Pagar sueldo', `<div class="c2m-g">
         <label style="grid-column:1/-1">Empleado<select id="sue-r-empl" onchange="C2._sueRap()">${sueOpts(S.empl, emplId || '', '— elegí —', 'activo')}</select></label>
-        <label>Qué pagás<select id="sue-r-tipo" onchange="C2._sueRap()">${[['quincena1', '1ra quincena (sueldo ÷ 2)'], ['quincena2', '2da quincena (sueldo ÷ 2)'], ['mensual', 'Mes completo'], ['vacaciones', 'Vacaciones']].map(([v, t]) => `<option value="${v}"${v === tIni ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label>Qué pagás<select id="sue-r-tipo" onchange="C2._sueRap()">${[['quincena1', '1ra quincena (sueldo ÷ 2)'], ['quincena2', '2da quincena (sueldo ÷ 2)'], ['sac', '🎁 Aguinaldo (sueldo ÷ 2)'], ['mensual', 'Mes completo'], ['vacaciones', 'Vacaciones']].map(([v, t]) => `<option value="${v}"${v === tIni ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
         <label>Período (mes trabajado)<input type="month" id="sue-r-per" value="${per}" max="${per}" onchange="C2._sueRap()"></label>
         <div id="sue-r-vac" style="grid-column:1/-1;display:none">
           <div class="c2m-g" style="margin:0">
@@ -4818,7 +4818,9 @@
         <div id="sue-r-calc" style="grid-column:1/-1;font-size:var(--c2-fs);background:var(--c2-acc-bg);border-radius:10px;padding:10px 12px"></div>
         <label>Monto a pagar<input type="text" inputmode="decimal" id="sue-r-monto" placeholder="0" oninput="this.dataset.manual=this.value?'1':''"></label>
         <label>Cargas de la empresa (opcional)<input type="text" inputmode="decimal" id="sue-r-cargas" placeholder="0"></label>
-        <label class="c2m-chk" style="grid-column:1/-1"><input type="checkbox" id="sue-r-pagar" checked onchange="document.getElementById('sue-r-pago').style.display=this.checked?'':'none'"> Ya lo pagué: registrar el pago ahora</label>
+        <label class="c2m-chk" style="grid-column:1/-1"><input type="checkbox" id="sue-r-pagar" checked onchange="document.getElementById('sue-r-pago').style.display=this.checked?'':'none';document.getElementById('sue-r-prog').style.display=this.checked?'none':''"> Ya lo pagué: registrar el pago ahora</label>
+        <div id="sue-r-prog" style="grid-column:1/-1;display:none"><div class="c2m-g" style="margin:0"><label>📅 Día que se paga (Pagos del día)<input type="date" id="sue-r-vence" value="${hoy()}" min="${hoy()}"></label></div>
+          <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:4px">Queda cargado sin pagar y aparece en <b>Pagos del día</b> de ese día, para aprobar y pagar.</div></div>
         <div id="sue-r-pago" style="grid-column:1/-1"><div class="c2m-g" style="margin:0">
           <label>Fecha del pago<input type="date" id="sue-r-fecha" value="${hoy()}" min="${arranque()}" max="${hoy()}"></label>
           <label>Desde qué cuenta / banco<select id="sue-r-cuenta">${optCuentas(C2._ultCuenta)}</select></label>
@@ -4859,12 +4861,15 @@
     if (S.liq.some(l => !l.anulado && String(l.empleado_id) === String(empl) && l.periodo === per && l.tipo === tipo)) return mErr(`${e.nombre} ya tiene ${sueTipo(tipo).toLowerCase()} de ${nomMes(per)}. Abrila desde la lista.`);
     const ch = sueChoque(empl, per, tipo, null); if (ch) return mErr(ch);
     if (pagar) { const ef = validarFechaCuenta(fecha, cta); if (ef) return mErr(ef); }
+    const venceR = pagar ? null : val('sue-r-vence');   // v3.9.278: sin pagar → programado en Pagos del día
+    if (!pagar && !/^\d{4}-\d{2}-\d{2}$/.test(venceR || '')) return mErr('Elegí el día que se paga (Pagos del día)');
     const calc = sueRapCalc(e, tipo, dias, val('sue-r-modo'));
     const manual = calc.monto && Math.abs(calc.monto - monto) > 0.5, parc = pagar && sueParcial(tipo, calc, monto);
     const obs = [calc.obs ? calc.obs + (parc ? ' · pago parcial de ' + montoTxt(monto) + ', falta ' + montoTxt(r2s(calc.monto - monto)) : manual ? ' (calculado ' + montoTxt(calc.monto) + ', se pagó ' + montoTxt(monto) + ')' : '') : '', String(val('sue-r-obs') || '').trim()].filter(Boolean).join(' · ') || null;
     const liqM = parc ? calc.monto : monto;
     const row = { empleado_id: Number(empl), periodo: per, tipo, empresa_id: Number(e.empresa_id), centro_id: e.centro_id ? Number(e.centro_id) : null,
       haberes: liqM, descuentos: 0, neto: liqM, cargas: cargas === null ? 0 : cargas, revision: 'ok', dias: tipo === 'vacaciones' ? dias : null, observaciones: obs, creado_por: quien() };
+    if (venceR) row.vence = venceR;
     bloquear(true); mErr('');
     const r = await SB.from('c2_sueldo_liq').insert(row).select().single();
     if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
@@ -4879,7 +4884,7 @@
       else C2._ultCuenta = cta;
     }
     C2.cerrarModal();
-    toast(sueTipo(tipo) + ' de ' + e.nombre + ' cargada' + (pagar && !aviso ? (parc ? ', pago parcial: falta ' + $c(r2s(calc.monto - monto)) : ' y pagada') : '') + ' ✓' + aviso, aviso ? 'warn' : 'ok');
+    toast(sueTipo(tipo) + ' de ' + e.nombre + ' cargada' + (pagar && !aviso ? (parc ? ', pago parcial: falta ' + $c(r2s(calc.monto - monto)) : ' y pagada') : venceR ? ', a Pagos del día del ' + fD(venceR) : '') + ' ✓' + aviso, aviso ? 'warn' : 'ok');
     C2.sueF.periodo = per;
     await Promise.all([cargarSueldos(), cargarCaja()]);
     C2.sueEmpl = Number(empl); C2.sueLiqSel = liqId;
