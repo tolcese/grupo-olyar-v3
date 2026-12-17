@@ -10877,7 +10877,22 @@ function volverAlPanelPrincipal() {
   showV('panel-principal');
 }
 
+// v3.9.290: botón de Ingreso y Salida en el Panel principal (admin ve "Control", el resto "Registro"). Qué hace al tocarlo: a definir.
+function _ingresoEsAdmin() { return !!ME && (ME.usr === 'admin' || ME.rol === 'admin'); }
+function ingresoBtnRender() {
+  const b = document.getElementById('ingreso-btn'), i = document.getElementById('ingreso-img');
+  if (!b || !i) return;
+  if (!ME) { b.style.display = 'none'; return; }
+  const adm = _ingresoEsAdmin();
+  const src = adm ? 'icons/ingreso-control.png' : 'icons/ingreso-registro.png';
+  const t = adm ? 'Control de Ingreso y Salida' : 'Registro de Ingreso y Salida';
+  if (i.getAttribute('src') !== src) i.setAttribute('src', src);
+  i.alt = t; b.title = t; b.style.display = '';
+}
+function ingresoClick() { toast((_ingresoEsAdmin() ? 'Control' : 'Registro') + ' de Ingreso y Salida: próximamente', 'in'); }
+
 function showV(v) {
+  if (v === 'panel-principal') { try { ingresoBtnRender(); } catch (e) {} }   // v3.9.290
   if (v === 'soc-presupuestos' || v === 'soc-presupuesto-form') v = 'sociedades';   // v3.9.103: Presupuestos Sociedades ya no existe
   if (v === 'sociedades') { const _bp = document.getElementById('soc-presup-prend-btn'); if (_bp) _bp.style.display = _puedeVerPresupPrend() ? '' : 'none'; }   // v3.9.104
   if (window._volverSoc && v !== 'presupuestos') { window._volverSoc = null; const _bv = document.getElementById('presup-volver-soc'); if (_bv) _bv.style.display = 'none'; }   // v3.9.104
