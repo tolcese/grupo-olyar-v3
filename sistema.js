@@ -10419,7 +10419,7 @@ async function semaforoActualizar() {
     }
     document.body.appendChild(b);
   }
-  let abierto = true; try { const v = localStorage.getItem('olyar_sem_cerrado'); abierto = v === null ? window.innerWidth >= 1500 : v !== '1'; } catch (e) {}   // v3.9.281: en pantallas chicas arranca achicado
+  let abierto = true; try { abierto = localStorage.getItem('olyar_sem_cerrado') !== '1'; } catch (e) {}
   const esc2 = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   b.innerHTML = abierto
     ? `<div class="sem-pan"><div class="sem-h"><span>🚦 Usuarios</span><button title="Achicar" onclick="semaforoToggle(false)">›</button></div>
