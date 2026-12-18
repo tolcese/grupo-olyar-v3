@@ -12191,7 +12191,10 @@ function renderStats(data) {
   const tx = document.getElementById('sol-mes-txt'); if (tx) tx.textContent = _solMesNombre(mes) + (mes === _solMesHoy() ? ' (en curso)' : '');
   const sg = document.getElementById('sol-mes-sig'); if (sg) sg.disabled = mes >= _solMesHoy();
   [['tot', 'st-tot'], ['apr', 'st-apr'], ['rec', 'st-rec'], ['ava', 'st-ava'], ['liq', 'st-liq']].forEach(([k, id]) => {
-    const el = document.getElementById(id); if (el) el.textContent = c[k];
+    const base = k === 'liq' ? c.ava : k === 'tot' ? 0 : c.tot;   // v3.9.298: % del total del mes (Liquidadas: % de las que avanzaron)
+    const pct = base ? Math.round(c[k] / base * 100) : null;
+    const el = document.getElementById(id); if (el) el.innerHTML = c[k] + (pct !== null ? ` <span style="font-size:15px;font-weight:700;color:var(--muted);letter-spacing:0">· ${pct} %</span>` : '');
+    if (el) el.title = k === 'liq' ? (c.ava ? pct + ' % de las ' + c.ava + ' que avanzaron en el mes' : '') : k === 'tot' ? '' : (c.tot ? pct + ' % de las ' + c.tot + ' solicitudes del mes' : '');
     const ce = document.getElementById(id + '-c'); if (!ce) return;
     const dif = c[k] - p[k];
     const bueno = k === 'rec' ? -dif : dif;   // en Rechazados, que bajen es bueno (verde)
