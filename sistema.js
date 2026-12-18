@@ -10878,6 +10878,7 @@ function volverAlPanelPrincipal() {
 }
 
 // v3.9.290: botón de Ingreso y Salida en el Panel principal (admin ve "Control", el resto "Registro"). v3.9.293: abre el sistema de asistencia en pestaña nueva.
+const INGRESO_USUARIOS_EXTRA = ['malvarez'];   // v3.9.295: usuarios no admin que también ven el botón (ven "Registro")
 function _ingresoEsAdmin() { return !!ME && (ME.usr === 'admin' || ME.rol === 'admin'); }
 function ingresoBtnRender() {
   // v3.9.291: el botón se crea al final del Panel (no como primer hijo: fechas.js corre las tarjetas usando "> div:first-child")
@@ -10887,8 +10888,8 @@ function ingresoBtnRender() {
   const i = document.getElementById('ingreso-img');
   if (!i) return;
   const adm = _ingresoEsAdmin();
-  // v3.9.294: por ahora solo lo ven los admin (usuario admin y rol admin); el resto no lo ve
-  if (!ME || !adm) { b.style.display = 'none'; pp.classList.remove('con-ingreso'); return; }
+  // v3.9.294: por ahora solo lo ven los admin (usuario admin y rol admin) + los usuarios de INGRESO_USUARIOS_EXTRA (v3.9.295); el resto no lo ve
+  if (!ME || !(adm || INGRESO_USUARIOS_EXTRA.includes(ME.usr))) { b.style.display = 'none'; pp.classList.remove('con-ingreso'); return; }
   pp.classList.add('con-ingreso');
   const src = adm ? 'icons/ingreso-control.png' : 'icons/ingreso-registro.png';
   const t = adm ? 'Control de Ingreso y Salida' : 'Registro de Ingreso y Salida';
