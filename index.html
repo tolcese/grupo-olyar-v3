@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.296</title>
+<title>Grupo Olyar — Solicitudes v3.9.297</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.296';
+    var APP_VER='v3.9.297';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -219,7 +219,15 @@ body.pp-bg .main{background:linear-gradient(145deg,#0f172a 0%,#1e3a8a 60%,#1d4ed
 .ph-s{font-size:12.5px;color:var(--muted);margin-top:3px;}
 
 /* STATS */
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:22px;}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:22px;}
+.sc.c-tl::before{background:#0d9488;}
+.sol-mes{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.sol-mes button{border:1.5px solid var(--line);background:#fff;border-radius:8px;width:32px;height:30px;font-size:16px;font-weight:800;cursor:pointer;color:var(--text)}
+.sol-mes button:disabled{opacity:.35;cursor:default}
+.sol-mes b{font-size:15px;min-width:130px;text-align:center}
+.sol-mes .s{font-size:12px;color:var(--muted)}
+.sc .scmp{font-size:11.5px;font-weight:700;margin-top:6px;color:var(--muted)}
+.sc .scmp.up{color:var(--green)}.sc .scmp.dn{color:var(--red)}
 .sc{background:#fff;border-radius:var(--r);padding:16px 18px;border:1.5px solid var(--line);position:relative;overflow:hidden;}
 .sc::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:var(--r) var(--r) 0 0;}
 .sc.c-bl::before{background:var(--blue);}
@@ -1014,11 +1022,14 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
           <button class="btn btn-p invitado-hidden" onclick="showV('nueva')">＋ Nueva solicitud</button>
         </div>
       </div>
+      <!-- v3.9.286: tarjetas del mes elegido (arranca en el mes en curso) + Liquidadas + comparación con el mes anterior -->
+      <div class="sol-mes"><button type="button" onclick="solMesMover(-1)" title="Mes anterior">‹</button><b id="sol-mes-txt">—</b><button type="button" id="sol-mes-sig" onclick="solMesMover(1)" title="Mes siguiente">›</button><span class="s">Tocá una tarjeta para ver esas solicitudes abajo</span></div>
       <div class="stats">
-        <div class="sc c-bl" style="cursor:pointer" onclick="solFiltrarEstado('')" data-est="" title="Ver todas"><div class="sl">Total</div><div class="sv" id="st-tot">—</div></div>
-        <div class="sc c-gr" style="cursor:pointer" onclick="solFiltrarEstado('APROBADO')" data-est="APROBADO" title="Ver solo los aprobados (tocá de nuevo para ver todos)"><div class="sl">Aprobados</div><div class="sv" id="st-apr">—</div></div>
-        <div class="sc c-re" style="cursor:pointer" onclick="solFiltrarEstado('RECHAZADO')" data-est="RECHAZADO" title="Ver solo los rechazados (tocá de nuevo para ver todos)"><div class="sl">Rechazados</div><div class="sv" id="st-rec">—</div></div>
-        <div class="sc c-pu" style="cursor:pointer" onclick="solFiltrarEstado('AVANZA')" data-est="AVANZA" title="Ver solo los que avanzan (tocá de nuevo para ver todos)"><div class="sl">Avanza</div><div class="sv" id="st-ava">—</div></div>
+        <div class="sc c-bl" style="cursor:pointer" onclick="solFiltrarEstado('')" data-est="" title="Ver todas las del mes"><div class="sl">Total del mes</div><div class="sv" id="st-tot">—</div><div class="scmp" id="st-tot-c"></div></div>
+        <div class="sc c-gr" style="cursor:pointer" onclick="solFiltrarEstado('APROBADO')" data-est="APROBADO" title="Ver solo los aprobados (tocá de nuevo para ver todos)"><div class="sl">Aprobados</div><div class="sv" id="st-apr">—</div><div class="scmp" id="st-apr-c"></div></div>
+        <div class="sc c-re" style="cursor:pointer" onclick="solFiltrarEstado('RECHAZADO')" data-est="RECHAZADO" title="Ver solo los rechazados (tocá de nuevo para ver todos)"><div class="sl">Rechazados</div><div class="sv" id="st-rec">—</div><div class="scmp" id="st-rec-c"></div></div>
+        <div class="sc c-pu" style="cursor:pointer" onclick="solFiltrarEstado('AVANZA')" data-est="AVANZA" title="Ver solo los que avanzan (tocá de nuevo para ver todos)"><div class="sl">Avanza</div><div class="sv" id="st-ava">—</div><div class="scmp" id="st-ava-c"></div></div>
+        <div class="sc c-tl" style="cursor:pointer" onclick="solFiltrarLiq()" data-est="__liq" title="Créditos que el banco liquidó en el mes (aunque la solicitud sea de un mes anterior)"><div class="sl">Liquidadas</div><div class="sv" id="st-liq">—</div><div class="scmp" id="st-liq-c"></div></div>
         <div class="sc c-am" id="sc-imp" style="display:none;cursor:pointer" onclick="openStatModal('importe')"><div class="sl">Total Importe</div><div class="sv" id="st-imp" style="font-size:16px">—</div></div>
       </div>
       <div class="toolbar">

@@ -11996,6 +11996,7 @@ function renderTable() {
     return [...base,...bcs].some(v=>(v||'').toLowerCase().includes(q));
   });
   if (fEst) data=data.filter(r=>getBancos(r).some(b=>(b.estado||'')===fEst));
+  if (window._SOL_LIQ) data=data.filter(r=>_solFechaLiq(r).slice(0,7)===window._SOL_LIQ);   // v3.9.286: tarjeta Liquidadas
   if (fBan) data=data.filter(r=>getBancos(r).some(b=>(b.banco||'')===fBan));
   const fConc = document.getElementById('f-conc')?.value||'';
   const fUsu  = document.getElementById('f-usu')?.value||'';
@@ -12145,13 +12146,58 @@ function renderTablePage() {
   }
 }
 
+// v3.9.286: tarjetas de Solicitudes por MES (arranca en el mes en curso), con ‹ › para otros meses.
+// Total/Aprobados/Rechazados/Avanza: por fecha de la solicitud. Liquidadas: por fecha de liquidación del crédito (aunque la solicitud sea de otro mes).
+function _solMesHoy() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+function _solMesAdd(m, n) { const [y, mm] = m.split('-').map(Number); const d = new Date(y, mm - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+function _solMesNombre(m) { const [y, mm] = m.split('-').map(Number); const n = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'][mm - 1]; return n + ' ' + y; }
+function _solFechaLiq(r) {
+  let m = r.creditoEstadoFechas; if (typeof m === 'string') { try { m = JSON.parse(m); } catch (e) { m = null; } }
+  m = m || {};
+  if (m.Liquidado) return String(m.Liquidado).slice(0, 10);
+  if (r.creditoEstado === 'Liquidado' && r.creditoEstadoFecha) return String(r.creditoEstadoFecha).slice(0, 10);
+  if (m.Pagado) return String(m.Pagado).slice(0, 10);   // se paga después de liquidar: misma regla que Contabilidad (v3.9.34)
+  if (r.creditoEstado === 'Pagado' && r.creditoEstadoFecha) return String(r.creditoEstadoFecha).slice(0, 10);
+  return '';
+}
+function _solCuentas(mes) {
+  const delMes = RECORDS.filter(r => String(r.fecha || '').slice(0, 7) === mes), est = e => delMes.filter(r => (r.estado || '').toUpperCase() === e).length;
+  return { tot: delMes.length, apr: est('APROBADO'), rec: est('RECHAZADO'), ava: est('AVANZA'), liq: RECORDS.filter(r => _solFechaLiq(r).slice(0, 7) === mes).length };
+}
+function solMesMover(n) {
+  const nuevo = _solMesAdd(window._SOL_MES || _solMesHoy(), n);
+  if (nuevo > _solMesHoy()) return;
+  window._SOL_MES = nuevo; window._SOL_LIQ = null;
+  const fe = document.getElementById('f-est'); if (fe) fe.value = '';
+  _solListaAlMes(); renderTable();
+}
+function _solListaAlMes() {   // la lista de abajo acompaña el mes de las tarjetas
+  const mes = window._SOL_MES || _solMesHoy(), [y, mm] = mes.split('-').map(Number);
+  const fd = document.getElementById('f-fecha-desde'), fh = document.getElementById('f-fecha-hasta');
+  if (fd) fd.value = mes + '-01';
+  if (fh) fh.value = mes + '-' + String(new Date(y, mm, 0).getDate()).padStart(2, '0');
+}
+function solFiltrarLiq() {
+  window._SOL_LIQ = window._SOL_LIQ ? null : (window._SOL_MES || _solMesHoy());
+  const fe = document.getElementById('f-est'); if (fe) fe.value = '';
+  if (window._SOL_LIQ) { const fd = document.getElementById('f-fecha-desde'), fh = document.getElementById('f-fecha-hasta'); if (fd) fd.value = ''; if (fh) fh.value = ''; }
+  else _solListaAlMes();
+  renderTable();
+}
 function renderStats(data) {
   document.getElementById('sc-imp').style.display = 'none'; // v3.9.29: Total Importe oculto para todos
-  const d = data || RECORDS;
-  document.getElementById('st-tot').textContent=RECORDS.length;
-  document.getElementById('st-apr').textContent=RECORDS.filter(r=>(r.estado||'').toUpperCase()==='APROBADO').length;
-  document.getElementById('st-rec').textContent=RECORDS.filter(r=>(r.estado||'').toUpperCase()==='RECHAZADO').length;
-  document.getElementById('st-ava').textContent=RECORDS.filter(r=>(r.estado||'').toUpperCase()==='AVANZA').length;
+  const mes = window._SOL_MES || _solMesHoy(), ant = _solMesAdd(mes, -1);
+  const c = _solCuentas(mes), p = _solCuentas(ant), nAnt = _solMesNombre(ant).split(' ')[0].toLowerCase();
+  const tx = document.getElementById('sol-mes-txt'); if (tx) tx.textContent = _solMesNombre(mes) + (mes === _solMesHoy() ? ' (en curso)' : '');
+  const sg = document.getElementById('sol-mes-sig'); if (sg) sg.disabled = mes >= _solMesHoy();
+  [['tot', 'st-tot'], ['apr', 'st-apr'], ['rec', 'st-rec'], ['ava', 'st-ava'], ['liq', 'st-liq']].forEach(([k, id]) => {
+    const el = document.getElementById(id); if (el) el.textContent = c[k];
+    const ce = document.getElementById(id + '-c'); if (!ce) return;
+    const dif = c[k] - p[k];
+    const bueno = k === 'rec' ? -dif : dif;   // en Rechazados, que bajen es bueno (verde)
+    ce.className = 'scmp' + (bueno > 0 ? ' up' : bueno < 0 ? ' dn' : '');
+    ce.textContent = (dif > 0 ? '▲ ' + dif : dif < 0 ? '▼ ' + Math.abs(dif) : '= igual') + ' vs. ' + nAnt + ' (' + p[k] + ')';
+  });
   const tot=RECORDS.reduce((s,r)=>s+Number(String(r.importe||0).replace(/[$,]/g,'')),0);
   document.getElementById('st-imp').textContent='$'+tot.toLocaleString('es-AR');
   solMarcarEstado();   // v3.9.234
@@ -12956,6 +13002,7 @@ function copyDatero() {
 }
 
 function clearFechas() {
+  window._SOL_LIQ = null;   // v3.9.286
   document.getElementById('f-fecha-desde').value = '';
   document.getElementById('f-fecha-hasta').value = '';
   renderTable();
@@ -14267,11 +14314,12 @@ function closeHistorial() {
 function solFiltrarEstado(est) {
   const s = document.getElementById('f-est'); if (!s) return;
   s.value = est && s.value === est ? '' : (est || '');
+  window._SOL_LIQ = null; _solListaAlMes();   // v3.9.286: las tarjetas son del mes elegido: la lista muestra ese mes
   renderTable(); solMarcarEstado();
 }
 function solMarcarEstado() {
   const v = (document.getElementById('f-est') || {}).value || '';
-  document.querySelectorAll('.sc[data-est]').forEach(c => { const on = c.dataset.est === v; c.style.outline = on ? '2.5px solid currentColor' : ''; c.style.outlineOffset = on ? '-2px' : ''; });
+  document.querySelectorAll('.sc[data-est]').forEach(c => { const on = c.dataset.est === '__liq' ? !!window._SOL_LIQ : (!window._SOL_LIQ && c.dataset.est === v); c.style.outline = on ? '2.5px solid currentColor' : ''; c.style.outlineOffset = on ? '-2px' : ''; });
 }
 function openStatModal(tipo) {
   let data, title;
