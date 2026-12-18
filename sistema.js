@@ -4711,7 +4711,7 @@ const PERM_SECCIONES = [
   ['comercial.prendas_canceladas', 'Prendas canceladas / reversadas'], ['comercial.prendas_rechazadas', 'Prendas rechazadas'], ['comercial.creditos', 'Sistema de créditos'],
   ['comercial.stock_prendas', 'Stock de prendas'], ['comercial.concesionarias', 'Concesionarias'], ['comercial.clientes', 'Clientes'], ['comercial.gestores', 'Gestores'],
   ['comercial.valuacion', 'Valuación DNRPA'], ['comercial.codigo_postal', 'Código Postal'], ['comercial.notas', 'Block de notas'], ['comercial.calendario', 'Calendario'],
-  ['comercial.calculadores', 'Calculadores'], ['comercial.calc_galicia', 'Calculador p/mail Galicia'], ['comercial.genpdf', 'Generador PDF'], ['comercial.mails', 'Documentación recibida (CAT)'],
+  ['comercial.calculadores', 'Calculadores'], ['comercial.calc_galicia', 'Calculador p/mail Galicia'], ['comercial.genpdf', 'Generador PDF'], ['comercial.mails', 'Documentación recibida (CAT)'], ['comercial.token_galicia', 'Token Galicia'],
   ['presup.presupuestos', 'Presupuestos'], ['presup.historico', 'Histórico de presupuestos'], ['presup.precios', 'Lista de precios'],
   ['soc.sociedades', 'Sociedades'], ['soc.finalizadas', 'Prendas Sociedades finalizadas'], ['soc.seguimiento', 'Seguimiento Sociedades'], ['soc.johndeere', 'John Deere'],
   ['contab.resumen', 'Resumen del mes'], ['contab.liquidacion', 'Liquidación por operación'], ['contab.cobrarpagar', 'Cobrar y pagar'], ['contab.facturas', 'Facturas'], ['contab.pagos', 'Pagos del día'], ['contab.calendario', 'Calendario de pagos'], ['contab.iva', 'IVA del mes'], ['contab.ganancias', 'Impuesto a las Ganancias'], ['contab.caja', 'Caja y bancos'],
@@ -4738,7 +4738,7 @@ const PERM_VISTAS = {
   'prendas-entregadas': 'comercial.prendas_entregadas', 'prendas-canceladas': 'comercial.prendas_canceladas', 'creditos': 'comercial.creditos',
   'bancos': 'comercial.creditos', 'envios-gestor': 'comercial.stock_prendas', 'concesionarias': 'comercial.concesionarias', 'gestores': 'comercial.gestores',
   'codigopostal': 'comercial.codigo_postal', 'calendario': 'comercial.calendario', 'calculadores': 'comercial.calculadores',
-  'calc-galicia-mail': 'comercial.calc_galicia', 'mails': 'comercial.mails', 'genpdf': 'comercial.genpdf',
+  'calc-galicia-mail': 'comercial.calc_galicia', 'mails': 'comercial.mails', 'token-galicia': 'comercial.token_galicia', 'genpdf': 'comercial.genpdf',
   'presupuestos': 'presup.presupuestos', 'historico-presup': 'presup.historico',
   'sociedades': 'soc.sociedades', 'soc-nueva': 'soc.sociedades', 'soc-seguimiento': 'soc.seguimiento', 'soc-seguimiento-lista': 'soc.seguimiento',
 
@@ -4761,7 +4761,7 @@ const PERM_SIDEBAR = [
   ['[onclick*="openPrendasRechazadas"]', 'comercial.prendas_rechazadas'], ["[onclick*=\"showV('datero')\"]", 'comercial.datero'],
   ['[onclick*="openValuaciones"]', 'comercial.valuacion'], ['#sb-codigopostal', 'comercial.codigo_postal'], ['#sb-envios-gestor', 'comercial.stock_prendas'],
   ['[onclick*="openNotasBlock"]', 'comercial.notas'], ["[onclick*=\"showV('calendario')\"]", 'comercial.calendario'], ["[onclick*=\"showV('calculadores')\"]", 'comercial.calculadores'],
-  ['#sb-genpdf', 'comercial.genpdf'], ['#sb-calc-galicia-mail', 'comercial.calc_galicia'],
+  ['#sb-genpdf', 'comercial.genpdf'], ['#sb-token-galicia', 'comercial.token_galicia'], ['#sb-calc-galicia-mail', 'comercial.calc_galicia'],
   ["[onclick*=\"setSocTab('todas')\"]", 'soc.sociedades'], ["[onclick*=\"setSocTab('finalizadas')\"]", 'soc.finalizadas'],
   ['#sb-soc-seguimiento', 'soc.seguimiento'],
   ['#sb-presupuestos', 'presup.presupuestos'], ['#sb-historico-presup', 'presup.historico'],
@@ -4847,7 +4847,8 @@ function permEfectivos(u) {
   if (e['contab.cancel'] === undefined) e['contab.cancel'] = e['contab.copias'];   // v3.9.168   // v3.9.141   // v3.9.123   // v3.9.120   // v3.9.113: sección nueva sin valor guardado = regla de siempre
   return e;
 }
-const PERM_HEREDA = { 'contab.ganancias': 'contab.resumen', 'contab.facturas': 'contab.cobrarpagar', 'contab.pagos': 'contab.caja', 'contab.calendario': 'contab.caja', 'contab.iva': 'contab.resumen', 'contab.formularios': 'contab.gastos', 'contab.escribania': 'contab.gastos', 'contab.johndeere': 'contab.sociedades', 'soc.johndeere': 'soc.sociedades', 'contab.acuerdos': 'contab.gastos', 'contab.socios': 'contab.resumen',   // v3.9.138
+const PERM_HEREDA = { 'comercial.token_galicia': 'comercial.solicitudes',   // v3.9.296: Token Galicia lo ve quien ve Comercializadora
+  'contab.ganancias': 'contab.resumen', 'contab.facturas': 'contab.cobrarpagar', 'contab.pagos': 'contab.caja', 'contab.calendario': 'contab.caja', 'contab.iva': 'contab.resumen', 'contab.formularios': 'contab.gastos', 'contab.escribania': 'contab.gastos', 'contab.johndeere': 'contab.sociedades', 'soc.johndeere': 'soc.sociedades', 'contab.acuerdos': 'contab.gastos', 'contab.socios': 'contab.resumen',   // v3.9.138
   'contab.sueldos': 'contab.gastos', 'empbanco.curso': 'copias.curso', 'empbanco.finalizadas': 'copias.finalizadas', 'infbanco.curso': 'copias.curso', 'infbanco.finalizadas': 'copias.finalizadas', 'cancel.curso': 'copias.curso', 'cancel.finalizadas': 'copias.finalizadas' };   // v3.9.123: Empleado de Banco arranca con los mismos permisos que Copias
 // 'editar' | 'ver' | 'no'  — o null si el usuario no está configurado (usar reglas viejas)
 function permNivel(key, u) {
@@ -10902,6 +10903,89 @@ function ingresoClick() {
   document.body.appendChild(a); a.click(); a.remove();
 }
 
+
+// ══════════════════════════════════════════════════════════════
+// v3.9.296: 🔑 TOKEN GALICIA — el token que manda el Galicia a grupoolyar@gmail.com
+// Un Apps Script (supabase/token_galicia_apps_script.gs) lo guarda en la tabla galicia_tokens
+// (SQL supabase/token_galicia.sql). Acá se lee con galicia_tokens_listar (exige la sesión).
+// Mientras la sección está abierta: lee la base cada 4 s y le pide al script que revise Gmail cada 15 s.
+// El token dura 2 minutos. Lo ve quien ve Comercializadora (permiso "Token Galicia").
+// ══════════════════════════════════════════════════════════════
+const TG_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwri3WG20do1fC5MxBXiD9EjRicmMfFDOHE804comprumcBo9LkWY_PVGH8bpjoR1wz/exec';   // URL de la "Aplicación web" del Apps Script (…/exec). Vacía = solo el activador de cada 1 minuto
+const TG_VIGENCIA_MS = 2 * 60 * 1000;
+let TG_LISTA = [], _tgTimer = null, _tgTick = null, _tgUltPing = 0, _tgCargando = false, _tgError = '';
+const _tgEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const _tgVisible = () => { const v = document.getElementById('v-token-galicia'); return !!v && v.style.display !== 'none'; };
+function _tgPing(forzar) {
+  if (!TG_SCRIPT_URL) return;
+  if (!forzar && Date.now() - _tgUltPing < 15000) return;
+  _tgUltPing = Date.now();
+  try { fetch(TG_SCRIPT_URL + (TG_SCRIPT_URL.includes('?') ? '&' : '?') + 't=' + Date.now(), { mode: 'no-cors', cache: 'no-store' }).catch(() => {}); } catch (e) {}
+}
+async function tgCargar() {
+  if (_tgCargando) return;
+  _tgCargando = true;
+  try {
+    const { data, error } = await SB.rpc('galicia_tokens_listar', { p_token: _tok() });
+    if (error) throw error;
+    TG_LISTA = data || []; _tgError = '';
+  } catch (e) {
+    const m = String(e.message || e);
+    _tgError = /does not exist|Could not find|schema cache/i.test(m) ? 'Falta correr el SQL del Token Galicia en Supabase.' : (/sesi/i.test(m) ? 'Tu sesión venció: volvé a entrar al sistema.' : 'No se pudo leer el token (' + m + ').');
+  }
+  _tgCargando = false;
+  tgRender();
+}
+function _tgHace(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return 'hace ' + s + ' s';
+  const m = Math.floor(s / 60);
+  if (m < 60) return 'hace ' + m + ' min';
+  const h = Math.floor(m / 60);
+  return 'hace ' + h + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '');
+}
+function _tgHora(d) { return d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+function tgRender() {
+  const box = document.getElementById('tg-actual'), hist = document.getElementById('tg-historial'), err = document.getElementById('tg-error');
+  if (!box) return;
+  if (err) { err.textContent = _tgError; err.style.display = _tgError ? '' : 'none'; }
+  const ult = TG_LISTA[0];
+  if (!ult) {
+    box.innerHTML = '<div style="font-size:15px;color:var(--muted);padding:26px 0">Todavía no llegó ningún token.<br><span style="font-size:13px">Pedilo en Financiaciones Galicia y esperá unos segundos: aparece solo.</span></div>';
+  } else {
+    const t = new Date(ult.recibido), edad = Date.now() - t.getTime(), resta = TG_VIGENCIA_MS - edad, vig = resta > 0;
+    const mm = Math.floor(Math.max(0, resta) / 60000), ss = String(Math.floor(Math.max(0, resta) / 1000) % 60).padStart(2, '0');
+    box.innerHTML = `
+      <div style="font-size:12px;font-weight:800;letter-spacing:.08em;color:${vig ? '#15803d' : 'var(--muted)'};text-transform:uppercase">${vig ? '🟢 Vigente · vence en ' + mm + ':' + ss : '⚪ Vencido'}</div>
+      <div id="tg-num" style="font-size:54px;font-weight:900;letter-spacing:.22em;font-family:ui-monospace,Menlo,Consolas,monospace;margin:10px 0 6px;color:${vig ? 'var(--text)' : '#9ca3af'};${vig ? '' : 'text-decoration:line-through;text-decoration-thickness:2px'}">${_tgEsc(ult.token)}</div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:16px">Llegó a las <b>${_tgHora(t)}</b> (${_tgHace(edad)})</div>
+      <button class="btn btn-p" onclick="tgCopiar()" style="font-size:15px;padding:10px 26px"${vig ? '' : ' disabled title="Vencido: pedí uno nuevo en Financiaciones Galicia"'}>📋 Copiar token</button>`;
+  }
+  if (hist) {
+    const resto = TG_LISTA.slice(1, 10);
+    hist.innerHTML = resto.length ? resto.map(r => { const d = new Date(r.recibido); return `<div style="display:flex;justify-content:space-between;padding:8px 4px;border-bottom:1px solid var(--border);font-size:13px"><span style="font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.12em;color:var(--muted)">${_tgEsc(r.token)}</span><span style="color:var(--muted)">${d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' })} ${_tgHora(d)}</span></div>`; }).join('')
+      : '<div style="font-size:12px;color:var(--muted);padding:8px 4px">Sin tokens anteriores.</div>';
+  }
+}
+async function tgCopiar() {
+  const ult = TG_LISTA[0]; if (!ult) return;
+  if (Date.now() - new Date(ult.recibido).getTime() > TG_VIGENCIA_MS) { toast('Ese token ya venció: pedí uno nuevo en Financiaciones Galicia', 'warn'); return; }
+  try { await navigator.clipboard.writeText(String(ult.token)); toast('Token copiado ✓', 'ok'); }
+  catch (e) {
+    const el = document.getElementById('tg-num');
+    if (el) { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+    toast('Seleccioné el token: copialo con Ctrl+C', 'in');
+  }
+}
+function tgBuscarAhora() { _tgPing(true); tgCargar(); setTimeout(tgCargar, 3000); setTimeout(tgCargar, 7000); }
+function tgAbrir() {
+  tgRender(); _tgPing(true); tgCargar();
+  clearInterval(_tgTimer); clearInterval(_tgTick);
+  _tgTimer = setInterval(() => { if (!_tgVisible() || document.hidden) return; _tgPing(false); tgCargar(); }, 4000);
+  _tgTick = setInterval(() => { if (_tgVisible()) tgRender(); else tgCerrar(); }, 1000);
+}
+function tgCerrar() { clearInterval(_tgTimer); clearInterval(_tgTick); _tgTimer = _tgTick = null; }
+
 function showV(v) {
   if (v === 'panel-principal') { try { ingresoBtnRender(); } catch (e) {} }   // v3.9.290
   if (v === 'soc-presupuestos' || v === 'soc-presupuesto-form') v = 'sociedades';   // v3.9.103: Presupuestos Sociedades ya no existe
@@ -10969,7 +11053,7 @@ function showV(v) {
       showRepTab(_TB.tab || 'tablero');
     }
   }
-  ['sol','gestores','concesionarias','prendas','prenda-edit','nueva','usuarios','config','micuenta','reportes','backup','coeficientes','contabilidad2','cordoba','formularios','escribania','areas','rbs','creditos','bancos','datero','calendario','presupuestos','historico-presup','calculadores','codigopostal','genpdf','envios-gestor','administracion','calc-galicia-mail','sociedades','soc-nueva','soc-seguimiento','soc-seguimiento-lista','soc-presupuestos','soc-presupuesto-form','panel-principal','seguros','seguros-nueva','central-deudores','copas','copa-form','mails','permisos','prendas-finalizadas','prendas-entregadas','prendas-canceladas','miespacio'].forEach(id => {
+  ['sol','gestores','concesionarias','prendas','prenda-edit','nueva','usuarios','config','micuenta','reportes','backup','coeficientes','contabilidad2','cordoba','formularios','escribania','areas','rbs','creditos','bancos','datero','calendario','presupuestos','historico-presup','calculadores','codigopostal','genpdf','envios-gestor','administracion','calc-galicia-mail','sociedades','soc-nueva','soc-seguimiento','soc-seguimiento-lista','soc-presupuestos','soc-presupuesto-form','panel-principal','seguros','seguros-nueva','central-deudores','copas','copa-form','mails','token-galicia','permisos','prendas-finalizadas','prendas-entregadas','prendas-canceladas','miespacio'].forEach(id => {
     const el = document.getElementById('v-'+id);
     if (el) el.style.display = id===v ? '' : 'none';
 
@@ -11031,6 +11115,7 @@ function showV(v) {
   if (v==='coeficientes') { loadCoeficientes(); loadCupos(); }   // v3.9.254: lo que quedó de la Contabilidad vieja
   if (v==='calculadores') { initCalcTabla(); }
   if (v==='codigopostal') { initCP(); }
+  if (v==='token-galicia') { tgAbrir(); } else { tgCerrar(); }   // v3.9.296
   if (v==='presupuestos') { loadPresupuestos(); }
   if (v==='historico-presup') { renderHistoricoPresup(); }
   // Cerrar panel lateral de créditos al salir
