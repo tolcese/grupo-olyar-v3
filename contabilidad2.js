@@ -539,6 +539,7 @@
 #c2-modal table.c2m-tg{width:100%;border-collapse:collapse;font-size:var(--c2-fs-sm)}#c2-modal table.c2-t{width:100%;border-collapse:collapse;font-size:13px}#c2-modal table.c2-t td,#c2-modal table.c2-t th{padding:7px 8px;border-bottom:1px solid #f1f5f9;text-align:left;vertical-align:top}#c2-modal table.c2-t th{font-size:11px;color:#64748b;text-transform:uppercase}#c2-modal table.c2-t .n{text-align:right;font-variant-numeric:tabular-nums}#c2-modal table.c2-t tr.tot td{font-weight:800;border-top:1.5px solid #e2e8f0}#c2-modal .pos{color:var(--c2-pos,#15803d)}#c2-modal .neg{color:var(--c2-neg,#b91c1c)}#c2-modal .c2-l2{font-size:11px;color:#78716c;font-weight:600;margin-top:2px}#c2-modal .c2-b{display:inline-block;padding:3px 9px;border-radius:7px;font-size:12px;font-weight:700;white-space:nowrap;background:#f1f5f9;color:#475569}#c2-modal .c2-b.gr{background:#dcfce7;color:#166534}#c2-modal .c2-b.re{background:#fee2e2;color:#b91c1c}#c2-modal .c2-b.am{background:#fef3c7;color:#92400e}#c2-modal .c2-b.bl{background:#dbeafe;color:#1e40af}#c2-modal .c2-franja{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));border:1px solid #e2e8f0;border-radius:12px;overflow:hidden}#c2-modal .c2-franja>div{padding:9px 12px;border-right:1px solid #f1f5f9}#c2-modal .c2-franja>div:last-child{border-right:none}#c2-modal .c2-franja .l{font-size:10.5px;color:#64748b;font-weight:700;text-transform:uppercase}#c2-modal .c2-franja .v{font-size:16px;font-weight:900;font-variant-numeric:tabular-nums}#c2-modal h3{font-size:14px}#c2-modal table.c2m-tg th{text-align:left;font-size:var(--c2-fs-xs);text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding:6px;border-bottom:1.5px solid var(--line)}#c2-modal table.c2m-tg td{padding:6px;border-bottom:1px solid #f1f5f9;vertical-align:top}#c2-modal table.c2m-tg input[type=text]{width:100%;min-width:70px;box-sizing:border-box}#c2-modal table.c2m-tg td[colspan] .c2m-l input{min-width:0}#c2-modal table.c2m-tg .c2m-l{font-size:var(--c2-fs-xs)}#c2-modal .c2-f{font-family:inherit;font-size:var(--c2-fs-sm);color:#78716c}
 #c2-modal .c2-note{background:#f5f5f4;border-radius:10px;padding:10px 12px;font-size:var(--c2-fs-sm);color:#44403c}
 @media (max-width:600px){#c2-modal .c2m-g{grid-template-columns:1fr}}
+#c2-modal .c2m-box:has(.c2-vinw){max-width:1000px}#c2-modal .c2-vinw select{max-width:100%}/* v3.9.301: Vinos */
 #c2-modal .c2m-box{display:flex;flex-direction:column;overflow:hidden}#c2-modal .c2m-h,#c2-modal .c2m-f,#c2-modal .c2m-err{flex-shrink:0}#c2-modal .c2m-b{flex:1 1 auto;min-height:0;overflow:auto}#c2-modal .c2m-f{flex-wrap:wrap;background:#fff}/* v3.9.283: título y botones siempre a la vista; scrollea el medio (sin achicar nada) */
 @media (max-width:1100px){#v-contabilidad2 .c2{grid-template-columns:1fr}#v-contabilidad2 .c2-nav{position:static;display:flex;gap:6px;overflow-x:auto;padding:10px}#v-contabilidad2 .c2-brand{display:none}#v-contabilidad2 .c2-ng{display:flex;gap:4px;margin:0;padding-right:6px;border-right:1px solid var(--line)}#v-contabilidad2 .c2-ngt{display:none}#v-contabilidad2 .c2-nav button{width:auto;white-space:nowrap}#v-contabilidad2 .c2-nav>div:last-child{border:none}#v-contabilidad2 .c2-grid2{grid-template-columns:1fr}#v-contabilidad2 .c2-kpis{grid-template-columns:repeat(2,1fr)}#v-contabilidad2 table.c2-t{font-size:var(--c2-fs-sm)}#v-contabilidad2 table.c2-t td,#v-contabilidad2 table.c2-t th{padding:8px 7px}}
 `;
@@ -699,7 +700,7 @@
     else if (C2.seccion === 'facturas') body = vistaFacturas();   // v3.9.201
     else if (C2.seccion === 'gastos') body = vistaGastos();
     else if (C2.seccion === 'echeqs') body = `${kicker()}<div class="c2-h1">🧾 E-cheq emitidos</div><div class="c2-sub">Los e-cheq de Santander y Galicia que se emitieron: qué paga cada uno y cuándo se debita. También están en Caja y bancos.${C2.puedeEscribir() ? '' : SOLO_LECT}</div>` + vistaEcheqs(C2.puedeEscribir());   // v3.9.271
-    else if (C2.seccion === 'vinos') body = `${kicker()}<div class="c2-h1">🍷 Vinos</div><div class="c2-sub">Cada compra de vinos es un lote: la pagás con e-cheq y la vendés por cajas a distintos clientes. Lo que te van pagando los clientes queda 🔒 apartado para cubrir el e-cheq. La diferencia entre lo cobrado y el e-cheq es la ganancia: suma a la ganancia de la empresa cuando todos pagaron, el e-cheq se pagó y cerrás el lote. Solo lo ven Terce, Gustavo y el administrador.</div>` + (C2.puedeVinos() ? vistaVinos(C2.puedeEscribir() && C2.caja.ok) : aviso('Sección solo para los socios', 'Vinos lo ven solo Terce, Gustavo y el administrador.'));   // v3.9.298 · v3.9.299: solo socios
+    else if (C2.seccion === 'vinos') body = `${kicker()}<div class="c2-h1">🍷 Vinos</div><div class="c2-sub">Pedidos, clientes, stock, e-cheq y la plata de Vinos (aparte de la Caja de la empresa). La empresa paga los e-cheq y Vinos se lo devuelve. La ganancia de cada lote es solo de los socios (no suma a la empresa) y cuenta cuando cobraste todo, entregaste todo, se debitó el e-cheq y cerrás el lote. Solo lo ven Terce, Gustavo y el administrador.</div>` + (C2.puedeVinos() ? vistaVinos() : aviso('Sección solo para los socios', 'Vinos lo ven solo Terce, Gustavo y el administrador.'));   // v3.9.298 · v3.9.299: solo socios · v3.9.301: módulo completo
     else if (C2.seccion === 'sueldos') body = vistaSueldos();
     else if (C2.seccion === 'empleados') body = vistaEmpleados();   // v3.9.168
     else if (C2.seccion === 'tramites') body = vistaTramites();
@@ -1990,6 +1991,7 @@
     if (m.factura_manual_id) { const f = facM(m.factura_manual_id); return 'Cobro factura ' + (f ? f.numero + ' · ' + f.cliente : '—'); }   // v3.9.201
     if (m.vino_venta_id) { const v = (C2.vin.ventas || []).find(x => String(x.id) === String(m.vino_venta_id)), l = v && vinLote(v.lote_id); return 'Vinos · cobro ' + (v ? v.cliente : '—') + (l ? ' · ' + l.nombre : ''); }   // v3.9.298
     if (m.vino_lote_id) { const l = vinLote(m.vino_lote_id); return 'Vinos · pago lote ' + (l ? l.nombre : '—'); }   // v3.9.298
+    if (m.vino_mov_id) return '🍷 Vinos · devolución a la empresa';   // v3.9.301
     if (m.pago_id) { const p = C2.pg.items.find(x => String(x.id) === String(m.pago_id)); return 'Pagos · ' + (p ? p.detalle : '—'); }   // v3.9.167
     if (m.sueldo_liq_id) { const l = C2.sue.liq.find(x => String(x.id) === String(m.sueldo_liq_id)); const e = l && C2.sue.empl.find(x => String(x.id) === String(l.empleado_id)); return 'Sueldos · ' + (e ? e.nombre : '—'); }   // v3.9.99
     if (m.cba_tramite_id) { const c = cbaC(m.cba_concepto_id); return 'Trámite · ' + (c ? c.nombre : '—'); }
@@ -4073,9 +4075,8 @@
     // v3.9.202: Impuesto a las Ganancias pagado a ARCA en el mes (se resta en el mes en que se paga)
     const IG = { pagado: r2(ms.filter(m => m.tipo === 'egreso' && m.imp_ganancias).reduce((a, m) => a + (num(m.monto) || 0), 0)) };
     IG.ret = retSum(retMes(ym, 'ganancias')); IG.pagado = r2(IG.pagado + IG.ret); IG.iibb = retSum(retMes(ym, 'iibb'));   // v3.9.204: retenciones (Ganancias = pago a ARCA · IIBB = costo)
-    const VN = C2.vinMes(ym);   // v3.9.298: ganancia de los lotes de vinos cerrados en el mes
-    const resultado = VN.resultado - IG.pagado - IG.iibb + FP.resultado + O.gananciaCobrada + G.total + T.resultado - SU.costo + CP.resultado + EB.resultado + IB.resultado + CN.resultado + RP.resultado + SO.resultado + JD.resultado + FE.resultado;   // v3.9.79: con la ganancia cobrada · v3.9.99: − sueldos · v3.9.113: + copias
-    return { mes: ym, generado: new Date().toISOString(), base: 'cobrada', ops: O, caja, gastos: G, tramites: T, sueldos: SU, copias: CP, empbanco: EB, infbanco: IB, cancel: CN, restopais: RP, sociedades: SO, johndeere: JD, formesc: FE, facprop: FP, ganancias: IG, vinos: VN, cuentas, resultado };
+    const resultado = -IG.pagado - IG.iibb + FP.resultado + O.gananciaCobrada + G.total + T.resultado - SU.costo + CP.resultado + EB.resultado + IB.resultado + CN.resultado + RP.resultado + SO.resultado + JD.resultado + FE.resultado;   // v3.9.79: con la ganancia cobrada · v3.9.99: − sueldos · v3.9.113: + copias
+    return { mes: ym, generado: new Date().toISOString(), base: 'cobrada', ops: O, caja, gastos: G, tramites: T, sueldos: SU, copias: CP, empbanco: EB, infbanco: IB, cancel: CN, restopais: RP, sociedades: SO, johndeere: JD, formesc: FE, facprop: FP, ganancias: IG, cuentas, resultado };   // v3.9.301: Vinos es solo de los socios (no suma)
   };
 
   // ── checklist de pendientes del mes ──
@@ -5157,7 +5158,7 @@
       const F = C2.fotoMes(ym), ant = _iniRes(mesAnterior(ym));
       const dif = F.resultado - ant.v;
       const areas = [['Comer', F.ops.gananciaCobrada, 'liquidacion'], ['Córdoba', F.tramites.resultado, 'tramites'], ['Copias Registrales', F.copias.resultado, 'copias'], ['Empleado de Banco', F.empbanco.resultado, 'empbanco'], ['Informes Banco', F.infbanco.resultado, 'infbanco'], ['Cancelación de Prendas', cnTot(F), 'cancel'], ['Resto del País', rpTot(F), 'restopais'],
-        ['Sociedades', F.sociedades.resultado, 'sociedades'], ['John Deere', F.johndeere.resultado, 'johndeere'], ['Formularios', fmTot(F), 'formularios'], ['Escribanía', esTot(F), 'escribania'], ['Facturas a mano', F.facprop ? F.facprop.resultado : 0, 'facturas'], ...(C2.puedeVinos() ? [['Vinos', F.vinos ? F.vinos.resultado : 0, 'vinos']] : []), ['Gastos', F.gastos.total, 'gastos'], ['Sueldos', -F.sueldos.costo, 'sueldos'], ['Imp. Ganancias', -(F.ganancias ? F.ganancias.pagado : 0), 'ganancias'], ['Ingresos Brutos', -(F.ganancias ? F.ganancias.iibb || 0 : 0), 'facturas']]
+        ['Sociedades', F.sociedades.resultado, 'sociedades'], ['John Deere', F.johndeere.resultado, 'johndeere'], ['Formularios', fmTot(F), 'formularios'], ['Escribanía', esTot(F), 'escribania'], ['Facturas a mano', F.facprop ? F.facprop.resultado : 0, 'facturas'], ['Gastos', F.gastos.total, 'gastos'], ['Sueldos', -F.sueldos.costo, 'sueldos'], ['Imp. Ganancias', -(F.ganancias ? F.ganancias.pagado : 0), 'ganancias'], ['Ingresos Brutos', -(F.ganancias ? F.ganancias.iibb || 0 : 0), 'facturas']]
         .filter(a => Math.abs(a[1] || 0) >= 0.5).sort((a, b) => b[1] - a[1]);
       const max = Math.max(1, ...areas.map(a => Math.abs(a[1])));
       const barras = areas.map(([n, v, sec]) => `<div class="c2-ini-bar${C2.puedeSeccion(sec) ? ' click' : ''}"${C2.puedeSeccion(sec) ? ` onclick="C2.ir('${sec}')"` : ''}><span class="nm">${n}</span><span class="tr"><i class="${v < 0 ? 'neg' : 'pos'}" style="width:${Math.max(2, Math.round(Math.abs(v) / max * 100))}%"></i></span><span class="n ${v < 0 ? 'neg' : 'pos'}">${$c(v)}</span></div>`).join('');
@@ -7987,8 +7988,19 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     if (k.err === 'faltaSQL') return head + avisoSQL('Socios', 'contab_138.sql');
     if (k.err) return head + avisoCarga('Socios', k.err);
     if (!k.ok) return head + '<div class="c2-card c2-empty" style="margin-top:16px">⏳ Cargando…</div>';
-    const tabs = `<div class="c2-tabs">${[['reparto', 'Ganancia y reparto'], ['gastos', 'Retiros y pagos']].map(([t, n]) => `<button class="${C2.sgTab === t ? 'on' : ''}" onclick="C2.sgTab='${t}';C2.render()">${n}</button>`).join('')}</div>`;
+    const tabs = `<div class="c2-tabs">${[['reparto', 'Ganancia y reparto'], ['gastos', 'Retiros y pagos'], ...(C2.puedeVinos() ? [['vinos', '🍷 Vinos']] : [])].map(([t, n]) => `<button class="${C2.sgTab === t ? 'on' : ''}" onclick="C2.sgTab='${t}';C2.render()">${n}</button>`).join('')}</div>`;
+    if (C2.sgTab === 'vinos' && C2.puedeVinos()) return head + tabs + vinSociosHTML();   // v3.9.301
     return head + tabs + sgNav(ym) + (C2.sgTab === 'reparto' ? vistaSgReparto(ym) : vistaSgGastos(ym, w, false));
+  }
+  // v3.9.301: lo de Vinos de cada socio (aparte de la ganancia de la empresa)
+  function vinSociosHTML() {
+    if (!C2.vin.ok) return aviso('Vinos no está disponible', C2.vin.err === 'faltaSQL' ? 'Falta correr vinos2.sql en Supabase.' : 'Probá con 🔄 Actualizar datos.');
+    const X = C2.vinX(), lotes = Object.values(X.LT).filter(x => x.l.cerrado_fecha).sort((a, b) => String(b.l.cerrado_fecha).localeCompare(String(a.l.cerrado_fecha)));
+    return `<div class="c2-sub" style="margin:4px 0 10px">La ganancia de Vinos es solo de los socios y va aparte: no suma a la ganancia de la empresa. Cuenta cuando se cierra cada lote, con el % de cada uno.</div>
+      <div class="c2-card" style="max-width:760px"><table class="c2-t"><thead><tr><th>Socio</th><th class="n">Ganancia de Vinos</th><th class="n">Ya retiró</th><th class="n">Le queda</th></tr></thead><tbody>${[['terce', 'Terce'], ['gustavo', 'Gustavo']].map(([s, n]) => `<tr><td><b>${n}</b></td><td class="n">${$c(X.SO[s].gan)}</td><td class="n">${$c(X.SO[s].ret)}</td><td class="n ${X.SO[s].saldo < 0 ? 'neg' : 'pos'}" style="font-weight:700">${$c(X.SO[s].saldo)}</td></tr>`).join('')}</tbody></table>
+      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Plata en Vinos ${$c(X.enBols)} · apartada para e-cheq y empresa ${$c(X.noToca)} · libre ${$c(Math.max(0, X.libre))}</div>
+      ${lotes.length ? `<div class="c2-kick" style="margin:12px 0 4px">Lotes cerrados</div><table class="c2-t"><thead><tr><th>Lote</th><th>Cerrado</th><th class="n">Ganancia</th><th class="n">Terce</th><th class="n">Gustavo</th></tr></thead><tbody>${lotes.map(x => `<tr><td>${esc(x.l.nombre)}</td><td>${fD(x.l.cerrado_fecha)}</td><td class="n">${$c(x.ganancia)}</td><td class="n">${$c(x.ganancia * x.pctT / 100)}</td><td class="n">${$c(x.ganancia * x.pctG / 100)}</td></tr>`).join('')}</tbody></table>` : '<div class="c2-empty" style="padding:10px">Todavía no hay lotes cerrados.</div>'}
+      <div style="margin-top:10px"><button class="c2-btn pri" onclick="C2.vin.tab='plata';C2.ir('vinos')">🍷 Ir a Vinos</button></div></div>`;
   }
   function sgNav(ym) {
     return `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 12px">
@@ -8681,7 +8693,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       // resultado del mes (igual que Resumen del mes) y el del mes anterior para comparar
       const res = F => F ? { mes: F.mes, total: r2(F.resultado), areas: [['Comercializadora (ganancia cobrada)', F.ops.gananciaCobrada], ['Copias Registrales', F.copias.resultado], ['Empleado de Banco', F.empbanco.resultado], ['Informes Banco', F.infbanco.resultado],
         ['Cancelación de Prendas', F.cancel.resultado], ['Resto del País', F.restopais.resultado], ['Sociedades', F.sociedades.resultado], ['John Deere', F.johndeere.resultado], ['Trámites Córdoba', F.tramites.resultado],
-        ['Formularios y escribanía', F.formesc.resultado], ['Facturas propias', F.facprop.resultado], ['Vinos (lotes cerrados)', F.vinos ? F.vinos.resultado : 0], ['Gastos', F.gastos.total], ['Sueldos (costo empresa)', -F.sueldos.costo], ['Impuesto a las Ganancias', -F.ganancias.pagado], ['Retenciones IIBB', -F.ganancias.iibb]]
+        ['Formularios y escribanía', F.formesc.resultado], ['Facturas propias', F.facprop.resultado], ['Gastos', F.gastos.total], ['Sueldos (costo empresa)', -F.sueldos.costo], ['Impuesto a las Ganancias', -F.ganancias.pagado], ['Retenciones IIBB', -F.ganancias.iibb]]
         .map(([n, v]) => [n, r2(num(v) || 0)]).filter(x => Math.abs(x[1]) >= 0.5) } : null;
       let rMes = null, rAnt = null; try { rMes = res(C2.fotoMes(ym)); } catch (e) { console.warn('foto mes', e); }
       const ymAnt = sumD(ym + '-01', -1).slice(0, 7); try { rAnt = res(C2.fotoMes(ymAnt)); } catch (e) { }
@@ -8885,136 +8897,712 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       </div>`;
   }
 
-  // ══ v3.9.298: 🍷 VINOS — cada compra es un lote (se paga con e-cheq), se vende por cajas a subclientes.
-  // La ganancia del lote (cobrado − pagado) suma a la ganancia de la empresa recién al CERRAR el lote,
-  // que se puede cuando todos los clientes pagaron y todos los e-cheq del lote se pagaron. Cuenta en el mes del cierre.
-  C2.vin = { ok: false, err: null, lotes: [], ventas: [], ver: {} };
+  // ══ v3.9.301: 🍷 VINOS — módulo completo (decisiones del dueño 19/12, ver memoria «vinos-modulo-completo»).
+  // Vinos y precios · lotes (vinos × cajas × costo, se pagan con e-cheq desde una cuenta de la empresa) · clientes · pedidos
+  // con entregas parciales · stock por vino y lote (en botellas, se muestra «cajas + botellas») · plata APARTE de la Caja
+  // de la empresa («bolsillos» de Vinos) · lo que la empresa pagó (e-cheq) se le devuelve con «Devolver a la empresa».
+  // La ganancia es SOLO de los socios (no suma a la empresa): cobrado − e-cheq − gastos, al cerrar el lote, repartida
+  // con el % de cada lote. Solo lo ven tolcese, golcese y admin.
+  C2.vin = { ok: false, err: null, lotes: [], items: [], vinos: [], clientes: [], vendedores: [], bolsillos: [], pedidos: [], pitems: [], entregas: [], movs: [], ajustes: [], tab: 'resumen', ver: {}, pedFil: 'abiertos', pedQ: '', cliQ: '' };
+  const VIN_T = { lotes: 'c2_vino_lotes', items: 'c2_vino_lote_items', vinos: 'c2_vino_vinos', clientes: 'c2_vino_clientes', vendedores: 'c2_vino_vendedores', bolsillos: 'c2_vino_bolsillos', pedidos: 'c2_vino_pedidos', pitems: 'c2_vino_ped_items', entregas: 'c2_vino_entregas', movs: 'c2_vino_movs', ajustes: 'c2_vino_ajustes' };
   async function cargarVinos() {
     try {
-      const [a, b] = await Promise.all([SB.from('c2_vino_lotes').select('*').order('fecha', { ascending: false }).order('id', { ascending: false }), SB.from('c2_vino_ventas').select('*').order('fecha').order('id')]);
-      if (a.error) throw a.error; if (b.error) throw b.error;
-      C2.vin.lotes = a.data || []; C2.vin.ventas = b.data || []; C2.vin.ok = true; C2.vin.err = null;
-    } catch (e) { C2.vin.ok = false; C2.vin.err = /c2_vino|does not exist|schema cache/i.test(errTxt(e)) ? 'faltaSQL' : e; C2.vin.lotes = []; C2.vin.ventas = []; }
+      const ks = Object.keys(VIN_T);
+      const rs = await Promise.all(ks.map(k => SB.from(VIN_T[k]).select('*').order('id')));
+      rs.forEach((r, i) => { if (r.error) throw r.error; C2.vin[ks[i]] = r.data || []; });
+      C2.vin.ok = true; C2.vin.err = null;
+    } catch (e) { C2.vin.ok = false; C2.vin.err = /c2_vino|does not exist|schema cache/i.test(errTxt(e)) ? 'faltaSQL' : e; Object.keys(VIN_T).forEach(k => { C2.vin[k] = []; }); }
+    C2.vin._X = null;
   }
   C2.cargarVinos = cargarVinos;
-  function vinLote(id) { return (C2.vin.lotes || []).find(x => String(x.id) === String(id)); }
-  function vinLotesAbiertos() { return (C2.vin.lotes || []).filter(l => !l.anulado && !l.cerrado_fecha); }
-  const vinVenta = id => (C2.vin.ventas || []).find(x => String(x.id) === String(id));
-  C2.vinVentaCalc = function (v) {
-    const cob = C2.caja.ok ? C2.caja.movs.filter(m => !m.anulado && m.tipo === 'ingreso' && String(m.vino_venta_id || '') === String(v.id)) : [];
-    const cobrado = r2(cob.reduce((a, m) => a + (num(m.monto) || 0), 0)), monto = num(v.monto) || 0;
-    return { v, monto, cobrado, falta: r2(Math.max(0, monto - cobrado)), ok: monto - cobrado < 0.5, cobros: cob };
-  };
-  C2.vinCalc = function (l) {
-    const ech = C2.ech.ok ? C2.ech.items.filter(e => e.estado !== 'anulado' && String(e.vino_lote_id || '') === String(l.id)) : [];
-    const ven = (C2.vin.ventas || []).filter(v => !v.anulado && String(v.lote_id) === String(l.id)).map(C2.vinVentaCalc);
+  const vById = (arr, id) => (C2.vin[arr] || []).find(x => String(x.id) === String(id));
+  function vinLote(id) { return vById('lotes', id); }
+  const vinoNom = v => v ? (v.bodega ? v.bodega + ' · ' : '') + v.varietal + (v.anada ? ' ' + v.anada : '') : '—';
+  const bpc = v => Math.max(1, parseInt(v && v.bot_caja, 10) || 6);
+  const fmtNum = n => Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+  // botellas → «4 cajas + 3 bot.»
+  const cjBt = (bot, v) => { bot = Math.round(bot || 0); const n = bpc(v), neg = bot < 0, a = Math.abs(bot), c = Math.floor(a / n), b = a % n;
+    const t = (c ? c + ' caja' + (c !== 1 ? 's' : '') : '') + (c && b ? ' + ' : '') + (b ? b + ' bot.' : '') || '0';
+    return (neg ? '−' : '') + t; };
+  const SOC_V = [['terce', 'Terce'], ['gustavo', 'Gustavo']];
+  const TIPO_AJ = { rotura: '💥 Rotura', regalo: '🎁 Regalo', consumo: '🥂 Consumo propio', devolucion: '↩️ Devolución' };
+  const TIPO_MV = { cobro: '💰 Cobro', empresa: '🏢 Devuelto a la empresa', retiro: '👤 Retiro de socio', gasto: '🧾 Gasto', pase: '⇄ Pase entre bolsillos' };
+  const vEsc = s => esc(s == null ? '' : String(s));
+
+  // ── cálculo de todo (se recalcula cuando cambian los datos) ──
+  C2.vinX = function () {
+    const K = C2.vin;
+    const stamp = (K._ver || 0) + '|' + echHash() + '|' + (C2.caja.ok ? C2.caja.movs.length + ':' + C2.caja.movs.filter(m => m.anulado && m.vino_mov_id).length : '-');
+    if (K._X && K._X.stamp === stamp) return K._X;
+    const vivo = x => !x.anulado;
+    const cajaMuerto = new Set(C2.caja.ok ? C2.caja.movs.filter(m => m.anulado && m.vino_mov_id).map(m => String(m.vino_mov_id)) : []);   // si en Caja anulan el ingreso de una devolución, la devolución se cae
+    const lotes = K.lotes.filter(vivo), lotesId = new Set(lotes.map(l => String(l.id)));
+    const items = K.items.filter(x => vivo(x) && lotesId.has(String(x.lote_id)));
+    const peds = K.pedidos.filter(vivo), pedId = new Set(peds.map(p => String(p.id)));
+    const pit = K.pitems.filter(x => vivo(x) && pedId.has(String(x.pedido_id)));
+    const ent = K.entregas.filter(x => vivo(x) && pedId.has(String(x.pedido_id)));
+    const aj = K.ajustes.filter(vivo), movs = K.movs.filter(m => vivo(m) && !(m.tipo === 'empresa' && cajaMuerto.has(String(m.id))));
     const S = (a, f) => r2(a.reduce((t, x) => t + (f(x) || 0), 0));
-    const compra = S(ech, e => num(e.monto)), compraPag = S(ech.filter(e => e.estado === 'debitado'), e => num(e.monto));
-    const vendido = S(ven, x => x.monto), cobrado = S(ven, x => x.cobrado), cajas = S(ven, x => num(x.v.cajas));
-    const echPend = ech.filter(e => e.estado !== 'debitado'), venPend = ven.filter(x => !x.ok);
-    const listo = !l.cerrado_fecha && ech.length > 0 && ven.length > 0 && !echPend.length && !venPend.length;
-    const echDeuda = r2(compra - compraPag), apartado = r2(Math.max(0, Math.min(cobrado, compra) - compraPag)), faltaJuntar = r2(Math.max(0, echDeuda - apartado));   // v3.9.299: lo cobrado queda apartado para cubrir el e-cheq
-    return { l, ech, ven, compra, compraPag, vendido, cobrado, cajas, falta: r2(vendido - cobrado), echPend, venPend, listo, echDeuda, apartado, faltaJuntar,
-      estimada: r2(vendido - compra), real: l.cerrado_fecha ? num(l.ganancia) || 0 : r2(cobrado - compraPag) };
+    // renglones de pedido
+    const IT = {};
+    pit.forEach(i => {
+      const v = vById('vinos', i.vino_id), bot = (parseInt(i.cajas, 10) || 0) * bpc(v) + (parseInt(i.botellas, 10) || 0);
+      const sub = r2((parseInt(i.cajas, 10) || 0) * (num(i.precio_caja) || 0) + (parseInt(i.botellas, 10) || 0) * (num(i.precio_botella) || 0));
+      IT[i.id] = { i, v, bot, sub, ent: 0, dev: 0, devM: 0 };
+    });
+    ent.forEach(e => { const x = IT[e.item_id]; if (x) x.ent += parseInt(e.botellas, 10) || 0; });
+    aj.filter(a => a.tipo === 'devolucion').forEach(a => { const x = IT[a.item_id]; if (x) { x.dev += parseInt(a.botellas, 10) || 0; x.devM = r2(x.devM + (num(a.monto) || 0)); } });
+    Object.values(IT).forEach(x => { x.neto = r2(x.sub - x.devM); x.pend = Math.max(0, x.bot - x.dev - x.ent); x.unit = x.bot ? x.sub / x.bot : 0; });
+    // pedidos y deuda por cliente (cada pago salda el pedido más viejo)
+    const PD = {};
+    peds.forEach(p => { const its = Object.values(IT).filter(x => String(x.i.pedido_id) === String(p.id)); PD[p.id] = { p, its, total: S(its, x => x.neto), pagado: 0, pend: its.reduce((a, x) => a + x.pend, 0), c: vById('clientes', p.cliente_id), vd: vById('vendedores', p.vendedor_id) }; });
+    const cobros = movs.filter(m => m.tipo === 'cobro');
+    const CL = {};
+    K.clientes.forEach(c => { CL[c.id] = { c, peds: [], comprado: 0, pagado: 0, deuda: 0, cobros: cobros.filter(m => String(m.cliente_id) === String(c.id)), atrasado: false, desde: null }; });
+    Object.values(PD).sort((a, b) => String(a.p.fecha).localeCompare(String(b.p.fecha)) || a.p.id - b.p.id).forEach(d => { const c = CL[d.p.cliente_id]; if (c) c.peds.push(d); });
+    const hace30 = (() => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toISOString().slice(0, 10); })();
+    Object.values(CL).forEach(c => {
+      c.pagado = S(c.cobros, m => num(m.monto)); c.comprado = S(c.peds, d => d.total);
+      let resto = c.pagado;
+      c.peds.forEach(d => { const x = Math.min(Math.max(resto, 0), d.total); d.pagado = r2(x); resto = r2(resto - x); });
+      c.aFavor = r2(Math.max(0, resto));
+      c.peds.forEach(d => { d.falta = r2(d.total - d.pagado); d.cobrado = d.falta < 0.5; d.entregado = d.pend === 0; });
+      c.deuda = r2(Math.max(0, c.comprado - c.pagado));
+      const deb = c.peds.filter(d => !d.cobrado); c.desde = deb.length ? String(deb[0].p.fecha).slice(0, 10) : null;
+      c.atrasado = !!(c.desde && c.desde < hace30);
+      c.ult = c.peds.length ? String(c.peds[c.peds.length - 1].p.fecha).slice(0, 10) : null;
+    });
+    // stock por vino y lote (en botellas)
+    const ST = {}, key = (v, l) => v + '|' + l;
+    const st = (v, l) => ST[key(v, l)] || (ST[key(v, l)] = { vino_id: v, lote_id: l, v: vById('vinos', v), l: vinLote(l), comprado: 0, vendido: 0, dev: 0, bajas: 0, ent: 0, costoCaja: 0 });
+    items.forEach(i => { const s = st(i.vino_id, i.lote_id); s.comprado += Math.round((num(i.cajas) || 0) * bpc(s.v)); s.costoCaja = num(i.costo_caja) || 0; });
+    Object.values(IT).forEach(x => { if (!lotesId.has(String(x.i.lote_id))) return; const s = st(x.i.vino_id, x.i.lote_id); s.vendido += x.bot; s.dev += x.dev; s.ent += x.ent; });
+    aj.filter(a => a.tipo !== 'devolucion' && lotesId.has(String(a.lote_id))).forEach(a => { st(a.vino_id, a.lote_id).bajas += parseInt(a.botellas, 10) || 0; });
+    Object.values(ST).forEach(s => { s.disp = s.comprado - s.bajas - (s.vendido - s.dev); s.fisico = s.comprado - s.bajas - s.ent + s.dev; s.costoBot = s.costoCaja / bpc(s.v); });
+    // lotes
+    const ech = C2.ech.ok ? C2.ech.items.filter(e => e.estado !== 'anulado' && e.vino_lote_id) : [];
+    const gastos = movs.filter(m => m.tipo === 'gasto');
+    const LT = {};
+    lotes.forEach(l => {
+      const li = items.filter(i => String(i.lote_id) === String(l.id)), le = ech.filter(e => String(e.vino_lote_id) === String(l.id));
+      const lits = Object.values(IT).filter(x => String(x.i.lote_id) === String(l.id));
+      const vendido = S(lits, x => x.neto), cobrado = S(lits, x => { const d = PD[x.i.pedido_id]; return d && d.total > 0 ? x.neto * Math.min(1, d.pagado / d.total) : 0; });
+      const compra = S(li, i => (num(i.cajas) || 0) * (num(i.costo_caja) || 0)), echTot = S(le, e => num(e.monto)), echPag = S(le.filter(e => e.estado === 'debitado'), e => num(e.monto));
+      const lg = gastos.filter(m => String(m.lote_id) === String(l.id)), gTot = S(lg, m => num(m.monto));
+      const costo = echTot > 0 ? echTot : compra;
+      const echPend = le.filter(e => e.estado !== 'debitado');
+      const pedsL = [...new Set(lits.map(x => String(x.i.pedido_id)))].map(id => PD[id]).filter(Boolean);
+      const sinCobrar = pedsL.filter(d => !d.cobrado), sinEntregar = lits.filter(x => x.pend > 0);
+      const bajasBot = Object.values(ST).filter(s => String(s.lote_id) === String(l.id)).reduce((a, s) => a + s.bajas, 0);
+      const quedan = Object.values(ST).filter(s => String(s.lote_id) === String(l.id)).reduce((a, s) => a + Math.max(0, s.disp), 0);
+      const listo = !l.cerrado_fecha && le.length > 0 && lits.length > 0 && !echPend.length && !sinCobrar.length && !sinEntregar.length;
+      const ganancia = r2(cobrado - costo - gTot);
+      LT[l.id] = { l, li, le, lits, vendido, cobrado, compra, echTot, echPag, echPend, gastos: lg, gTot, costo, sinCobrar, sinEntregar, bajasBot, quedan, listo, ganancia,
+        estimada: r2(vendido - costo - gTot), extra: l.cerrado_fecha ? r2(ganancia - (num(l.ganancia) || 0)) : 0,
+        pctT: l.pct_terce == null ? 50 : num(l.pct_terce) || 0, pctG: l.pct_gustavo == null ? 50 : num(l.pct_gustavo) || 0 };
+    });
+    // plata (bolsillos) y lo que se le debe a la empresa
+    const BL = {};
+    K.bolsillos.forEach(b => { BL[b.id] = { b, saldo: 0 }; });
+    movs.forEach(m => {
+      const a = num(m.monto) || 0, o = BL[m.bolsillo_id], d = BL[m.bolsillo_dest_id];
+      if (m.tipo === 'cobro') { if (o) o.saldo += a; }
+      else if (m.tipo === 'pase') { if (o) o.saldo -= a; if (d) d.saldo += a; }
+      else if (m.tipo === 'gasto') { if (!m.por_empresa && o) o.saldo -= a; }
+      else if (o) o.saldo -= a;
+    });
+    Object.values(BL).forEach(x => { x.saldo = r2(x.saldo); });
+    const enBols = S(Object.values(BL), x => x.saldo);
+    const echDebit = S(ech.filter(e => e.estado === 'debitado' && lotesId.has(String(e.vino_lote_id))), e => num(e.monto));
+    const gEmp = S(gastos.filter(m => m.por_empresa), m => num(m.monto)), devuelto = S(movs.filter(m => m.tipo === 'empresa'), m => num(m.monto));
+    const deudaEmp = r2(echDebit + gEmp - devuelto);
+    const echPendL = ech.filter(e => e.estado === 'emitido' && lotesId.has(String(e.vino_lote_id))).sort((a, b) => String(a.fecha_pago).localeCompare(String(b.fecha_pago)));
+    const echPendTot = S(echPendL, e => num(e.monto));
+    const noToca = r2(Math.max(0, deudaEmp) + echPendTot), libre = r2(enBols - noToca);
+    // cobertura de cada e-cheq pendiente con la plata (primero se cubre la deuda con la empresa)
+    let cub = r2(enBols - Math.max(0, deudaEmp));
+    const echCob = echPendL.map(e => { const m = num(e.monto) || 0, c = Math.max(0, Math.min(m, cub)); cub = r2(cub - m); return { e, monto: m, cubierto: r2(c), falta: r2(m - c), l: vinLote(e.vino_lote_id) }; });
+    // socios: ganancia de lotes cerrados × % de cada uno − retiros
+    const SO = {};
+    SOC_V.forEach(([s, n]) => { SO[s] = { s, n, gan: 0, ret: S(movs.filter(m => m.tipo === 'retiro' && m.socio === s), m => num(m.monto)) }; });
+    Object.values(LT).filter(x => x.l.cerrado_fecha).forEach(x => { SO.terce.gan += x.ganancia * x.pctT / 100; SO.gustavo.gan += x.ganancia * x.pctG / 100; });
+    Object.values(SO).forEach(x => { x.gan = r2(x.gan); x.saldo = r2(x.gan - x.ret); });
+    const hoyF = hoy(), en7 = enDias(7);
+    const alertas = [];
+    echCob.filter(y => String(y.e.fecha_pago) <= en7 && y.falta >= 0.5).forEach(y => alertas.push({ t: 're', txt: `E-cheq N° ${y.e.numero} (${y.l ? y.l.nombre : '—'}) se debita el ${fD(y.e.fecha_pago)}${String(y.e.fecha_pago) < hoyF ? ' (ya pasó)' : ''}: faltan juntar <b>${$c(y.falta)}</b>` }));
+    Object.values(CL).filter(c => c.atrasado).forEach(c => alertas.push({ t: 'am', txt: `${vEsc(c.c.nombre)} debe <b>${$c(c.deuda)}</b> desde el ${fD(c.desde)} (más de 30 días)`, cli: c.c.id }));
+    K._X = { stamp, IT, PD, CL, ST, LT, BL, enBols, deudaEmp, echPendL, echPendTot, noToca, libre, echCob, SO, alertas, cobros, gastos, movs, aj };
+    return K._X;
   };
-  C2.vinMes = function (ym) {
-    const ls = (C2.vin.lotes || []).filter(l => !l.anulado && l.cerrado_fecha && String(l.cerrado_fecha).slice(0, 7) === ym);
-    return { n: ls.length, resultado: r2(ls.reduce((a, l) => a + (num(l.ganancia) || 0), 0)), lotes: ls.map(l => ({ id: l.id, nombre: l.nombre, ganancia: num(l.ganancia) || 0 })) };
-  };
-  function vistaVinos(w) {
-    const k = C2.vin;
-    if (k.err === 'faltaSQL') return avisoSQL('Vinos', 'vinos.sql');
-    if (k.err) return avisoCarga('Vinos', k.err);
-    if (!C2.caja.ok) return aviso('Caja y bancos no está disponible', 'Vinos necesita Caja y bancos. Probá con 🔄 Actualizar datos.');
-    const xs = k.lotes.filter(l => !l.anulado).map(C2.vinCalc), ab = xs.filter(x => !x.l.cerrado_fecha), mes = hoy().slice(0, 7), VM = C2.vinMes(mes);
-    const S = (a, f) => a.reduce((t, x) => t + (f(x) || 0), 0);
+  const echHash = () => (C2.ech.items || []).filter(e => e.vino_lote_id).map(e => e.id + e.estado + e.monto).join(',');
+  const vinRefresh = async () => { C2.vin._ver = (C2.vin._ver || 0) + 1; await cargarVinos(); C2.render(); };
+  const vinW = () => C2.puedeEscribir() && C2.puedeVinos() && C2.vin.ok;
+  const vinIns = async (k, row) => SB.from(VIN_T[k]).insert(Object.assign(row, { creado_por: quien() })).select().single();
+  const vinUpd = async (k, id, row, conAct) => SB.from(VIN_T[k]).update(Object.assign(row, conAct === false ? {} : { actualizado_por: quien(), updated_at: new Date().toISOString() })).eq('id', id);
+  const vinHist = (t, id, campo, ant, nuevo) => { if (typeof registrarHistorial === 'function') registrarHistorial(VIN_T[t] || t, id, [{ campo, ant: ant == null ? null : String(ant), nuevo: nuevo == null ? null : String(nuevo) }]); };
+  const vinErr = e => /c2_vino|does not exist|schema cache/i.test(errTxt(e)) ? 'Falta correr vinos2.sql en Supabase' : 'Error: ' + errTxt(e);
+  const intIn = v => { const n = parseInt(String(v || '').replace(/\D/g, ''), 10); return isNaN(n) ? 0 : n; };
+  const optSel = (arr, sel, lab, vacio) => (vacio ? `<option value="">${vacio}</option>` : '') + arr.map(x => `<option value="${x.id}"${String(x.id) === String(sel) ? ' selected' : ''}>${vEsc(lab(x))}</option>`).join('');
+  const bolsAct = () => C2.vin.bolsillos.filter(b => b.activo !== false).sort((a, b) => (a.orden || 0) - (b.orden || 0) || a.id - b.id);
+  const vinosAct = () => C2.vin.vinos.filter(v => v.activo !== false).sort((a, b) => vinoNom(a).localeCompare(vinoNom(b), 'es'));
+  const clisAct = () => C2.vin.clientes.filter(c => c.activo !== false).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  const vendsAct = () => C2.vin.vendedores.filter(v => v.activo !== false).sort((a, b) => (a.orden || 0) - (b.orden || 0) || a.id - b.id);
+  const wa = tel => { const d = String(tel || '').replace(/\D/g, ''); return d ? `<a href="https://wa.me/${d.length <= 10 ? '549' + d : d}" target="_blank" rel="noopener" title="Abrir WhatsApp">💬</a>` : ''; };
+  const mini = t => `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${t}</div>`;
+  const bBtn = (txt, on, tit, pri) => `<button class="c2-btn${pri ? ' pri' : ''}" style="padding:4px 9px" ${tit ? `title="${tit}"` : ''} onclick="${on}">${txt}</button>`;
+
+  // ── pantalla ──
+  function vistaVinos() {
+    const K = C2.vin;
+    if (K.err === 'faltaSQL') return avisoSQL('Vinos', 'vinos2.sql');
+    if (K.err) return avisoCarga('Vinos', K.err);
+    if (!K.ok) return '<div class="c2-card c2-empty" style="margin-top:16px">⏳ Cargando…</div>';
+    const X = C2.vinX(), w = vinW();
+    const TABS = [['resumen', '📊 Resumen'], ['pedidos', '🧾 Pedidos'], ['clientes', '👥 Clientes'], ['stock', '📦 Stock y precios'], ['lotes', '🍷 Lotes y e-cheq'], ['plata', '💵 Plata']];
+    const tabs = `<div class="c2-tabs" style="flex-wrap:wrap">${TABS.map(([t, n]) => `<button class="${K.tab === t ? 'on' : ''}" onclick="C2.vin.tab='${t}';C2.render()">${n}</button>`).join('')}</div>`;
+    const acc = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px">${w ? `<button class="c2-btn pri" onclick="C2.vinPedido()">➕ Pedido</button><button class="c2-btn pri" onclick="C2.vinCobro()">💰 Cobro</button><button class="c2-btn" onclick="C2.vinLoteEditar()">🍷 Nuevo lote</button>` : ''}<button class="c2-btn" onclick="C2.vinExcel()">⬇️ Excel de todo</button></div>`;
+    const alertas = X.alertas.length ? `<div class="c2-card" style="border-color:#fca5a5;background:#fff7f7;margin-bottom:12px"><h3 style="margin:0 0 6px">⚠️ Avisos</h3>${X.alertas.map(a => `<div style="margin:4px 0">${a.t === 're' ? '🔴' : '🟠'} ${a.txt}${a.cli ? ` · <a href="#" onclick="C2.vinCliente(${a.cli});return false">ver cliente</a>` : ''}</div>`).join('')}</div>` : '';
+    const body = K.tab === 'pedidos' ? vinTabPedidos(X, w) : K.tab === 'clientes' ? vinTabClientes(X, w) : K.tab === 'stock' ? vinTabStock(X, w) : K.tab === 'lotes' ? vinTabLotes(X, w) : K.tab === 'plata' ? vinTabPlata(X, w) : vinTabResumen(X, w);
+    return tabs + acc + (K.tab === 'resumen' ? alertas : '') + body;
+  }
+  function vinKpis(X) {
+    const deben = Object.values(X.CL).reduce((a, c) => a + c.deuda, 0);
+    return `<div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+      <div class="c2-kpi"><div class="l">💵 Plata en bolsillos</div><div class="v">${$c(X.enBols)}</div>${mini(bolsAct().map(b => vEsc(b.nombre) + ' ' + $c((X.BL[b.id] || {}).saldo || 0)).join(' · '))}</div>
+      <div class="c2-kpi" style="border-color:var(--c2-pend)"><div class="l">🔒 No se toca</div><div class="v" style="color:var(--c2-pend)">${$c(X.noToca)}</div>${mini('e-cheq sin debitar ' + $c(X.echPendTot) + (X.deudaEmp >= 0.5 ? ' · a devolver a la empresa ' + $c(X.deudaEmp) : ''))}</div>
+      <div class="c2-kpi" style="border-color:var(--c2-acc)"><div class="l">${X.libre < 0 ? 'Falta juntar' : 'Libre'}</div><div class="v ${X.libre < 0 ? 'neg' : 'pos'}">${$c(Math.abs(X.libre))}</div>${mini(X.libre < 0 ? 'para cubrir e-cheq y empresa' : 'después de cubrir todo')}</div>
+      <div class="c2-kpi"><div class="l">👥 Te deben</div><div class="v" style="color:var(--c2-pend)">${$c(deben)}</div>${mini(Object.values(X.CL).filter(c => c.deuda >= 0.5).length + ' cliente(s)')}</div>
+    </div>`;
+  }
+  function vinTabResumen(X, w) {
+    const deudores = Object.values(X.CL).filter(c => c.deuda >= 0.5).sort((a, b) => b.deuda - a.deuda);
+    const stock = Object.values(X.ST).filter(s => s.disp > 0 || s.fisico > 0);
+    const porVino = {}; stock.forEach(s => { const p = porVino[s.vino_id] || (porVino[s.vino_id] = { v: s.v, disp: 0, fis: 0 }); p.disp += s.disp; p.fis += s.fisico; });
+    const sinEnt = Object.values(X.PD).filter(d => !d.entregado).sort((a, b) => String(a.p.fecha).localeCompare(String(b.p.fecha)));
+    const card = (t, html) => `<div class="c2-card"><h3 style="margin:0 0 8px">${t}</h3><div style="overflow-x:auto">${html}</div></div>`;
+    return vinKpis(X) + `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:14px">
+      ${card('👥 Quién me debe', deudores.length ? `<table class="c2-t"><thead><tr><th>Cliente</th><th class="n">Debe</th><th>Desde</th></tr></thead><tbody>${deudores.map(c => `<tr style="cursor:pointer" onclick="C2.vinCliente(${c.c.id})"><td><b>${vEsc(c.c.nombre)}</b> ${wa(c.c.telefono)}</td><td class="n ${c.atrasado ? 'neg' : ''}" style="font-weight:700">${$c(c.deuda)}</td><td>${c.atrasado ? '<span class="c2-b re">' + fD(c.desde) + ' · +30 días</span>' : fD(c.desde)}</td></tr>`).join('')}</tbody></table>` : '<div class="c2-empty" style="padding:10px">Nadie te debe ✅</div>')}
+      ${card('🧾 Próximos e-cheq', X.echCob.length ? `<table class="c2-t"><thead><tr><th>Se debita</th><th>E-cheq</th><th class="n">Monto</th><th>¿Está la plata?</th></tr></thead><tbody>${X.echCob.map(y => `<tr><td>${fD(y.e.fecha_pago)}</td><td>N° ${vEsc(y.e.numero)}${mini('🍷 ' + vEsc(y.l ? y.l.nombre : '—'))}</td><td class="n">${$c(y.monto)}</td><td>${y.falta < 0.5 ? '<span class="c2-b gr">✅ cubierto</span>' : `<span class="c2-b ${String(y.e.fecha_pago) <= enDias(7) ? 're' : 'am'}">falta ${$c(y.falta)}</span>`}</td></tr>`).join('')}</tbody></table>` : '<div class="c2-empty" style="padding:10px">No hay e-cheq de vinos sin debitar.</div>')}
+      ${card('📦 Stock', Object.keys(porVino).length ? `<table class="c2-t"><thead><tr><th>Vino</th><th class="n">Para vender</th><th class="n">En depósito</th></tr></thead><tbody>${Object.values(porVino).sort((a, b) => vinoNom(a.v).localeCompare(vinoNom(b.v), 'es')).map(p => `<tr><td>${vEsc(vinoNom(p.v))}</td><td class="n" style="font-weight:700">${cjBt(p.disp, p.v)}</td><td class="n">${cjBt(p.fis, p.v)}</td></tr>`).join('')}</tbody></table>` : '<div class="c2-empty" style="padding:10px">Sin stock. Cargá un lote.</div>')}
+      ${card('🚚 Pedidos sin entregar', sinEnt.length ? `<table class="c2-t"><thead><tr><th>Pedido</th><th>Falta entregar</th><th></th></tr></thead><tbody>${sinEnt.map(d => `<tr><td><b>N° ${d.p.id}</b> · ${vEsc(d.c ? d.c.nombre : '—')}${mini(fD(d.p.fecha))}</td><td>${d.its.filter(x => x.pend > 0).map(x => vEsc(vinoNom(x.v)) + ': ' + cjBt(x.pend, x.v)).join('<br>')}</td><td class="n">${w ? bBtn('🚚 Entregar', `C2.vinEntrega(${d.p.id})`, '', true) : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="c2-empty" style="padding:10px">Todo entregado ✅</div>')}
+    </div>`;
+  }
+  function vinTabPedidos(X, w) {
+    const K = C2.vin, q = String(K.pedQ || '').toLowerCase();
+    let ds = Object.values(X.PD).sort((a, b) => String(b.p.fecha).localeCompare(String(a.p.fecha)) || b.p.id - a.p.id);
+    if (K.pedFil === 'abiertos') ds = ds.filter(d => !d.entregado || !d.cobrado);
+    else if (K.pedFil === 'entregar') ds = ds.filter(d => !d.entregado);
+    else if (K.pedFil === 'cobrar') ds = ds.filter(d => !d.cobrado);
+    if (q) ds = ds.filter(d => (d.c ? d.c.nombre : '').toLowerCase().includes(q) || String(d.p.id) === q || d.its.some(x => vinoNom(x.v).toLowerCase().includes(q)));
+    const fil = [['abiertos', 'Abiertos'], ['entregar', 'Sin entregar'], ['cobrar', 'Sin cobrar'], ['todos', 'Todos']].map(([k, n]) => `<button class="c2-btn${K.pedFil === k ? ' pri' : ''}" style="padding:4px 12px" onclick="C2.vin.pedFil='${k}';C2.render()">${n}</button>`).join('');
+    const ym = hoy().slice(0, 7), rk = {};
+    Object.values(X.PD).forEach(d => { const n = d.vd ? d.vd.nombre : 'Sin vendedor', r = rk[n] || (rk[n] = { n, mes: 0, tot: 0, cant: 0 }); r.tot += d.total; r.cant++; if (String(d.p.fecha).slice(0, 7) === ym) r.mes += d.total; });
+    const rows = ds.map(d => `<tr>
+        <td><b>N° ${d.p.id}</b>${mini(fD(d.p.fecha))}</td>
+        <td><a href="#" onclick="C2.vinCliente(${d.p.cliente_id});return false"><b>${vEsc(d.c ? d.c.nombre : '—')}</b></a>${d.vd ? mini('vendió ' + vEsc(d.vd.nombre)) : ''}</td>
+        <td>${d.its.map(x => `${vEsc(vinoNom(x.v))}: ${cjBt(x.bot - x.dev, x.v)}${x.dev ? ' <span class="c2-f">(devolvió ' + cjBt(x.dev, x.v) + ')</span>' : ''}`).join('<br>')}${d.p.notas ? mini(vEsc(d.p.notas)) : ''}</td>
+        <td class="n" style="font-weight:700">${$c(d.total)}</td>
+        <td>${d.cobrado ? '<span class="c2-b gr">✅ Cobrado</span>' : d.pagado >= 0.5 ? `<span class="c2-b am">Pagó ${$c(d.pagado)} · falta ${$c(d.falta)}</span>` : `<span class="c2-b re">Debe ${$c(d.falta)}</span>`}</td>
+        <td>${d.entregado ? '<span class="c2-b gr">✅ Entregado</span>' : d.its.some(x => x.ent) ? '<span class="c2-b am">Entrega parcial</span>' : '<span class="c2-b bl">Sin entregar</span>'}</td>
+        <td class="n" style="white-space:nowrap">${w ? (!d.entregado ? bBtn('🚚', `C2.vinEntrega(${d.p.id})`, 'Entregar', true) + ' ' : '') + (d.its.some(x => x.ent - x.dev > 0) ? bBtn('↩️', `C2.vinDevolucion(${d.p.id})`, 'Devolución del cliente') + ' ' : '') + bBtn('✏️', `C2.vinPedido(${d.p.id})`, 'Corregir') : ''}</td></tr>`).join('');
+    return `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px">${fil}<input type="search" placeholder="Buscar cliente, N° o vino" value="${vEsc(K.pedQ)}" oninput="C2.vin.pedQ=this.value;clearTimeout(C2._vq);C2._vq=setTimeout(()=>{C2.render();const i=document.querySelector('#v-contabilidad2 input[type=search]');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},350)" style="padding:6px 10px;border:1px solid var(--line);border-radius:8px;min-width:220px"></div>
+      <div class="c2-card"><div style="overflow-x:auto">${ds.length ? `<table class="c2-t"><thead><tr><th>Pedido</th><th>Cliente</th><th>Qué lleva</th><th class="n">Total</th><th>Cobro</th><th>Entrega</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="c2-empty" style="padding:12px">No hay pedidos con ese filtro.</div>'}</div></div>
+      <div class="c2-card" style="max-width:620px;margin-top:14px"><h3 style="margin:0 0 8px">🏆 Quién vende más</h3><table class="c2-t"><thead><tr><th>Vendedor</th><th class="n">Este mes</th><th class="n">Total</th><th class="n">Pedidos</th></tr></thead><tbody>${Object.values(rk).sort((a, b) => b.tot - a.tot).map(r => `<tr><td><b>${vEsc(r.n)}</b></td><td class="n">${$c(r.mes)}</td><td class="n">${$c(r.tot)}</td><td class="n">${r.cant}</td></tr>`).join('') || '<tr><td colspan="4" class="c2-f">Sin pedidos</td></tr>'}</tbody></table>
+      ${w ? `<div style="margin-top:8px">${bBtn('➕ Vendedor', 'C2.vinVendedor()')} <span class="c2-f" style="font-size:var(--c2-fs-sm)">${vendsAct().map(v => vEsc(v.nombre)).join(' · ')}</span></div>` : ''}</div>`;
+  }
+  function vinTabClientes(X, w) {
+    const K = C2.vin, q = String(K.cliQ || '').toLowerCase();
+    const cs = Object.values(X.CL).filter(c => c.c.activo !== false && (!q || c.c.nombre.toLowerCase().includes(q))).sort((a, b) => b.deuda - a.deuda || a.c.nombre.localeCompare(b.c.nombre, 'es'));
+    return `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">${w ? `<button class="c2-btn pri" onclick="C2.vinClienteEditar()">➕ Cliente</button>` : ''}<input type="search" placeholder="Buscar cliente" value="${vEsc(K.cliQ)}" oninput="C2.vin.cliQ=this.value;clearTimeout(C2._vq);C2._vq=setTimeout(()=>{C2.render();const i=document.querySelector('#v-contabilidad2 input[type=search]');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},350)" style="padding:6px 10px;border:1px solid var(--line);border-radius:8px;min-width:220px"></div>
+      <div class="c2-card"><div style="overflow-x:auto">${cs.length ? `<table class="c2-t"><thead><tr><th>Cliente</th><th>Contacto</th><th class="n">Compró</th><th class="n">Pagó</th><th class="n">Debe</th><th>Último pedido</th><th></th></tr></thead><tbody>${cs.map(c => `<tr>
+        <td><a href="#" onclick="C2.vinCliente(${c.c.id});return false"><b>${vEsc(c.c.nombre)}</b></a>${c.c.cuit ? mini('CUIT/DNI ' + vEsc(c.c.cuit)) : ''}</td>
+        <td>${c.c.telefono ? vEsc(c.c.telefono) + ' ' + wa(c.c.telefono) : '<span class="c2-f">—</span>'}${c.c.direccion ? mini('📍 ' + vEsc(c.c.direccion)) : ''}</td>
+        <td class="n">${$c(c.comprado)}</td><td class="n pos">${$c(c.pagado)}</td>
+        <td class="n ${c.deuda >= 0.5 ? 'neg' : ''}" style="font-weight:700">${c.deuda >= 0.5 ? $c(c.deuda) : '✅'}${c.atrasado ? mini('<span style="color:#b91c1c">desde ' + fD(c.desde) + '</span>') : ''}</td>
+        <td>${c.ult ? fD(c.ult) : '—'}</td>
+        <td class="n" style="white-space:nowrap">${w && c.deuda >= 0.5 ? bBtn('💰', `C2.vinCobro(${c.c.id})`, 'Registrar pago', true) + ' ' : ''}${bBtn('📄', `C2.vinPdfCliente(${c.c.id})`, 'Estado de cuenta (PDF)')} ${w ? bBtn('✏️', `C2.vinClienteEditar(${c.c.id})`, 'Editar') : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="c2-empty" style="padding:12px">Todavía no hay clientes. Tocá ➕ Cliente (o crealo al hacer un pedido).</div>'}</div></div>`;
+  }
+  function vinTabStock(X, w) {
+    const vs = vinosAct();
+    const rows = vs.map(v => {
+      const ss = Object.values(X.ST).filter(s => String(s.vino_id) === String(v.id) && (s.comprado || s.vendido));
+      const disp = ss.reduce((a, s) => a + s.disp, 0), fis = ss.reduce((a, s) => a + s.fisico, 0), baj = ss.reduce((a, s) => a + s.bajas, 0);
+      return `<tr>
+        <td><b>${vEsc(vinoNom(v))}</b>${mini('caja de ' + bpc(v) + ' bot.' + (v.notas ? ' · ' + vEsc(v.notas) : ''))}</td>
+        <td class="n">${v.precio_caja ? $c(num(v.precio_caja)) : '—'}${mini(v.precio_botella ? 'bot. ' + $c(num(v.precio_botella)) : '')}</td>
+        <td class="n">${v.costo_caja ? $c(num(v.costo_caja)) : '—'}</td>
+        <td class="n" style="font-weight:700">${cjBt(disp, v)}</td><td class="n">${cjBt(fis, v)}</td>
+        <td>${ss.map(s => `${vEsc(s.l ? s.l.nombre : '—')}: <b>${cjBt(s.disp, v)}</b>`).join('<br>') || '<span class="c2-f">—</span>'}${baj ? mini('bajas ' + cjBt(baj, v)) : ''}</td>
+        <td class="n" style="white-space:nowrap">${w ? bBtn('📉', `C2.vinBaja(${v.id})`, 'Rotura, regalo o consumo') + ' ' + bBtn('✏️', `C2.vinVino(${v.id})`, 'Editar vino y precios') : ''}</td></tr>`;
+    }).join('');
+    const bajas = X.aj.filter(a => a.tipo !== 'devolucion').sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+    return `${w ? `<div style="margin-bottom:10px"><button class="c2-btn pri" onclick="C2.vinVino()">➕ Vino</button></div>` : ''}
+      <div class="c2-card"><div class="c2-sub" style="margin:0 0 8px">«Para vender» = lo que queda sin comprometer en pedidos. «En depósito» = lo que está físicamente (incluye lo vendido que falta entregar).</div><div style="overflow-x:auto">${vs.length ? `<table class="c2-t"><thead><tr><th>Vino</th><th class="n">Precio caja</th><th class="n">Costo caja</th><th class="n">Para vender</th><th class="n">En depósito</th><th>Por lote</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="c2-empty" style="padding:12px">Todavía no hay vinos. Tocá ➕ Vino para cargar bodega, varietal, añada, botellas por caja y precios.</div>'}</div></div>
+      ${bajas.length ? `<div class="c2-card" style="margin-top:14px"><h3 style="margin:0 0 8px">📉 Roturas, regalos y consumo</h3><div style="overflow-x:auto"><table class="c2-t"><thead><tr><th>Fecha</th><th>Tipo</th><th>Vino</th><th>Lote</th><th class="n">Cantidad</th><th>Notas</th><th></th></tr></thead><tbody>${bajas.map(a => { const v = vById('vinos', a.vino_id), l = vinLote(a.lote_id); return `<tr><td>${fD(a.fecha)}</td><td>${TIPO_AJ[a.tipo] || a.tipo}</td><td>${vEsc(vinoNom(v))}</td><td>${vEsc(l ? l.nombre : '—')}</td><td class="n">${cjBt(a.botellas, v)}</td><td>${vEsc(a.notas || '')}</td><td class="n">${w && !(l && l.cerrado_fecha) ? bBtn('🚫', `C2.vinAjAnular(${a.id})`, 'Anular') : ''}</td></tr>`; }).join('')}</tbody></table></div></div>` : ''}`;
+  }
+  function vinTabLotes(X, w) {
+    const xs = Object.values(X.LT).sort((a, b) => (!!a.l.cerrado_fecha - !!b.l.cerrado_fecha) || String(b.l.fecha).localeCompare(String(a.l.fecha)));
     const lote = x => {
-      const l = x.l, abierto = !l.cerrado_fecha, ver = abierto || k.ver[l.id];
-      const est = l.cerrado_fecha ? `<span class="c2-b gr">Cerrado ${fD(l.cerrado_fecha)} · ganancia ${$c(num(l.ganancia))}</span>` : x.listo ? '<span class="c2-b gr">✅ Listo para cerrar</span>'
-        : `<span class="c2-b am">Abierto${x.venPend.length ? ' · ' + x.venPend.length + ' cliente' + (x.venPend.length !== 1 ? 's' : '') + ' sin pagar' : ''}${x.echPend.length ? ' · ' + x.echPend.length + ' e-cheq sin pagar' : ''}${!x.ech.length ? ' · sin e-cheq' : ''}${!x.ven.length ? ' · sin ventas' : ''}</span>`;
-      const echF = x.ech.map(e => `<tr><td>N° ${esc(e.numero)}<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(echCta(e))}</div></td><td>${fD(e.fecha_pago)}</td><td class="n">${$c(num(e.monto))}</td><td>${e.estado === 'debitado' ? `<span class="c2-b gr">Pagado ${fD(e.fecha_debito)}</span>` : String(e.fecha_pago) < hoy() ? '<span class="c2-b re">Vencido</span>' : '<span class="c2-b bl">Sin pagar</span>'}</td>
-        <td class="n" style="white-space:nowrap">${w && abierto && e.estado === 'emitido' ? `<button class="c2-btn pri" style="padding:4px 10px" onclick="C2.echDebitar(${e.id})" title="Se debitó: registra el pago en Caja">💸 Pagar</button> <button class="c2-btn" style="padding:4px 8px" title="Corregir" onclick="C2.vinEch(${l.id},${e.id})">✏️</button> <button class="c2-btn" style="padding:4px 8px" title="Anular" onclick="C2.echAnular(${e.id})">🚫</button>` : ''}</td></tr>`).join('');   // v3.9.299: el e-cheq se maneja desde el lote
-      const venF = x.ven.map(y => `<tr><td><b>${esc(y.v.cliente)}</b>${y.v.notas ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(y.v.notas)}</div>` : ''}</td><td class="n">${num(y.v.cajas) ? fmtNum(num(y.v.cajas)) : '—'}</td><td class="n">${$c(y.monto)}</td><td class="n pos">${$c(y.cobrado)}</td><td class="n ${y.falta >= 0.5 ? 'neg' : ''}">${y.ok ? '✅' : $c(y.falta)}</td>
-        <td class="n" style="white-space:nowrap">${w && abierto ? `${!y.ok ? `<button class="c2-btn pri" style="padding:4px 10px" onclick="C2.vinCobrar(${y.v.id})">💰 Cobrar</button> ` : ''}<button class="c2-btn" style="padding:4px 8px" title="Corregir" onclick="C2.vinVenta(${l.id},${y.v.id})">✏️</button>${!y.cobros.length ? ` <button class="c2-btn" style="padding:4px 8px" title="Anular venta" onclick="C2.vinVentaAnular(${y.v.id})">🚫</button>` : ''}` : ''}</td></tr>`).join('');
+      const l = x.l, ab = !l.cerrado_fecha, ver = ab || C2.vin.ver[l.id];
+      const est = l.cerrado_fecha ? `<span class="c2-b gr">Cerrado ${fD(l.cerrado_fecha)}</span>` : x.listo ? '<span class="c2-b gr">✅ Listo para cerrar</span>'
+        : `<span class="c2-b am">Abierto${x.sinCobrar.length ? ' · ' + x.sinCobrar.length + ' pedido(s) sin cobrar' : ''}${x.sinEntregar.length ? ' · falta entregar' : ''}${x.echPend.length ? ' · ' + x.echPend.length + ' e-cheq sin debitar' : ''}${!x.le.length ? ' · sin e-cheq' : ''}${!x.lits.length ? ' · sin ventas' : ''}</span>`;
+      const dif = x.echTot > 0 && x.compra > 0 && Math.abs(x.echTot - x.compra) >= 0.5;
       return `<div class="c2-card" style="margin-bottom:14px">
         <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">
-          <div><h3 style="margin:0">🍷 ${esc(l.nombre)}</h3><div class="c2-f" style="font-size:var(--c2-fs-sm)">${l.proveedor ? esc(l.proveedor) + ' · ' : ''}desde ${fD(l.fecha)}${l.notas ? ' · ' + esc(l.notas) : ''}</div><div style="margin-top:6px">${est}</div></div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap">${w && abierto ? `<button class="c2-btn" onclick="C2.vinEch(${l.id})">🧾 Agregar e-cheq</button><button class="c2-btn pri" onclick="C2.vinVenta(${l.id})">➕ Venta</button><button class="c2-btn" onclick="C2.vinLoteEditar(${l.id})">✏️ Lote</button>${x.listo ? `<button class="c2-btn pri" onclick="C2.vinCerrar(${l.id})">✅ Cerrar lote</button>` : ''}` : ''}${w && !abierto ? `<button class="c2-btn" onclick="C2.vin.ver[${l.id}]=!C2.vin.ver[${l.id}];C2.render()">${ver ? 'Ocultar' : 'Ver detalle'}</button><button class="c2-btn" onclick="C2.vinReabrir(${l.id})">↩️ Reabrir</button>` : ''}</div>
+          <div><h3 style="margin:0">🍷 ${vEsc(l.nombre)}</h3><div class="c2-f" style="font-size:var(--c2-fs-sm)">${l.proveedor ? vEsc(l.proveedor) + ' · ' : ''}${fD(l.fecha)} · Terce ${fmtNum(x.pctT)} % · Gustavo ${fmtNum(x.pctG)} %${l.notas ? ' · ' + vEsc(l.notas) : ''}</div><div style="margin-top:6px">${est}</div></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">${w && ab ? `<button class="c2-btn" onclick="C2.vinEch(${l.id})">🧾 E-cheq</button><button class="c2-btn" onclick="C2.vinGasto(${l.id})">➕ Gasto</button><button class="c2-btn" onclick="C2.vinLoteEditar(${l.id})">✏️ Lote</button>${x.listo ? `<button class="c2-btn pri" onclick="C2.vinCerrar(${l.id})">✅ Cerrar lote</button>` : ''}` : ''}${!ab ? `<button class="c2-btn" onclick="C2.vin.ver[${l.id}]=!C2.vin.ver[${l.id}];C2.render()">${ver ? 'Ocultar' : 'Ver detalle'}</button>${w ? `<button class="c2-btn" onclick="C2.vinReabrir(${l.id})">↩️ Reabrir</button>` : ''}` : ''}<button class="c2-btn" onclick="C2.vinPdfLote(${l.id})">📄 PDF</button></div>
         </div>
         <div class="c2-kpis" style="margin:12px 0 4px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">
-          <div class="c2-kpi"><div class="l">Compra (e-cheq)</div><div class="v neg">${$c(x.compra)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">pagado ${$c(x.compraPag)}</div></div>
-          <div class="c2-kpi"><div class="l">Vendido</div><div class="v">${$c(x.vendido)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${x.ven.length} cliente${x.ven.length !== 1 ? 's' : ''}${x.cajas ? ' · ' + fmtNum(x.cajas) + ' cajas' : ''}</div></div>
-          <div class="c2-kpi"><div class="l">Cobrado</div><div class="v pos">${$c(x.cobrado)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">falta ${$c(x.falta)}</div></div>
-          ${x.echDeuda >= 0.5 ? `<div class="c2-kpi" style="border-color:var(--c2-pend)"><div class="l">🔒 Apartado para el e-cheq</div><div class="v" style="color:var(--c2-pend)">${$c(x.apartado)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">no se toca · ${x.faltaJuntar >= 0.5 ? 'falta juntar ' + $c(x.faltaJuntar) : '✅ el e-cheq ya está cubierto'}</div></div>` : ''}
-          <div class="c2-kpi" style="border-color:var(--c2-acc)"><div class="l">${l.cerrado_fecha ? 'Ganancia (cerrada)' : 'Ganancia estimada'}</div><div class="v ${(l.cerrado_fecha ? x.real : x.estimada) < 0 ? 'neg' : 'pos'}">${$c(l.cerrado_fecha ? x.real : x.estimada)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${l.cerrado_fecha ? 'sumó en ' + esc(nomMes(String(l.cerrado_fecha).slice(0, 7))) : 'vendido − compra · suma al cerrar'}</div></div>
+          <div class="c2-kpi"><div class="l">Costo (e-cheq)</div><div class="v neg">${$c(x.costo)}</div>${mini('debitado ' + $c(x.echPag) + (dif ? ' · <span style="color:#b45309">vinos ' + $c(x.compra) + '</span>' : ''))}</div>
+          <div class="c2-kpi"><div class="l">Vendido</div><div class="v">${$c(x.vendido)}</div>${mini('quedan ' + fmtNum(x.quedan) + ' bot. sin vender')}</div>
+          <div class="c2-kpi"><div class="l">Cobrado</div><div class="v pos">${$c(x.cobrado)}</div>${mini('falta ' + $c(r2(x.vendido - x.cobrado)))}</div>
+          ${x.gTot ? `<div class="c2-kpi"><div class="l">Gastos</div><div class="v neg">${$c(x.gTot)}</div>${mini(x.gastos.length + ' gasto(s)')}</div>` : ''}
+          <div class="c2-kpi" style="border-color:var(--c2-acc)"><div class="l">${l.cerrado_fecha ? 'Ganancia socios' : 'Ganancia estimada'}</div><div class="v ${(l.cerrado_fecha ? x.ganancia : x.estimada) < 0 ? 'neg' : 'pos'}">${$c(l.cerrado_fecha ? x.ganancia : x.estimada)}</div>${mini(l.cerrado_fecha ? (Math.abs(x.extra) >= 0.5 ? 'al cerrar ' + $c(num(l.ganancia)) + ' · extra después ' + $c(x.extra) : 'Terce ' + $c(x.ganancia * x.pctT / 100) + ' · Gustavo ' + $c(x.ganancia * x.pctG / 100)) : 'vendido − costo − gastos · ahora cobrado: ' + $c(x.ganancia))}</div>
         </div>
-        ${ver ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:14px;margin-top:8px">
-          <div><div class="c2-kick" style="margin-bottom:4px">Ventas</div><div style="overflow-x:auto">${x.ven.length ? `<table class="c2-t"><thead><tr><th>Cliente</th><th class="n">Cajas</th><th class="n">Monto</th><th class="n">Cobrado</th><th class="n">Falta</th><th></th></tr></thead><tbody>${venF}</tbody></table>` : '<div class="c2-empty" style="padding:10px">Todavía no hay ventas. Tocá ➕ Venta.</div>'}</div></div>
-          <div><div class="c2-kick" style="margin-bottom:4px">E-cheq de la compra</div><div style="overflow-x:auto">${x.ech.length ? `<table class="c2-t"><thead><tr><th>E-cheq</th><th>Se debita</th><th class="n">Monto</th><th>Estado</th><th></th></tr></thead><tbody>${echF}</tbody></table>` : '<div class="c2-empty" style="padding:10px">Ningún e-cheq en este lote. Tocá 🧾 Agregar e-cheq.</div>'}</div></div>
+        ${ver ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(400px,100%),1fr));gap:14px;margin-top:8px">
+          <div><div class="c2-kick" style="margin-bottom:4px">Vinos del lote</div><div style="overflow-x:auto">${x.li.length ? `<table class="c2-t"><thead><tr><th>Vino</th><th class="n">Cajas</th><th class="n">Costo caja</th><th class="n">Quedan</th></tr></thead><tbody>${x.li.map(i => { const v = vById('vinos', i.vino_id), s = X.ST[i.vino_id + '|' + l.id]; return `<tr><td>${vEsc(vinoNom(v))}</td><td class="n">${fmtNum(num(i.cajas))}</td><td class="n">${$c(num(i.costo_caja))}</td><td class="n">${s ? cjBt(s.disp, v) : '—'}</td></tr>`; }).join('')}</tbody></table>` : '<div class="c2-empty" style="padding:10px">Sin vinos: tocá ✏️ Lote.</div>'}</div></div>
+          <div><div class="c2-kick" style="margin-bottom:4px">E-cheq (los paga la empresa)</div><div style="overflow-x:auto">${x.le.length ? `<table class="c2-t"><thead><tr><th>E-cheq</th><th>Se debita</th><th class="n">Monto</th><th>Estado</th><th></th></tr></thead><tbody>${x.le.map(e => `<tr><td>N° ${vEsc(e.numero)}${mini(vEsc(echCta(e)))}</td><td>${fD(e.fecha_pago)}</td><td class="n">${$c(num(e.monto))}</td><td>${e.estado === 'debitado' ? `<span class="c2-b gr">Debitado ${fD(e.fecha_debito)}</span>` : String(e.fecha_pago) < hoy() ? '<span class="c2-b re">Vencido</span>' : '<span class="c2-b bl">Sin debitar</span>'}</td><td class="n" style="white-space:nowrap">${w && ab && e.estado === 'emitido' ? bBtn('💸', `C2.echDebitar(${e.id})`, 'Se debitó: registra el pago en Caja de la empresa', true) + ' ' + bBtn('✏️', `C2.vinEch(${l.id},${e.id})`, 'Corregir') + ' ' + bBtn('🚫', `C2.echAnular(${e.id})`, 'Anular') : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="c2-empty" style="padding:10px">Ningún e-cheq. Tocá 🧾 E-cheq.</div>'}</div></div>
+          ${x.gastos.length ? `<div><div class="c2-kick" style="margin-bottom:4px">Gastos</div><table class="c2-t"><tbody>${x.gastos.map(m => `<tr><td>${fD(m.fecha)}</td><td>${vEsc(m.detalle || 'Gasto')}${mini(m.por_empresa ? 'lo pagó la empresa' : 'de ' + vEsc((vById('bolsillos', m.bolsillo_id) || {}).nombre || '—'))}</td><td class="n">${$c(num(m.monto))}</td><td class="n">${w && ab ? bBtn('🚫', `C2.vinMovAnular(${m.id})`, 'Anular') : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
         </div>` : ''}
       </div>`;
     };
-    return `
-      <div class="c2-kpis">
-        <div class="c2-kpi"><div class="l">Lotes abiertos</div><div class="v">${ab.length}</div></div>
-        <div class="c2-kpi"><div class="l">Te deben los clientes</div><div class="v" style="color:var(--c2-pend)">${$c(S(ab, x => x.falta))}</div></div>
-        <div class="c2-kpi"><div class="l">E-cheq de vinos sin pagar</div><div class="v neg">${$c(S(ab, x => x.echDeuda))}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">🔒 apartado ${$c(S(ab, x => x.apartado))} · falta juntar ${$c(S(ab, x => x.faltaJuntar))}</div></div>
-        <div class="c2-kpi" style="border-color:var(--c2-acc)"><div class="l">Ganancia cerrada en ${esc(nomMes(mes).split(' ')[0].toLowerCase())}</div><div class="v ${VM.resultado < 0 ? 'neg' : 'pos'}">${$c(VM.resultado)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${VM.n} lote${VM.n !== 1 ? 's' : ''} · suma a la ganancia del mes</div></div>
-      </div>
-      ${w ? `<div style="display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 14px"><button class="c2-btn pri" onclick="C2.vinLoteEditar()">🍷 Nuevo lote</button><button class="c2-btn" onclick="C2.ir('echeqs')">🧾 Ir a E-cheq emitidos</button></div>` : ''}
-      ${xs.length ? ab.map(lote).join('') + (xs.length > ab.length ? `<div class="c2-kick" style="margin:18px 0 8px">Lotes cerrados</div>` + xs.filter(x => x.l.cerrado_fecha).map(lote).join('') : '') : '<div class="c2-card c2-empty">Todavía no hay lotes. Creá uno con 🍷 Nuevo lote y después agregale el e-cheq con que lo pagás.</div>'}`;
+    return xs.length ? xs.map(lote).join('') : '<div class="c2-card c2-empty">Todavía no hay lotes. Primero cargá los vinos (📦 Stock y precios → ➕ Vino) y después 🍷 Nuevo lote.</div>';
   }
-  const fmtNum = n => Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 });
-  C2.vinLoteEditar = function (id) {
-    if (!C2.puedeEscribir()) return;
-    if (!C2.vin.ok) { toast(C2.vin.err === 'faltaSQL' ? 'Falta correr vinos.sql en Supabase' : 'No se pudieron cargar los vinos', 'warn'); return; }
-    const l = id ? vinLote(id) : null;
-    C2.modal(l ? '✏️ Lote ' + esc(l.nombre) : '🍷 Nuevo lote de vinos', `
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
-        <label class="c2m-l">Nombre del lote *<input type="text" id="c2vl-n" value="${esc(l ? l.nombre : '')}" placeholder="Ej.: Grand vin noviembre"></label>
-        <label class="c2m-l">Proveedor<input type="text" id="c2vl-p" value="${esc(l ? l.proveedor || '' : '')}" placeholder="Ej.: Grand vin"></label>
-        <label class="c2m-l">Fecha de compra<input type="date" id="c2vl-f" value="${esc(l ? String(l.fecha).slice(0, 10) : hoy())}" max="${hoy()}"></label>
-        <label class="c2m-l">Notas<input type="text" id="c2vl-o" value="${esc(l ? l.notas || '' : '')}" placeholder="Ej.: 40 cajas Malbec"></label>
+  function vinTabPlata(X, w) {
+    const movs = X.movs.slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.id - a.id).slice(0, 200);
+    const bol = id => (vById('bolsillos', id) || {}).nombre || '—';
+    const desc = m => m.tipo === 'cobro' ? vEsc((vById('clientes', m.cliente_id) || {}).nombre || '—') + (m.forma ? ' · ' + vEsc(m.forma) : '')
+      : m.tipo === 'retiro' ? (SOC_V.find(s => s[0] === m.socio) || [, m.socio])[1] : m.tipo === 'pase' ? vEsc(bol(m.bolsillo_id)) + ' → ' + vEsc(bol(m.bolsillo_dest_id))
+      : m.tipo === 'gasto' ? '🍷 ' + vEsc((vinLote(m.lote_id) || {}).nombre || '—') : '';
+    const signo = m => m.tipo === 'cobro' ? 1 : m.tipo === 'pase' || (m.tipo === 'gasto' && m.por_empresa) ? 0 : -1;
+    return vinKpis(X) + `
+      ${w ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><button class="c2-btn pri" onclick="C2.vinCobro()">💰 Cobro</button><button class="c2-btn" onclick="C2.vinEmpresa()">🏢 Devolver a la empresa</button><button class="c2-btn" onclick="C2.vinRetiro()">👤 Retiro de socio</button><button class="c2-btn" onclick="C2.vinPase()">⇄ Pase entre bolsillos</button><button class="c2-btn" onclick="C2.vinBolsillo()">➕ Bolsillo</button></div>` : ''}
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:14px">
+        <div class="c2-card"><h3 style="margin:0 0 8px">💵 Bolsillos</h3><table class="c2-t"><tbody>${bolsAct().map(b => `<tr><td><b>${vEsc(b.nombre)}</b></td><td class="n" style="font-weight:700">${$c((X.BL[b.id] || {}).saldo || 0)}</td><td class="n">${w ? bBtn('✏️', `C2.vinBolsillo(${b.id})`, 'Renombrar') : ''}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td class="n">${$c(X.enBols)}</td><td></td></tr></tbody></table>
+          <div class="c2-sub" style="margin-top:8px">🏢 La empresa pagó en e-cheq y gastos ${$c(r2(X.deudaEmp + X.movs.filter(m => m.tipo === 'empresa').reduce((a, m) => a + (num(m.monto) || 0), 0)))} · ya le devolviste ${$c(X.movs.filter(m => m.tipo === 'empresa').reduce((a, m) => a + (num(m.monto) || 0), 0))} · <b>le debés ${$c(Math.max(0, X.deudaEmp))}</b></div></div>
+        <div class="c2-card"><h3 style="margin:0 0 8px">👥 Socios</h3><table class="c2-t"><thead><tr><th>Socio</th><th class="n">Ganancia (lotes cerrados)</th><th class="n">Retiró</th><th class="n">Le queda</th></tr></thead><tbody>${SOC_V.map(([s, n]) => `<tr><td><b>${n}</b></td><td class="n">${$c(X.SO[s].gan)}</td><td class="n">${$c(X.SO[s].ret)}</td><td class="n ${X.SO[s].saldo < 0 ? 'neg' : 'pos'}" style="font-weight:700">${$c(X.SO[s].saldo)}</td></tr>`).join('')}</tbody></table>${mini('La ganancia de Vinos es solo de los socios: no suma a la ganancia de la empresa.')}</div>
       </div>
-      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Después de guardar, agregale al lote el o los e-cheq con que lo pagás (🧾 Agregar e-cheq).</div>`,
-      `${l && !C2.vinCalc(l).ech.length && !C2.vinCalc(l).ven.length ? `<button class="c2-btn" onclick="C2.vinLoteAnular(${l.id})">🚫 Anular lote</button>` : ''}<button class="c2-btn pri" onclick="C2.vinLoteGuardar(${l ? l.id : 'null'})">Guardar</button>`);
+      <div class="c2-card" style="margin-top:14px"><h3 style="margin:0 0 8px">Movimientos</h3><div style="overflow-x:auto">${movs.length ? `<table class="c2-t"><thead><tr><th>Fecha</th><th>Tipo</th><th>Detalle</th><th>Bolsillo</th><th class="n">Monto</th><th></th></tr></thead><tbody>${movs.map(m => `<tr><td>${fD(m.fecha)}</td><td>${TIPO_MV[m.tipo] || m.tipo}</td><td>${desc(m)}${m.detalle && m.tipo !== 'gasto' ? mini(vEsc(m.detalle)) : m.tipo === 'gasto' ? mini(vEsc(m.detalle || '')) : ''}</td><td>${m.tipo === 'gasto' && m.por_empresa ? 'lo pagó la empresa' : m.tipo === 'pase' ? '' : vEsc(bol(m.bolsillo_id))}</td><td class="n ${signo(m) > 0 ? 'pos' : signo(m) < 0 ? 'neg' : ''}">${signo(m) < 0 ? '−' : ''}${$c(num(m.monto))}</td><td class="n">${w && m.tipo !== 'empresa' && !(m.tipo === 'gasto' && (vinLote(m.lote_id) || {}).cerrado_fecha) ? bBtn('🚫', `C2.vinMovAnular(${m.id})`, 'Anular') : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="c2-empty" style="padding:10px">Sin movimientos todavía.</div>'}</div></div>`;
+  }
+
+  // ── vinos (catálogo y precios) ──
+  C2.vinVino = function (id) {
+    if (!vinW()) return;
+    const v = id ? vById('vinos', id) : null;
+    C2.modal(v ? '✏️ ' + vEsc(vinoNom(v)) : '➕ Vino nuevo', `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+        <label class="c2m-l">Bodega<input type="text" id="c2vn-b" value="${vEsc(v ? v.bodega : '')}" placeholder="Ej.: Catena Zapata"></label>
+        <label class="c2m-l">Varietal / nombre *<input type="text" id="c2vn-v" value="${vEsc(v ? v.varietal : '')}" placeholder="Ej.: Malbec Reserva"></label>
+        <label class="c2m-l">Añada<input type="text" inputmode="numeric" id="c2vn-a" value="${v && v.anada ? v.anada : ''}" placeholder="Ej.: 2022"></label>
+        <label class="c2m-l">Botellas por caja *<input type="text" inputmode="numeric" id="c2vn-n" value="${v ? bpc(v) : 6}"></label>
+        <label class="c2m-l">Precio de venta por caja<input type="text" inputmode="decimal" id="c2vn-pc" value="${v && v.precio_caja ? fmt2(num(v.precio_caja)) : ''}" placeholder="$ 0"></label>
+        <label class="c2m-l">Precio por botella suelta<input type="text" inputmode="decimal" id="c2vn-pb" value="${v && v.precio_botella ? fmt2(num(v.precio_botella)) : ''}" placeholder="$ 0"></label>
+        <label class="c2m-l">Costo por caja (referencia)<input type="text" inputmode="decimal" id="c2vn-c" value="${v && v.costo_caja ? fmt2(num(v.costo_caja)) : ''}" placeholder="$ 0"></label>
+        <label class="c2m-l">Notas<input type="text" id="c2vn-o" value="${vEsc(v ? v.notas : '')}"></label>
+      </div>`, `${v ? `<button class="c2-btn" onclick="C2.vinVinoBaja(${v.id})">🗑️ Dejar de usar</button>` : ''}<button class="c2-btn pri" onclick="C2.vinVinoGuardar(${v ? v.id : 'null'})">Guardar</button>`);
+  };
+  C2.vinVinoGuardar = async function (id) {
+    if (!vinW()) return;
+    const row = { bodega: String(val('c2vn-b') || '').trim() || null, varietal: String(val('c2vn-v') || '').trim(), anada: intIn(val('c2vn-a')) || null, bot_caja: intIn(val('c2vn-n')),
+      precio_caja: numIn(val('c2vn-pc')) || null, precio_botella: numIn(val('c2vn-pb')) || null, costo_caja: numIn(val('c2vn-c')) || null, notas: String(val('c2vn-o') || '').trim() || null };
+    if (!row.varietal) return mErr('Poné el varietal o nombre del vino');
+    if (!row.bot_caja || row.bot_caja < 1) return mErr('Poné cuántas botellas trae la caja');
+    if (id && row.bot_caja !== bpc(vById('vinos', id)) && C2.vin.items.some(i => !i.anulado && String(i.vino_id) === String(id))) return mErr('Ese vino ya está en un lote: no se pueden cambiar las botellas por caja');
+    if (row.precio_caja && !row.precio_botella) row.precio_botella = r2(row.precio_caja / row.bot_caja);
+    if (C2.vin.vinos.some(v => v.activo !== false && String(v.id) !== String(id) && vinoNom(v).toLowerCase() === vinoNom(row).toLowerCase())) return mErr('Ya hay un vino igual');
+    bloquear(true); mErr('');
+    const r = id ? await vinUpd('vinos', id, row) : await vinIns('vinos', row);
+    if (r.error) { bloquear(false); return mErr(vinErr(r.error)); }
+    vinHist('vinos', id || r.data.id, id ? 'vino · corregido' : 'vino · nuevo', null, vinoNom(row) + ' · caja ' + (row.precio_caja || '') + ' · bot ' + (row.precio_botella || ''));
+    C2.cerrarModal(); toast(id ? 'Vino corregido ✓' : 'Vino cargado ✓', 'ok'); await vinRefresh();
+    if (C2.vin._volver && C2.vin._volver.para === 'vino') { const f = C2.vin._volver.f; C2.vin._volver = null; f(r.data && r.data.id); }
+  };
+  C2.vinVinoBaja = async function (id) {
+    if (!vinW()) return; const X = C2.vinX();
+    if (Object.values(X.ST).some(s => String(s.vino_id) === String(id) && s.fisico > 0)) { mErr('Todavía hay stock de ese vino'); return; }
+    if (!confirm('¿Dejar de usar este vino? No aparece más para cargar (lo cargado queda).')) return;
+    const r = await vinUpd('vinos', id, { activo: false }); if (r.error) return mErr(vinErr(r.error));
+    C2.cerrarModal(); toast('Listo', 'ok'); await vinRefresh();
+  };
+  C2.vinVendedor = function () {
+    if (!vinW()) return;
+    C2.modal('➕ Vendedor', `<label class="c2m-l">Nombre *<input type="text" id="c2vd-n" placeholder="Ej.: Juan"></label>`, `<button class="c2-btn pri" onclick="C2.vinVendedorOk()">Guardar</button>`);
+  };
+  C2.vinVendedorOk = async function () {
+    const n = String(val('c2vd-n') || '').trim(); if (!n) return mErr('Poné el nombre');
+    if (C2.vin.vendedores.some(v => v.nombre.toLowerCase() === n.toLowerCase())) return mErr('Ya existe');
+    bloquear(true); const r = await SB.from(VIN_T.vendedores).insert({ nombre: n, orden: C2.vin.vendedores.length + 1, creado_por: quien() }).select().single();
+    if (r.error) { bloquear(false); return mErr(vinErr(r.error)); }
+    C2.cerrarModal(); toast('Vendedor agregado ✓', 'ok'); await vinRefresh();
+  };
+
+  // ── clientes ──
+  C2.vinClienteEditar = function (id, volver) {
+    if (!vinW()) return;
+    const c = id ? vById('clientes', id) : null;
+    C2.modal(c ? '✏️ ' + vEsc(c.nombre) : '➕ Cliente nuevo', `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+        <label class="c2m-l" style="grid-column:1/-1">Nombre *<input type="text" id="c2vc-n" value="${vEsc(c ? c.nombre : '')}"></label>
+        <label class="c2m-l">Teléfono / WhatsApp<input type="text" inputmode="tel" id="c2vc-t" value="${vEsc(c ? c.telefono : '')}" placeholder="Ej.: 351 555 1234"></label>
+        <label class="c2m-l">CUIT / DNI<input type="text" id="c2vc-d" value="${vEsc(c ? c.cuit : '')}"></label>
+        <label class="c2m-l" style="grid-column:1/-1">Dirección de entrega<input type="text" id="c2vc-a" value="${vEsc(c ? c.direccion : '')}"></label>
+        <label class="c2m-l" style="grid-column:1/-1">Notas<input type="text" id="c2vc-o" value="${vEsc(c ? c.notas : '')}"></label>
+      </div>`, `<button class="c2-btn pri" onclick="C2.vinClienteGuardar(${c ? c.id : 'null'},${volver ? 1 : 0})">Guardar</button>`);
+  };
+  C2.vinClienteGuardar = async function (id, volver) {
+    if (!vinW()) return;
+    const row = { nombre: String(val('c2vc-n') || '').trim().replace(/\s+/g, ' '), telefono: String(val('c2vc-t') || '').trim() || null, cuit: String(val('c2vc-d') || '').trim() || null, direccion: String(val('c2vc-a') || '').trim() || null, notas: String(val('c2vc-o') || '').trim() || null };
+    if (!row.nombre) return mErr('Poné el nombre');
+    if (C2.vin.clientes.some(c => c.activo !== false && String(c.id) !== String(id) && c.nombre.toLowerCase() === row.nombre.toLowerCase())) return mErr('Ya hay un cliente con ese nombre');
+    bloquear(true); mErr('');
+    const r = id ? await vinUpd('clientes', id, row) : await vinIns('clientes', row);
+    if (r.error) { bloquear(false); return mErr(vinErr(r.error)); }
+    vinHist('clientes', id || r.data.id, id ? 'cliente · corregido' : 'cliente · nuevo', null, row.nombre);
+    C2.cerrarModal(); toast(id ? 'Cliente corregido ✓' : 'Cliente cargado ✓', 'ok'); await vinRefresh();
+    if (C2.vin._volver && C2.vin._volver.para === 'cliente') { const f = C2.vin._volver.f; C2.vin._volver = null; f(r.data && r.data.id); }
+  };
+  C2.vinCliente = function (id) {
+    const X = C2.vinX(), c = X.CL[id]; if (!c) return; const w = vinW();
+    const peds = c.peds.slice().reverse();
+    C2.modal('👤 ' + vEsc(c.c.nombre), `<div class="c2-vinw">
+      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-bottom:8px">${[c.c.telefono ? '📞 ' + vEsc(c.c.telefono) + ' ' + wa(c.c.telefono) : '', c.c.direccion ? '📍 ' + vEsc(c.c.direccion) : '', c.c.cuit ? 'CUIT/DNI ' + vEsc(c.c.cuit) : '', c.c.notas ? vEsc(c.c.notas) : ''].filter(Boolean).join(' · ') || 'Sin datos de contacto'}</div>
+      <div class="c2-kpis" style="grid-template-columns:repeat(3,1fr)"><div class="c2-kpi"><div class="l">Compró</div><div class="v">${$c(c.comprado)}</div></div><div class="c2-kpi"><div class="l">Pagó</div><div class="v pos">${$c(c.pagado)}</div></div><div class="c2-kpi"><div class="l">Debe</div><div class="v ${c.deuda >= 0.5 ? 'neg' : 'pos'}">${$c(c.deuda)}</div>${c.atrasado ? mini('desde ' + fD(c.desde) + ' · +30 días') : ''}</div></div>
+      <div class="c2-kick" style="margin:10px 0 4px">Pedidos</div>
+      <table class="c2-t"><thead><tr><th>Pedido</th><th>Qué lleva</th><th class="n">Total</th><th>Estado</th></tr></thead><tbody>${peds.map(d => `<tr><td>N° ${d.p.id}${mini(fD(d.p.fecha))}</td><td>${d.its.map(x => vEsc(vinoNom(x.v)) + ': ' + cjBt(x.bot - x.dev, x.v)).join('<br>')}</td><td class="n">${$c(d.total)}</td><td>${d.cobrado ? '✅ cobrado' : 'falta ' + $c(d.falta)}<br>${d.entregado ? '✅ entregado' : '🚚 falta entregar'}</td></tr>`).join('') || '<tr><td colspan="4" class="c2-f">Sin pedidos</td></tr>'}</tbody></table>
+      <div class="c2-kick" style="margin:10px 0 4px">Pagos</div>
+      <table class="c2-t"><tbody>${c.cobros.slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).map(m => `<tr><td>${fD(m.fecha)}</td><td>${vEsc(m.forma || '')}${m.detalle ? ' · ' + vEsc(m.detalle) : ''}</td><td>${vEsc((vById('bolsillos', m.bolsillo_id) || {}).nombre || '')}</td><td class="n pos">${$c(num(m.monto))}</td></tr>`).join('') || '<tr><td class="c2-f">Sin pagos</td></tr>'}</tbody></table></div>`,
+      `<button class="c2-btn" onclick="C2.vinPdfCliente(${id})">📄 Estado de cuenta</button>${w ? `<button class="c2-btn" onclick="C2.vinClienteEditar(${id})">✏️ Datos</button><button class="c2-btn" onclick="C2.vinPedido(null,${id})">➕ Pedido</button>${c.deuda >= 0.5 ? `<button class="c2-btn pri" onclick="C2.vinCobro(${id})">💰 Pago</button>` : ''}` : ''}`);
+  };
+
+  // ── pedidos ──
+  // opciones de vino+lote con lo disponible (en botellas); «extra» suma lo que ya tiene este pedido (al corregir)
+  function vinOpcStock(extra) {
+    const X = C2.vinX();
+    return Object.values(X.ST).filter(s => s.v && s.l && !s.l.anulado && (s.disp + (extra[s.vino_id + '|' + s.lote_id] || 0)) > 0)
+      .sort((a, b) => vinoNom(a.v).localeCompare(vinoNom(b.v), 'es') || String(a.l.fecha).localeCompare(String(b.l.fecha)))
+      .map(s => ({ k: s.vino_id + '|' + s.lote_id, s, d: s.disp + (extra[s.vino_id + '|' + s.lote_id] || 0) }));
+  }
+  C2.vinPedido = function (id, cliId) {
+    if (!vinW()) return;
+    const X = C2.vinX(), d = id ? X.PD[id] : null, p = d ? d.p : null;
+    const extra = {}; if (d) d.its.forEach(x => { const k = x.i.vino_id + '|' + x.i.lote_id; extra[k] = (extra[k] || 0) + x.bot - x.dev; });
+    const opc = vinOpcStock(extra);
+    if (!opc.length && !d) { toast('No hay stock para vender: cargá un lote con vinos primero', 'warn'); return; }
+    C2.vin._pedOpc = opc;
+    const its = d ? d.its.map(x => ({ id: x.i.id, k: x.i.vino_id + '|' + x.i.lote_id, cj: parseInt(x.i.cajas, 10) || 0, bt: parseInt(x.i.botellas, 10) || 0, pc: num(x.i.precio_caja) || 0, pb: num(x.i.precio_botella) || 0, ent: x.ent, dev: x.dev })) : [{}];
+    C2.vin._pedIts = its;
+    C2.modal(p ? '✏️ Pedido N° ' + p.id : '➕ Pedido nuevo', `<div class="c2-vinw">
+      <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px 12px">
+        <label class="c2m-l">Cliente * ${`<a href="#" style="font-weight:400" onclick="C2.vinPedNuevoCli();return false">➕ nuevo</a>`}<select id="c2vp-c">${optSel(clisAct(), p ? p.cliente_id : cliId, c => c.nombre, '— elegí —')}</select></label>
+        <label class="c2m-l">Vendió<select id="c2vp-v">${optSel(vendsAct(), p ? p.vendedor_id : '', v => v.nombre, '—')}</select></label>
+        <label class="c2m-l">Fecha<input type="date" id="c2vp-f" value="${vEsc(p ? String(p.fecha).slice(0, 10) : hoy())}" max="${hoy()}"></label>
+      </div>
+      <div class="c2-kick" style="margin:12px 0 4px">Qué lleva</div>
+      <div id="c2vp-its"></div>
+      <button class="c2-btn" style="margin-top:6px" onclick="C2.vinPedFila()">➕ Otro vino</button>
+      <label class="c2m-l" style="margin-top:10px">Notas<input type="text" id="c2vp-o" value="${vEsc(p ? p.notas : '')}"></label>
+      <div style="text-align:right;font-size:var(--c2-fs-lg);margin-top:8px">Total: <b id="c2vp-tot">$0</b></div></div>`,
+      `${d && !d.its.some(x => x.ent) ? `<button class="c2-btn" onclick="C2.vinPedAnular(${p.id})">🚫 Anular pedido</button>` : ''}<button class="c2-btn pri" onclick="C2.vinPedGuardar(${p ? p.id : 'null'})">Guardar</button>`);
+    vinPedPintar();
+  };
+  function vinPedLeer() {
+    (C2.vin._pedIts || []).forEach((it, n) => {
+      if (!document.getElementById('c2vp-k' + n)) return;
+      it.k = val('c2vp-k' + n); it.cj = intIn(val('c2vp-cj' + n)); it.bt = intIn(val('c2vp-bt' + n)); it.pc = numIn(val('c2vp-pc' + n)) || 0; it.pb = numIn(val('c2vp-pb' + n)) || 0;
+    });
+  }
+  function vinPedPintar() {
+    const box = document.getElementById('c2vp-its'); if (!box) return;
+    const opc = C2.vin._pedOpc || [];
+    box.innerHTML = (C2.vin._pedIts || []).map((it, n) => it.borrar ? '' : `<div style="display:grid;grid-template-columns:minmax(200px,3fr) 70px 70px 110px 110px 30px;gap:6px;align-items:end;margin-bottom:6px">
+        <label class="c2m-l">${n === 0 ? 'Vino · lote (queda)' : ''}<select id="c2vp-k${n}" onchange="C2.vinPedCambio(${n},true)"${it.ent ? ' disabled' : ''}><option value="">— elegí —</option>${opc.map(o => `<option value="${o.k}"${o.k === it.k ? ' selected' : ''}>${vEsc(vinoNom(o.s.v))} · ${vEsc(o.s.l.nombre)} (${cjBt(o.d, o.s.v)})</option>`).join('')}</select></label>
+        <label class="c2m-l">${n === 0 ? 'Cajas' : ''}<input type="text" inputmode="numeric" id="c2vp-cj${n}" value="${it.cj || ''}" oninput="C2.vinPedCambio(${n})"></label>
+        <label class="c2m-l">${n === 0 ? 'Botellas' : ''}<input type="text" inputmode="numeric" id="c2vp-bt${n}" value="${it.bt || ''}" oninput="C2.vinPedCambio(${n})"></label>
+        <label class="c2m-l">${n === 0 ? '$ caja' : ''}<input type="text" inputmode="decimal" id="c2vp-pc${n}" value="${it.pc ? fmt2(it.pc) : ''}" oninput="C2.vinPedCambio(${n})"></label>
+        <label class="c2m-l">${n === 0 ? '$ botella' : ''}<input type="text" inputmode="decimal" id="c2vp-pb${n}" value="${it.pb ? fmt2(it.pb) : ''}" oninput="C2.vinPedCambio(${n})"></label>
+        <div>${it.ent ? '<span title="Ya se entregó algo: no se puede quitar">🚚</span>' : `<button class="c2-btn" style="padding:4px 8px" title="Quitar" onclick="C2.vinPedQuitar(${n})">✕</button>`}</div>
+      </div>${it.ent ? mini('ya entregado ' + cjBt(it.ent, (opc.find(o => o.k === it.k) || {}).s ? opc.find(o => o.k === it.k).s.v : null)) : ''}`).join('');
+    vinPedTotal();
+  }
+  function vinPedTotal() {
+    vinPedLeer();
+    const t = (C2.vin._pedIts || []).filter(it => !it.borrar).reduce((a, it) => a + it.cj * it.pc + it.bt * it.pb, 0);
+    const e = document.getElementById('c2vp-tot'); if (e) e.textContent = $c(t);
+  }
+  C2.vinPedCambio = function (n, vino) {
+    if (vino) { vinPedLeer(); const it = C2.vin._pedIts[n], o = (C2.vin._pedOpc || []).find(x => x.k === it.k); if (o) { it.pc = num(o.s.v.precio_caja) || 0; it.pb = num(o.s.v.precio_botella) || 0; } vinPedPintar(); return; }
+    vinPedTotal();
+  };
+  C2.vinPedFila = function () { vinPedLeer(); C2.vin._pedIts.push({}); vinPedPintar(); };
+  C2.vinPedQuitar = function (n) { vinPedLeer(); const it = C2.vin._pedIts[n]; if (it.id) it.borrar = true; else C2.vin._pedIts.splice(n, 1); if (!C2.vin._pedIts.some(x => !x.borrar)) C2.vin._pedIts.push({}); vinPedPintar(); };
+  C2.vinPedNuevoCli = function () {
+    vinPedLeer();
+    const draft = { its: C2.vin._pedIts, opc: C2.vin._pedOpc, v: val('c2vp-v'), f: val('c2vp-f'), o: val('c2vp-o') };
+    C2.vin._volver = { para: 'cliente', f: nid => { C2.vinPedido(null, nid); C2.vin._pedIts = draft.its; C2.vin._pedOpc = draft.opc; const s = (i, v) => { const e = document.getElementById(i); if (e && v != null) e.value = v; }; s('c2vp-v', draft.v); s('c2vp-f', draft.f); s('c2vp-o', draft.o); vinPedPintar(); } };
+    C2.vinClienteEditar(null, true);
+  };
+  C2.vinPedGuardar = async function (id) {
+    if (!vinW()) return;
+    vinPedLeer();
+    const X = C2.vinX(), d = id ? X.PD[id] : null;
+    const row = { cliente_id: Number(val('c2vp-c')) || null, vendedor_id: Number(val('c2vp-v')) || null, fecha: val('c2vp-f') || hoy(), notas: String(val('c2vp-o') || '').trim() || null };
+    if (!row.cliente_id) return mErr('Elegí el cliente');
+    const its = C2.vin._pedIts.filter(it => !it.borrar && (it.k || it.cj || it.bt));
+    if (!its.length) return mErr('Agregá al menos un vino');
+    const usa = {};
+    for (const it of its) {
+      if (!it.k) return mErr('Elegí el vino de cada renglón');
+      if (!it.cj && !it.bt) return mErr('Poné cajas o botellas en cada renglón');
+      if (it.cj && !it.pc) return mErr('Falta el precio por caja');
+      if (it.bt && !it.pb) return mErr('Falta el precio por botella');
+      const o = (C2.vin._pedOpc || []).find(x => x.k === it.k); if (!o) return mErr('Ese vino ya no tiene stock');
+      const bot = it.cj * bpc(o.s.v) + it.bt;
+      if (it.ent && bot - (it.dev || 0) < it.ent) return mErr('No podés poner menos de lo ya entregado (' + cjBt(it.ent, o.s.v) + ')');
+      usa[it.k] = (usa[it.k] || 0) + bot - (it.dev || 0);
+    }
+    for (const k in usa) { const o = C2.vin._pedOpc.find(x => x.k === k); if (usa[k] > o.d) return mErr(vinoNom(o.s.v) + ' · ' + o.s.l.nombre + ': solo quedan ' + cjBt(o.d, o.s.v)); }
+    if (d) { const nuevo = its.reduce((a, it) => a + it.cj * it.pc + it.bt * it.pb, 0) - d.its.reduce((a, x) => a + x.devM, 0); if (nuevo < d.pagado - 0.5) return mErr('El total no puede quedar por debajo de lo ya pagado (' + $c(d.pagado) + ')'); }
+    bloquear(true); mErr('');
+    let pid = id;
+    const r = id ? await vinUpd('pedidos', id, row) : await vinIns('pedidos', row);
+    if (r.error) { bloquear(false); return mErr(vinErr(r.error)); }
+    if (!id) pid = r.data.id;
+    for (const it of C2.vin._pedIts) {
+      const [vino_id, lote_id] = String(it.k || '|').split('|');
+      const f = { vino_id: Number(vino_id), lote_id: Number(lote_id), cajas: it.cj || 0, botellas: it.bt || 0, precio_caja: it.pc || 0, precio_botella: it.pb || 0 };
+      let q;
+      if (it.id && it.borrar) q = await vinUpd('pitems', it.id, { anulado: true });
+      else if (it.id) q = await vinUpd('pitems', it.id, f);
+      else if (!it.borrar && it.k) q = await vinIns('pitems', Object.assign(f, { pedido_id: pid }));
+      if (q && q.error) { bloquear(false); await vinRefresh(); return toast('Se guardó el pedido pero falló un renglón: ' + errTxt(q.error), 'er'); }
+    }
+    const cli = vById('clientes', row.cliente_id);
+    vinHist('pedidos', pid, id ? 'pedido · corregido' : 'pedido · nuevo', null, (cli ? cli.nombre : '') + ' · ' + its.length + ' renglón(es)');
+    C2.cerrarModal(); toast(id ? 'Pedido corregido ✓' : 'Pedido N° ' + pid + ' cargado ✓', 'ok'); await vinRefresh();
+  };
+  C2.vinPedAnular = async function (id) {
+    const X = C2.vinX(), d = X.PD[id]; if (!d || !vinW()) return;
+    if (d.its.some(x => x.ent)) { mErr('Tiene entregas: no se puede anular'); return; }
+    if (!confirm('¿Anular el pedido N° ' + id + ' de ' + (d.c ? d.c.nombre : '') + '? El vino vuelve al stock.' + (d.pagado >= 0.5 ? ' Lo que pagó queda a cuenta del cliente.' : ''))) return;
+    const r = await vinUpd('pedidos', id, { anulado: true }); if (r.error) return mErr(vinErr(r.error));
+    vinHist('pedidos', id, 'pedido · anulado', d.total, null);
+    C2.cerrarModal(); toast('Pedido anulado', 'ok'); await vinRefresh();
+  };
+  C2.vinEntrega = function (pid) {
+    if (!vinW()) return;
+    const d = C2.vinX().PD[pid]; if (!d) return;
+    const its = d.its.filter(x => x.pend > 0);
+    if (!its.length) { toast('Ese pedido ya está entregado', 'ok'); return; }
+    C2.modal('🚚 Entrega · pedido N° ' + pid + ' · ' + vEsc(d.c ? d.c.nombre : ''), `<div class="c2-vinw">
+      <div class="c2-sub" style="margin:0 0 8px">Poné lo que se entrega ahora (viene todo lo que falta; cambialo si es una entrega parcial).</div>
+      <table class="c2-t"><thead><tr><th>Vino</th><th>Falta</th><th class="n">Cajas</th><th class="n">Botellas</th></tr></thead><tbody>${its.map(x => { const n = bpc(x.v); return `<tr><td>${vEsc(vinoNom(x.v))}${mini(vEsc((vinLote(x.i.lote_id) || {}).nombre || ''))}</td><td>${cjBt(x.pend, x.v)}</td><td class="n"><input type="text" inputmode="numeric" id="c2ve-c${x.i.id}" value="${Math.floor(x.pend / n) || ''}" style="width:70px"></td><td class="n"><input type="text" inputmode="numeric" id="c2ve-b${x.i.id}" value="${x.pend % n || ''}" style="width:70px"></td></tr>`; }).join('')}</tbody></table>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-top:10px">
+        <label class="c2m-l">Fecha<input type="date" id="c2ve-f" value="${hoy()}" max="${hoy()}"></label>
+        <label class="c2m-l">Quién lo llevó<input type="text" id="c2ve-q" list="c2ve-ql" placeholder="Ej.: Terce"><datalist id="c2ve-ql">${[...new Set(C2.vin.entregas.map(e => e.quien).filter(Boolean))].map(q => `<option value="${vEsc(q)}">`).join('')}</datalist></label>
+        <label class="c2m-l" style="grid-column:1/-1">Notas<input type="text" id="c2ve-o"></label>
+      </div></div>`, `<button class="c2-btn pri" onclick="C2.vinEntregaOk(${pid})">Registrar entrega</button>`);
+  };
+  C2.vinEntregaOk = async function (pid) {
+    if (!vinW()) return;
+    const d = C2.vinX().PD[pid]; if (!d) return;
+    const fecha = val('c2ve-f') || hoy(), quien_ = String(val('c2ve-q') || '').trim() || null, notas = String(val('c2ve-o') || '').trim() || null;
+    const filas = [];
+    for (const x of d.its.filter(y => y.pend > 0)) {
+      const bot = intIn(val('c2ve-c' + x.i.id)) * bpc(x.v) + intIn(val('c2ve-b' + x.i.id));
+      if (bot > x.pend) return mErr(vinoNom(x.v) + ': no se puede entregar más de lo que falta (' + cjBt(x.pend, x.v) + ')');
+      if (bot > 0) filas.push({ pedido_id: pid, item_id: x.i.id, botellas: bot, fecha, quien: quien_, notas, creado_por: quien() });
+    }
+    if (!filas.length) return mErr('Poné qué se entrega');
+    bloquear(true); mErr('');
+    const r = await SB.from(VIN_T.entregas).insert(filas);
+    if (r.error) { bloquear(false); return mErr(vinErr(r.error)); }
+    vinHist('pedidos', pid, 'pedido · entrega', null, filas.map(f => f.botellas + ' bot.').join(', ') + (quien_ ? ' · ' + quien_ : ''));
+    C2.cerrarModal(); toast('Entrega registrada ✓', 'ok'); await vinRefresh();
+  };
+  C2.vinDevolucion = function (pid) {
+    if (!vinW()) return;
+    const d = C2.vinX().PD[pid]; if (!d) return;
+    const its = d.its.filter(x => x.ent - x.dev > 0);
+    if (!its.length) { toast('No hay nada entregado para devolver', 'warn'); return; }
+    if (d.its.some(x => (vinLote(x.i.lote_id) || {}).cerrado_fecha)) { toast('Ese pedido es de un lote cerrado: reabrilo primero', 'warn'); return; }
+    C2.modal('↩️ Devolución · pedido N° ' + pid, `<div class="c2-vinw">
+      <div class="c2-sub" style="margin:0 0 8px">El vino vuelve al stock y baja lo que debe el cliente (por el precio que pagó).</div>
+      <table class="c2-t"><thead><tr><th>Vino</th><th>Entregado</th><th class="n">Cajas</th><th class="n">Botellas</th></tr></thead><tbody>${its.map(x => `<tr><td>${vEsc(vinoNom(x.v))}</td><td>${cjBt(x.ent - x.dev, x.v)}</td><td class="n"><input type="text" inputmode="numeric" id="c2vd-c${x.i.id}" style="width:70px"></td><td class="n"><input type="text" inputmode="numeric" id="c2vd-b${x.i.id}" style="width:70px"></td></tr>`).join('')}</tbody></table>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-top:10px"><label class="c2m-l">Fecha<input type="date" id="c2vd-f" value="${hoy()}" max="${hoy()}"></label><label class="c2m-l">Motivo<input type="text" id="c2vd-o"></label></div></div>`,
+      `<button class="c2-btn pri" onclick="C2.vinDevolucionOk(${pid})">Registrar devolución</button>`);
+  };
+  C2.vinDevolucionOk = async function (pid) {
+    if (!vinW()) return;
+    const d = C2.vinX().PD[pid]; if (!d) return;
+    const filas = [];
+    for (const x of d.its.filter(y => y.ent - y.dev > 0)) {
+      const bot = intIn(val('c2vd-c' + x.i.id)) * bpc(x.v) + intIn(val('c2vd-b' + x.i.id));
+      if (bot > x.ent - x.dev) return mErr(vinoNom(x.v) + ': no puede devolver más de lo entregado');
+      if (bot > 0) filas.push({ fecha: val('c2vd-f') || hoy(), tipo: 'devolucion', vino_id: x.i.vino_id, lote_id: x.i.lote_id, botellas: bot, pedido_id: pid, item_id: x.i.id, monto: r2(bot * x.unit), notas: String(val('c2vd-o') || '').trim() || null, creado_por: quien() });
+    }
+    if (!filas.length) return mErr('Poné qué devuelve');
+    const baja = filas.reduce((a, f) => a + f.monto, 0);
+    if (d.total - baja < d.pagado - 0.5 && !confirm('Ya pagó ' + $c(d.pagado) + '. Con la devolución el pedido queda en ' + $c(d.total - baja) + ': la diferencia queda a favor del cliente para su próximo pedido. ¿Seguir?')) return;
+    bloquear(true); mErr('');
+    const r = await SB.from(VIN_T.ajustes).insert(filas);
+    if (r.error) { bloquear(false); return mErr(vinErr(r.error)); }
+    vinHist('pedidos', pid, 'pedido · devolución', null, $c(baja));
+    C2.cerrarModal(); toast('Devolución registrada ✓ (−' + $c(baja) + ')', 'ok'); await vinRefresh();
+  };
+
+  // ── stock: bajas (rotura, regalo, consumo) ──
+  C2.vinBaja = function (vinoId) {
+    if (!vinW()) return;
+    const ops = Object.values(C2.vinX().ST).filter(s => s.disp > 0 && s.l && !s.l.cerrado_fecha && (!vinoId || String(s.vino_id) === String(vinoId)));
+    if (!ops.length) { toast('No hay stock para dar de baja (o el lote está cerrado)', 'warn'); return; }
+    C2.modal('📉 Rotura, regalo o consumo', `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+        <label class="c2m-l" style="grid-column:1/-1">Vino · lote *<select id="c2vb-k">${ops.map(s => `<option value="${s.vino_id}|${s.lote_id}">${vEsc(vinoNom(s.v))} · ${vEsc(s.l.nombre)} (queda ${cjBt(s.disp, s.v)})</option>`).join('')}</select></label>
+        <label class="c2m-l">Tipo<select id="c2vb-t"><option value="rotura">💥 Rotura</option><option value="regalo">🎁 Regalo</option><option value="consumo">🥂 Consumo propio</option></select></label>
+        <label class="c2m-l">Fecha<input type="date" id="c2vb-f" value="${hoy()}" max="${hoy()}"></label>
+        <label class="c2m-l">Cajas<input type="text" inputmode="numeric" id="c2vb-c"></label>
+        <label class="c2m-l">Botellas<input type="text" inputmode="numeric" id="c2vb-b"></label>
+        <label class="c2m-l" style="grid-column:1/-1">Notas<input type="text" id="c2vb-o"></label>
+      </div>`, `<button class="c2-btn pri" onclick="C2.vinBajaOk()">Registrar</button>`);
+  };
+  C2.vinBajaOk = async function () {
+    if (!vinW()) return;
+    const [vino_id, lote_id] = String(val('c2vb-k') || '|').split('|'), s = C2.vinX().ST[vino_id + '|' + lote_id]; if (!s) return mErr('Elegí el vino');
+    const bot = intIn(val('c2vb-c')) * bpc(s.v) + intIn(val('c2vb-b'));
+    if (!bot) return mErr('Poné cajas o botellas');
+    if (bot > s.disp) return mErr('Solo quedan ' + cjBt(s.disp, s.v) + ' sin vender');
+    bloquear(true); mErr('');
+    const row = { fecha: val('c2vb-f') || hoy(), tipo: val('c2vb-t'), vino_id: Number(vino_id), lote_id: Number(lote_id), botellas: bot, notas: String(val('c2vb-o') || '').trim() || null };
+    const r = await vinIns('ajustes', row); if (r.error) { bloquear(false); return mErr(vinErr(r.error)); }
+    vinHist('ajustes', r.data.id, 'stock · ' + row.tipo, null, vinoNom(s.v) + ' · ' + bot + ' bot.');
+    C2.cerrarModal(); toast('Registrado ✓', 'ok'); await vinRefresh();
+  };
+  C2.vinAjAnular = async function (id) {
+    if (!vinW() || !confirm('¿Anular este registro? El vino vuelve al stock.')) return;
+    const r = await vinUpd('ajustes', id, { anulado: true }, false); if (r.error) { toast(vinErr(r.error), 'er'); return; }
+    vinHist('ajustes', id, 'stock · anulado', null, null); toast('Anulado', 'ok'); await vinRefresh();
+  };
+
+  // ── lotes ──
+  C2.vinLoteEditar = function (id, draft) {
+    if (!vinW()) return;
+    const l = id ? vinLote(id) : null, X = C2.vinX(), lt = l ? X.LT[l.id] : null;
+    if (!vinosAct().length && !draft) { C2.vin._volver = { para: 'vino', f: () => C2.vinLoteEditar(id) }; toast('Primero cargá los vinos del lote', 'warn'); C2.vinVino(); return; }
+    const its = draft ? draft.its : lt ? lt.li.map(i => ({ id: i.id, vino: i.vino_id, cj: num(i.cajas), co: num(i.costo_caja) })) : [{}];
+    C2.vin._loteIts = its;
+    C2.modal(l ? '✏️ Lote ' + vEsc(l.nombre) : '🍷 Nuevo lote', `<div class="c2-vinw">
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px 12px">
+        <label class="c2m-l">Nombre del lote *<input type="text" id="c2vl-n" value="${vEsc(draft ? draft.n : l ? l.nombre : '')}" placeholder="Ej.: Catena diciembre"></label>
+        <label class="c2m-l">Proveedor<input type="text" id="c2vl-p" value="${vEsc(draft ? draft.p : l ? l.proveedor : '')}"></label>
+        <label class="c2m-l">Fecha de compra<input type="date" id="c2vl-f" value="${vEsc(draft ? draft.f : l ? String(l.fecha).slice(0, 10) : hoy())}" max="${hoy()}"></label>
+        <label class="c2m-l">% Terce<input type="text" inputmode="decimal" id="c2vl-pt" value="${draft ? draft.pt : l ? fmtNum(lt.pctT) : 50}" oninput="var t=parseFloat(this.value.replace(',','.'));if(!isNaN(t))document.getElementById('c2vl-pg').value=Math.round((100-t)*100)/100"></label>
+        <label class="c2m-l">% Gustavo<input type="text" inputmode="decimal" id="c2vl-pg" value="${draft ? draft.pg : l ? fmtNum(lt.pctG) : 50}"></label>
+        <label class="c2m-l">Notas<input type="text" id="c2vl-o" value="${vEsc(draft ? draft.o : l ? l.notas : '')}"></label>
+      </div>
+      <div class="c2-kick" style="margin:12px 0 4px">Vinos que trae <a href="#" style="font-weight:400;text-transform:none" onclick="C2.vinLoteNuevoVino(${l ? l.id : 'null'});return false">➕ vino nuevo</a></div>
+      <div id="c2vl-its"></div><button class="c2-btn" style="margin-top:6px" onclick="C2.vinLoteFila()">➕ Otro vino</button>
+      <div style="text-align:right;font-size:var(--c2-fs-lg);margin-top:8px">Total de la compra: <b id="c2vl-tot">$0</b></div>
+      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:6px">Después agregá el o los e-cheq con que lo pagás (🧾 E-cheq). Los paga la empresa: Vinos se lo devuelve con 🏢 Devolver a la empresa.</div></div>`,
+      `${l && !lt.le.length && !lt.lits.length ? `<button class="c2-btn" onclick="C2.vinLoteAnular(${l.id})">🚫 Anular lote</button>` : ''}<button class="c2-btn pri" onclick="C2.vinLoteGuardar(${l ? l.id : 'null'})">Guardar</button>`);
+    vinLotePintar();
+  };
+  function vinLoteLeer() { (C2.vin._loteIts || []).forEach((it, n) => { if (!document.getElementById('c2vl-v' + n)) return; it.vino = val('c2vl-v' + n); it.cj = numIn(val('c2vl-c' + n)) || 0; it.co = numIn(val('c2vl-k' + n)) || 0; }); }
+  function vinLotePintar() {
+    const box = document.getElementById('c2vl-its'); if (!box) return;
+    box.innerHTML = C2.vin._loteIts.map((it, n) => it.borrar ? '' : `<div style="display:grid;grid-template-columns:minmax(200px,3fr) 90px 130px 30px;gap:6px;align-items:end;margin-bottom:6px">
+      <label class="c2m-l">${n === 0 ? 'Vino' : ''}<select id="c2vl-v${n}" onchange="C2.vinLoteCambio(${n},true)"><option value="">— elegí —</option>${vinosAct().map(v => `<option value="${v.id}"${String(v.id) === String(it.vino) ? ' selected' : ''}>${vEsc(vinoNom(v))} (caja ${bpc(v)})</option>`).join('')}</select></label>
+      <label class="c2m-l">${n === 0 ? 'Cajas' : ''}<input type="text" inputmode="decimal" id="c2vl-c${n}" value="${it.cj ? fmtNum(it.cj) : ''}" oninput="C2.vinLoteCambio(${n})"></label>
+      <label class="c2m-l">${n === 0 ? 'Costo por caja' : ''}<input type="text" inputmode="decimal" id="c2vl-k${n}" value="${it.co ? fmt2(it.co) : ''}" oninput="C2.vinLoteCambio(${n})"></label>
+      <div><button class="c2-btn" style="padding:4px 8px" onclick="C2.vinLoteQuitar(${n})">✕</button></div></div>`).join('');
+    vinLoteTot();
+  }
+  function vinLoteTot() { vinLoteLeer(); const e = document.getElementById('c2vl-tot'); if (e) e.textContent = $c(C2.vin._loteIts.filter(i => !i.borrar).reduce((a, i) => a + i.cj * i.co, 0)); }
+  C2.vinLoteCambio = function (n, vino) { if (vino) { vinLoteLeer(); const it = C2.vin._loteIts[n], v = vById('vinos', it.vino); if (v && !it.co && v.costo_caja) it.co = num(v.costo_caja); vinLotePintar(); return; } vinLoteTot(); };
+  C2.vinLoteFila = function () { vinLoteLeer(); C2.vin._loteIts.push({}); vinLotePintar(); };
+  C2.vinLoteQuitar = function (n) { vinLoteLeer(); const it = C2.vin._loteIts[n]; if (it.id) it.borrar = true; else C2.vin._loteIts.splice(n, 1); if (!C2.vin._loteIts.some(x => !x.borrar)) C2.vin._loteIts.push({}); vinLotePintar(); };
+  C2.vinLoteNuevoVino = function (id) {
+    vinLoteLeer();
+    const draft = { its: C2.vin._loteIts, n: val('c2vl-n'), p: val('c2vl-p'), f: val('c2vl-f'), pt: val('c2vl-pt'), pg: val('c2vl-pg'), o: val('c2vl-o') };
+    C2.vin._volver = { para: 'vino', f: nid => { if (nid) { const e = draft.its.find(i => !i.vino && !i.borrar); if (e) e.vino = nid; else draft.its.push({ vino: nid }); } C2.vinLoteEditar(id, draft); } };
+    C2.vinVino();
   };
   C2.vinLoteGuardar = async function (id) {
-    if (!C2.puedeEscribir()) return;
-    const row = { nombre: String(val('c2vl-n') || '').trim(), proveedor: String(val('c2vl-p') || '').trim() || null, fecha: val('c2vl-f') || hoy(), notas: String(val('c2vl-o') || '').trim() || null };
+    if (!vinW()) return;
+    vinLoteLeer();
+    const pt = numIn(val('c2vl-pt')), pg = numIn(val('c2vl-pg'));
+    const row = { nombre: String(val('c2vl-n') || '').trim(), proveedor: String(val('c2vl-p') || '').trim() || null, fecha: val('c2vl-f') || hoy(), notas: String(val('c2vl-o') || '').trim() || null, pct_terce: pt || 0, pct_gustavo: pg || 0 };
     if (!row.nombre) return mErr('Poné el nombre del lote');
-    if ((C2.vin.lotes || []).some(l => !l.anulado && String(l.id) !== String(id) && l.nombre.trim().toLowerCase() === row.nombre.toLowerCase())) return mErr('Ya hay un lote con ese nombre');
+    if (Math.abs(row.pct_terce + row.pct_gustavo - 100) > 0.01) return mErr('Los % de Terce y Gustavo tienen que sumar 100');
+    if (C2.vin.lotes.some(l => !l.anulado && String(l.id) !== String(id) && l.nombre.trim().toLowerCase() === row.nombre.toLowerCase())) return mErr('Ya hay un lote con ese nombre');
+    const its = C2.vin._loteIts.filter(i => !i.borrar && (i.vino || i.cj));
+    if (!its.length) return mErr('Agregá al menos un vino');
+    const X = C2.vinX(), vistos = {};
+    for (const i of its) {
+      if (!i.vino) return mErr('Elegí el vino de cada renglón');
+      if (!i.cj || i.cj <= 0) return mErr('Poné las cajas de cada vino');
+      if (vistos[i.vino]) return mErr('Un vino está repetido: juntalo en un solo renglón'); vistos[i.vino] = 1;
+      if (id) { const s = X.ST[i.vino + '|' + id]; if (s) { const usado = s.vendido - s.dev + s.bajas; if (Math.round(i.cj * bpc(s.v)) < usado) return mErr(vinoNom(s.v) + ': ya se usaron ' + cjBt(usado, s.v) + ', no puede tener menos'); } }
+    }
+    for (const i of C2.vin._loteIts.filter(x => x.borrar && x.id)) { const s = X.ST[i.vino + '|' + id]; if (s && s.vendido - s.dev + s.bajas > 0) return mErr(vinoNom(s.v) + ' ya se vendió: no se puede quitar'); }
     bloquear(true); mErr('');
-    const r = id ? await SB.from('c2_vino_lotes').update(Object.assign(row, { actualizado_por: quien(), updated_at: new Date().toISOString() })).eq('id', id)
-      : await SB.from('c2_vino_lotes').insert(Object.assign(row, { creado_por: quien() })).select().single();
-    if (r.error) { bloquear(false); return mErr(/c2_vino/.test(errTxt(r.error)) ? 'Falta correr vinos.sql en Supabase' : 'Error: ' + errTxt(r.error)); }
-    if (typeof registrarHistorial === 'function') registrarHistorial('c2_vino_lotes', id || r.data.id, [{ campo: id ? 'lote · corregido' : 'lote · nuevo', ant: null, nuevo: row.nombre }]);
-    C2.cerrarModal(); toast(id ? 'Lote corregido ✓' : 'Lote creado ✓ Ahora agregale el e-cheq con que lo pagás', 'ok');
-    await cargarVinos(); C2.render();
-    if (!id && r.data && r.data.id) C2.vinEch(r.data.id);   // v3.9.299: sigue con el e-cheq
+    const r = id ? await vinUpd('lotes', id, row) : await vinIns('lotes', row);
+    if (r.error) { bloquear(false); return mErr(vinErr(r.error)); }
+    const lid = id || r.data.id;
+    for (const i of C2.vin._loteIts) {
+      let q; const f = { vino_id: Number(i.vino), cajas: i.cj, costo_caja: i.co || 0 };
+      if (i.id && i.borrar) q = await vinUpd('items', i.id, { anulado: true });
+      else if (i.id) q = await vinUpd('items', i.id, f);
+      else if (!i.borrar && i.vino) q = await vinIns('items', Object.assign(f, { lote_id: lid }));
+      if (q && q.error) { bloquear(false); await vinRefresh(); return toast('Se guardó el lote pero falló un vino: ' + errTxt(q.error), 'er'); }
+    }
+    vinHist('lotes', lid, id ? 'lote · corregido' : 'lote · nuevo', null, row.nombre + ' · ' + its.length + ' vino(s) · T ' + row.pct_terce + '% / G ' + row.pct_gustavo + '%');
+    C2.cerrarModal(); toast(id ? 'Lote corregido ✓' : 'Lote creado ✓ Ahora agregale el e-cheq', 'ok'); C2.vin.tab = 'lotes'; await vinRefresh();
+    if (!id) C2.vinEch(lid);
   };
-  // v3.9.299: el e-cheq de la compra se carga y se corrige desde el lote (E-cheq emitidos lo muestra, pero no lo toca)
+  C2.vinLoteAnular = async function (id) {
+    if (!vinW() || !confirm('¿Anular este lote? (no tiene e-cheq ni ventas)')) return;
+    const r = await vinUpd('lotes', id, { anulado: true }); if (r.error) return mErr(vinErr(r.error));
+    vinHist('lotes', id, 'lote · anulado', null, null); C2.cerrarModal(); toast('Lote anulado', 'ok'); await vinRefresh();
+  };
+  C2.vinCerrar = async function (id) {
+    const l = vinLote(id); if (!l || !vinW()) return;
+    const x = C2.vinX().LT[id];
+    if (!x.listo) { toast('Todavía no se puede cerrar: falta cobrar, entregar o debitar el e-cheq', 'warn'); return; }
+    if (!confirm('¿Cerrar el lote «' + l.nombre + '»?\n\nCobrado ' + $c(x.cobrado) + ' − e-cheq ' + $c(x.costo) + (x.gTot ? ' − gastos ' + $c(x.gTot) : '') + ' = ganancia ' + $c(x.ganancia) + '\n\nTerce ' + $c(x.ganancia * x.pctT / 100) + ' · Gustavo ' + $c(x.ganancia * x.pctG / 100) + (x.quedan ? '\n\nQuedan ' + x.quedan + ' botellas en stock: lo que se venda después suma como ganancia extra.' : ''))) return;
+    const r = await SB.from(VIN_T.lotes).update({ cerrado_fecha: hoy(), ganancia: x.ganancia, cerrado_por: quien(), actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('id', id).is('cerrado_fecha', null);
+    if (r.error) { toast(vinErr(r.error), 'er'); return; }
+    vinHist('lotes', id, 'lote · cerrado', null, hoy() + ' · ganancia ' + x.ganancia);
+    toast('Lote cerrado ✓ Ganancia ' + $c(x.ganancia), 'ok'); await vinRefresh();
+  };
+  C2.vinReabrir = async function (id) {
+    const l = vinLote(id); if (!l || !vinW() || !l.cerrado_fecha) return;
+    if (!confirm('¿Reabrir el lote «' + l.nombre + '»? Su ganancia deja de contar para los socios hasta que lo vuelvas a cerrar.')) return;
+    const r = await vinUpd('lotes', id, { cerrado_fecha: null, ganancia: null, cerrado_por: null }); if (r.error) { toast(vinErr(r.error), 'er'); return; }
+    vinHist('lotes', id, 'lote · reabierto', l.cerrado_fecha + ' · ' + l.ganancia, null); toast('Lote reabierto', 'ok'); await vinRefresh();
+  };
+  // el e-cheq de la compra se carga y corrige desde el lote (E-cheq emitidos lo muestra, pero no lo toca)
   C2.vinEch = function (loteId, echId) {
-    if (!C2.puedeEscribir() || !C2.puedeVinos()) return;
+    if (!vinW()) return;
     if (!C2.ech.ok) { toast(C2.ech.err === 'faltaSQL' ? 'Falta correr echeqs.sql en Supabase' : 'No se pudieron cargar los e-cheq', 'warn'); return; }
     const l = vinLote(loteId), e = echId ? echDe(echId) : null; if (!l) return;
-    if (e && e.estado !== 'emitido') { toast('Solo se corrigen los e-cheq sin pagar', 'warn'); return; }
-    const ctas = C2.caja.cuentas.filter(c => c.activa && c.tipo !== 'efectivo');
+    if (e && e.estado !== 'emitido') { toast('Solo se corrigen los e-cheq sin debitar', 'warn'); return; }
+    const ctas = C2.caja.cuentas.filter(c => c.activa && c.tipo !== 'efectivo'), x = C2.vinX().LT[l.id];
+    const sug = !e && x ? Math.max(0, r2(x.compra - x.echTot)) : 0;
     C2.modal((e ? '✏️ E-cheq N° ' + esc(e.numero) : '🧾 E-cheq de la compra') + ' · 🍷 ' + esc(l.nombre), `
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
         <label class="c2m-l">N° de e-cheq *<input type="text" id="c2ve-n" value="${esc(e ? e.numero : '')}" placeholder="Ej.: 121"></label>
-        <label class="c2m-l">Sale de la cuenta *<select id="c2ve-c"><option value="">— elegí —</option>${ctas.map(c => `<option value="${c.id}"${(e ? String(e.cuenta_id) === String(c.id) : ctas.length === 1) ? ' selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></label>
-        <label class="c2m-l">A quién *<input type="text" id="c2ve-b" value="${esc(e ? e.beneficiario : l.proveedor || '')}" placeholder="Ej.: Grand vin"></label>
-        <label class="c2m-l">Monto *<input type="text" inputmode="decimal" id="c2ve-m" value="${e ? fmt2(num(e.monto)) : ''}" placeholder="$ 0"></label>
+        <label class="c2m-l">Sale de la cuenta (empresa) *<select id="c2ve-c"><option value="">— elegí —</option>${ctas.map(c => `<option value="${c.id}"${(e ? String(e.cuenta_id) === String(c.id) : ctas.length === 1) ? ' selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></label>
+        <label class="c2m-l">A quién *<input type="text" id="c2ve-b" value="${esc(e ? e.beneficiario : l.proveedor || '')}"></label>
+        <label class="c2m-l">Monto *<input type="text" inputmode="decimal" id="c2ve-m" value="${e ? fmt2(num(e.monto)) : sug ? fmt2(sug) : ''}" placeholder="$ 0"></label>
         <label class="c2m-l">Fecha de emisión<input type="date" id="c2ve-fe" value="${esc(e ? String(e.fecha_emision).slice(0, 10) : hoy())}" max="${hoy()}"></label>
         <label class="c2m-l">Fecha de pago (se debita) *<input type="date" id="c2ve-fp" value="${esc(e ? String(e.fecha_pago).slice(0, 10) : '')}"></label>
         <label class="c2m-l" style="grid-column:1/-1">Detalle<input type="text" id="c2ve-d" value="${esc(e ? e.concepto || '' : '')}" placeholder="Ej.: cuota 1 de 4"></label>
       </div>
-      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">No es gasto: es el costo del lote. Lo que te van pagando los clientes queda apartado para cubrirlo. El día que se debita, tocá 💸 Pagar (también aparece en Pagos del día).</div>`,
+      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Lo paga la empresa desde esa cuenta (no es gasto de la empresa). Lo que cobrás queda 🔒 apartado para cubrirlo y después se lo devolvés a la empresa. El día que se debita, tocá 💸 (también aparece en Pagos del día).</div>`,
       `<button class="c2-btn pri" onclick="C2.vinEchGuardar(${l.id},${e ? e.id : 'null'})">Guardar</button>`);
   };
   C2.vinEchGuardar = async function (loteId, id) {
-    if (!C2.puedeEscribir() || !C2.puedeVinos()) return;
+    if (!vinW()) return;
     const l = vinLote(loteId), e = id ? echDe(id) : null; if (!l) return;
     const row = { numero: String(val('c2ve-n') || '').trim(), cuenta_id: Number(val('c2ve-c')) || null, beneficiario: String(val('c2ve-b') || '').trim(), monto: numIn(val('c2ve-m')),
       fecha_emision: val('c2ve-fe') || hoy(), fecha_pago: val('c2ve-fp'), concepto: String(val('c2ve-d') || '').trim() || null, vino_lote_id: l.id, pago_det: '🍷 ' + l.nombre, pago_clave: null, gasto_cat_id: null };
@@ -9026,105 +9614,220 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     if (row.fecha_pago < row.fecha_emision) return mErr('La fecha de pago no puede ser anterior a la de emisión');
     if (C2.ech.items.some(x => x.estado !== 'anulado' && String(x.id) !== String(id) && String(x.cuenta_id) === String(row.cuenta_id) && String(x.numero).trim() === row.numero)) return mErr('Ya hay un e-cheq N° ' + row.numero + ' de esa cuenta');
     bloquear(true); mErr('');
-    const pgViejo = e ? echPgPropio(e.pago_clave) : null;   // si venía como «algo nuevo», ese gasto ya no corresponde
+    const pgViejo = e ? echPgPropio(e.pago_clave) : null;
     const r = e ? await SB.from('c2_echeqs').update(Object.assign(row, { actualizado_por: quien(), updated_at: new Date().toISOString() })).eq('id', e.id).eq('estado', 'emitido').select()
       : await SB.from('c2_echeqs').insert(Object.assign(row, { creado_por: quien() })).select();
     if (r.error) { bloquear(false); return mErr(/vino_lote_id/.test(errTxt(r.error)) ? 'Falta correr vinos.sql en Supabase' : 'Error: ' + errTxt(r.error)); }
-    if (e && !(r.data || []).length) { bloquear(false); return mErr('Ese e-cheq ya no está sin pagar. Tocá 🔄 Actualizar datos.'); }
+    if (e && !(r.data || []).length) { bloquear(false); return mErr('Ese e-cheq ya no está sin debitar. Tocá 🔄 Actualizar datos.'); }
     if (pgViejo) await SB.from('c2_pagos').update({ estado: 'descartado', obs: 'El e-cheq N° ' + row.numero + ' pasó a compra de vinos', actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('id', pgViejo.id);
     if (typeof registrarHistorial === 'function') registrarHistorial('c2_echeqs', e ? e.id : ((r.data || [])[0] || {}).id, [{ campo: e ? 'e-cheq · corregido' : 'e-cheq · emitido', ant: e ? e.numero + ' · ' + e.monto + ' · ' + e.fecha_pago : null, nuevo: row.numero + ' · ' + row.beneficiario + ' · ' + row.monto + ' · ' + row.fecha_pago + ' · 🍷 ' + l.nombre }]);
     C2.cerrarModal(); toast(e ? 'E-cheq corregido ✓' : 'E-cheq cargado en el lote ✓', 'ok');
     if (pgViejo) await cargarPagos(); else await cargarEcheqs();
-    C2.render();
+    C2.vin._X = null; C2.render();
   };
-  C2.vinLoteAnular = async function (id) {
-    if (!C2.puedeEscribir() || !confirm('¿Anular este lote? (no tiene e-cheq ni ventas)')) return;
-    const r = await SB.from('c2_vino_lotes').update({ anulado: true, actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('id', id);
-    if (r.error) return mErr('Error: ' + errTxt(r.error));
-    C2.cerrarModal(); toast('Lote anulado', 'ok'); await cargarVinos(); C2.render();
-  };
-  C2.vinVenta = function (loteId, ventaId) {
-    if (!C2.puedeEscribir()) return;
-    const l = vinLote(loteId), v = ventaId ? vinVenta(ventaId) : null; if (!l) return;
-    const cli = [...new Set((C2.vin.ventas || []).filter(x => !x.anulado).map(x => x.cliente))].sort((a, b) => a.localeCompare(b, 'es'));
-    C2.modal((v ? '✏️ Venta · ' : '➕ Venta · ') + esc(l.nombre), `
+  C2.vinGasto = function (loteId) {
+    if (!vinW()) return;
+    const l = vinLote(loteId); if (!l) return;
+    C2.modal('➕ Gasto · 🍷 ' + vEsc(l.nombre), `
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
-        <label class="c2m-l" style="grid-column:1/-1">Cliente *<input type="text" id="c2vv-c" list="c2vv-cl" value="${esc(v ? v.cliente : '')}" placeholder="A quién le vendiste"><datalist id="c2vv-cl">${cli.map(c => `<option value="${esc(c)}">`).join('')}</datalist></label>
-        <label class="c2m-l">Cajas<input type="text" inputmode="decimal" id="c2vv-q" value="${v && num(v.cajas) ? fmtNum(num(v.cajas)) : ''}" placeholder="Ej.: 3"></label>
-        <label class="c2m-l">Monto total *<input type="text" inputmode="decimal" id="c2vv-m" value="${v ? fmt2(num(v.monto)) : ''}" placeholder="$ 0"></label>
-        <label class="c2m-l">Fecha de venta<input type="date" id="c2vv-f" value="${esc(v ? String(v.fecha).slice(0, 10) : hoy())}" max="${hoy()}"></label>
-        <label class="c2m-l">Notas<input type="text" id="c2vv-o" value="${esc(v ? v.notas || '' : '')}" placeholder="Ej.: 2 Malbec + 1 Cabernet"></label>
-      </div>
-      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Cuando te pague, tocá 💰 Cobrar en la venta: entra a Caja (no suma como ganancia hasta que se cierre el lote).</div>`,
-      `<button class="c2-btn pri" onclick="C2.vinVentaGuardar(${l.id},${v ? v.id : 'null'})">Guardar</button>`);
+        <label class="c2m-l">Qué<select id="c2vg-t"><option value="Flete / envío">🚚 Flete / envío</option><option value="Otro">Otro</option></select></label>
+        <label class="c2m-l">Monto *<input type="text" inputmode="decimal" id="c2vg-m" placeholder="$ 0"></label>
+        <label class="c2m-l">Lo pagó<select id="c2vg-b">${bolsAct().map(b => `<option value="${b.id}">${vEsc(b.nombre)} (Vinos)</option>`).join('')}<option value="emp">🏢 La empresa (se le devuelve)</option></select></label>
+        <label class="c2m-l">Fecha<input type="date" id="c2vg-f" value="${hoy()}" max="${hoy()}"></label>
+        <label class="c2m-l" style="grid-column:1/-1">Detalle<input type="text" id="c2vg-d" placeholder="Ej.: flete Mendoza – Córdoba"></label>
+      </div><div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Se resta de la ganancia del lote.</div>`, `<button class="c2-btn pri" onclick="C2.vinGastoOk(${l.id})">Guardar</button>`);
   };
-  C2.vinVentaGuardar = async function (loteId, id) {
-    if (!C2.puedeEscribir()) return;
-    const row = { lote_id: Number(loteId), cliente: String(val('c2vv-c') || '').trim().replace(/\s+/g, ' '), cajas: numIn(val('c2vv-q')), monto: numIn(val('c2vv-m')), fecha: val('c2vv-f') || hoy(), notas: String(val('c2vv-o') || '').trim() || null };
-    if (!row.cliente) return mErr('Poné el cliente');
-    if (!row.monto || row.monto <= 0) return mErr('El monto tiene que ser mayor a cero');
-    if (row.cajas !== null && row.cajas < 0) return mErr('Las cajas no pueden ser negativas');
-    if (id) { const y = C2.vinVentaCalc(vinVenta(id)); if (row.monto < y.cobrado - 0.5) return mErr('El monto no puede ser menor a lo ya cobrado (' + $c(y.cobrado) + ')'); }
+  C2.vinGastoOk = async function (loteId) {
+    if (!vinW()) return;
+    const b = val('c2vg-b'), monto = numIn(val('c2vg-m')), det = String(val('c2vg-d') || '').trim();
+    if (!monto || monto <= 0) return mErr('Poné el monto');
+    const row = { fecha: val('c2vg-f') || hoy(), tipo: 'gasto', lote_id: loteId, monto, por_empresa: b === 'emp', bolsillo_id: b === 'emp' ? null : Number(b), detalle: val('c2vg-t') + (det ? ' · ' + det : '') };
+    if (!row.por_empresa && !row.bolsillo_id) return mErr('Elegí quién lo pagó');
     bloquear(true); mErr('');
-    const r = id ? await SB.from('c2_vino_ventas').update(Object.assign(row, { actualizado_por: quien(), updated_at: new Date().toISOString() })).eq('id', id)
-      : await SB.from('c2_vino_ventas').insert(Object.assign(row, { creado_por: quien() })).select().single();
-    if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
-    if (typeof registrarHistorial === 'function') registrarHistorial('c2_vino_ventas', id || r.data.id, [{ campo: id ? 'venta · corregida' : 'venta · nueva', ant: null, nuevo: row.cliente + ' · ' + row.monto }]);
-    C2.cerrarModal(); toast(id ? 'Venta corregida ✓' : 'Venta cargada ✓', 'ok'); await cargarVinos(); C2.render();
+    const r = await vinIns('movs', row); if (r.error) { bloquear(false); return mErr(vinErr(r.error)); }
+    vinHist('movs', r.data.id, 'vinos · gasto', null, row.detalle + ' · ' + monto);
+    C2.cerrarModal(); toast('Gasto cargado ✓', 'ok'); await vinRefresh();
   };
-  C2.vinVentaAnular = async function (id) {
-    const v = vinVenta(id); if (!v || !C2.puedeEscribir()) return;
-    if (C2.vinVentaCalc(v).cobros.length) { toast('Esa venta tiene cobros: anulalos primero en Caja', 'warn'); return; }
-    if (!confirm('¿Anular la venta a ' + v.cliente + ' por ' + $c(num(v.monto)) + '?')) return;
-    const r = await SB.from('c2_vino_ventas').update({ anulado: true, actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('id', id);
-    if (r.error) { toast('Error: ' + errTxt(r.error), 'er'); return; }
-    toast('Venta anulada', 'ok'); await cargarVinos(); C2.render();
-  };
-  C2.vinCobrar = function (id) {
-    const v = vinVenta(id); if (!v || !C2.puedeEscribir()) return;
-    const y = C2.vinVentaCalc(v), l = vinLote(v.lote_id);
-    C2.modal('💰 Cobrar · ' + esc(v.cliente), `
-      <div style="font-size:var(--c2-fs);margin-bottom:10px">🍷 ${esc(l ? l.nombre : '')} · venta ${$c(y.monto)} · falta <b>${$c(y.falta)}</b></div>
+
+  // ── plata: cobros, devolución a la empresa, retiros, pases, bolsillos ──
+  C2.vinCobro = function (cliId) {
+    if (!vinW()) return;
+    const X = C2.vinX(), cs = clisAct().filter(c => (X.CL[c.id] || {}).deuda >= 0.5 || String(c.id) === String(cliId));
+    if (!cs.length) { toast('Ningún cliente debe plata', 'ok'); return; }
+    if (!bolsAct().length) { toast('Creá un bolsillo primero (💵 Plata → ➕ Bolsillo)', 'warn'); return; }
+    const sel = cliId || (cs.length === 1 ? cs[0].id : '');
+    C2.modal('💰 Pago de un cliente', `
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
-        <label class="c2m-l">Monto<input type="text" inputmode="decimal" id="c2vc-m" value="${fmtIn(y.falta)}"></label>
-        <label class="c2m-l">Fecha<input type="date" id="c2vc-f" value="${hoy()}" max="${hoy()}"></label>
-        <label class="c2m-l" style="grid-column:1/-1">Entra a la cuenta<select id="c2vc-c">${optCuentas(C2._ultCuenta || '')}</select></label>
-      </div>
-      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Entra a Caja y bancos. No suma como ganancia del mes: la ganancia del lote suma cuando se cierra.</div>`,
-      `<button class="c2-btn pri" onclick="C2.vinCobrarOk(${v.id})">Registrar cobro</button>`);
+        <label class="c2m-l" style="grid-column:1/-1">Cliente *<select id="c2vk-c" onchange="var o=this.selectedOptions[0];document.getElementById('c2vk-m').value=o?o.dataset.d||'':''">${'<option value="">— elegí —</option>' + cs.map(c => `<option value="${c.id}" data-d="${fmtIn((X.CL[c.id] || {}).deuda || 0)}"${String(c.id) === String(sel) ? ' selected' : ''}>${vEsc(c.nombre)} · debe ${$c((X.CL[c.id] || {}).deuda || 0)}</option>`).join('')}</select></label>
+        <label class="c2m-l">Monto *<input type="text" inputmode="decimal" id="c2vk-m" value="${sel ? fmtIn((X.CL[sel] || {}).deuda || 0) : ''}"></label>
+        <label class="c2m-l">Fecha<input type="date" id="c2vk-f" value="${hoy()}" max="${hoy()}"></label>
+        <label class="c2m-l">Cómo pagó<select id="c2vk-w"><option>Transferencia</option><option>Efectivo</option></select></label>
+        <label class="c2m-l">Entra al bolsillo *<select id="c2vk-b">${optSel(bolsAct(), C2.vin._ultBol || '', b => b.nombre)}</select></label>
+        <label class="c2m-l" style="grid-column:1/-1">Detalle<input type="text" id="c2vk-d" placeholder="Opcional"></label>
+      </div><div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Se aplica al pedido más viejo que debe. Queda en Vinos (no entra a la Caja de la empresa) y lo necesario queda 🔒 apartado para el e-cheq.</div>`,
+      `<button class="c2-btn pri" onclick="C2.vinCobroOk()">Registrar pago</button>`);
   };
-  C2.vinCobrarOk = async function (id) {
-    const v = vinVenta(id); if (!v || !C2.puedeEscribir()) return;
-    const y = C2.vinVentaCalc(v), l = vinLote(v.lote_id), monto = numIn(val('c2vc-m')), fecha = val('c2vc-f'), cta = val('c2vc-c');
-    if (!monto || monto <= 0) return mErr('El monto tiene que ser mayor a cero');
-    if (monto > y.falta + 0.5) return mErr('El monto supera lo que falta cobrar (' + $c(y.falta) + ')');
+  C2.vinCobroOk = async function () {
+    if (!vinW()) return;
+    const X = C2.vinX(), cid = Number(val('c2vk-c')), monto = numIn(val('c2vk-m')), c = X.CL[cid];
+    if (!c) return mErr('Elegí el cliente');
+    if (!monto || monto <= 0) return mErr('Poné el monto');
+    if (monto > c.deuda + 0.5) return mErr('Debe ' + $c(c.deuda) + ': no puede pagar más');
+    const row = { fecha: val('c2vk-f') || hoy(), tipo: 'cobro', cliente_id: cid, monto, bolsillo_id: Number(val('c2vk-b')) || null, forma: val('c2vk-w'), detalle: String(val('c2vk-d') || '').trim() || null };
+    if (!row.bolsillo_id) return mErr('Elegí el bolsillo');
+    bloquear(true); mErr('');
+    const r = await vinIns('movs', row); if (r.error) { bloquear(false); return mErr(vinErr(r.error)); }
+    C2.vin._ultBol = row.bolsillo_id;
+    vinHist('movs', r.data.id, 'vinos · cobro', null, c.c.nombre + ' · ' + monto + ' · ' + row.forma);
+    C2.cerrarModal(); toast('Pago registrado ✓', 'ok'); await vinRefresh();
+  };
+  C2.vinEmpresa = function () {
+    if (!vinW()) return;
+    const X = C2.vinX();
+    if (X.deudaEmp < 0.5) { toast('No le debés nada a la empresa por ahora (se genera cuando se debita un e-cheq de vinos)', 'ok'); return; }
+    C2.modal('🏢 Devolver a la empresa', `
+      <div class="c2-sub" style="margin:0 0 8px">La empresa pagó e-cheq y gastos de Vinos. Le debés <b>${$c(X.deudaEmp)}</b>.</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+        <label class="c2m-l">Sale del bolsillo *<select id="c2vm-b">${bolsAct().map(b => `<option value="${b.id}">${vEsc(b.nombre)} (${$c((X.BL[b.id] || {}).saldo || 0)})</option>`).join('')}</select></label>
+        <label class="c2m-l">Monto *<input type="text" inputmode="decimal" id="c2vm-m" value="${fmtIn(X.deudaEmp)}"></label>
+        <label class="c2m-l">Entra a la cuenta de la empresa *<select id="c2vm-c">${optCuentas(C2._ultCuenta || '')}</select></label>
+        <label class="c2m-l">Fecha<input type="date" id="c2vm-f" value="${hoy()}" max="${hoy()}"></label>
+      </div><div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Entra a Caja y bancos como ingreso de Vinos (no suma como ganancia de la empresa).</div>`,
+      `<button class="c2-btn pri" onclick="C2.vinEmpresaOk()">Devolver</button>`);
+  };
+  C2.vinEmpresaOk = async function () {
+    if (!vinW()) return;
+    const X = C2.vinX(), b = Number(val('c2vm-b')), monto = numIn(val('c2vm-m')), cta = val('c2vm-c'), fecha = val('c2vm-f') || hoy();
+    if (!monto || monto <= 0) return mErr('Poné el monto');
+    if (monto > X.deudaEmp + 0.5) return mErr('Le debés ' + $c(X.deudaEmp) + ': no devuelvas de más');
+    if (monto > ((X.BL[b] || {}).saldo || 0) + 0.5) return mErr('Ese bolsillo tiene ' + $c((X.BL[b] || {}).saldo || 0));
     const ef = validarFechaCuenta(fecha, cta); if (ef) return mErr(ef);
     bloquear(true); mErr('');
-    const r = await SB.from('c2_movimientos').insert({ fecha, tipo: 'ingreso', cuenta_id: Number(cta), monto, detalle: 'Vinos · ' + v.cliente + (l ? ' · ' + l.nombre : ''), creado_por: quien(), vino_venta_id: v.id, vino_lote_id: v.lote_id });
-    if (r.error) { bloquear(false); return mErr(/vino_/.test(errTxt(r.error)) ? 'Falta correr vinos.sql en Supabase' : 'Error: ' + errTxt(r.error)); }
+    const r = await vinIns('movs', { fecha, tipo: 'empresa', bolsillo_id: b, monto, detalle: 'a ' + ((cuenta(cta) || {}).nombre || '') });
+    if (r.error) { bloquear(false); return mErr(vinErr(r.error)); }
+    const m = await SB.from('c2_movimientos').insert({ fecha, tipo: 'ingreso', cuenta_id: Number(cta), monto, detalle: '🍷 Vinos · devolución a la empresa', creado_por: quien(), vino_mov_id: r.data.id }).select().single();
+    if (m.error) { await vinUpd('movs', r.data.id, { anulado: true }); bloquear(false); return mErr(/vino_mov_id/.test(errTxt(m.error)) ? 'Falta correr vinos2.sql en Supabase' : 'No entró a Caja: ' + errTxt(m.error)); }
+    await vinUpd('movs', r.data.id, { c2_mov_id: m.data.id }, false);
     C2._ultCuenta = cta;
-    if (typeof registrarHistorial === 'function') registrarHistorial('c2_vino_ventas', v.id, [{ campo: 'venta · cobro', ant: null, nuevo: monto + ' · ' + ((cuenta(cta) || {}).nombre || '') }]);
-    C2.cerrarModal(); toast('Cobro registrado ✓', 'ok'); await cargarCaja(); C2.render();
+    vinHist('movs', r.data.id, 'vinos · devolución a la empresa', null, monto + ' · ' + ((cuenta(cta) || {}).nombre || ''));
+    C2.cerrarModal(); toast('Devuelto a la empresa ✓ (entró a Caja)', 'ok'); await cargarCaja(); await vinRefresh();
   };
-  C2.vinCerrar = async function (id) {
-    const l = vinLote(id); if (!l || !C2.puedeEscribir()) return;
-    const x = C2.vinCalc(l);
-    if (!x.listo) { toast('Todavía no se puede cerrar: faltan cobros o e-cheq por pagar', 'warn'); return; }
-    if (C2.mesCerrado(hoy())) { toast('El mes de hoy está cerrado: reabrilo en Cierres de mes para cerrar el lote', 'warn'); return; }
-    if (!confirm('¿Cerrar el lote «' + l.nombre + '»?\n\nCobrado ' + $c(x.cobrado) + ' − pagado ' + $c(x.compraPag) + ' = ganancia ' + $c(x.real) + '\n\nSuma a la ganancia de ' + nomMes(hoy().slice(0, 7)) + '.')) return;
-    const r = await SB.from('c2_vino_lotes').update({ cerrado_fecha: hoy(), ganancia: x.real, cerrado_por: quien(), actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('id', id).is('cerrado_fecha', null);
-    if (r.error) { toast('Error: ' + errTxt(r.error), 'er'); return; }
-    if (typeof registrarHistorial === 'function') registrarHistorial('c2_vino_lotes', id, [{ campo: 'lote · cerrado', ant: null, nuevo: hoy() + ' · ganancia ' + x.real }]);
-    toast('Lote cerrado ✓ Ganancia ' + $c(x.real) + ' en ' + nomMes(hoy().slice(0, 7)), 'ok'); await cargarVinos(); C2.render();
+  C2.vinRetiro = function () {
+    if (!vinW()) return;
+    const X = C2.vinX();
+    C2.modal('👤 Retiro de socio', `
+      <div class="c2-sub" style="margin:0 0 8px">Le queda: ${SOC_V.map(([s, n]) => n + ' <b>' + $c(X.SO[s].saldo) + '</b>').join(' · ')} · plata libre en Vinos <b>${$c(Math.max(0, X.libre))}</b></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+        <label class="c2m-l">Socio *<select id="c2vr-s">${SOC_V.map(([s, n]) => `<option value="${s}">${n}</option>`).join('')}</select></label>
+        <label class="c2m-l">Monto *<input type="text" inputmode="decimal" id="c2vr-m"></label>
+        <label class="c2m-l">Sale del bolsillo *<select id="c2vr-b">${bolsAct().map(b => `<option value="${b.id}">${vEsc(b.nombre)} (${$c((X.BL[b.id] || {}).saldo || 0)})</option>`).join('')}</select></label>
+        <label class="c2m-l">Fecha<input type="date" id="c2vr-f" value="${hoy()}" max="${hoy()}"></label>
+        <label class="c2m-l" style="grid-column:1/-1">Detalle<input type="text" id="c2vr-d"></label>
+      </div>`, `<button class="c2-btn pri" onclick="C2.vinRetiroOk()">Registrar retiro</button>`);
   };
-  C2.vinReabrir = async function (id) {
-    const l = vinLote(id); if (!l || !C2.puedeEscribir() || !l.cerrado_fecha) return;
-    if (C2.mesCerrado(String(l.cerrado_fecha).slice(0, 10))) { toast('Ese lote se cerró en un mes ya cerrado: reabrí el mes en Cierres de mes primero', 'warn'); return; }
-    if (!confirm('¿Reabrir el lote «' + l.nombre + '»? Su ganancia deja de sumar en ' + nomMes(String(l.cerrado_fecha).slice(0, 7)) + '.')) return;
-    const r = await SB.from('c2_vino_lotes').update({ cerrado_fecha: null, ganancia: null, cerrado_por: null, actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('id', id);
-    if (r.error) { toast('Error: ' + errTxt(r.error), 'er'); return; }
-    if (typeof registrarHistorial === 'function') registrarHistorial('c2_vino_lotes', id, [{ campo: 'lote · reabierto', ant: l.cerrado_fecha + ' · ' + l.ganancia, nuevo: null }]);
-    toast('Lote reabierto', 'ok'); await cargarVinos(); C2.render();
+  C2.vinRetiroOk = async function () {
+    if (!vinW()) return;
+    const X = C2.vinX(), s = val('c2vr-s'), monto = numIn(val('c2vr-m')), b = Number(val('c2vr-b'));
+    if (!monto || monto <= 0) return mErr('Poné el monto');
+    if (monto > ((X.BL[b] || {}).saldo || 0) + 0.5) return mErr('Ese bolsillo tiene ' + $c((X.BL[b] || {}).saldo || 0));
+    if (monto > X.libre + 0.5) return mErr('No alcanza: la plata libre es ' + $c(Math.max(0, X.libre)) + ' (el resto está apartada para e-cheq y la empresa)');
+    if (monto > X.SO[s].saldo + 0.5 && !confirm('A ' + X.SO[s].n + ' le quedan ' + $c(X.SO[s].saldo) + ' de ganancia. ¿Retirar ' + $c(monto) + ' igual? (queda adelantado)')) return;
+    bloquear(true); mErr('');
+    const row = { fecha: val('c2vr-f') || hoy(), tipo: 'retiro', socio: s, monto, bolsillo_id: b, detalle: String(val('c2vr-d') || '').trim() || null };
+    const r = await vinIns('movs', row); if (r.error) { bloquear(false); return mErr(vinErr(r.error)); }
+    vinHist('movs', r.data.id, 'vinos · retiro', null, s + ' · ' + monto);
+    C2.cerrarModal(); toast('Retiro registrado ✓', 'ok'); await vinRefresh();
+  };
+  C2.vinPase = function () {
+    if (!vinW()) return;
+    const X = C2.vinX(), bs = bolsAct();
+    if (bs.length < 2) { toast('Necesitás al menos dos bolsillos', 'warn'); return; }
+    C2.modal('⇄ Pase entre bolsillos', `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+        <label class="c2m-l">Desde<select id="c2vx-o">${bs.map(b => `<option value="${b.id}">${vEsc(b.nombre)} (${$c((X.BL[b.id] || {}).saldo || 0)})</option>`).join('')}</select></label>
+        <label class="c2m-l">Hacia<select id="c2vx-d">${bs.map((b, n) => `<option value="${b.id}"${n === 1 ? ' selected' : ''}>${vEsc(b.nombre)}</option>`).join('')}</select></label>
+        <label class="c2m-l">Monto<input type="text" inputmode="decimal" id="c2vx-m"></label>
+        <label class="c2m-l">Fecha<input type="date" id="c2vx-f" value="${hoy()}" max="${hoy()}"></label></div>`, `<button class="c2-btn pri" onclick="C2.vinPaseOk()">Pasar</button>`);
+  };
+  C2.vinPaseOk = async function () {
+    if (!vinW()) return;
+    const X = C2.vinX(), o = Number(val('c2vx-o')), d = Number(val('c2vx-d')), monto = numIn(val('c2vx-m'));
+    if (o === d) return mErr('Elegí dos bolsillos distintos');
+    if (!monto || monto <= 0) return mErr('Poné el monto');
+    if (monto > ((X.BL[o] || {}).saldo || 0) + 0.5) return mErr('Ese bolsillo tiene ' + $c((X.BL[o] || {}).saldo || 0));
+    bloquear(true);
+    const r = await vinIns('movs', { fecha: val('c2vx-f') || hoy(), tipo: 'pase', bolsillo_id: o, bolsillo_dest_id: d, monto }); if (r.error) { bloquear(false); return mErr(vinErr(r.error)); }
+    C2.cerrarModal(); toast('Pase registrado ✓', 'ok'); await vinRefresh();
+  };
+  C2.vinBolsillo = function (id) {
+    if (!vinW()) return;
+    const b = id ? vById('bolsillos', id) : null;
+    C2.modal(b ? '✏️ Bolsillo' : '➕ Bolsillo', `<label class="c2m-l">Nombre *<input type="text" id="c2vbo-n" value="${vEsc(b ? b.nombre : '')}" placeholder="Ej.: Mercado Pago Terce"></label>`,
+      `${b ? `<button class="c2-btn" onclick="C2.vinBolsilloOk(${b.id},true)">🗑️ Dejar de usar</button>` : ''}<button class="c2-btn pri" onclick="C2.vinBolsilloOk(${b ? b.id : 'null'})">Guardar</button>`);
+  };
+  C2.vinBolsilloOk = async function (id, baja) {
+    if (!vinW()) return;
+    if (baja) { const s = (C2.vinX().BL[id] || {}).saldo || 0; if (Math.abs(s) >= 0.5) return mErr('Tiene ' + $c(s) + ': pasalo a otro bolsillo primero'); }
+    const n = String(val('c2vbo-n') || '').trim(); if (!baja && !n) return mErr('Poné el nombre');
+    if (!baja && C2.vin.bolsillos.some(b => b.activo !== false && String(b.id) !== String(id) && b.nombre.toLowerCase() === n.toLowerCase())) return mErr('Ya existe');
+    bloquear(true);
+    const r = baja ? await vinUpd('bolsillos', id, { activo: false }) : id ? await vinUpd('bolsillos', id, { nombre: n }) : await vinIns('bolsillos', { nombre: n, orden: C2.vin.bolsillos.length + 1 });
+    if (r.error) { bloquear(false); return mErr(vinErr(r.error)); }
+    C2.cerrarModal(); toast('Listo ✓', 'ok'); await vinRefresh();
+  };
+  C2.vinMovAnular = async function (id) {
+    const m = vById('movs', id); if (!m || !vinW()) return;
+    if (m.tipo === 'empresa') { toast('Las devoluciones a la empresa se anulan desde Caja', 'warn'); return; }
+    if (!confirm('¿Anular este movimiento (' + (TIPO_MV[m.tipo] || m.tipo) + ' ' + $c(num(m.monto)) + ')?')) return;
+    const r = await vinUpd('movs', id, { anulado: true }); if (r.error) { toast(vinErr(r.error), 'er'); return; }
+    vinHist('movs', id, 'vinos · anulado', m.tipo + ' ' + m.monto, null); toast('Anulado', 'ok'); await vinRefresh();
+  };
+  // ── descargas ──
+  const vinPuedeBajar = () => C2.puedeVinos() && (typeof soloAdminDescarga !== 'function' || soloAdminDescarga());
+  C2.vinExcel = async function () {
+    if (!vinPuedeBajar()) return;
+    try { if (!window.XLSX) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); }); } catch (e) {}
+    if (typeof XLSX === 'undefined') { toast('No está disponible la librería de Excel', 'er'); return; }
+    const X = C2.vinX(), r = v => Math.round((v || 0) * 100) / 100, wb = XLSX.utils.book_new(), add = (n, aoa) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), n);
+    add('Resumen', [['Vinos — Grupo Olyar', ''], ['Al ' + fD(hoy()), ''], [], ['Plata en bolsillos', r(X.enBols)], ...bolsAct().map(b => ['  ' + b.nombre, r((X.BL[b.id] || {}).saldo)]), ['E-cheq sin debitar', r(X.echPendTot)], ['Le debés a la empresa', r(Math.max(0, X.deudaEmp))], ['Libre (negativo = falta juntar)', r(X.libre)], ['Te deben los clientes', r(Object.values(X.CL).reduce((a, c) => a + c.deuda, 0))], [], ['Socio', 'Ganancia', 'Retiró', 'Le queda'], ...SOC_V.map(([s, n]) => [n, r(X.SO[s].gan), r(X.SO[s].ret), r(X.SO[s].saldo)])]);
+    add('Pedidos', [['N°', 'Fecha', 'Cliente', 'Vendedor', 'Vino', 'Lote', 'Cajas', 'Botellas', '$ caja', '$ botella', 'Subtotal', 'Devuelto $', 'Entregado (bot.)', 'Falta entregar (bot.)', 'Total pedido', 'Pagado', 'Falta']].concat(...Object.values(X.PD).sort((a, b) => a.p.id - b.p.id).map(d => d.its.map((x, n) => [d.p.id, fD(d.p.fecha), d.c ? d.c.nombre : '', d.vd ? d.vd.nombre : '', vinoNom(x.v), (vinLote(x.i.lote_id) || {}).nombre || '', parseInt(x.i.cajas, 10) || 0, parseInt(x.i.botellas, 10) || 0, r(num(x.i.precio_caja)), r(num(x.i.precio_botella)), r(x.sub), r(x.devM), x.ent, x.pend, n ? '' : r(d.total), n ? '' : r(d.pagado), n ? '' : r(d.falta)]))));
+    add('Clientes', [['Cliente', 'Teléfono', 'Dirección', 'CUIT/DNI', 'Compró', 'Pagó', 'Debe', 'Debe desde', 'Notas']].concat(Object.values(X.CL).map(c => [c.c.nombre, c.c.telefono || '', c.c.direccion || '', c.c.cuit || '', r(c.comprado), r(c.pagado), r(c.deuda), c.desde ? fD(c.desde) : '', c.c.notas || ''])));
+    add('Plata', [['Fecha', 'Tipo', 'Bolsillo', 'Cliente / socio / lote', 'Forma', 'Detalle', 'Monto']].concat(X.movs.slice().sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))).map(m => [fD(m.fecha), (TIPO_MV[m.tipo] || m.tipo).replace(/^\S+\s/, ''), m.tipo === 'gasto' && m.por_empresa ? 'La empresa' : (vById('bolsillos', m.bolsillo_id) || {}).nombre || '', m.cliente_id ? (vById('clientes', m.cliente_id) || {}).nombre || '' : m.socio ? m.socio : m.lote_id ? (vinLote(m.lote_id) || {}).nombre || '' : m.bolsillo_dest_id ? '→ ' + ((vById('bolsillos', m.bolsillo_dest_id) || {}).nombre || '') : '', m.forma || '', m.detalle || '', r(num(m.monto))])));
+    add('Stock', [['Vino', 'Lote', 'Botellas por caja', 'Comprado (bot.)', 'Vendido (bot.)', 'Devuelto (bot.)', 'Bajas (bot.)', 'Para vender (bot.)', 'En depósito (bot.)', 'Para vender', 'Precio caja', 'Precio botella', 'Costo caja']].concat(Object.values(X.ST).filter(s => s.v && s.l).map(s => [vinoNom(s.v), s.l.nombre, bpc(s.v), s.comprado, s.vendido, s.dev, s.bajas, s.disp, s.fisico, cjBt(s.disp, s.v), r(num(s.v.precio_caja)), r(num(s.v.precio_botella)), r(s.costoCaja)])));
+    add('Lotes', [['Lote', 'Proveedor', 'Fecha', 'Compra (vinos)', 'E-cheq', 'E-cheq debitado', 'Gastos', 'Vendido', 'Cobrado', 'Ganancia (cobrado)', '% Terce', '% Gustavo', 'Cerrado', 'Ganancia al cerrar']].concat(Object.values(X.LT).map(x => [x.l.nombre, x.l.proveedor || '', fD(x.l.fecha), r(x.compra), r(x.echTot), r(x.echPag), r(x.gTot), r(x.vendido), r(x.cobrado), r(x.ganancia), x.pctT, x.pctG, x.l.cerrado_fecha ? fD(x.l.cerrado_fecha) : '', x.l.cerrado_fecha ? r(num(x.l.ganancia)) : ''])));
+    add('E-cheq', [['N°', 'Lote', 'Cuenta', 'A quién', 'Emisión', 'Se debita', 'Monto', 'Estado']].concat(Object.values(X.LT).flatMap(x => x.le.map(e => [e.numero, x.l.nombre, echCta(e), e.beneficiario, fD(e.fecha_emision), fD(e.fecha_pago), r(num(e.monto)), e.estado]))));
+    add('Entregas', [['Fecha', 'Pedido', 'Cliente', 'Vino', 'Botellas', 'Quién', 'Notas']].concat(C2.vin.entregas.filter(e => !e.anulado && X.PD[e.pedido_id]).map(e => { const d = X.PD[e.pedido_id], it = X.IT[e.item_id]; return [fD(e.fecha), e.pedido_id, d.c ? d.c.nombre : '', it ? vinoNom(it.v) : '', e.botellas, e.quien || '', e.notas || '']; })));
+    add('Ajustes', [['Fecha', 'Tipo', 'Vino', 'Lote', 'Botellas', 'Pedido', 'Monto', 'Notas']].concat(X.aj.map(a => [fD(a.fecha), a.tipo, vinoNom(vById('vinos', a.vino_id)), (vinLote(a.lote_id) || {}).nombre || '', a.botellas, a.pedido_id || '', r(num(a.monto)), a.notas || ''])));
+    XLSX.writeFile(wb, 'VINOS_' + hoy() + '.xlsx');
+  };
+  function vinPdf(titulo, html) {
+    const win = window.open('', '_blank', 'width=900,height=1000');
+    if (!win) { toast('El navegador bloqueó la ventana: permití ventanas emergentes', 'warn'); return; }
+    win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#1c1917;margin:28px;font-size:13px}h1{font-size:20px;margin:0 0 4px}h3{font-size:14px;margin:18px 0 6px;border-bottom:1px solid #e7e5e4;padding-bottom:4px}.sub{color:#78716c;font-size:12px}table{width:100%;border-collapse:collapse}td,th{padding:5px 6px;border-bottom:1px solid #f0efed;text-align:left;vertical-align:top}th{font-size:11px;color:#78716c;text-transform:uppercase}.n{text-align:right;white-space:nowrap}.tot td{font-weight:800;border-top:2px solid #1c1917}.box{display:flex;gap:12px;margin:12px 0}.box div{flex:1;border:1px solid #e7e5e4;border-radius:8px;padding:8px 10px}.box b{display:block;font-size:16px}</style></head><body>${html}<div class="sub" style="margin-top:20px">Grupo Olyar · Vinos · ${fD(hoy())}</div></body></html>`);
+    win.document.close(); win.focus(); setTimeout(() => win.print(), 300);
+  }
+  C2.vinPdfCliente = function (id) {
+    if (!vinPuedeBajar()) return;
+    const X = C2.vinX(), c = X.CL[id]; if (!c) return;
+    const movs = [...c.peds.map(d => ({ f: String(d.p.fecha).slice(0, 10), t: 'Pedido N° ' + d.p.id + ': ' + d.its.map(x => vinoNom(x.v) + ' ' + cjBt(x.bot, x.v)).join(', '), deb: d.its.reduce((a, x) => a + x.sub, 0), hab: 0 })),
+      ...X.aj.filter(a => a.tipo === 'devolucion' && c.peds.some(d => String(d.p.id) === String(a.pedido_id))).map(a => ({ f: String(a.fecha).slice(0, 10), t: 'Devolución pedido N° ' + a.pedido_id + ': ' + vinoNom(vById('vinos', a.vino_id)) + ' ' + cjBt(a.botellas, vById('vinos', a.vino_id)), deb: 0, hab: num(a.monto) || 0 })),
+      ...c.cobros.map(m => ({ f: String(m.fecha).slice(0, 10), t: 'Pago' + (m.forma ? ' · ' + m.forma : '') + (m.detalle ? ' · ' + m.detalle : ''), deb: 0, hab: num(m.monto) || 0 }))].sort((a, b) => a.f.localeCompare(b.f));
+    let s = 0;
+    vinPdf('Estado de cuenta ' + c.c.nombre, `<h1>Estado de cuenta</h1><div class="sub"><b>${esc(c.c.nombre)}</b>${c.c.cuit ? ' · CUIT/DNI ' + esc(c.c.cuit) : ''}${c.c.telefono ? ' · ' + esc(c.c.telefono) : ''}${c.c.direccion ? ' · ' + esc(c.c.direccion) : ''}</div>
+      <div class="box"><div>Compró<b>${$c(c.comprado)}</b></div><div>Pagó<b>${$c(c.pagado)}</b></div><div>Saldo<b>${$c(c.deuda)}</b></div></div>
+      <h3>Movimientos</h3><table><tr><th>Fecha</th><th>Detalle</th><th class="n">Debe</th><th class="n">Haber</th><th class="n">Saldo</th></tr>${movs.map(m => { s += m.deb - m.hab; return `<tr><td>${fD(m.f)}</td><td>${esc(m.t)}</td><td class="n">${m.deb ? $c(m.deb) : ''}</td><td class="n">${m.hab ? $c(m.hab) : ''}</td><td class="n">${$c(s)}</td></tr>`; }).join('')}<tr class="tot"><td colspan="4">Saldo</td><td class="n">${$c(c.deuda)}</td></tr></table>
+      ${c.peds.some(d => !d.entregado) ? `<h3>Pendiente de entrega</h3><table>${c.peds.filter(d => !d.entregado).flatMap(d => d.its.filter(x => x.pend).map(x => `<tr><td>Pedido N° ${d.p.id}</td><td>${esc(vinoNom(x.v))}</td><td class="n">${cjBt(x.pend, x.v)}</td></tr>`)).join('')}</table>` : ''}`);
+  };
+  C2.vinPdfLote = function (id) {
+    if (!vinPuedeBajar()) return;
+    const X = C2.vinX(), x = X.LT[id]; if (!x) return; const l = x.l;
+    const porCli = {}; x.lits.forEach(it => { const d = X.PD[it.i.pedido_id], n = d && d.c ? d.c.nombre : '—', p = porCli[n] || (porCli[n] = { n, bot: [], vend: 0, cob: 0 }); p.bot.push(vinoNom(it.v) + ' ' + cjBt(it.bot - it.dev, it.v)); p.vend += it.neto; p.cob += d && d.total > 0 ? it.neto * Math.min(1, d.pagado / d.total) : 0; });
+    vinPdf('Lote ' + l.nombre, `<h1>🍷 Lote ${esc(l.nombre)}</h1><div class="sub">${l.proveedor ? esc(l.proveedor) + ' · ' : ''}${fD(l.fecha)} · ${l.cerrado_fecha ? 'Cerrado el ' + fD(l.cerrado_fecha) : 'Abierto'} · Terce ${fmtNum(x.pctT)} % · Gustavo ${fmtNum(x.pctG)} %</div>
+      <div class="box"><div>Costo (e-cheq)<b>${$c(x.costo)}</b></div><div>Vendido<b>${$c(x.vendido)}</b></div><div>Cobrado<b>${$c(x.cobrado)}</b></div><div>Gastos<b>${$c(x.gTot)}</b></div><div>Ganancia<b>${$c(x.ganancia)}</b></div></div>
+      <h3>Vinos comprados</h3><table><tr><th>Vino</th><th class="n">Cajas</th><th class="n">Costo caja</th><th class="n">Total</th><th class="n">Quedan</th></tr>${x.li.map(i => { const v = vById('vinos', i.vino_id), s = X.ST[i.vino_id + '|' + id]; return `<tr><td>${esc(vinoNom(v))}</td><td class="n">${fmtNum(num(i.cajas))}</td><td class="n">${$c(num(i.costo_caja))}</td><td class="n">${$c(num(i.cajas) * num(i.costo_caja))}</td><td class="n">${s ? cjBt(s.disp, v) : ''}</td></tr>`; }).join('')}<tr class="tot"><td colspan="3">Total</td><td class="n">${$c(x.compra)}</td><td></td></tr></table>
+      <h3>E-cheq</h3><table><tr><th>N°</th><th>Cuenta</th><th>Se debita</th><th class="n">Monto</th><th>Estado</th></tr>${x.le.map(e => `<tr><td>${esc(e.numero)}</td><td>${esc(echCta(e))}</td><td>${fD(e.fecha_pago)}</td><td class="n">${$c(num(e.monto))}</td><td>${e.estado === 'debitado' ? 'Debitado ' + fD(e.fecha_debito) : 'Sin debitar'}</td></tr>`).join('')}</table>
+      ${x.gastos.length ? `<h3>Gastos</h3><table>${x.gastos.map(m => `<tr><td>${fD(m.fecha)}</td><td>${esc(m.detalle || '')}</td><td class="n">${$c(num(m.monto))}</td></tr>`).join('')}</table>` : ''}
+      <h3>Ventas por cliente</h3><table><tr><th>Cliente</th><th>Qué llevó</th><th class="n">Vendido</th><th class="n">Cobrado</th></tr>${Object.values(porCli).map(p => `<tr><td>${esc(p.n)}</td><td>${esc(p.bot.join(', '))}</td><td class="n">${$c(p.vend)}</td><td class="n">${$c(p.cob)}</td></tr>`).join('')}</table>
+      <h3>Reparto</h3><table><tr><td>Terce (${fmtNum(x.pctT)} %)</td><td class="n">${$c(x.ganancia * x.pctT / 100)}</td></tr><tr><td>Gustavo (${fmtNum(x.pctG)} %)</td><td class="n">${$c(x.ganancia * x.pctG / 100)}</td></tr></table>`);
   };
 
   // ── alta / corrección ──
@@ -9140,7 +9843,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const ctas = C2.caja.cuentas.filter(c => c.activa && c.tipo !== 'efectivo');
     const P = echPagables(id), cats = C2.caja.gcat.filter(c => c.activa !== false), kq = k => esc(k);
     const modo = e ? (e.vino_lote_id ? 'vino' : /^sg:/.test(e.pago_clave || '') ? 'socio' : e.pago_clave ? 'pend' : 'nuevo') : '';   // v3.9.298: + vino / socio
-    const sgE = e && /^sg:/.test(e.pago_clave || '') ? sgDe(e.pago_clave.slice(3)) : null, lotesAb = vinLotesAbiertos();
+    const sgE = e && /^sg:/.test(e.pago_clave || '') ? sgDe(e.pago_clave.slice(3)) : null, lotesAb = (C2.vin.lotes || []).filter(l => !l.anulado && !l.cerrado_fecha);   // v3.9.301
     C2._echP = P;
     const radio = (v, t, s) => `<label style="display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer"><input type="radio" name="c2ec-t" value="${v}"${modo === v ? ' checked' : ''} onchange="C2.echModo('${v}')" style="margin-top:3px"><span><b>${t}</b><br><small class="c2-f">${s}</small></span></label>`;
     C2.modal(e ? '✏️ E-cheq N° ' + esc(e.numero) : '🧾 Nuevo e-cheq', `
