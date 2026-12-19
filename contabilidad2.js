@@ -75,7 +75,9 @@
   // v3.9.113: sin permisos cargados, cada sección sigue la regla vieja (permLegacy en index): Copias Registrales la ven
   //           admin, malvarez, tolcese y el rol Administración (que de Contabilidad solo ve esa sección)
   const _pLeg = k => typeof permLegacy === 'function' ? permLegacy(ME, 'contab.' + (k === 'echeqs' || k === 'vinos' ? 'caja' : k)) : 'editar';
-  C2.puedeSeccion = k => k === 'inicio' ? true : k === 'empleados' ? !!(C2.puedeEmpleados && C2.puedeEmpleados()) : _pConf() ? (_pn(k) || 'no') !== 'no' : _pLeg(k) !== 'no';
+  const VIN_USR = ['tolcese', 'golcese', 'admin'];   // v3.9.299: Vinos solo lo ven los socios y el admin
+  C2.puedeVinos = () => VIN_USR.includes(String((typeof ME !== 'undefined' && ME && ME.usr) || ''));
+  C2.puedeSeccion = k => k === 'inicio' ? true : k === 'vinos' ? C2.puedeVinos() : k === 'empleados' ? !!(C2.puedeEmpleados && C2.puedeEmpleados()) : _pConf() ? (_pn(k) || 'no') !== 'no' : _pLeg(k) !== 'no';
   C2.puede = () => _pConf() ? !!(typeof permVeModulo === 'function' && permVeModulo('contab')) :
     (typeof _bloqContab !== 'function' || !_bloqContab()) && (typeof canEdit !== 'function' || canEdit()) &&
     (ME?.rol === 'admin' || ['claudionieva', 'golcese', 'tolcese', 'Invitado', 'malvarez'].includes(ME?.usr) || _pLeg('copias') !== 'no' || _pLeg('empbanco') !== 'no' || _pLeg('infbanco') !== 'no' || _pLeg('cancel') !== 'no' || _pLeg('restopais') !== 'no' || _pLeg('sociedades') !== 'no' || _pLeg('socios') !== 'no');   // v3.9.63: + malvarez · v3.9.113: + copias · v3.9.120: + sociedades
@@ -697,7 +699,7 @@
     else if (C2.seccion === 'facturas') body = vistaFacturas();   // v3.9.201
     else if (C2.seccion === 'gastos') body = vistaGastos();
     else if (C2.seccion === 'echeqs') body = `${kicker()}<div class="c2-h1">🧾 E-cheq emitidos</div><div class="c2-sub">Los e-cheq de Santander y Galicia que se emitieron: qué paga cada uno y cuándo se debita. También están en Caja y bancos.${C2.puedeEscribir() ? '' : SOLO_LECT}</div>` + vistaEcheqs(C2.puedeEscribir());   // v3.9.271
-    else if (C2.seccion === 'vinos') body = `${kicker()}<div class="c2-h1">🍷 Vinos</div><div class="c2-sub">Cada compra de vinos es un lote: se paga con e-cheq y se vende por cajas a distintos clientes. La ganancia del lote (lo cobrado − lo pagado) suma a la ganancia de la empresa recién cuando todos pagaron y todos sus e-cheq se pagaron, y se cierra el lote.</div>` + vistaVinos(C2.puedeEscribir() && C2.caja.ok);   // v3.9.298
+    else if (C2.seccion === 'vinos') body = `${kicker()}<div class="c2-h1">🍷 Vinos</div><div class="c2-sub">Cada compra de vinos es un lote: la pagás con e-cheq y la vendés por cajas a distintos clientes. Lo que te van pagando los clientes queda 🔒 apartado para cubrir el e-cheq. La diferencia entre lo cobrado y el e-cheq es la ganancia: suma a la ganancia de la empresa cuando todos pagaron, el e-cheq se pagó y cerrás el lote. Solo lo ven Terce, Gustavo y el administrador.</div>` + (C2.puedeVinos() ? vistaVinos(C2.puedeEscribir() && C2.caja.ok) : aviso('Sección solo para los socios', 'Vinos lo ven solo Terce, Gustavo y el administrador.'));   // v3.9.298 · v3.9.299: solo socios
     else if (C2.seccion === 'sueldos') body = vistaSueldos();
     else if (C2.seccion === 'empleados') body = vistaEmpleados();   // v3.9.168
     else if (C2.seccion === 'tramites') body = vistaTramites();
@@ -5155,7 +5157,7 @@
       const F = C2.fotoMes(ym), ant = _iniRes(mesAnterior(ym));
       const dif = F.resultado - ant.v;
       const areas = [['Comer', F.ops.gananciaCobrada, 'liquidacion'], ['Córdoba', F.tramites.resultado, 'tramites'], ['Copias Registrales', F.copias.resultado, 'copias'], ['Empleado de Banco', F.empbanco.resultado, 'empbanco'], ['Informes Banco', F.infbanco.resultado, 'infbanco'], ['Cancelación de Prendas', cnTot(F), 'cancel'], ['Resto del País', rpTot(F), 'restopais'],
-        ['Sociedades', F.sociedades.resultado, 'sociedades'], ['John Deere', F.johndeere.resultado, 'johndeere'], ['Formularios', fmTot(F), 'formularios'], ['Escribanía', esTot(F), 'escribania'], ['Facturas a mano', F.facprop ? F.facprop.resultado : 0, 'facturas'], ['Vinos', F.vinos ? F.vinos.resultado : 0, 'vinos'], ['Gastos', F.gastos.total, 'gastos'], ['Sueldos', -F.sueldos.costo, 'sueldos'], ['Imp. Ganancias', -(F.ganancias ? F.ganancias.pagado : 0), 'ganancias'], ['Ingresos Brutos', -(F.ganancias ? F.ganancias.iibb || 0 : 0), 'facturas']]
+        ['Sociedades', F.sociedades.resultado, 'sociedades'], ['John Deere', F.johndeere.resultado, 'johndeere'], ['Formularios', fmTot(F), 'formularios'], ['Escribanía', esTot(F), 'escribania'], ['Facturas a mano', F.facprop ? F.facprop.resultado : 0, 'facturas'], ...(C2.puedeVinos() ? [['Vinos', F.vinos ? F.vinos.resultado : 0, 'vinos']] : []), ['Gastos', F.gastos.total, 'gastos'], ['Sueldos', -F.sueldos.costo, 'sueldos'], ['Imp. Ganancias', -(F.ganancias ? F.ganancias.pagado : 0), 'ganancias'], ['Ingresos Brutos', -(F.ganancias ? F.ganancias.iibb || 0 : 0), 'facturas']]
         .filter(a => Math.abs(a[1] || 0) >= 0.5).sort((a, b) => b[1] - a[1]);
       const max = Math.max(1, ...areas.map(a => Math.abs(a[1])));
       const barras = areas.map(([n, v, sec]) => `<div class="c2-ini-bar${C2.puedeSeccion(sec) ? ' click' : ''}"${C2.puedeSeccion(sec) ? ` onclick="C2.ir('${sec}')"` : ''}><span class="nm">${n}</span><span class="tr"><i class="${v < 0 ? 'neg' : 'pos'}" style="width:${Math.max(2, Math.round(Math.abs(v) / max * 100))}%"></i></span><span class="n ${v < 0 ? 'neg' : 'pos'}">${$c(v)}</span></div>`).join('');
@@ -8911,7 +8913,8 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const vendido = S(ven, x => x.monto), cobrado = S(ven, x => x.cobrado), cajas = S(ven, x => num(x.v.cajas));
     const echPend = ech.filter(e => e.estado !== 'debitado'), venPend = ven.filter(x => !x.ok);
     const listo = !l.cerrado_fecha && ech.length > 0 && ven.length > 0 && !echPend.length && !venPend.length;
-    return { l, ech, ven, compra, compraPag, vendido, cobrado, cajas, falta: r2(vendido - cobrado), echPend, venPend, listo,
+    const echDeuda = r2(compra - compraPag), apartado = r2(Math.max(0, Math.min(cobrado, compra) - compraPag)), faltaJuntar = r2(Math.max(0, echDeuda - apartado));   // v3.9.299: lo cobrado queda apartado para cubrir el e-cheq
+    return { l, ech, ven, compra, compraPag, vendido, cobrado, cajas, falta: r2(vendido - cobrado), echPend, venPend, listo, echDeuda, apartado, faltaJuntar,
       estimada: r2(vendido - compra), real: l.cerrado_fecha ? num(l.ganancia) || 0 : r2(cobrado - compraPag) };
   };
   C2.vinMes = function (ym) {
@@ -8929,23 +8932,25 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       const l = x.l, abierto = !l.cerrado_fecha, ver = abierto || k.ver[l.id];
       const est = l.cerrado_fecha ? `<span class="c2-b gr">Cerrado ${fD(l.cerrado_fecha)} · ganancia ${$c(num(l.ganancia))}</span>` : x.listo ? '<span class="c2-b gr">✅ Listo para cerrar</span>'
         : `<span class="c2-b am">Abierto${x.venPend.length ? ' · ' + x.venPend.length + ' cliente' + (x.venPend.length !== 1 ? 's' : '') + ' sin pagar' : ''}${x.echPend.length ? ' · ' + x.echPend.length + ' e-cheq sin pagar' : ''}${!x.ech.length ? ' · sin e-cheq' : ''}${!x.ven.length ? ' · sin ventas' : ''}</span>`;
-      const echF = x.ech.map(e => `<tr><td>N° ${esc(e.numero)}</td><td>${fD(e.fecha_pago)}</td><td class="n">${$c(num(e.monto))}</td><td>${e.estado === 'debitado' ? `<span class="c2-b gr">Pagado ${fD(e.fecha_debito)}</span>` : String(e.fecha_pago) < hoy() ? '<span class="c2-b re">Vencido</span>' : '<span class="c2-b bl">Sin pagar</span>'}</td></tr>`).join('');
+      const echF = x.ech.map(e => `<tr><td>N° ${esc(e.numero)}<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(echCta(e))}</div></td><td>${fD(e.fecha_pago)}</td><td class="n">${$c(num(e.monto))}</td><td>${e.estado === 'debitado' ? `<span class="c2-b gr">Pagado ${fD(e.fecha_debito)}</span>` : String(e.fecha_pago) < hoy() ? '<span class="c2-b re">Vencido</span>' : '<span class="c2-b bl">Sin pagar</span>'}</td>
+        <td class="n" style="white-space:nowrap">${w && abierto && e.estado === 'emitido' ? `<button class="c2-btn pri" style="padding:4px 10px" onclick="C2.echDebitar(${e.id})" title="Se debitó: registra el pago en Caja">💸 Pagar</button> <button class="c2-btn" style="padding:4px 8px" title="Corregir" onclick="C2.vinEch(${l.id},${e.id})">✏️</button> <button class="c2-btn" style="padding:4px 8px" title="Anular" onclick="C2.echAnular(${e.id})">🚫</button>` : ''}</td></tr>`).join('');   // v3.9.299: el e-cheq se maneja desde el lote
       const venF = x.ven.map(y => `<tr><td><b>${esc(y.v.cliente)}</b>${y.v.notas ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${esc(y.v.notas)}</div>` : ''}</td><td class="n">${num(y.v.cajas) ? fmtNum(num(y.v.cajas)) : '—'}</td><td class="n">${$c(y.monto)}</td><td class="n pos">${$c(y.cobrado)}</td><td class="n ${y.falta >= 0.5 ? 'neg' : ''}">${y.ok ? '✅' : $c(y.falta)}</td>
         <td class="n" style="white-space:nowrap">${w && abierto ? `${!y.ok ? `<button class="c2-btn pri" style="padding:4px 10px" onclick="C2.vinCobrar(${y.v.id})">💰 Cobrar</button> ` : ''}<button class="c2-btn" style="padding:4px 8px" title="Corregir" onclick="C2.vinVenta(${l.id},${y.v.id})">✏️</button>${!y.cobros.length ? ` <button class="c2-btn" style="padding:4px 8px" title="Anular venta" onclick="C2.vinVentaAnular(${y.v.id})">🚫</button>` : ''}` : ''}</td></tr>`).join('');
       return `<div class="c2-card" style="margin-bottom:14px">
         <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">
           <div><h3 style="margin:0">🍷 ${esc(l.nombre)}</h3><div class="c2-f" style="font-size:var(--c2-fs-sm)">${l.proveedor ? esc(l.proveedor) + ' · ' : ''}desde ${fD(l.fecha)}${l.notas ? ' · ' + esc(l.notas) : ''}</div><div style="margin-top:6px">${est}</div></div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap">${w && abierto ? `<button class="c2-btn pri" onclick="C2.vinVenta(${l.id})">➕ Venta</button><button class="c2-btn" onclick="C2.vinLoteEditar(${l.id})">✏️ Lote</button>${x.listo ? `<button class="c2-btn pri" onclick="C2.vinCerrar(${l.id})">✅ Cerrar lote</button>` : ''}` : ''}${w && !abierto ? `<button class="c2-btn" onclick="C2.vin.ver[${l.id}]=!C2.vin.ver[${l.id}];C2.render()">${ver ? 'Ocultar' : 'Ver detalle'}</button><button class="c2-btn" onclick="C2.vinReabrir(${l.id})">↩️ Reabrir</button>` : ''}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">${w && abierto ? `<button class="c2-btn" onclick="C2.vinEch(${l.id})">🧾 Agregar e-cheq</button><button class="c2-btn pri" onclick="C2.vinVenta(${l.id})">➕ Venta</button><button class="c2-btn" onclick="C2.vinLoteEditar(${l.id})">✏️ Lote</button>${x.listo ? `<button class="c2-btn pri" onclick="C2.vinCerrar(${l.id})">✅ Cerrar lote</button>` : ''}` : ''}${w && !abierto ? `<button class="c2-btn" onclick="C2.vin.ver[${l.id}]=!C2.vin.ver[${l.id}];C2.render()">${ver ? 'Ocultar' : 'Ver detalle'}</button><button class="c2-btn" onclick="C2.vinReabrir(${l.id})">↩️ Reabrir</button>` : ''}</div>
         </div>
         <div class="c2-kpis" style="margin:12px 0 4px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">
           <div class="c2-kpi"><div class="l">Compra (e-cheq)</div><div class="v neg">${$c(x.compra)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">pagado ${$c(x.compraPag)}</div></div>
           <div class="c2-kpi"><div class="l">Vendido</div><div class="v">${$c(x.vendido)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${x.ven.length} cliente${x.ven.length !== 1 ? 's' : ''}${x.cajas ? ' · ' + fmtNum(x.cajas) + ' cajas' : ''}</div></div>
           <div class="c2-kpi"><div class="l">Cobrado</div><div class="v pos">${$c(x.cobrado)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">falta ${$c(x.falta)}</div></div>
+          ${x.echDeuda >= 0.5 ? `<div class="c2-kpi" style="border-color:var(--c2-pend)"><div class="l">🔒 Apartado para el e-cheq</div><div class="v" style="color:var(--c2-pend)">${$c(x.apartado)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">no se toca · ${x.faltaJuntar >= 0.5 ? 'falta juntar ' + $c(x.faltaJuntar) : '✅ el e-cheq ya está cubierto'}</div></div>` : ''}
           <div class="c2-kpi" style="border-color:var(--c2-acc)"><div class="l">${l.cerrado_fecha ? 'Ganancia (cerrada)' : 'Ganancia estimada'}</div><div class="v ${(l.cerrado_fecha ? x.real : x.estimada) < 0 ? 'neg' : 'pos'}">${$c(l.cerrado_fecha ? x.real : x.estimada)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${l.cerrado_fecha ? 'sumó en ' + esc(nomMes(String(l.cerrado_fecha).slice(0, 7))) : 'vendido − compra · suma al cerrar'}</div></div>
         </div>
         ${ver ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:14px;margin-top:8px">
           <div><div class="c2-kick" style="margin-bottom:4px">Ventas</div><div style="overflow-x:auto">${x.ven.length ? `<table class="c2-t"><thead><tr><th>Cliente</th><th class="n">Cajas</th><th class="n">Monto</th><th class="n">Cobrado</th><th class="n">Falta</th><th></th></tr></thead><tbody>${venF}</tbody></table>` : '<div class="c2-empty" style="padding:10px">Todavía no hay ventas. Tocá ➕ Venta.</div>'}</div></div>
-          <div><div class="c2-kick" style="margin-bottom:4px">E-cheq de la compra</div><div style="overflow-x:auto">${x.ech.length ? `<table class="c2-t"><thead><tr><th>E-cheq</th><th>Se debita</th><th class="n">Monto</th><th>Estado</th></tr></thead><tbody>${echF}</tbody></table>` : '<div class="c2-empty" style="padding:10px">Ningún e-cheq en este lote. En E-cheq emitidos, al cargar o corregir uno, elegí «🍷 Compra de vinos» y este lote.</div>'}</div></div>
+          <div><div class="c2-kick" style="margin-bottom:4px">E-cheq de la compra</div><div style="overflow-x:auto">${x.ech.length ? `<table class="c2-t"><thead><tr><th>E-cheq</th><th>Se debita</th><th class="n">Monto</th><th>Estado</th><th></th></tr></thead><tbody>${echF}</tbody></table>` : '<div class="c2-empty" style="padding:10px">Ningún e-cheq en este lote. Tocá 🧾 Agregar e-cheq.</div>'}</div></div>
         </div>` : ''}
       </div>`;
     };
@@ -8953,11 +8958,11 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       <div class="c2-kpis">
         <div class="c2-kpi"><div class="l">Lotes abiertos</div><div class="v">${ab.length}</div></div>
         <div class="c2-kpi"><div class="l">Te deben los clientes</div><div class="v" style="color:var(--c2-pend)">${$c(S(ab, x => x.falta))}</div></div>
-        <div class="c2-kpi"><div class="l">E-cheq de vinos sin pagar</div><div class="v neg">${$c(S(ab, x => S(x.echPend, e => num(e.monto))))}</div></div>
+        <div class="c2-kpi"><div class="l">E-cheq de vinos sin pagar</div><div class="v neg">${$c(S(ab, x => x.echDeuda))}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">🔒 apartado ${$c(S(ab, x => x.apartado))} · falta juntar ${$c(S(ab, x => x.faltaJuntar))}</div></div>
         <div class="c2-kpi" style="border-color:var(--c2-acc)"><div class="l">Ganancia cerrada en ${esc(nomMes(mes).split(' ')[0].toLowerCase())}</div><div class="v ${VM.resultado < 0 ? 'neg' : 'pos'}">${$c(VM.resultado)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${VM.n} lote${VM.n !== 1 ? 's' : ''} · suma a la ganancia del mes</div></div>
       </div>
       ${w ? `<div style="display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 14px"><button class="c2-btn pri" onclick="C2.vinLoteEditar()">🍷 Nuevo lote</button><button class="c2-btn" onclick="C2.ir('echeqs')">🧾 Ir a E-cheq emitidos</button></div>` : ''}
-      ${xs.length ? ab.map(lote).join('') + (xs.length > ab.length ? `<div class="c2-kick" style="margin:18px 0 8px">Lotes cerrados</div>` + xs.filter(x => x.l.cerrado_fecha).map(lote).join('') : '') : '<div class="c2-card c2-empty">Todavía no hay lotes. Creá uno con 🍷 Nuevo lote, o desde un e-cheq eligiendo «🍷 Compra de vinos».</div>'}`;
+      ${xs.length ? ab.map(lote).join('') + (xs.length > ab.length ? `<div class="c2-kick" style="margin:18px 0 8px">Lotes cerrados</div>` + xs.filter(x => x.l.cerrado_fecha).map(lote).join('') : '') : '<div class="c2-card c2-empty">Todavía no hay lotes. Creá uno con 🍷 Nuevo lote y después agregale el e-cheq con que lo pagás.</div>'}`;
   }
   const fmtNum = n => Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 });
   C2.vinLoteEditar = function (id) {
@@ -8971,7 +8976,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         <label class="c2m-l">Fecha de compra<input type="date" id="c2vl-f" value="${esc(l ? String(l.fecha).slice(0, 10) : hoy())}" max="${hoy()}"></label>
         <label class="c2m-l">Notas<input type="text" id="c2vl-o" value="${esc(l ? l.notas || '' : '')}" placeholder="Ej.: 40 cajas Malbec"></label>
       </div>
-      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Los e-cheq de la compra se cargan en E-cheq emitidos eligiendo «🍷 Compra de vinos» y este lote.</div>`,
+      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Después de guardar, agregale al lote el o los e-cheq con que lo pagás (🧾 Agregar e-cheq).</div>`,
       `${l && !C2.vinCalc(l).ech.length && !C2.vinCalc(l).ven.length ? `<button class="c2-btn" onclick="C2.vinLoteAnular(${l.id})">🚫 Anular lote</button>` : ''}<button class="c2-btn pri" onclick="C2.vinLoteGuardar(${l ? l.id : 'null'})">Guardar</button>`);
   };
   C2.vinLoteGuardar = async function (id) {
@@ -8984,8 +8989,53 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       : await SB.from('c2_vino_lotes').insert(Object.assign(row, { creado_por: quien() })).select().single();
     if (r.error) { bloquear(false); return mErr(/c2_vino/.test(errTxt(r.error)) ? 'Falta correr vinos.sql en Supabase' : 'Error: ' + errTxt(r.error)); }
     if (typeof registrarHistorial === 'function') registrarHistorial('c2_vino_lotes', id || r.data.id, [{ campo: id ? 'lote · corregido' : 'lote · nuevo', ant: null, nuevo: row.nombre }]);
-    C2.cerrarModal(); toast(id ? 'Lote corregido ✓' : 'Lote creado ✓ Ahora cargá sus e-cheq y sus ventas', 'ok');
+    C2.cerrarModal(); toast(id ? 'Lote corregido ✓' : 'Lote creado ✓ Ahora agregale el e-cheq con que lo pagás', 'ok');
     await cargarVinos(); C2.render();
+    if (!id && r.data && r.data.id) C2.vinEch(r.data.id);   // v3.9.299: sigue con el e-cheq
+  };
+  // v3.9.299: el e-cheq de la compra se carga y se corrige desde el lote (E-cheq emitidos lo muestra, pero no lo toca)
+  C2.vinEch = function (loteId, echId) {
+    if (!C2.puedeEscribir() || !C2.puedeVinos()) return;
+    if (!C2.ech.ok) { toast(C2.ech.err === 'faltaSQL' ? 'Falta correr echeqs.sql en Supabase' : 'No se pudieron cargar los e-cheq', 'warn'); return; }
+    const l = vinLote(loteId), e = echId ? echDe(echId) : null; if (!l) return;
+    if (e && e.estado !== 'emitido') { toast('Solo se corrigen los e-cheq sin pagar', 'warn'); return; }
+    const ctas = C2.caja.cuentas.filter(c => c.activa && c.tipo !== 'efectivo');
+    C2.modal((e ? '✏️ E-cheq N° ' + esc(e.numero) : '🧾 E-cheq de la compra') + ' · 🍷 ' + esc(l.nombre), `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+        <label class="c2m-l">N° de e-cheq *<input type="text" id="c2ve-n" value="${esc(e ? e.numero : '')}" placeholder="Ej.: 121"></label>
+        <label class="c2m-l">Sale de la cuenta *<select id="c2ve-c"><option value="">— elegí —</option>${ctas.map(c => `<option value="${c.id}"${(e ? String(e.cuenta_id) === String(c.id) : ctas.length === 1) ? ' selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></label>
+        <label class="c2m-l">A quién *<input type="text" id="c2ve-b" value="${esc(e ? e.beneficiario : l.proveedor || '')}" placeholder="Ej.: Grand vin"></label>
+        <label class="c2m-l">Monto *<input type="text" inputmode="decimal" id="c2ve-m" value="${e ? fmt2(num(e.monto)) : ''}" placeholder="$ 0"></label>
+        <label class="c2m-l">Fecha de emisión<input type="date" id="c2ve-fe" value="${esc(e ? String(e.fecha_emision).slice(0, 10) : hoy())}" max="${hoy()}"></label>
+        <label class="c2m-l">Fecha de pago (se debita) *<input type="date" id="c2ve-fp" value="${esc(e ? String(e.fecha_pago).slice(0, 10) : '')}"></label>
+        <label class="c2m-l" style="grid-column:1/-1">Detalle<input type="text" id="c2ve-d" value="${esc(e ? e.concepto || '' : '')}" placeholder="Ej.: cuota 1 de 4"></label>
+      </div>
+      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">No es gasto: es el costo del lote. Lo que te van pagando los clientes queda apartado para cubrirlo. El día que se debita, tocá 💸 Pagar (también aparece en Pagos del día).</div>`,
+      `<button class="c2-btn pri" onclick="C2.vinEchGuardar(${l.id},${e ? e.id : 'null'})">Guardar</button>`);
+  };
+  C2.vinEchGuardar = async function (loteId, id) {
+    if (!C2.puedeEscribir() || !C2.puedeVinos()) return;
+    const l = vinLote(loteId), e = id ? echDe(id) : null; if (!l) return;
+    const row = { numero: String(val('c2ve-n') || '').trim(), cuenta_id: Number(val('c2ve-c')) || null, beneficiario: String(val('c2ve-b') || '').trim(), monto: numIn(val('c2ve-m')),
+      fecha_emision: val('c2ve-fe') || hoy(), fecha_pago: val('c2ve-fp'), concepto: String(val('c2ve-d') || '').trim() || null, vino_lote_id: l.id, pago_det: '🍷 ' + l.nombre, pago_clave: null, gasto_cat_id: null };
+    if (!row.numero) return mErr('Poné el número del e-cheq');
+    if (!row.cuenta_id) return mErr('Elegí de qué cuenta sale');
+    if (!row.beneficiario) return mErr('Poné a quién se le paga');
+    if (!row.monto || row.monto <= 0) return mErr('El monto tiene que ser mayor a cero');
+    if (!row.fecha_pago) return mErr('Poné la fecha de pago');
+    if (row.fecha_pago < row.fecha_emision) return mErr('La fecha de pago no puede ser anterior a la de emisión');
+    if (C2.ech.items.some(x => x.estado !== 'anulado' && String(x.id) !== String(id) && String(x.cuenta_id) === String(row.cuenta_id) && String(x.numero).trim() === row.numero)) return mErr('Ya hay un e-cheq N° ' + row.numero + ' de esa cuenta');
+    bloquear(true); mErr('');
+    const pgViejo = e ? echPgPropio(e.pago_clave) : null;   // si venía como «algo nuevo», ese gasto ya no corresponde
+    const r = e ? await SB.from('c2_echeqs').update(Object.assign(row, { actualizado_por: quien(), updated_at: new Date().toISOString() })).eq('id', e.id).eq('estado', 'emitido').select()
+      : await SB.from('c2_echeqs').insert(Object.assign(row, { creado_por: quien() })).select();
+    if (r.error) { bloquear(false); return mErr(/vino_lote_id/.test(errTxt(r.error)) ? 'Falta correr vinos.sql en Supabase' : 'Error: ' + errTxt(r.error)); }
+    if (e && !(r.data || []).length) { bloquear(false); return mErr('Ese e-cheq ya no está sin pagar. Tocá 🔄 Actualizar datos.'); }
+    if (pgViejo) await SB.from('c2_pagos').update({ estado: 'descartado', obs: 'El e-cheq N° ' + row.numero + ' pasó a compra de vinos', actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('id', pgViejo.id);
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_echeqs', e ? e.id : ((r.data || [])[0] || {}).id, [{ campo: e ? 'e-cheq · corregido' : 'e-cheq · emitido', ant: e ? e.numero + ' · ' + e.monto + ' · ' + e.fecha_pago : null, nuevo: row.numero + ' · ' + row.beneficiario + ' · ' + row.monto + ' · ' + row.fecha_pago + ' · 🍷 ' + l.nombre }]);
+    C2.cerrarModal(); toast(e ? 'E-cheq corregido ✓' : 'E-cheq cargado en el lote ✓', 'ok');
+    if (pgViejo) await cargarPagos(); else await cargarEcheqs();
+    C2.render();
   };
   C2.vinLoteAnular = async function (id) {
     if (!C2.puedeEscribir() || !confirm('¿Anular este lote? (no tiene e-cheq ni ventas)')) return;
@@ -9086,6 +9136,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     if (!C2.ech.ok) { toast(C2.ech.err === 'faltaSQL' ? 'Falta correr echeqs.sql en Supabase' : 'No se pudieron cargar los e-cheq', 'warn'); return; }
     const e = id ? echDe(id) : null;
     if (e && e.estado !== 'emitido') { toast('Solo se corrigen los e-cheq sin debitar', 'warn'); return; }
+    if (e && e.vino_lote_id) { if (C2.puedeVinos()) { C2.vinEch(e.vino_lote_id, e.id); return; } toast('Es un e-cheq de vinos: lo corrigen los socios desde Vinos', 'warn'); return; }   // v3.9.299
     const ctas = C2.caja.cuentas.filter(c => c.activa && c.tipo !== 'efectivo');
     const P = echPagables(id), cats = C2.caja.gcat.filter(c => c.activa !== false), kq = k => esc(k);
     const modo = e ? (e.vino_lote_id ? 'vino' : /^sg:/.test(e.pago_clave || '') ? 'socio' : e.pago_clave ? 'pend' : 'nuevo') : '';   // v3.9.298: + vino / socio
@@ -9097,7 +9148,6 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
         ${radio('pend', 'Algo ya pendiente de abonar', 'Está en Pagos del día o en Cobrar y pagar')}
         ${radio('nuevo', 'Algo nuevo', 'Se carga el gasto a pagar con los datos del e-cheq')}
-        ${radio('vino', '🍷 Compra de vinos', 'Paga un lote de vinos: no es gasto, cuenta en la ganancia del lote')}
         ${radio('socio', '👤 Compra de un socio', 'Es personal de un socio: se le descuenta en Socios')}
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
