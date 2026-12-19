@@ -4958,7 +4958,7 @@ function permRefrescarPantalla() {
   if (v === 'escribania' && typeof _puedeEscribania === 'function' && !_puedeEscribania()) fuera = true;
   if (v === 'areas' && typeof _eaVeAlguna === 'function' && !_eaVeAlguna()) fuera = true;   // v3.9.227
   if (v === 'rbs' && !_rbsPuede()) fuera = true;   // v3.9.241
-  if (v === 'contabilidad2' && typeof _puedeContabilidad2 === 'function' && !_puedeContabilidad2() && !(window.C2 && C2.solo === 'empleados' && _puedeEmpleados())) fuera = true;
+  if (v === 'contabilidad2' && typeof _puedeContabilidad2 === 'function' && !_puedeContabilidad2() && !(window.C2 && C2.solo === 'empleados' && _puedeEmpleados()) && !(window.C2 && C2.solo === 'vinos' && _puedeVinosPanel())) fuera = true;
   if (fuera) { try { volverAlPanelPrincipal(); } catch (e) { showV('panel-principal'); } return; }
   // la pantalla sigue permitida: se redibuja con los permisos nuevos (botones de cargar, secciones de Contabilidad…)
   try { if (v === 'contabilidad2' && window.C2 && typeof C2.render === 'function') C2.render(); } catch (e) {}
@@ -10806,14 +10806,11 @@ function permVolver() {
 }
 // v3.9.300: tarjeta 🍷 Vinos del Panel principal: solo admin, tolcese y golcese; abre Contabilidad directo en Vinos
 function _puedeVinosPanel() { return ['tolcese', 'golcese', 'admin'].includes(String((typeof ME !== 'undefined' && ME && ME.usr) || '')); }
-function abrirVinos() {
+function abrirVinos() {   // v3.9.302: pantalla aparte (como Empleados), no dentro de Contabilidad
   if (!_puedeVinosPanel()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
-  irAModoPrincipal('contabilidad2');
-  clearInterval(window._vinT); let n = 0;
-  window._vinT = setInterval(() => {
-    if (window.C2 && typeof C2.ir === 'function' && C2.cargado) { clearInterval(window._vinT); try { C2.ir('vinos'); } catch (e) {} }
-    else if (++n > 120) clearInterval(window._vinT);
-  }, 250);
+  window._modoPrincipal = 'vinos'; aplicarModoSidebar('empleados');   // menú mínimo: Panel, Mi cuenta, Cerrar sesión
+  window._c2Solo = 'vinos';
+  _abrirC2();
 }
 function abrirEmpleados() {
   if (!_puedeEmpleados()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
@@ -11026,7 +11023,7 @@ function showV(v) {
   if ((v === 'contabilidad' || v === 'bancos') && !canEdit()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
   if (v === 'contabilidad' && _CONTAB_VIEJA_OCULTA) { if (typeof _puedeContabilidad2 === 'function' && _puedeContabilidad2()) { toast('La Contabilidad vieja se reemplazó por la nueva', 'warn'); return abrirContabilidad2(); } toast('No tenés permisos para acceder a esta sección', 'warn'); return; }   // v3.9.207
   if (v === 'contabilidad' && (_bloqContab() || !(ME?.rol === 'admin' || ['claudionieva','golcese','tolcese','Invitado'].includes(ME?.usr)))) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
-  if (v === 'contabilidad2' && !_puedeContabilidad2() && window._c2Solo !== 'empleados' && !(window.C2 && C2.solo === 'empleados')) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }   // v3.9.168: Empleados se abre aunque no vea Contabilidad
+  if (v === 'contabilidad2' && !_puedeContabilidad2() && window._c2Solo !== 'empleados' && window._c2Solo !== 'vinos' && !(window.C2 && (C2.solo === 'empleados' || C2.solo === 'vinos'))) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }   // v3.9.168: Empleados se abre aunque no vea Contabilidad
   if (v === 'coeficientes' && ME?.rol !== 'admin') { toast('Solo los administradores cambian coeficientes y cupos', 'warn'); return; }   // v3.9.254
   if (v === 'cordoba' && !_puedeCordoba()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
   if (v === 'administracion' && ['abarco','yohanavarro'].includes(ME?.usr)) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
