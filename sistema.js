@@ -757,6 +757,7 @@ async function enterApp() {
     showV('panel-principal');
   }
   { const _c2 = document.getElementById('pp-card-contabilidad2'); if (_c2) _c2.style.display = _puedeContabilidad2() ? '' : 'none'; }
+  { const _vn = document.getElementById('pp-card-vinos'); if (_vn) _vn.style.display = _puedeVinosPanel() ? '' : 'none'; }   // v3.9.300
   if (_bloqContab()) { const _c1 = document.getElementById('pp-card-contabilidad'); if (_c1) _c1.style.display = 'none'; }
   // AutoCalc después de que la UI está estable para evitar titileo
   { const _salir=document.querySelector('.sb-item[onclick*="doLogout"]'); if(_salir) _salir.style.display=''; }
@@ -10802,6 +10803,17 @@ function permVolver() {
   const id = window._permVolverEmp; window._permVolverEmp = null;
   if (id && window.C2) { abrirEmpleados(); C2.empId = id; C2.empFTab = 'acceso'; C2.render(); return; }
   showV('usuarios');
+}
+// v3.9.300: tarjeta 🍷 Vinos del Panel principal: solo admin, tolcese y golcese; abre Contabilidad directo en Vinos
+function _puedeVinosPanel() { return ['tolcese', 'golcese', 'admin'].includes(String((typeof ME !== 'undefined' && ME && ME.usr) || '')); }
+function abrirVinos() {
+  if (!_puedeVinosPanel()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
+  irAModoPrincipal('contabilidad2');
+  clearInterval(window._vinT); let n = 0;
+  window._vinT = setInterval(() => {
+    if (window.C2 && typeof C2.ir === 'function' && C2.cargado) { clearInterval(window._vinT); try { C2.ir('vinos'); } catch (e) {} }
+    else if (++n > 120) clearInterval(window._vinT);
+  }, 250);
 }
 function abrirEmpleados() {
   if (!_puedeEmpleados()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
