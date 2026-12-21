@@ -1,5 +1,6 @@
 // ══════════════════════════════════════════════════════════════
 // CONTABILIDAD 2 — Etapas 1 a 5 (v3.9.74). v3.9.76: en pantalla se llama solo "Contabilidad".
+// v3.9.316: placas de Instagram de créditos con foto: visual auto / luki / ambos / color, fotos en ig/ (Unsplash, libres), foco y texto arriba.
 // v3.9.304: 📸 INSTAGRAM DE CRÉDITOS (@comer.lukaya): pantalla aparte (C2.solo='igcred'), tarjeta propia del Panel principal desde v3.9.305, solo tolcese y admin. Plan semanal con guion de Luki; nunca bancos; cuotas «desde» + CFT. SQL sql/instagram_creditos.sql.
 // v3.9.210: la retribución del banco suma en el mes en que el banco la paga (fecha_pago_banco), no en el de la liquidación (C2.fotoMes).
 // v3.9.215: SÍ/NO "Va por Finso" por operación (c2_ajustes campo finso_aplica): CONTRERAS (03/12) pasó por la cuenta.
@@ -9462,7 +9463,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   const icrById = (arr, id) => (C2.icr[arr] || []).find(x => String(x.id) === String(id));
   const ICR_TIPO = { luki: '🤖 Luki explica', cuotas: '💰 Cuotas desde', caso: '🚗 Caso real', requisitos: '📋 Requisitos', agencias: '🤝 Para agencias', consejo: '💡 Consejo' };
   const ICR_PUB = { comprador: '🙋 Compradores', agencia: '🏪 Agencias', ambos: '👥 Todos' };
-  const ICR_FONDOS = { azul: ['#0E2A47', '#FFFFFF', '#3DDC97'], claro: ['#F2F5F9', '#0E2A47', '#1D6FCE'], verde: ['#0F7A4A', '#FFFFFF', '#FFD166'], amarillo: ['#FFD166', '#0E2A47', '#0E2A47'] };
+  const ICR_FONDOS = { azul: ['#0E2A47', '#FFFFFF', '#3DDC97'], claro: ['#F2F5F9', '#0E2A47', '#1D6FCE'], verde: ['#0F7A4A', '#FFFFFF', '#FFD166'], amarillo: ['#FFD166', '#0E2A47', '#0E2A47'], rojo: ['#B3122E', '#FFFFFF', '#FFD166'] };   // v3.9.316: rojo para fiestas
   const ICR_MARCA = '@comer.lukaya';
   // reglas: los bancos no se nombran; los números de cuotas/tasas van con «desde», CFT y la leyenda
   const ICR_BANCOS = /\b(santander|galicia|icbc|columbia|macro|bbva|franc[eé]s|naci[oó]n|bapro|provincia|supervielle|patagonia|credicoop|hipotecario|comafi|finso|ciudad|itau|ita[uú]|hsbc|brubank|uala|ual[aá]|naranja\s*x)\b/i;
@@ -9490,37 +9491,119 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     return pend[0] || S.find(s => s <= igLunes(hoy())) || S[S.length - 1] || '';
   }
   // placa 1080 × 1350 (post/carrusel) o 1080 × 1920 (reel/historia)
-  function icrDibujar(cv, p) {
-    const pl = p.placa || {}, alto = p.formato === 'historia' || p.formato === 'reel' ? 1920 : 1350, W = 1080, m = 90, k = alto > 1500 ? 1.35 : 1.15;
+  // v3.9.316: «visual» de la placa (pedido del dueño 21/12: mezclar): 'auto' = foto de auto de fondo · 'luki' = Luki grande arriba ·
+  // 'ambos' = auto de fondo + Luki en un círculo · 'color' = solo color. Fotos en ig/luki.png e ig/autos/<placa.auto>.jpg
+  // (libres de uso, bajadas con permiso del dueño). La 🖼️ Foto que se sube a mano reemplaza a la del auto.
+  const ICR_IMG = {};
+  const icrImg = src => ICR_IMG[src] || (ICR_IMG[src] = new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; }));
+  const icrVisual = p => { const pl = p.placa || {}; return pl.visual || (pl.auto ? 'auto' : 'color'); };
+  function icrCubrir(ctx, img, x, y, w, h, arriba, fx, fy) {   // como background-size:cover (arriba = encuadra la parte de arriba, para caras; fx/fy = punto de foco 0 a 1)
+    const e = Math.max(w / img.width, h / img.height), fw = img.width * e, fh = img.height * e;
+    const ox = Math.min(0, Math.max(w - fw, w / 2 - fw * (fx == null ? 0.5 : fx))), oy = arriba ? 0 : Math.min(0, Math.max(h - fh, h / 2 - fh * (fy == null ? 0.5 : fy)));
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); ctx.drawImage(img, x + ox, y + oy, fw, fh); ctx.restore();
+  }
+  // v3.9.316: placas con la marca Luka ya (pedido del dueño 21/12): logo en todas (ig/logo-color.png sobre claro, ig/logo-blanco.png
+  // sobre naranja/oscuro/foto), colores de la hoja de marca y SIEMPRE el mismo Luki (ig/luki.png, recortado del luki.jpeg del dueño).
+  // visual: 'luki' = fondo de marca + Luki grande · 'ambos' = foto de auto arriba + Luki · 'auto' = foto sin Luki · 'color' = fondo de marca + Luki.
+  const ICR_MARCA_COL = { naranja: '#F25C05', carbon: '#2D2D2D', gris: '#D9D9D9', crema: '#F6F3EF' };
+  const ICR_FONDO_TIPO = { blanco: 'blanco', crema: 'claro', claro: 'claro', naranja: 'naranja', verde: 'naranja', amarillo: 'naranja', oscuro: 'oscuro', azul: 'oscuro', rojo: 'rojo' };
+  let icrFuente = null;
+  function icrCargarFuente() {
+    if (icrFuente) return icrFuente;
+    const hoja = new Promise(ok => { if (document.getElementById('c2-icr-fuente')) return ok(); const l = document.createElement('link'); l.id = 'c2-icr-fuente'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;800&display=swap'; l.onload = l.onerror = () => ok(); document.head.appendChild(l); setTimeout(ok, 4000); });
+    icrFuente = hoja.then(() => document.fonts ? Promise.all(['800 80px Montserrat', '600 40px Montserrat', '500 40px Montserrat'].map(f => document.fonts.load(f))) : null).catch(() => {});   // la hoja de estilos tiene que estar antes de pedir la letra
+    return icrFuente;
+  }
+  function icrRedondo(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  function icrDibujar(cv, p, im) {
+    im = im || {};
+    const pl = p.placa || {}, alto = p.formato === 'historia' || p.formato === 'reel' ? 1920 : 1350, W = 1080, m = 80, C = ICR_MARCA_COL;
     cv.width = W; cv.height = alto;
-    const ctx = cv.getContext('2d'), col = ICR_FONDOS[pl.fondo] || ICR_FONDOS.azul, foto = C2.icr.fotos[p.id];
-    const J = (w, s) => `${w} ${Math.round(s)}px Jost, "Helvetica Neue", Arial, sans-serif`;
-    ctx.fillStyle = col[0]; ctx.fillRect(0, 0, W, alto);
-    let y0 = 0;
-    if (foto) {
-      const h = Math.round(alto * 0.56), e = Math.max(W / foto.width, h / foto.height), fw = foto.width * e, fh = foto.height * e;
-      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, h); ctx.clip(); ctx.drawImage(foto, (W - fw) / 2, (h - fh) / 2, fw, fh); ctx.restore(); y0 = h;
+    const ctx = cv.getContext('2d'), vis = icrVisual(p), foto = C2.icr.fotos[p.id] || im.auto, luki = im.luki;
+    const conFoto = (vis === 'auto' || vis === 'ambos') && foto, conLuki = vis !== 'auto' && luki;
+    const tipo = ICR_FONDO_TIPO[pl.fondo] || 'claro';
+    const fondo = tipo === 'naranja' ? C.naranja : tipo === 'oscuro' ? C.carbon : tipo === 'rojo' ? '#B3122E' : tipo === 'blanco' ? '#FFFFFF' : C.crema;
+    const lukiOrig = tipo === 'blanco' && !conFoto && im.lukiOrig;   // fondo blanco: el Luki original tal cual, sin recortar (pedido del dueño)
+    const oscuroTxt = (tipo !== 'claro' && tipo !== 'blanco') || conFoto;   // con foto de fondo el texto va en blanco
+    const tinta = oscuroTxt ? '#FFFFFF' : C.carbon, suave = oscuroTxt ? 'rgba(255,255,255,.92)' : '#5A5A5A';
+    const acento = tipo === 'naranja' || tipo === 'rojo' ? '#FFFFFF' : C.naranja;
+    const banda = tipo === 'naranja' || tipo === 'rojo' ? C.carbon : C.naranja;
+    const F = (w, s) => `${w} ${Math.round(s)}px Montserrat, "Helvetica Neue", Arial, sans-serif`;
+    const foco = String(pl.foco || '').split(',').map(Number);
+    ctx.fillStyle = fondo; ctx.fillRect(0, 0, W, alto);
+    if (tipo === 'claro' && !conFoto) {   // hexágono de la marca, grande y suave, de fondo
+      ctx.save(); ctx.globalAlpha = 0.07; ctx.strokeStyle = C.naranja; ctx.lineWidth = 70; const cx = W * 0.9, cy = alto * 0.28, r = 330; ctx.beginPath();
+      for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; ctx[i ? 'lineTo' : 'moveTo'](cx + r * Math.cos(a), cy + r * Math.sin(a)); } ctx.closePath(); ctx.stroke(); ctx.restore();
     }
-    ctx.fillStyle = col[1];
-    if (!foto) { ctx.font = J(600, 34); ctx.letterSpacing = '4px'; ctx.fillText(ICR_MARCA.toUpperCase(), m, 150); ctx.letterSpacing = '0px'; }
-    let tam = foto ? 84 : (alto > 1500 ? 120 : 106), lin;
-    do { ctx.font = J(600, tam); lin = igLineas(ctx, pl.grande || p.titulo, W - 2 * m); tam -= 4; } while (lin.length > (foto ? 3 : 5) && tam > 50);
+    const bandaH = pl.legal ? 170 : 130;
+    if (conFoto) {   // la foto ocupa toda la placa y el texto va encima (pedido del dueño: que se vea como una sola imagen)
+      icrCubrir(ctx, foto, 0, 0, W, alto, false, isFinite(foco[0]) ? foco[0] : null, isFinite(foco[1]) ? foco[1] : null);
+      const g = ctx.createLinearGradient(0, 0, 0, alto);
+      g.addColorStop(0, 'rgba(20,20,20,.55)'); g.addColorStop(0.2, 'rgba(20,20,20,.08)'); g.addColorStop(0.42, 'rgba(20,20,20,.2)'); g.addColorStop(0.62, 'rgba(20,20,20,.78)'); g.addColorStop(1, 'rgba(20,20,20,.95)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, alto);
+    }
+    // logo
+    const logo = oscuroTxt ? im.logoB : im.logoC;
+    if (logo) {
+      const lw = 280, lh = lw * logo.height / logo.width, lx = m, ly = 60;
+      if (tipo === 'naranja' && !conFoto) {   // sobre naranja el ícono naranja no se ve: logo todo blanco
+        const t = document.createElement('canvas'); t.width = Math.round(lw); t.height = Math.round(lh); const tc = t.getContext('2d');
+        tc.drawImage(logo, 0, 0, t.width, t.height); tc.globalCompositeOperation = 'source-in'; tc.fillStyle = '#FFFFFF'; tc.fillRect(0, 0, t.width, t.height); ctx.drawImage(t, lx, ly);
+      } else ctx.drawImage(logo, lx, ly, lw, lh);
+    }
+    else { ctx.fillStyle = conFoto ? '#FFFFFF' : tinta; ctx.font = F(800, 52); ctx.fillText('Luka ya', m, 120); }
+    // Luki parado sobre la banda de abajo, a la derecha
+    let lukiW = 0, lukiTop = alto;
+    if (conLuki) {
+      const lh = Math.round(alto * (conFoto ? 0.36 : (alto > 1500 ? 0.36 : 0.42))); lukiW = Math.round(lh * luki.width / luki.height);
+      lukiTop = alto - bandaH - lh + (lukiOrig ? -40 : 46);
+    }
+    if (conLuki && lukiOrig) {   // la imagen original (cuadrada, fondo blanco) va antes que el texto, así no lo tapa
+      const lh = alto - bandaH - 40 - lukiTop, sq = Math.round(lh * lukiOrig.height / luki.height);   // luki.png es el recorte de esta misma imagen
+      ctx.drawImage(lukiOrig, W - sq + 40, alto - bandaH - sq, sq, sq);
+    }
+    // textos
+    let y = conFoto ? Math.round(alto * (alto > 1500 ? 0.52 : 0.47)) : (alto > 1500 ? 420 : 330);
+    const anchoTodo = W - 2 * m, anchoCol = conLuki ? W - m - lukiW - 10 : anchoTodo;
+    const ancho = yy => yy + 40 > lukiTop ? anchoCol : anchoTodo;
+    if (pl.arriba) {
+      ctx.font = F(800, 30); const t = String(pl.arriba).toUpperCase(), tw = ctx.measureText(t).width + 44;
+      ctx.fillStyle = tipo === 'naranja' || tipo === 'rojo' ? '#FFFFFF' : C.naranja; icrRedondo(ctx, m, y, tw, 58, 29); ctx.fill();
+      ctx.fillStyle = tipo === 'naranja' ? C.naranja : tipo === 'rojo' ? '#B3122E' : '#FFFFFF'; ctx.fillText(t, m + 22, y + 40); y += 100;
+    }
+    let tam = conFoto ? 84 : (alto > 1500 ? 112 : 96), lin;
+    const maxL = conFoto ? 3 : 4;
+    if (conFoto) { ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 14; }
+    do { ctx.font = F(800, tam); lin = igLineas(ctx, pl.grande || p.titulo, anchoTodo); if (y + lin.length * tam * 1.1 + 30 > lukiTop) lin = igLineas(ctx, pl.grande || p.titulo, anchoCol); tam -= 4; } while (lin.length > maxL && tam > 46);
     tam += 4;
-    ctx.font = J(400, 40 * k); const ch = igLineas(ctx, pl.chico, W - 2 * m), salto = Math.round(52 * k);
-    const bloque = (pl.arriba ? 80 * k : 0) + lin.length * tam * 1.12 + (ch.length ? 30 + ch.length * salto : 0);
-    const ini = foto ? y0 + 70 : 230, fin = alto - 250;
-    let y = foto ? ini : Math.max(ini, ini + (fin - ini - bloque) / 2);
-    if (pl.arriba) { ctx.fillStyle = col[2]; ctx.font = J(600, 34 * k); ctx.letterSpacing = '5px'; ctx.fillText(String(pl.arriba).toUpperCase(), m, y + 34 * k); ctx.letterSpacing = '0px'; y += 80 * k; }
-    ctx.fillStyle = col[1]; ctx.font = J(600, tam);
-    lin.forEach(l => { y += tam; ctx.fillText(l, m, y); y += tam * 0.12; });
-    if (ch.length) { y += 30; ctx.font = J(400, 40 * k); ctx.globalAlpha = 0.88; ch.forEach(l => { y += salto; ctx.fillText(l, m, y); }); ctx.globalAlpha = 1; }
-    ctx.fillStyle = col[2]; ctx.fillRect(m, alto - 190, 120, 6);
-    ctx.fillStyle = col[1]; ctx.font = J(500, 36 * k); if (pl.abajo) ctx.fillText(pl.abajo, m, alto - 130);
-    if (pl.legal) { ctx.font = J(400, 22); ctx.globalAlpha = 0.8; igLineas(ctx, pl.legal, W - 2 * m).slice(0, 3).forEach((l, i, a) => ctx.fillText(l, m, alto - 40 - (a.length - 1 - i) * 28)); ctx.globalAlpha = 1; }
-    if (foto || alto > 1500) { ctx.textAlign = 'right'; ctx.font = J(600, 30); ctx.fillText(ICR_MARCA, W - m, alto - 130); ctx.textAlign = 'left'; }
+    ctx.fillStyle = tinta; ctx.font = F(800, tam);
+    lin.forEach(l => { y += tam; ctx.fillText(l, m, y); y += tam * 0.1; });
+    if (pl.chico) {
+      y += 26; const tc = conFoto ? 38 : (alto > 1500 ? 44 : 40); ctx.font = F(500, tc); ctx.fillStyle = suave;
+      igLineas(ctx, pl.chico, ancho(y + tc)).slice(0, 4).forEach(l => { y += tc * 1.3; ctx.fillText(l, m, y); });
+    }
+    ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
+    // banda de abajo
+    ctx.fillStyle = banda; ctx.fillRect(0, alto - bandaH, W, bandaH);
+    ctx.fillStyle = '#FFFFFF'; ctx.font = F(800, 38); if (pl.abajo) ctx.fillText(pl.abajo, m, alto - bandaH + 78);
+    ctx.font = F(600, 28); ctx.globalAlpha = 0.9; ctx.fillText(ICR_MARCA, m, alto - bandaH + (pl.legal ? 116 : 112) - (pl.legal ? 0 : 0)); ctx.globalAlpha = 1;
+    if (pl.legal) { ctx.font = F(500, 19); ctx.globalAlpha = 0.85; igLineas(ctx, pl.legal, W - 2 * m - lukiW * 0.6).slice(0, 2).forEach((l, i) => ctx.fillText(l, m, alto - 34 + i * 22 - 22)); ctx.globalAlpha = 1; }
+    if (conLuki && !lukiOrig) {
+      const lh = alto - bandaH + 46 - lukiTop;
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.18)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 10;
+      ctx.drawImage(luki, W - m + 30 - lukiW, lukiTop, lukiW, lh); ctx.restore();
+    }
   }
   C2.icrDibujarTodo = function () {
-    igCargarFuentes().then(() => document.querySelectorAll('canvas[data-icrplaca]').forEach(cv => { const p = icrById('posts', cv.dataset.icrplaca); if (p) icrDibujar(cv, p); }));
+    Promise.all([igCargarFuentes(), icrCargarFuente()]).then(() => document.querySelectorAll('canvas[data-icrplaca]').forEach(async cv => {
+      const p = icrById('posts', cv.dataset.icrplaca); if (!p) return;
+      const pl = p.placa || {}, vis = icrVisual(p), v = '?v=' + (window.OLYAR_VER || '');
+      const [auto, luki, logoC, logoB] = await Promise.all([
+        pl.auto && (vis === 'auto' || vis === 'ambos') ? icrImg('ig/autos/' + String(pl.auto).replace(/[^a-z0-9-]/gi, '') + '.jpg' + v) : null,
+        vis !== 'auto' ? icrImg('ig/luki.png' + v) : null, icrImg('ig/logo-color.png' + v), icrImg('ig/logo-blanco.png' + v)]);
+      const lukiOrig = pl.fondo === 'blanco' && vis !== 'auto' ? await icrImg('ig/luki-original.png' + v) : null;
+      icrDibujar(cv, p, { auto, luki, logoC, logoB, lukiOrig });
+    }));
   };
   function vistaIgCred() {
     const K = C2.icr, w = icrW();
