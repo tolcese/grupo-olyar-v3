@@ -1930,7 +1930,8 @@ function nuevoPresupuesto() {
 function editarPresupuesto(id) {
   const p = PRESUP_CACHE.find(x => x.id === id);
   if (!p) return;
-  PRESUP_EDIT_ID = id;
+  PRESUP_EDIT_ID = id; window._presupClaveOk = null; window._presupSnap = null;   // v3.9.306
+  setTimeout(async () => { try { if (String(PRESUP_EDIT_ID) === String(id)) { const f = await guardarPresupuesto({ soloFila: true }); if (f) window._presupSnap = { id: String(id), row: f }; } } catch (e) {} }, 600);
   document.getElementById('presup-form-title').textContent = 'Editar presupuesto' + (p.numero ? ' ' + p.numero : '');
   document.getElementById('presup-id').value = id;
   document.getElementById('pf-fecha').value = p.fecha || '';
@@ -2252,6 +2253,7 @@ async function presupAvanzarOk() {
 }
 
 async function abrirPresupDesdeCba(r, elegir) {
+  if (elegir && r && r.presupuesto_id && !(await presupClave('cambiar el presupuesto vinculado'))) return;   // v3.9.306
   const nv = typeof permNivel === 'function' ? permNivel('presup.presupuestos') : null;
   const niv = nv === null ? (typeof permLegacy === 'function' && ME ? permLegacy(ME, 'presup.presupuestos') : 'editar') : nv;
   if (niv === 'no') { toast('No tenés permiso para ver Presupuestos', 'warn'); return; }
@@ -3083,6 +3085,63 @@ document.addEventListener('focusout', e => { const el = e.target; if (el && el.m
 document.addEventListener('input', e => { const el = e.target; if (el && (el.id === 'pf-cliente' || el.id === 'pf-dominio')) presupAvisos(); });
 document.addEventListener('change', e => { if (e.target && e.target.id === 'pf-estado') presupEstadoChip(); });
 
+// v3.9.306: un presupuesto ASIGNADO (vinculado a una sociedad o a un trámite de Córdoba, o que ya avanzó) solo se modifica
+// con contraseña: tolcese o admin, con su propia clave (la de entrar). Cambiar o quitar el vínculo también la pide.
+function presupClave(que) {
+  return new Promise(res => {
+    if (!ME || !['tolcese', 'admin'].includes(ME.usr)) { toast('Este presupuesto está asignado a un crédito: solo Terce o el administrador lo pueden ' + (que || 'modificar') + ' (con contraseña)', 'warn'); return res(false); }
+    let m = document.getElementById('presup-clave-modal'); if (m) m.remove();
+    m = document.createElement('div'); m.id = 'presup-clave-modal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px';
+    m.innerHTML = `<div style="background:#fff;border-radius:14px;max-width:420px;width:100%;padding:18px 20px;box-shadow:0 20px 50px rgba(0,0,0,.25)">
+      <div style="font-weight:800;font-size:16px;margin-bottom:6px">🔒 Presupuesto asignado</div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:12px">Este presupuesto ya está asignado a un crédito. Para ${_pvEsc(que || 'modificarlo')} poné tu contraseña (la de entrar al sistema).</div>
+      <input type="password" id="presup-clave-pw" autocomplete="current-password" style="width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:8px;padding:9px 11px;font-size:14px">
+      <div id="presup-clave-err" style="color:#b91c1c;font-size:12.5px;margin-top:6px;min-height:16px"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px"><button class="btn btn-s" id="presup-clave-no">Cancelar</button><button class="btn btn-p" id="presup-clave-si">Confirmar</button></div></div>`;
+    document.body.appendChild(m);
+    const pw = m.querySelector('#presup-clave-pw'), err = m.querySelector('#presup-clave-err'), si = m.querySelector('#presup-clave-si');
+    const fin = v => { m.remove(); res(v); };
+    const ok = async () => {
+      if (!pw.value) { err.textContent = 'Poné tu contraseña'; return; }
+      si.disabled = true; err.textContent = '';
+      const r = await SB.rpc('clave_confirmar', { p_pwd: pw.value });
+      si.disabled = false;
+      if (r.error || r.data !== true) { pw.value = ''; pw.focus(); err.textContent = !r.error ? 'Contraseña incorrecta' : /clave_confirmar|schema cache|does not exist/i.test(r.error.message || '') ? 'Falta correr volver_factura.sql en Supabase' : String(r.error.message || r.error); return; }
+      fin(true);
+    };
+    m.querySelector('#presup-clave-no').onclick = () => fin(false);
+    m.addEventListener('mousedown', e => { if (e.target === m) fin(false); });
+    si.onclick = ok; pw.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); });
+    setTimeout(() => pw.focus(), 30);
+  });
+}
+// ¿está asignado? (avanzó, o lo tiene vinculado una sociedad o un trámite de Córdoba)
+async function presupAsignado(id) {
+  const p = (PRESUP_CACHE || []).find(x => String(x.id) === String(id));
+  if (p && p.avance_a) return true;
+  try {
+    const [a, b] = await Promise.all([SB.from('sociedades').select('id').eq('presupuesto_id', String(id)).limit(1), SB.from('cba_tramites').select('id').eq('presupuesto_id', String(id)).limit(1)]);
+    return !!((a.data || []).length || (b.data || []).length);
+  } catch (e) { return false; }
+}
+// ¿cambió algo de lo guardado?
+function _presupCambio(row, p) {
+  if (!p) return true;
+  const nz = v => v === undefined || v === null || v === '' ? null : v;
+  return Object.keys(row).some(k => {
+    let a = nz(row[k]), b = nz(p[k]);
+    if (a === null && b === null) return false;
+    if (typeof a === 'object' || typeof b === 'object' || (typeof a === 'string' && /^[\[{]/.test(a))) {
+      const j = v => { if (v === null) return '[]'; if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { return v; } } return JSON.stringify(v); };
+      const ja = j(a), jb = j(b); return ja !== jb && !((ja === '[]' || ja === '{}') && (jb === '[]' || jb === '{}'));
+    }
+    if (typeof a === 'boolean' || typeof b === 'boolean') return !!a !== !!b;
+    const na = Number(a), nb = Number(b);
+    if (a !== null && b !== null && !isNaN(na) && !isNaN(nb) && String(a).trim() !== '' && String(b).trim() !== '') return Math.abs(na - nb) > 0.005;
+    return String(a === null ? '' : a) !== String(b === null ? '' : b);
+  });
+}
 async function guardarPresupuesto(opts) {
   opts = opts || {};
   if (!permPuedeEditar('presup.presupuestos')) { toast('Solo lectura: no tenés permiso para modificar presupuestos', 'warn'); return; }   // v3.9.96
@@ -3116,6 +3175,16 @@ async function guardarPresupuesto(opts) {
     creado_por: ME?.usr || null
   };
   if (PRESUP_EDIT_ID) delete row.creado_por;   // v3.9.126: al editar no cambia quién lo creó
+  if (opts.soloFila) return row;   // v3.9.306: foto de lo que muestra la pantalla (para saber si se cambió algo)
+  if (PRESUP_EDIT_ID && window._presupClaveOk !== String(PRESUP_EDIT_ID)) {   // v3.9.306: asignado → contraseña
+    const snap = window._presupSnap && window._presupSnap.id === String(PRESUP_EDIT_ID) ? window._presupSnap.row : null;
+    const cambio = snap ? JSON.stringify(row) !== JSON.stringify(snap) : _presupCambio(row, (PRESUP_CACHE || []).find(x => String(x.id) === String(PRESUP_EDIT_ID)));
+    if (cambio && await presupAsignado(PRESUP_EDIT_ID)) {
+      if (!(await presupClave('guardar los cambios'))) return;
+      window._presupClaveOk = String(PRESUP_EDIT_ID);
+      if (typeof registrarHistorial === 'function') registrarHistorial('presupuestos', PRESUP_EDIT_ID, [{ campo: 'Presupuesto asignado · modificado con contraseña', ant: null, nuevo: ME.usr }]);
+    }
+  }
   try {
     let _idG = PRESUP_EDIT_ID;
     if (PRESUP_EDIT_ID) {
@@ -8609,6 +8678,7 @@ function socElegirPresup(id) {
 }
 async function socVincularPresup() {
   const id = document.getElementById('soc-id').value, r = SOCIEDADES.find(x => x.id === id); if (!r) return;
+  if (r.presupuestoId && !(await presupClave('cambiar o quitar el presupuesto vinculado'))) return;   // v3.9.306
   let P; try { P = await _socPresLista(); } catch (e) { toast('No se pudieron cargar los presupuestos', 'er'); return; }
   const l = _socCoinc(P, r.nombreSociedad, r.cuit);
   let m = document.getElementById('soc-pv-modal'); if (!m) { m = document.createElement('div'); m.id = 'soc-pv-modal'; m.addEventListener('mousedown', e => { if (e.target === m) m.remove(); }); document.body.appendChild(m); }
