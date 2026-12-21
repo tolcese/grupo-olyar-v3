@@ -3393,6 +3393,53 @@
     if (typeof registrarHistorial === 'function') registrarHistorial(CANC_TAB[area], id, [{ campo: 'Cancelado · gastos', ant: r.cancelado_cobra ? 'se le cobran' : 'los absorbemos', nuevo: v ? 'se le cobran' : 'los absorbemos' }]);
     r.cancelado_cobra = v; toast(v ? 'Los gastos se le cobran (sin honorario) ✓' : 'Los gastos los absorbemos ✓', 'ok'); C2.render();
   };
+  // ══ v3.9.307: volver un trámite ✅ Abonado a ⏳ En curso (tolcese/admin con contraseña) y «Cerrar carpeta» ══
+  C2.cbaReabBtn = function (t, y, enAb) {
+    if (!y || !y.liq) return '';
+    if (enAb) return puedeVolverFac() && C2.puedeEscribir() ? `<button class="c2-btn" style="padding:2px 8px;margin-right:4px" title="Volver a En curso para seguir anotando gastos (pide tu contraseña)" onclick="event.stopPropagation();C2.cbaReabrir(${t.id})">🔒 ↩ Volver a En curso</button>` : '';
+    if (!y.liq.reabierto) return '';
+    const listo = y.falta < 0.5 && y.gPend < 0.5;
+    return `<span class="c2-b bl" title="Vuelto a En curso el ${fD(String(y.liq.reabierto).slice(0, 10))}${y.liq.reabierto_por ? ' por ' + esc(y.liq.reabierto_por) : ''}">🔓 carpeta abierta</span> `
+      + (C2.puedeEscribir() ? `<button class="c2-btn${listo ? ' pri' : ''}" style="padding:2px 8px;margin-right:4px" title="${listo ? 'Pasa a ✅ Abonados' : 'Para cerrarla tiene que estar todo cobrado y todos los gastos pagados'}" onclick="event.stopPropagation();C2.cbaCerrarCarpeta(${t.id})">✅ Cerrar carpeta</button>` : '');
+  };
+  C2.cbaReabrir = function (id) {
+    if (!puedeVolverFac()) return toast('Solo Terce o el administrador pueden volver un trámite a En curso', 'warn');
+    const t = (C2.caja.cba.tram || []).find(x => String(x.id) === String(id));
+    C2.modal('↩ Volver a En curso', `<div>El trámite <b>${esc((t && t.dominio) || '')}</b>${t && t.comprador ? ' · ' + esc(t.comprador) : ''} vuelve a <b>⏳ En curso</b> para que sigas anotando y pagando gastos. Queda ahí hasta que toques <b>✅ Cerrar carpeta</b>.</div>
+      <label class="c2m-l" style="margin-top:12px">Tu contraseña (la de entrar al sistema)<input type="password" id="c2rb-pw" autocomplete="current-password" onkeydown="if(event.key==='Enter')C2.cbaReabrirOk(${Number(id)})"></label>`,
+      `<button class="c2-btn pri" onclick="C2.cbaReabrirOk(${Number(id)})">↩ Volver a En curso</button>`);
+    setTimeout(() => { const e = document.getElementById('c2rb-pw'); if (e) e.focus(); }, 50);
+  };
+  C2.cbaReabrirOk = async function (id) {
+    if (!puedeVolverFac()) return;
+    const pw = val('c2rb-pw'); if (!pw) return mErr('Poné tu contraseña');
+    bloquear(true); mErr('');
+    const r = await SB.rpc('clave_confirmar', { p_pwd: pw });
+    if (r.error || r.data !== true) {
+      bloquear(false); const el = document.getElementById('c2rb-pw'); if (el) { el.value = ''; el.focus(); }
+      return mErr(!r.error ? 'Contraseña incorrecta' : /clave_confirmar|schema cache|does not exist/i.test(r.error.message || '') ? 'Falta correr volver_factura.sql en Supabase' : String(r.error.message || r.error));
+    }
+    const ts = new Date().toISOString();
+    const u = await SB.from('c2_cba_liq').update({ reabierto: ts, reabierto_por: quien(), actualizado_por: quien(), updated_at: ts }).eq('tramite_id', Number(id)).select();
+    bloquear(false);
+    if (u.error || !(u.data || []).length) return mErr(u.error && /reabierto/i.test(errTxt(u.error)) ? 'Falta correr sql/cba_reabrir.sql en Supabase' : 'No se pudo: ' + (u.error ? errTxt(u.error) : 'no se encontró la ficha'));
+    const l = cbaLiq(id); if (l) { l.reabierto = ts; l.reabierto_por = quien(); }
+    if (typeof registrarHistorial === 'function') registrarHistorial('cba_tramites', id, [{ campo: 'Contabilidad: vuelto a En curso (con contraseña)', ant: 'Abonado', nuevo: 'En curso' }]);
+    C2.cerrarModal(); C2.trTab = 'tramites'; C2.render(); toast('Trámite vuelto a En curso ✓', 'ok');
+  };
+  C2.cbaCerrarCarpeta = async function (id) {
+    if (!C2.puedeEscribir()) return;
+    const t = (C2.caja.cba.tram || []).find(x => String(x.id) === String(id)); if (!t) return;
+    const y = C2.cbaCalc(t);
+    if (y.falta >= 0.5 || y.gPend >= 0.5) return toast('Todavía no se puede cerrar: ' + [y.falta >= 0.5 ? 'falta cobrar ' + $c(y.falta) : '', y.gPend >= 0.5 ? 'hay gastos a pagar por ' + $c(y.gPend) : ''].filter(Boolean).join(' y ') + '.', 'warn');
+    if (!confirm('¿Cerrar la carpeta de ' + (t.dominio || 'este trámite') + '? Pasa a ✅ Abonados.')) return;
+    const ts = new Date().toISOString();
+    const u = await SB.from('c2_cba_liq').update({ reabierto: null, reabierto_por: null, actualizado_por: quien(), updated_at: ts }).eq('tramite_id', Number(id));
+    if (u.error) return toast(/reabierto/i.test(errTxt(u.error)) ? 'Falta correr sql/cba_reabrir.sql en Supabase' : 'No se pudo: ' + errTxt(u.error), 'er');
+    const l = cbaLiq(id); if (l) { l.reabierto = null; l.reabierto_por = null; }
+    if (typeof registrarHistorial === 'function') registrarHistorial('cba_tramites', id, [{ campo: 'Contabilidad: carpeta cerrada', ant: 'En curso', nuevo: 'Abonado' }]);
+    C2.render(); toast('Carpeta cerrada ✓ · pasó a Abonados', 'ok');
+  };
   C2.cbaCalc = function (t) {
     const l = cbaLiq(t.id), ms = C2.caja.movs.filter(m => !m.anulado && String(m.cba_tramite_id) === String(t.id));
     const pagCon = {}; ms.filter(m => m.tipo === 'egreso').forEach(m => { pagCon[m.cba_concepto_id] = (pagCon[m.cba_concepto_id] || 0) + (num(m.monto) || 0); });
@@ -3779,7 +3826,7 @@
     const pend = x.tram.filter(cbaEnContab).filter(efPend), pendTot = pend.reduce((s, t) => s + (num(t.ef_monto) || 0), 0);
     const ppago = t => (t.cancelado ? !!t.cancelado_cobra && C2.cbaCalc(t).falta >= 0.5 : cbaFin(t)) && !t.pagado;   // v3.9.275: + cancelados con gastos a cobrar   // v3.9.168: terminado y sin marcar cobrado
     // v3.9.251: ✅ Abonado = ficha cargada, todo cobrado y todos los gastos pagados (como Copias / Sociedades)
-    const abon = t => { const y = C2.cbaCalc(t); return !!y.liq && (!t.cancelado || !!t.cancelado_cobra) && y.falta < 0.5 && y.gPend < 0.5; };
+    const abon = t => { const y = C2.cbaCalc(t); return !!y.liq && !y.liq.reabierto && (!t.cancelado || !!t.cancelado_cobra) && y.falta < 0.5 && y.gPend < 0.5; };   // v3.9.307: reabierto → sigue En curso
     const enAb = C2.trTab === 'abonados';
     let lista = x.tram.filter(cbaEnContab).filter(t => porT[t.id] || efPend(t) || ppago(t) || cbaLiq(t.id)).filter(t => enAb ? abon(t) : !abon(t)).filter(t => {
       if (f.solo === 'ef' && !efPend(t)) return false;
@@ -3811,7 +3858,7 @@
         <td class="n" style="font-weight:800">${y.liq ? `<span class="${y.ganancia < 0 ? 'neg' : 'pos'}">${$c(y.ganancia)}</span>` : ''}</td>
         <td class="n">${y.liq && y.falta >= 0.5 ? `<span class="neg">${$c(y.falta)}</span>` : y.liq ? '<span class="c2-b gr">✓</span>' : ''}</td>
         <td class="n">${y.liq && y.gPend >= 0.5 ? `<span class="neg">${$c(y.gPend)}</span>` : y.liq ? '<span class="c2-b gr">✓</span>' : ''}</td>
-        <td>${(() => { const y = C2.cbaCalc(t); return y.liq ? (y.gPend >= 0.5 ? `<span class="c2-b am">gastos a pagar ${$c(y.gPend)}</span> ` : '') + (y.falta >= 0.5 && !t.pagado ? `<span class="c2-b bl">falta cobrar ${$c(y.falta)}</span> ` : '') : ''; })()}${t.cancelado ? '<span class="c2-b re" title="' + esc(t.cancelado_motivo || '') + '">🚫 cancelado · ' + (t.cancelado_cobra ? 'se le cobran los gastos' : 'gastos absorbidos') + '</span> ' : ''}${efPend(t) ? `<span class="c2-b am">EF ${$c(num(t.ef_monto))} sin ingresar</span>` : o.n ? '<span class="c2-b gr">en caja</span>' : ''}${cbaFin(t) && !t.cancelado ? (t.pagado ? ` <span class="c2-b gr" title="Marcado cobrado${t.pagado_por ? ' por ' + esc(t.pagado_por) : ''}">✅ Cobrado ${fD(t.pagado)}</span>${C2.puedeEscribir() ? ` <button class="c2-btn" style="padding:2px 7px" title="Volver a Pendiente de pago" onclick="event.stopPropagation();C2.trCobrado(${t.id},false)">↩</button>` : ''}` : ` <span class="c2-b am">⏳ Pendiente de pago</span>${C2.puedeEscribir() ? ` <button class="c2-btn pri" style="padding:2px 9px" onclick="event.stopPropagation();C2.trCobrado(${t.id},true)">✓ Cobrado</button>` : ''}`) : ''}</td>
+        <td>${C2.cbaReabBtn(t, y, enAb)}${(() => { const y = C2.cbaCalc(t); return y.liq ? (y.gPend >= 0.5 ? `<span class="c2-b am">gastos a pagar ${$c(y.gPend)}</span> ` : '') + (y.falta >= 0.5 && !t.pagado ? `<span class="c2-b bl">falta cobrar ${$c(y.falta)}</span> ` : '') : ''; })()}${t.cancelado ? '<span class="c2-b re" title="' + esc(t.cancelado_motivo || '') + '">🚫 cancelado · ' + (t.cancelado_cobra ? 'se le cobran los gastos' : 'gastos absorbidos') + '</span> ' : ''}${efPend(t) ? `<span class="c2-b am">EF ${$c(num(t.ef_monto))} sin ingresar</span>` : o.n ? '<span class="c2-b gr">en caja</span>' : ''}${cbaFin(t) && !t.cancelado ? (t.pagado ? ` <span class="c2-b gr" title="Marcado cobrado${t.pagado_por ? ' por ' + esc(t.pagado_por) : ''}">✅ Cobrado ${fD(t.pagado)}</span>${C2.puedeEscribir() ? ` <button class="c2-btn" style="padding:2px 7px" title="Volver a Pendiente de pago" onclick="event.stopPropagation();C2.trCobrado(${t.id},false)">↩</button>` : ''}` : ` <span class="c2-b am">⏳ Pendiente de pago</span>${C2.puedeEscribir() ? ` <button class="c2-btn pri" style="padding:2px 9px" onclick="event.stopPropagation();C2.trCobrado(${t.id},true)">✓ Cobrado</button>` : ''}`) : ''}</td>
       </tr>`;
     }).join('');
     const opsTram = [...new Set(x.tram.map(t => t.tramite).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'))
