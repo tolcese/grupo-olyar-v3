@@ -1,5 +1,6 @@
 // ══════════════════════════════════════════════════════════════
 // CONTABILIDAD 2 — Etapas 1 a 5 (v3.9.74). v3.9.76: en pantalla se llama solo "Contabilidad".
+// v3.9.304: 📸 INSTAGRAM DE CRÉDITOS (@comer.lukaya): pantalla aparte (C2.solo='igcred') desde el menú de Comercializadora, solo tolcese y admin. Plan semanal con guion de Luki; nunca bancos; cuotas «desde» + CFT. SQL sql/instagram_creditos.sql.
 // v3.9.210: la retribución del banco suma en el mes en que el banco la paga (fecha_pago_banco), no en el de la liquidación (C2.fotoMes).
 // v3.9.215: SÍ/NO "Va por Finso" por operación (c2_ajustes campo finso_aplica): CONTRERAS (03/12) pasó por la cuenta.
 // v3.9.213: ICBC y Galicia por FINSO (liquidados desde finso_desde): sin impuesto al crédito; a Caja entra solo la comisión (bruta − com. comercial); la agencia la paga Finso (solo fecha).
@@ -77,7 +78,7 @@
   const _pLeg = k => typeof permLegacy === 'function' ? permLegacy(ME, 'contab.' + (k === 'echeqs' || k === 'vinos' ? 'caja' : k)) : 'editar';
   const VIN_USR = ['tolcese', 'golcese', 'admin'];   // v3.9.299: Vinos solo lo ven los socios y el admin
   C2.puedeVinos = () => VIN_USR.includes(String((typeof ME !== 'undefined' && ME && ME.usr) || ''));
-  C2.puedeSeccion = k => k === 'inicio' ? true : k === 'vinos' ? C2.puedeVinos() : k === 'empleados' ? !!(C2.puedeEmpleados && C2.puedeEmpleados()) : _pConf() ? (_pn(k) || 'no') !== 'no' : _pLeg(k) !== 'no';
+  C2.puedeSeccion = k => k === 'inicio' ? true : k === 'vinos' ? C2.puedeVinos() : k === 'igcred' ? !!(C2.puedeIgCred && C2.puedeIgCred()) : k === 'empleados' ? !!(C2.puedeEmpleados && C2.puedeEmpleados()) : _pConf() ? (_pn(k) || 'no') !== 'no' : _pLeg(k) !== 'no';
   C2.puede = () => _pConf() ? !!(typeof permVeModulo === 'function' && permVeModulo('contab')) :
     (typeof _bloqContab !== 'function' || !_bloqContab()) && (typeof canEdit !== 'function' || canEdit()) &&
     (ME?.rol === 'admin' || ['claudionieva', 'golcese', 'tolcese', 'Invitado', 'malvarez'].includes(ME?.usr) || _pLeg('copias') !== 'no' || _pLeg('empbanco') !== 'no' || _pLeg('infbanco') !== 'no' || _pLeg('cancel') !== 'no' || _pLeg('restopais') !== 'no' || _pLeg('sociedades') !== 'no' || _pLeg('socios') !== 'no');   // v3.9.63: + malvarez · v3.9.113: + copias · v3.9.120: + sociedades
@@ -700,6 +701,7 @@
     else if (C2.seccion === 'gastos') body = vistaGastos();
     else if (C2.seccion === 'echeqs') body = `${kicker()}<div class="c2-h1">🧾 E-cheq emitidos</div><div class="c2-sub">Los e-cheq de Santander y Galicia que se emitieron: qué paga cada uno y cuándo se debita. También están en Caja y bancos.${C2.puedeEscribir() ? '' : SOLO_LECT}</div>` + vistaEcheqs(C2.puedeEscribir());   // v3.9.271
     else if (C2.seccion === 'vinos') body = `<div class="c2-h1">🍷 Vinos</div><div class="c2-sub">Pedidos, clientes, stock y e-cheq de los vinos. La plata entra y sale de las cuentas de la empresa (Contabilidad la ve en Caja como «🍷 Vinos», sin sumar a su ganancia). La ganancia de cada lote es solo de los socios y cuenta cuando cobraste todo, entregaste todo, se debitó el e-cheq y cerrás el lote.</div>` + (C2.puedeVinos() ? vistaVinos() : aviso('Sección solo para los socios', 'Vinos lo ven solo Terce, Gustavo y el administrador.'));   // v3.9.298 · v3.9.301 · v3.9.302: pantalla aparte
+    else if (C2.seccion === 'igcred') body = vistaIgCred();   // v3.9.304: 📸 Instagram de créditos
     else if (C2.seccion === 'sueldos') body = vistaSueldos();
     else if (C2.seccion === 'empleados') body = vistaEmpleados();   // v3.9.168
     else if (C2.seccion === 'tramites') body = vistaTramites();
@@ -716,10 +718,11 @@
     else body = '<div class="c2-card c2-empty">Próxima etapa</div>';
     if (C2.solo === 'empleados') C2.seccion = 'empleados';   // v3.9.168
     if (C2.solo === 'vinos') C2.seccion = 'vinos';   // v3.9.302: Vinos es una pantalla aparte
+    if (C2.solo === 'igcred') C2.seccion = 'igcred';   // v3.9.304
     root.innerHTML = `<div class="c2">
       <div class="c2-nav">
-        ${C2.solo === 'vinos' ? '<div class="c2-brand"><div class="c2-logo">🍷</div><div><div style="font-weight:900;font-size:var(--c2-fs-lg)">Vinos</div><div style="font-size:var(--c2-fs-sm);color:var(--muted)">Socios</div></div></div>' : C2.solo === 'empleados' ? '<div class="c2-brand"><div class="c2-logo">👥</div><div><div style="font-weight:900;font-size:var(--c2-fs-lg)">Empleados</div><div style="font-size:var(--c2-fs-sm);color:var(--muted)">Administración</div></div></div>' : '<div class="c2-brand"><div class="c2-logo">GG</div><div><div style="font-weight:900;font-size:var(--c2-fs-lg)">GOLCESE GROUP</div><div style="font-size:var(--c2-fs-sm);color:var(--muted)">Contabilidad</div></div></div>'}
-        ${C2.solo === 'vinos' ? vinNav() : C2.solo === 'empleados' ? empNav() : '<div class="c2-ng"><button onclick="volverAlPanelPrincipal()" title="Volver al Panel principal"><span>← Panel</span></button></div>' + nav}
+        ${C2.solo === 'igcred' ? '<div class="c2-brand"><div class="c2-logo">📸</div><div><div style="font-weight:900;font-size:var(--c2-fs-lg)">Instagram</div><div style="font-size:var(--c2-fs-sm);color:var(--muted)">@comer.lukaya</div></div></div>' : C2.solo === 'vinos' ? '<div class="c2-brand"><div class="c2-logo">🍷</div><div><div style="font-weight:900;font-size:var(--c2-fs-lg)">Vinos</div><div style="font-size:var(--c2-fs-sm);color:var(--muted)">Socios</div></div></div>' : C2.solo === 'empleados' ? '<div class="c2-brand"><div class="c2-logo">👥</div><div><div style="font-weight:900;font-size:var(--c2-fs-lg)">Empleados</div><div style="font-size:var(--c2-fs-sm);color:var(--muted)">Administración</div></div></div>' : '<div class="c2-brand"><div class="c2-logo">GG</div><div><div style="font-weight:900;font-size:var(--c2-fs-lg)">GOLCESE GROUP</div><div style="font-size:var(--c2-fs-sm);color:var(--muted)">Contabilidad</div></div></div>'}
+        ${C2.solo === 'igcred' ? icrNav() : C2.solo === 'vinos' ? vinNav() : C2.solo === 'empleados' ? empNav() : '<div class="c2-ng"><button onclick="volverAlPanelPrincipal()" title="Volver al Panel principal"><span>← Panel</span></button></div>' + nav}
         <div style="border-top:1px solid var(--line);margin:10px 4px 0;padding-top:10px"><button onclick="C2.cargar(true)">🔄 Actualizar datos</button></div>
       </div>
       <div>${body}</div>
@@ -8497,10 +8500,12 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   // ── entrada ──
   C2.init = function () {
     C2.solo = window._c2Solo || null; window._c2Solo = null;   // v3.9.168: 'empleados' = se abrió desde el Panel → Administración → Empleados (solo esa pantalla)
-    if (C2.solo === 'vinos') { if (!C2.puedeVinos()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; } C2.seccion = 'vinos'; }   // v3.9.302
+    if (C2.solo === 'igcred') { if (!C2.puedeIgCred()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; } C2.seccion = 'igcred'; }   // v3.9.304
+    else if (C2.solo === 'vinos') { if (!C2.puedeVinos()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; } C2.seccion = 'vinos'; }   // v3.9.302
     else if (C2.solo === 'empleados') { if (!C2.puedeEmpleados()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; } C2.seccion = 'empleados'; C2.empId = null; if (window._c2EmpTab) { C2.empTab = window._c2EmpTab; window._c2EmpTab = null; } }
     else if (!C2.puede()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
-    if (C2.solo !== 'vinos' && C2.seccion === 'vinos') C2.seccion = 'inicio';   // v3.9.302: Vinos no va dentro de Contabilidad
+    if (C2.solo !== 'vinos' && C2.seccion === 'vinos') C2.seccion = 'inicio';
+    if (C2.solo !== 'igcred' && C2.seccion === 'igcred') C2.seccion = 'inicio';   // v3.9.304   // v3.9.302: Vinos no va dentro de Contabilidad
     C2.render();
     C2.cargar(true);
   };
@@ -8549,6 +8554,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     await cargarAprob();  // v3.9.236
     await cargarEcheqs(); // v3.9.269
     await cargarVinos();  // v3.9.298
+    await cargarIcr();    // v3.9.304: 📸 Instagram de créditos (solo tolcese y admin)
   }
   // ══ v3.9.236: ✅ APROBACIÓN DE PAGOS (solo Terce = tolcese y Gustavo = golcese; lo controla la base) ══
   // Sin aprobar no se puede pagar. Si cambia la fecha o el monto después de aprobado, hay que aprobarlo de nuevo.
@@ -9288,6 +9294,226 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     if (pre && pre.consulta && pid) await SB.from(IG_T.igc).update({ resultado: 'compró', pedido_id: pid, actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('id', pre.consulta);
     if (pre) await cargarIG();
   }
+
+  // ══ v3.9.304: 📸 INSTAGRAM DE CRÉDITOS (@comer.lukaya) — pedido del dueño 21/12. Pantalla aparte (C2.solo='igcred'),
+  // se abre desde el menú de Comercializadora y solo la ven tolcese y admin. Claude arma el plan semanal (3 posts: lun, mié,
+  // vie) con el guion de Luki (avatar hecho con IA) y lo carga como «borrador» con ig_cargar_plan_creditos.py; acá se aprueba,
+  // se piden cambios, se baja la placa y se marca publicado. Reglas: nunca el nombre de un banco; si hay números de cuotas o
+  // tasa van con «desde», el CFT y «Sujeto a aprobación crediticia» (si falta algo no se puede aprobar).
+  const ICR_T = { posts: 'c2_cred_ig', cons: 'c2_cred_ig_consultas', met: 'c2_cred_ig_metricas' };
+  C2.icr = { ok: false, posts: [], cons: [], met: [], sem: '', fotos: {} };
+  const ICR_USR = ['tolcese', 'admin'];
+  C2.puedeIgCred = () => ICR_USR.includes(String((typeof ME !== 'undefined' && ME && ME.usr) || ''));
+  const icrW = () => C2.puedeIgCred() && C2.icr.ok;
+  async function cargarIcr() {
+    if (!C2.puedeIgCred()) return;
+    try {
+      const ks = Object.keys(ICR_T), rs = await Promise.all(ks.map(k => SB.from(ICR_T[k]).select('*').order('id')));
+      rs.forEach((r, i) => { if (r.error) throw r.error; C2.icr[ks[i]] = r.data || []; });
+      C2.icr.ok = true;
+    } catch (e) { C2.icr.ok = false; console.warn('Instagram (créditos)', e); }
+  }
+  const icrById = (arr, id) => (C2.icr[arr] || []).find(x => String(x.id) === String(id));
+  const ICR_TIPO = { luki: '🤖 Luki explica', cuotas: '💰 Cuotas desde', caso: '🚗 Caso real', requisitos: '📋 Requisitos', agencias: '🤝 Para agencias', consejo: '💡 Consejo' };
+  const ICR_PUB = { comprador: '🙋 Compradores', agencia: '🏪 Agencias', ambos: '👥 Todos' };
+  const ICR_FONDOS = { azul: ['#0E2A47', '#FFFFFF', '#3DDC97'], claro: ['#F2F5F9', '#0E2A47', '#1D6FCE'], verde: ['#0F7A4A', '#FFFFFF', '#FFD166'], amarillo: ['#FFD166', '#0E2A47', '#0E2A47'] };
+  const ICR_MARCA = '@comer.lukaya';
+  // reglas: los bancos no se nombran; los números de cuotas/tasas van con «desde», CFT y la leyenda
+  const ICR_BANCOS = /\b(santander|galicia|icbc|columbia|macro|bbva|franc[eé]s|naci[oó]n|bapro|provincia|supervielle|patagonia|credicoop|hipotecario|comafi|finso|ciudad|itau|ita[uú]|hsbc|brubank|uala|ual[aá]|naranja\s*x)\b/i;
+  const ICR_NUM = /\$\s*\d|\b(tasa|TNA|TEA)\b[^.\n]{0,25}\d|\bcuotas?\b[^.\n]{0,25}\d/i;
+  function icrProblemas(p) {
+    const pl = p.placa || {}, todo = [p.titulo, p.texto, p.hashtags, p.guion, pl.arriba, pl.grande, pl.chico, pl.abajo, pl.legal].filter(Boolean).join('\n');
+    const out = [];
+    const b = todo.match(ICR_BANCOS); if (b) out.push('Nombra un banco («' + b[0] + '»): sacalo.');
+    if (ICR_NUM.test(todo)) {
+      if (!/\bdesde\b/i.test(todo)) out.push('Tiene cuotas o tasa: tiene que decir «desde».');
+      if (!/\bCFT\b/.test(p.texto || '')) out.push('Falta el CFT en el texto del post.');
+      if (!/sujeto a aprobaci[oó]n/i.test(p.texto || '')) out.push('Falta «Sujeto a aprobación crediticia» en el texto.');
+      const enPlaca = [pl.arriba, pl.grande, pl.chico, pl.abajo].filter(Boolean).join(' ');
+      if (ICR_NUM.test(enPlaca) && !/\bCFT\b/.test(pl.legal || '')) out.push('La placa muestra números: falta el CFT en la letra chica.');
+    }
+    return out;
+  }
+  C2.icrProblemas = icrProblemas;
+  const icrVivos = () => C2.icr.posts.filter(p => !p.anulado);
+  const icrNom = id => { const p = icrById('posts', id); return p ? igDia(p.fecha) + ' · ' + p.titulo : '—'; };
+  function icrSemanas() { return [...new Set(icrVivos().map(p => igLunes(p.fecha)))].sort().reverse(); }
+  function icrSemanaActual() {
+    const S = icrSemanas(); if (C2.icr.sem && S.includes(C2.icr.sem)) return C2.icr.sem;
+    const pend = icrVivos().filter(p => p.estado === 'borrador' || p.estado === 'cambios').map(p => igLunes(p.fecha)).sort();
+    return pend[0] || S.find(s => s <= igLunes(hoy())) || S[S.length - 1] || '';
+  }
+  // placa 1080 × 1350 (post/carrusel) o 1080 × 1920 (reel/historia)
+  function icrDibujar(cv, p) {
+    const pl = p.placa || {}, alto = p.formato === 'historia' || p.formato === 'reel' ? 1920 : 1350, W = 1080, m = 90, k = alto > 1500 ? 1.35 : 1.15;
+    cv.width = W; cv.height = alto;
+    const ctx = cv.getContext('2d'), col = ICR_FONDOS[pl.fondo] || ICR_FONDOS.azul, foto = C2.icr.fotos[p.id];
+    const J = (w, s) => `${w} ${Math.round(s)}px Jost, "Helvetica Neue", Arial, sans-serif`;
+    ctx.fillStyle = col[0]; ctx.fillRect(0, 0, W, alto);
+    let y0 = 0;
+    if (foto) {
+      const h = Math.round(alto * 0.56), e = Math.max(W / foto.width, h / foto.height), fw = foto.width * e, fh = foto.height * e;
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, h); ctx.clip(); ctx.drawImage(foto, (W - fw) / 2, (h - fh) / 2, fw, fh); ctx.restore(); y0 = h;
+    }
+    ctx.fillStyle = col[1];
+    if (!foto) { ctx.font = J(600, 34); ctx.letterSpacing = '4px'; ctx.fillText(ICR_MARCA.toUpperCase(), m, 150); ctx.letterSpacing = '0px'; }
+    let tam = foto ? 84 : (alto > 1500 ? 120 : 106), lin;
+    do { ctx.font = J(600, tam); lin = igLineas(ctx, pl.grande || p.titulo, W - 2 * m); tam -= 4; } while (lin.length > (foto ? 3 : 5) && tam > 50);
+    tam += 4;
+    ctx.font = J(400, 40 * k); const ch = igLineas(ctx, pl.chico, W - 2 * m), salto = Math.round(52 * k);
+    const bloque = (pl.arriba ? 80 * k : 0) + lin.length * tam * 1.12 + (ch.length ? 30 + ch.length * salto : 0);
+    const ini = foto ? y0 + 70 : 230, fin = alto - 250;
+    let y = foto ? ini : Math.max(ini, ini + (fin - ini - bloque) / 2);
+    if (pl.arriba) { ctx.fillStyle = col[2]; ctx.font = J(600, 34 * k); ctx.letterSpacing = '5px'; ctx.fillText(String(pl.arriba).toUpperCase(), m, y + 34 * k); ctx.letterSpacing = '0px'; y += 80 * k; }
+    ctx.fillStyle = col[1]; ctx.font = J(600, tam);
+    lin.forEach(l => { y += tam; ctx.fillText(l, m, y); y += tam * 0.12; });
+    if (ch.length) { y += 30; ctx.font = J(400, 40 * k); ctx.globalAlpha = 0.88; ch.forEach(l => { y += salto; ctx.fillText(l, m, y); }); ctx.globalAlpha = 1; }
+    ctx.fillStyle = col[2]; ctx.fillRect(m, alto - 190, 120, 6);
+    ctx.fillStyle = col[1]; ctx.font = J(500, 36 * k); if (pl.abajo) ctx.fillText(pl.abajo, m, alto - 130);
+    if (pl.legal) { ctx.font = J(400, 22); ctx.globalAlpha = 0.8; igLineas(ctx, pl.legal, W - 2 * m).slice(0, 3).forEach((l, i, a) => ctx.fillText(l, m, alto - 40 - (a.length - 1 - i) * 28)); ctx.globalAlpha = 1; }
+    if (foto || alto > 1500) { ctx.textAlign = 'right'; ctx.font = J(600, 30); ctx.fillText(ICR_MARCA, W - m, alto - 130); ctx.textAlign = 'left'; }
+  }
+  C2.icrDibujarTodo = function () {
+    igCargarFuentes().then(() => document.querySelectorAll('canvas[data-icrplaca]').forEach(cv => { const p = icrById('posts', cv.dataset.icrplaca); if (p) icrDibujar(cv, p); }));
+  };
+  function vistaIgCred() {
+    const K = C2.icr, w = icrW();
+    let h = `<div class="c2-h1">📸 Instagram de créditos</div><div class="c2-sub">Plan de la cuenta <b>${ICR_MARCA}</b>: 3 posts por semana (lunes, miércoles y viernes) para compradores y agencias, con el guion de Luki para el video. Nunca se nombra un banco: las cuotas y tasas van «desde» la más baja, con CFT y «Sujeto a aprobación crediticia».</div>`;
+    if (!C2.puedeIgCred()) return h + aviso('Sección solo para Terce y el administrador', '');
+    if (!K.ok) return h + avisoSQL('Instagram de créditos', 'sql/instagram_creditos.sql');
+    const S = icrSemanas(), sem = K.sem = icrSemanaActual();
+    const ps = icrVivos().filter(p => igLunes(p.fecha) === sem && p.estado !== 'descartado').sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || '')));
+    const cuenta = {}; ps.forEach(p => { cuenta[p.estado] = (cuenta[p.estado] || 0) + 1; });
+    const semBtns = S.map(s => `<button class="c2-btn${s === sem ? ' pri' : ''}" style="padding:4px 9px" onclick="C2.icr.sem='${s}';C2.render()">Semana del ${fD(s).slice(0, 5)}</button>`).join('');
+    const nCons = {}; K.cons.filter(c => !c.anulado && c.ig_id).forEach(c => { const x = nCons[c.ig_id] || (nCons[c.ig_id] = { n: 0, si: 0 }); x.n++; if (c.resultado === 'sacó el crédito') x.si++; });
+    const tarjeta = p => {
+      const alta = p.formato === 'historia' || p.formato === 'reel', prob = icrProblemas(p), nc = nCons[p.id];
+      const edita = w && (p.estado === 'borrador' || p.estado === 'cambios');
+      return `<div class="c2-card" style="padding:10px;margin:0">
+        <canvas data-icrplaca="${p.id}" style="width:100%;aspect-ratio:${alta ? '1080/1920' : '1080/1350'};border-radius:8px;display:block;background:#eee"></canvas>
+        <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:8px"><b style="text-transform:capitalize">${igDia(p.fecha)}${p.hora ? ' · ' + vEsc(p.hora) : ''}</b><span class="c2-b">${IG_FMT[p.formato]}</span><span class="c2-b">${ICR_TIPO[p.tipo] || vEsc(p.tipo)}</span><span class="c2-b">${ICR_PUB[p.publico] || ''}</span>${igB(p.estado)}</div>
+        <div style="font-weight:800;margin:6px 0">${vEsc(p.titulo)}</div>
+        <div style="white-space:pre-wrap;font-size:var(--c2-fs-sm);background:var(--surface,#f7f7f7);border-radius:8px;padding:8px;max-height:220px;overflow:auto">${vEsc(p.texto)}${p.hashtags ? `\n\n<span style="color:var(--blue)">${vEsc(p.hashtags)}</span>` : ''}</div>
+        ${p.guion ? `<details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700">🤖 Guion de Luki</summary><div style="white-space:pre-wrap;font-size:var(--c2-fs-sm);background:#EEF5FF;border-radius:8px;padding:8px;margin-top:4px">${vEsc(p.guion)}</div></details>` : ''}
+        ${p.imagen ? mini('📷 ' + vEsc(p.imagen)) : ''}
+        ${prob.length ? `<div class="c2-b re" style="display:block;white-space:normal;margin-top:6px">⛔ No se puede aprobar:<br>${prob.map(vEsc).join('<br>')}</div>` : ''}
+        ${p.estado === 'cambios' ? `<div class="c2-b re" style="display:block;white-space:normal;margin-top:6px">Pediste: ${vEsc(p.comentario)}</div>` : ''}
+        ${p.publicado_url ? mini(`<a href="${vEsc(p.publicado_url)}" target="_blank" rel="noopener">Ver publicación ↗</a>`) : ''}
+        ${nc ? mini(`<b>💬 ${nc.n} consulta${nc.n !== 1 ? 's' : ''} · ${nc.si} sacaron el crédito</b>`) : ''}
+        <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px">
+          ${edita ? (prob.length ? '' : bBtn('✅ Aprobar', `C2.icrEstado(${p.id},'aprobado')`, '', true)) + bBtn('✏️ Pedir cambios', `C2.icrCambios(${p.id})`) + bBtn('🚫', `C2.icrEstado(${p.id},'descartado')`, 'Descartar') : ''}
+          ${w && p.estado === 'aprobado' ? bBtn('📲 Marcar publicado', `C2.icrPublicado(${p.id})`, '', true) + bBtn('↩️', `C2.icrEstado(${p.id},'borrador')`, 'Volver a revisar') : ''}
+          ${bBtn('📋 Texto', `C2.icrCopiar(${p.id},'texto',this)`, 'Copiar el texto del post')}${p.guion ? bBtn('🤖 Guion', `C2.icrCopiar(${p.id},'guion',this)`, 'Copiar el guion para la app de Luki') : ''}${bBtn('⬇️ Placa', `C2.icrBajar(${p.id})`, 'Descargar la imagen')}
+          <label class="c2-btn" style="padding:4px 9px;cursor:pointer" title="Poner una foto arriba de la placa (por ejemplo Luki o la entrega del auto)">🖼️ Foto<input type="file" accept="image/*" hidden onchange="C2.icrFoto(${p.id},this)"></label>
+        </div></div>`;
+    };
+    const aprobables = ps.filter(p => p.estado === 'borrador' && !icrProblemas(p).length).length;
+    h += `<div class="c2-card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center">
+        <div><b>Plan de la semana</b>${mini('Lo armo cada viernes para la semana siguiente. Si pedís cambios, te mando la versión nueva.')}</div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap">${semBtns}</div></div>
+        ${ps.length ? `<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">${Object.keys(IG_EST).filter(e => cuenta[e]).map(e => igB(e) + ' ' + cuenta[e]).join(' ')}
+        ${w && aprobables ? bBtn('✅ Aprobar todo lo que está para revisar', 'C2.icrAprobarSemana()', '', true) : ''}</div>` : ''}</div>`;
+    if (!ps.length) h += '<div class="c2-card c2-empty">Todavía no hay plan para esta semana.</div>';
+    else h += `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px">${ps.map(tarjeta).join('')}</div>`;
+    // consultas
+    const cs = K.cons.filter(c => !c.anulado).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.id - a.id);
+    const si = cs.filter(c => c.resultado === 'sacó el crédito').length;
+    h += `<div class="c2-card" style="margin-top:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0 0 6px">💬 Consultas que llegaron por Instagram y WhatsApp</h3>${w ? bBtn('➕ Consulta', 'C2.icrConsulta()', '', true) : ''}</div>
+      ${mini(`Anotá cada persona o agencia que escribe. Total: <b>${cs.length} consultas · ${si} sacaron el crédito</b>`)}
+      ${cs.length ? `<div style="overflow-x:auto"><table class="c2-t"><thead><tr><th>Fecha</th><th>Quién</th><th>Qué busca</th><th>Desde qué post</th><th>Resultado</th></tr></thead><tbody>${cs.slice(0, 60).map(c => `<tr><td>${fD(c.fecha)}${mini(vEsc(c.canal))}</td><td>${vEsc(c.quien)}${mini((c.publico === 'agencia' ? '🏪 Agencia' : '🙋 Comprador') + (c.telefono ? ' · ' + vEsc(c.telefono) : ''))}${c.notas ? mini(vEsc(c.notas)) : ''}</td><td>${vEsc(c.que_busca || '')}</td><td>${c.ig_id ? vEsc(icrNom(c.ig_id)) : '—'}</td><td>${w ? `<select onchange="C2.icrResultado(${c.id},this.value)">${['pendiente', 'sacó el crédito', 'no sacó'].map(o => `<option${o === c.resultado ? ' selected' : ''}>${o}</option>`).join('')}</select>` : vEsc(c.resultado)}${c.operacion ? mini('N° ' + vEsc(c.operacion)) : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="c2-empty" style="padding:10px">Todavía no hay consultas anotadas.</div>'}</div>`;
+    // métricas
+    const MC = [['seguidores', 'Seguidores'], ['alcance', 'Alcance'], ['interacciones', 'Interacciones'], ['guardados', 'Guardados'], ['visitas_perfil', 'Visitas al perfil'], ['clics_link', 'Clics al link']];
+    const ms = K.met.slice().sort((a, b) => String(b.semana).localeCompare(String(a.semana)));
+    h += `<div class="c2-card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0 0 6px">📈 Métricas por semana</h3>${w ? bBtn('➕ Cargar semana', 'C2.icrMetrica()', '', true) : ''}</div>${mini('Salen de Instagram → Panel profesional (o mandame la captura).')}
+      ${ms.length ? `<div style="overflow-x:auto"><table class="c2-t"><thead><tr><th>Semana del</th>${MC.map(c => `<th class="n">${c[1]}</th>`).join('')}</tr></thead><tbody>${ms.map(m => `<tr><td>${fD(m.semana)}</td>${MC.map(c => `<td class="n">${m[c[0]] == null ? '—' : fmtNum(m[c[0]])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="c2-empty" style="padding:10px">Sin métricas cargadas.</div>'}</div>`;
+    setTimeout(C2.icrDibujarTodo, 0);
+    return h;
+  }
+  function icrNav() {
+    return `<div class="c2-ng"><button onclick="volverAlPanelPrincipal()"><span>← Panel</span></button><button onclick="irAModoPrincipal('comercializadora')"><span>← Comercializadora</span></button><button class="on"><span>📸 Instagram</span></button></div>`;
+  }
+  // ── acciones ──
+  const icrUpd = (id, row) => SB.from(ICR_T.posts).update(Object.assign(row, { actualizado_por: quien(), updated_at: new Date().toISOString() })).eq('id', id);
+  const icrRefresh = async () => { await cargarIcr(); C2.render(); };
+  C2.icrEstado = async function (id, estado, extra) {
+    if (!icrW()) return;
+    const p = icrById('posts', id);
+    if (estado === 'aprobado' && p && icrProblemas(p).length) { toast('No se puede aprobar: ' + icrProblemas(p)[0], 'warn'); return; }
+    const r = await icrUpd(id, Object.assign({ estado }, extra || {}));
+    if (r.error) { toast('No se pudo: ' + errTxt(r.error), 'warn'); return; }
+    C2.cerrarModal(); toast(IG_EST[estado][0], 'ok'); icrRefresh();
+  };
+  C2.icrAprobarSemana = async function () {
+    if (!icrW()) return;
+    const ids = icrVivos().filter(p => igLunes(p.fecha) === C2.icr.sem && p.estado === 'borrador' && !icrProblemas(p).length).map(p => p.id);
+    if (!ids.length || !confirm('¿Aprobar las ' + ids.length + ' publicaciones que están para revisar?')) return;
+    const r = await SB.from(ICR_T.posts).update({ estado: 'aprobado', actualizado_por: quien(), updated_at: new Date().toISOString() }).in('id', ids);
+    if (r.error) { toast('No se pudo: ' + errTxt(r.error), 'warn'); return; }
+    toast(ids.length + ' aprobadas ✓', 'ok'); icrRefresh();
+  };
+  C2.icrCambios = function (id) {
+    const p = icrById('posts', id); if (!p) return;
+    C2.modal('✏️ Pedir cambios', `<div style="font-weight:700;margin-bottom:6px">${vEsc(p.titulo)}</div><label class="c2m-l">¿Qué querés cambiar?<textarea id="c2icr-c" rows="4" style="width:100%" placeholder="Ej.: más corto, que Luki hable más canchero, otra foto…">${vEsc(p.estado === 'cambios' ? p.comentario : '')}</textarea></label>`,
+      `<button class="c2-btn pri" onclick="C2.icrCambiosOk(${id})">Enviar</button>`);
+  };
+  C2.icrCambiosOk = function (id) { const c = String(val('c2icr-c') || '').trim(); if (!c) return mErr('Escribí qué querés cambiar'); C2.icrEstado(id, 'cambios', { comentario: c }); };
+  C2.icrPublicado = function (id) {
+    C2.modal('📲 Marcar publicado', `<label class="c2m-l">Link del post (opcional)<input type="url" id="c2icr-u" placeholder="https://www.instagram.com/p/…"></label><label class="c2m-l">Fecha<input type="date" id="c2icr-f" value="${hoy()}"></label>`,
+      `<button class="c2-btn pri" onclick="C2.icrEstado(${id},'publicado',{publicado_url:String(val('c2icr-u')||'').trim()||null,publicado_el:val('c2icr-f')||hoy()})">Guardar</button>`);
+  };
+  C2.icrCopiar = function (id, que, b) {
+    const p = icrById('posts', id); if (!p) return;
+    const t = que === 'guion' ? p.guion : p.texto + (p.hashtags ? '\n\n' + p.hashtags : '');
+    navigator.clipboard.writeText(t || '').then(() => { const o = b.textContent; b.textContent = '✓ Copiado'; setTimeout(() => { b.textContent = o; }, 1500); }).catch(() => toast('No se pudo copiar', 'warn'));
+  };
+  C2.icrBajar = function (id) {
+    const cv = document.querySelector(`canvas[data-icrplaca="${id}"]`), p = icrById('posts', id); if (!cv || !p) return;
+    const a = document.createElement('a'); a.download = 'comer-lukaya-' + String(p.fecha).slice(0, 10) + '-' + id + '.png'; a.href = cv.toDataURL('image/png'); a.click();
+  };
+  C2.icrFoto = function (id, inp) {
+    const f = inp.files && inp.files[0]; if (!f) return;
+    const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => { C2.icr.fotos[id] = img; C2.icrDibujarTodo(); }; img.src = r.result; }; r.readAsDataURL(f);
+  };
+  C2.icrConsulta = function () {
+    const opc = '<option value="">—</option>' + icrVivos().filter(p => p.estado !== 'descartado' && p.fecha <= hoy()).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 40).map(p => `<option value="${p.id}">${vEsc(igDia(p.fecha) + ' · ' + p.titulo)}</option>`).join('');
+    C2.modal('💬 Nueva consulta', `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+      <label class="c2m-l">Quién *<input type="text" id="c2icq-q" placeholder="@usuario, nombre o agencia"></label>
+      <label class="c2m-l">Es<select id="c2icq-pu"><option value="comprador">🙋 Comprador</option><option value="agencia">🏪 Agencia</option></select></label>
+      <label class="c2m-l">Canal<select id="c2icq-c"><option>DM Instagram</option><option>WhatsApp</option><option>Comentario</option></select></label>
+      <label class="c2m-l">Teléfono<input type="text" id="c2icq-t"></label>
+      <label class="c2m-l">Fecha<input type="date" id="c2icq-f" value="${hoy()}" max="${hoy()}"></label>
+      <label class="c2m-l">Desde qué post<select id="c2icq-p">${opc}</select></label>
+      <label class="c2m-l" style="grid-column:1/-1">Qué busca<input type="text" id="c2icq-b" placeholder="Ej.: auto usado 2018, 8 millones, 36 cuotas"></label></div>
+      <label class="c2m-l" style="margin-top:10px">Notas<input type="text" id="c2icq-n"></label>`, `<button class="c2-btn pri" onclick="C2.icrConsultaOk()">Guardar</button>`);
+  };
+  C2.icrConsultaOk = async function () {
+    if (!icrW()) return;
+    const row = { quien: String(val('c2icq-q') || '').trim(), publico: val('c2icq-pu'), canal: val('c2icq-c'), telefono: String(val('c2icq-t') || '').trim() || null, fecha: val('c2icq-f') || hoy(), ig_id: Number(val('c2icq-p')) || null, que_busca: String(val('c2icq-b') || '').trim() || null, notas: String(val('c2icq-n') || '').trim() || null, creado_por: quien() };
+    if (!row.quien) return mErr('Poné quién consultó');
+    const r = await SB.from(ICR_T.cons).insert(row); if (r.error) return mErr('Error: ' + errTxt(r.error));
+    C2.cerrarModal(); toast('Consulta anotada ✓', 'ok'); icrRefresh();
+  };
+  C2.icrResultado = async function (id, res) {
+    if (!icrW()) return;
+    const extra = {};
+    if (res === 'sacó el crédito') { const n = prompt('N° de solicitud del crédito (opcional):', (icrById('cons', id) || {}).operacion || ''); if (n !== null) extra.operacion = String(n).trim() || null; }
+    const r = await SB.from(ICR_T.cons).update(Object.assign({ resultado: res, actualizado_por: quien(), updated_at: new Date().toISOString() }, extra)).eq('id', id);
+    if (r.error) toast('No se pudo: ' + errTxt(r.error), 'warn'); else icrRefresh();
+  };
+  C2.icrMetrica = function () {
+    const MC = [['seguidores', 'Seguidores'], ['alcance', 'Alcance'], ['interacciones', 'Interacciones'], ['guardados', 'Guardados'], ['visitas_perfil', 'Visitas al perfil'], ['clics_link', 'Clics al link']];
+    C2.modal('📈 Métricas de la semana', `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px 12px"><label class="c2m-l">Semana (cualquier día)<input type="date" id="c2icm-s" value="${hoy()}"></label>
+      ${MC.map(c => `<label class="c2m-l">${c[1]}<input type="text" inputmode="numeric" id="c2icm-${c[0]}"></label>`).join('')}</div>`, `<button class="c2-btn pri" onclick="C2.icrMetricaOk()">Guardar</button>`);
+  };
+  C2.icrMetricaOk = async function () {
+    if (!icrW()) return;
+    const row = { semana: igLunes(val('c2icm-s') || hoy()), actualizado_por: quien(), updated_at: new Date().toISOString() };
+    ['seguidores', 'alcance', 'interacciones', 'guardados', 'visitas_perfil', 'clics_link'].forEach(k => { const v = String(val('c2icm-' + k) || '').trim(); row[k] = v === '' ? null : intIn(v); });
+    const ya = C2.icr.met.find(m => String(m.semana).slice(0, 10) === row.semana);
+    const r = ya ? await SB.from(ICR_T.met).update(row).eq('id', ya.id) : await SB.from(ICR_T.met).insert(Object.assign(row, { creado_por: quien() }));
+    if (r.error) return mErr('Error: ' + errTxt(r.error));
+    C2.cerrarModal(); toast('Métricas guardadas ✓', 'ok'); icrRefresh();
+  };
 
   // ── pantalla ──
   const VIN_TABS = [['resumen', '📊 Resumen'], ['pedidos', '🧾 Pedidos'], ['clientes', '👥 Clientes'], ['stock', '📦 Stock y precios'], ['lotes', '🍷 Lotes y e-cheq'], ['plata', '💵 Plata'], ['instagram', '📸 Instagram']];   // v3.9.303: Instagram

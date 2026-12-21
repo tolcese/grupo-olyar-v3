@@ -4958,7 +4958,7 @@ function permRefrescarPantalla() {
   if (v === 'escribania' && typeof _puedeEscribania === 'function' && !_puedeEscribania()) fuera = true;
   if (v === 'areas' && typeof _eaVeAlguna === 'function' && !_eaVeAlguna()) fuera = true;   // v3.9.227
   if (v === 'rbs' && !_rbsPuede()) fuera = true;   // v3.9.241
-  if (v === 'contabilidad2' && typeof _puedeContabilidad2 === 'function' && !_puedeContabilidad2() && !(window.C2 && C2.solo === 'empleados' && _puedeEmpleados()) && !(window.C2 && C2.solo === 'vinos' && _puedeVinosPanel())) fuera = true;
+  if (v === 'contabilidad2' && typeof _puedeContabilidad2 === 'function' && !_puedeContabilidad2() && !(window.C2 && C2.solo === 'empleados' && _puedeEmpleados()) && !(window.C2 && C2.solo === 'vinos' && _puedeVinosPanel()) && !(window.C2 && C2.solo === 'igcred' && _puedeIgCreditos())) fuera = true;
   if (fuera) { try { volverAlPanelPrincipal(); } catch (e) { showV('panel-principal'); } return; }
   // la pantalla sigue permitida: se redibuja con los permisos nuevos (botones de cargar, secciones de Contabilidad…)
   try { if (v === 'contabilidad2' && window.C2 && typeof C2.render === 'function') C2.render(); } catch (e) {}
@@ -10235,6 +10235,7 @@ function aplicarModoSidebar(modo) {
     document.getElementById('sc-imp').style.display = 'none'; // v3.9.29: Total Importe oculto para todos
     document.getElementById('f-usu').style.display = ME.rol === 'admin' ? '' : 'none';
     if (document.getElementById('sb-usuarios')) document.getElementById('sb-usuarios').style.display = isAdmin ? '' : 'none';
+    if (document.getElementById('sb-instagram')) document.getElementById('sb-instagram').style.display = _puedeIgCreditos() ? '' : 'none';   // v3.9.304
     document.getElementById('sb-nueva').style.display = canEdit() ? '' : 'none';
     // Ocultar lo exclusivo de Presupuestos/Sociedades en este modo (igual para todos los roles, incluido admin)
     document.getElementById('sb-presupuestos').style.display = 'none';
@@ -10812,6 +10813,14 @@ function abrirVinos() {   // v3.9.302: pantalla aparte (como Empleados), no dent
   window._c2Solo = 'vinos';
   _abrirC2();
 }
+// v3.9.304: 📸 Instagram de créditos (@comer.lukaya): botón del menú de Comercializadora, solo tolcese y admin
+function _puedeIgCreditos() { return ['tolcese', 'admin'].includes(String((typeof ME !== 'undefined' && ME && ME.usr) || '')); }
+function abrirIgCreditos() {
+  if (!_puedeIgCreditos()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
+  window._modoPrincipal = 'comercializadora'; aplicarModoSidebar('empleados');   // menú mínimo; «← Comercializadora» vuelve
+  window._c2Solo = 'igcred';
+  _abrirC2();
+}
 function abrirEmpleados() {
   if (!_puedeEmpleados()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
   window._modoPrincipal = 'empleados'; aplicarModoSidebar('empleados');   // v3.9.175: menú propio, no el de Comercializadora
@@ -11023,7 +11032,7 @@ function showV(v) {
   if ((v === 'contabilidad' || v === 'bancos') && !canEdit()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
   if (v === 'contabilidad' && _CONTAB_VIEJA_OCULTA) { if (typeof _puedeContabilidad2 === 'function' && _puedeContabilidad2()) { toast('La Contabilidad vieja se reemplazó por la nueva', 'warn'); return abrirContabilidad2(); } toast('No tenés permisos para acceder a esta sección', 'warn'); return; }   // v3.9.207
   if (v === 'contabilidad' && (_bloqContab() || !(ME?.rol === 'admin' || ['claudionieva','golcese','tolcese','Invitado'].includes(ME?.usr)))) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
-  if (v === 'contabilidad2' && !_puedeContabilidad2() && window._c2Solo !== 'empleados' && window._c2Solo !== 'vinos' && !(window.C2 && (C2.solo === 'empleados' || C2.solo === 'vinos'))) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }   // v3.9.168: Empleados se abre aunque no vea Contabilidad
+  if (v === 'contabilidad2' && !_puedeContabilidad2() && window._c2Solo !== 'empleados' && window._c2Solo !== 'vinos' && window._c2Solo !== 'igcred' && !(window.C2 && (C2.solo === 'empleados' || C2.solo === 'vinos' || C2.solo === 'igcred'))) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }   // v3.9.168: Empleados se abre aunque no vea Contabilidad
   if (v === 'coeficientes' && ME?.rol !== 'admin') { toast('Solo los administradores cambian coeficientes y cupos', 'warn'); return; }   // v3.9.254
   if (v === 'cordoba' && !_puedeCordoba()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
   if (v === 'administracion' && ['abarco','yohanavarro'].includes(ME?.usr)) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
