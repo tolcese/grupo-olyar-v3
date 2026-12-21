@@ -3245,7 +3245,8 @@ async function guardarPresupuesto(opts) {
   try {
     let _idG = PRESUP_EDIT_ID;
     if (PRESUP_EDIT_ID) {
-      const _pAnt = (PRESUP_CACHE || []).find(x => String(x.id) === String(PRESUP_EDIT_ID));
+      let _pAnt = (PRESUP_CACHE || []).find(x => String(x.id) === String(PRESUP_EDIT_ID));
+      try { const ra = await SB.from('presupuestos').select('*').eq('id', PRESUP_EDIT_ID).maybeSingle(); if (ra.data) _pAnt = ra.data; } catch (e) {}   // v3.9.311: lo guardado de verdad (la lista puede estar vieja si se guardó dos veces seguidas)
       const { error } = await SB.from('presupuestos').update(row).eq('id', PRESUP_EDIT_ID);
       if (error) throw error;
       try {   // v3.9.308: los montos nuevos pasan a la ficha de Córdoba / Sociedades vinculada
