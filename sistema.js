@@ -3142,6 +3142,63 @@ function _presupCambio(row, p) {
     return String(a === null ? '' : a) !== String(b === null ? '' : b);
   });
 }
+// v3.9.308: al guardar un presupuesto ASIGNADO, los montos nuevos pasan a la ficha de la operación vinculada
+// (Contabilidad → Trámites Córdoba: c2_cba_liq · Sociedades: c2_soc_liq). Se mueve lo que cambió: honorarios, «Le cobro»
+// y «Pago yo» de cada gasto, aunque ya esté pagado (queda la diferencia a pagar o a recuperar). Si en la ficha se había
+// puesto otro monto a mano, se le suma la diferencia. Sociedad ya facturada: el honorario no se toca (está en la factura).
+const _PRESUP_GASTOS = [['certificacion', /escriban|certific/, 'Escribanía / certificación de firmas'], ['formularios', /formulario/, 'Formularios'], ['arancel_registro', /arancel/, 'Aranceles del registro'],
+    ['sellado_base', /base imponible/, 'Sellado de base imponible'], ['sellado_prenda', /sellado de prenda/, 'Sellado de prenda'], ['movilidad', /movilidad/, 'Movilidad'], ['altas_bajas', /alta y baja/, 'Alta y Baja'],
+    ['legalizaciones', /legaliz/, 'Legalizaciones'], ['anotaciones_personales', /anotaci/, 'Anotaciones personales'], ['informe_dominio', /informe de dominio/, 'Informe de dominio'],
+    ['renta_municipalidad_valor', /^renta municipalidad$/, 'Renta municipalidad'], ['renta_municipalidad2_valor', /^renta municipalidad 2$/, 'Renta municipalidad 2'],
+    ['multas_caminera_valor', /multas? caminera/, 'Multas caminera'], ['municipalidad_juicios_valor', /juicios? municipalidad/, 'Juicios municipalidad'], ['rentas_juicios_valor', /juicios? rentas/, 'Juicios rentas'],
+    ['gastos_varios', /gastos varios/, 'Gastos varios']];
+async function presupSyncFichas(pid, ant, nuevo) {
+  if (!ant || !nuevo) return null;
+  const N = v => { const x = Number(v); return isFinite(x) ? x : 0; }, R = v => Math.round(v * 100) / 100;
+  const nomN = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  const adj = (cur, o, n) => (cur === undefined || cur === null || Math.abs(N(cur) - o) < 0.5) ? n : Math.max(R(N(cur) + n - o), 0);
+  const cambiaG = _PRESUP_GASTOS.filter(([k]) => Math.abs(N(ant[k]) - N(nuevo[k])) >= 0.005);
+  const hO = N(ant.honorarios), hN = N(nuevo.honorarios), cambiaH = Math.abs(hO - hN) >= 0.005;
+  if (!cambiaG.length && !cambiaH) return null;
+  const [rt, rs, rc] = await Promise.all([SB.from('cba_tramites').select('id,dominio').eq('presupuesto_id', String(pid)),
+    SB.from('sociedades').select('id,nombre_sociedad').eq('presupuesto_id', String(pid)), SB.from('cba_conceptos').select('id,nombre,tipo,activo,orden').eq('tipo', 'egreso')]);
+  const con = rc.data || [], hechos = [], avisos = [];
+  const conDe = (gastos, re) => { const ks = Object.keys(gastos || {}); const enF = con.find(c => ks.includes(String(c.id)) && re.test(nomN(c.nombre))); return enF || con.find(c => c.activo !== false && re.test(nomN(c.nombre))) || null; };
+  const crearCon = async nombre => { const ex = con.find(c => nomN(c.nombre) === nomN(nombre)); if (ex) { if (ex.activo === false) await SB.from('cba_conceptos').update({ activo: true }).eq('id', ex.id); return ex; }
+    const orden = con.reduce((a, c) => Math.max(a, c.orden || 0), 0) + 1; const r = await SB.from('cba_conceptos').insert({ tipo: 'egreso', nombre, orden, creado_por: ME?.usr || null }).select().single(); if (r.error) throw r.error; con.push(r.data); return r.data; };
+  const moverGastos = async gastos => {
+    const G = JSON.parse(JSON.stringify(gastos || {})); let dC = 0;
+    for (const [k, re, nom] of cambiaG) {
+      const o = N(ant[k]), n = N(nuevo[k]); let c = conDe(G, re), e = c ? G[c.id] : null;
+      if (!e) { if (o >= 0.5 || n < 0.5) continue; if (!c) c = await crearCon(nom); G[c.id] = { m: n, c: n, f: '' }; dC += n; continue; }
+      const cAnt = e.c !== undefined && e.c !== null ? N(e.c) : N(e.m); const cNue = adj(cAnt, o, n); dC += cNue - cAnt; e.c = cNue;
+      if (!(Array.isArray(e.fm) && e.fm.length)) e.m = adj(e.m, o, n);   // formularios del stock: el costo sale del stock
+    }
+    return { G, dC: R(dC) };
+  };
+  for (const t of (rt.data || [])) {
+    const r = await SB.from('c2_cba_liq').select('*').eq('tramite_id', t.id).maybeSingle(); const l = r.data; if (!l) continue;   // sin ficha: la ficha lee el presupuesto al abrirse
+    const { G, dC } = await moverGastos(l.gastos); const upd = { gastos: G, actualizado_por: ME?.usr || null, updated_at: new Date().toISOString() };
+    let dH = 0; if (cambiaH) { const h2 = adj(l.honorario, hO, hN); dH = R(h2 - N(l.honorario)); upd.honorario = h2; }
+    if (l.cobrar !== null && l.cobrar !== undefined) upd.cobrar = Math.max(R(N(l.cobrar) + dH + dC), 0);   // monto fijo cargado: se le suma la diferencia
+    const u = await SB.from('c2_cba_liq').update(upd).eq('tramite_id', t.id); if (u.error) { avisos.push('Córdoba ' + (t.dominio || t.id) + ': ' + u.error.message); continue; }
+    hechos.push('Córdoba ' + (t.dominio || t.id));
+    if (typeof registrarHistorial === 'function') registrarHistorial('cba_tramites', t.id, [{ campo: 'Ficha actualizada desde el presupuesto modificado', ant: null, nuevo: ME?.usr || null }]);
+  }
+  for (const so of (rs.data || [])) {
+    const r = await SB.from('c2_soc_liq').select('*').eq('sociedad_id', String(so.id)).maybeSingle(); const l = r.data; if (!l) continue;
+    const upd = { actualizado_por: ME?.usr || null, updated_at: new Date().toISOString() };
+    if (cambiaG.length && l.gastos_ficha && typeof l.gastos_ficha === 'object') upd.gastos_ficha = (await moverGastos(l.gastos_ficha)).G;
+    else if (cambiaG.length) avisos.push('Sociedad ' + (so.nombre_sociedad || so.id) + ': la ficha es de las viejas, los gastos cargalos a mano');
+    if (cambiaH) { if (l.fac_numero) avisos.push('Sociedad ' + (so.nombre_sociedad || so.id) + ': ya está facturada (Factura ' + l.fac_numero + '), el honorario no se cambió'); else upd.honorario = adj(l.honorario, hO, hN); }
+    if (Object.keys(upd).length <= 2) continue;
+    const u = await SB.from('c2_soc_liq').update(upd).eq('sociedad_id', String(so.id)); if (u.error) { avisos.push('Sociedad ' + (so.nombre_sociedad || so.id) + ': ' + u.error.message); continue; }
+    hechos.push('Sociedad ' + (so.nombre_sociedad || so.id));
+    if (typeof registrarHistorial === 'function') registrarHistorial('sociedades', so.id, [{ campo: 'Ficha actualizada desde el presupuesto modificado', ant: null, nuevo: ME?.usr || null }]);
+  }
+  try { if (window.C2 && C2.recargarCaja) C2.recargarCaja(); } catch (e) {}
+  return { hechos, avisos };
+}
 async function guardarPresupuesto(opts) {
   opts = opts || {};
   if (!permPuedeEditar('presup.presupuestos')) { toast('Solo lectura: no tenés permiso para modificar presupuestos', 'warn'); return; }   // v3.9.96
@@ -3188,8 +3245,14 @@ async function guardarPresupuesto(opts) {
   try {
     let _idG = PRESUP_EDIT_ID;
     if (PRESUP_EDIT_ID) {
+      const _pAnt = (PRESUP_CACHE || []).find(x => String(x.id) === String(PRESUP_EDIT_ID));
       const { error } = await SB.from('presupuestos').update(row).eq('id', PRESUP_EDIT_ID);
       if (error) throw error;
+      try {   // v3.9.308: los montos nuevos pasan a la ficha de Córdoba / Sociedades vinculada
+        const sy = await presupSyncFichas(PRESUP_EDIT_ID, _pAnt, row);
+        if (sy && sy.hechos.length) toast('Montos nuevos pasados a la ficha: ' + sy.hechos.join(', ') + ' ✓', 'ok');
+        if (sy && sy.avisos.length) toast(sy.avisos.join(' · '), 'warn');
+      } catch (e) { toast('El presupuesto se guardó, pero no se pudo actualizar la ficha vinculada: ' + (e.message || e) + '. Avisá.', 'warn'); }
     } else {
       const { data: _nuevoP, error } = await SB.from('presupuestos').insert(row).select().single();
       if (error) throw error;
