@@ -10966,6 +10966,15 @@ function abrirContabilidad2() {
   window._c2Solo = null;
   _abrirC2();
 }
+// v3.9.312: carga contabilidad2.js sin abrir la pantalla (para usar sus cuentas desde Córdoba)
+function cargarC2Script() {
+  return new Promise((ok, no) => {
+    if (window.C2 && typeof window.C2.init === 'function') return ok();
+    let s = document.getElementById('c2-script');
+    if (!s) { s = document.createElement('script'); s.id = 'c2-script'; s.src = 'contabilidad2.js?v=' + encodeURIComponent(window.OLYAR_VER || Date.now()); document.head.appendChild(s); }
+    s.addEventListener('load', () => ok()); s.addEventListener('error', () => { s.remove(); no(new Error('No se pudo cargar contabilidad2.js')); });
+  });
+}
 function _abrirC2() {
   showV('contabilidad2');
   if (window.C2 && typeof window.C2.init === 'function') { window.C2.init(); return; }

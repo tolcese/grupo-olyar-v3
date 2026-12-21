@@ -3744,7 +3744,8 @@
     y.G.filter(g => !g.dev).forEach(g => { const v = g.lq ? g.m : g.c; if (v) M[liqRengDe((g.con || {}).nombre)] += v; });
     M.hon = r2(y.hon || 0);
     const total = r2(LIQ_RENG.reduce((a, r) => a + (M[r[2]] || 0), 0)), entregado = r2((y.cobrado || 0) + (y.efSin || 0)), saldo = r2(total - entregado);
-    return { t, y, pre, M, total, entregado, saldo, fecha: (y.LQ && y.LQ.f) || hoy() };
+    const dv = y.G.find(g => g.dev), devuelto = !!dv && dv.pag >= 0.5 && dv.pend < 0.5;   /* v3.9.312 */
+    return { t, y, pre, M, total, entregado, saldo, devuelto, fecha: (y.LQ && y.LQ.f) || hoy() };
   };
   C2.cbaLiqCanvas = async function (D) {
     const W = 1240, H = 1754, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
@@ -3773,7 +3774,7 @@
     y += 66; txt('EFECTIVO ENTREGADO A CUENTA:', xT + 160, y, F(30, true, true)); txt('$', xS + 10, y, F(30, true)); txt(mon(D.entregado), xV, y, F(30, true), 'right'); line(xS, y + 12, R, y + 12, 2);
     y += 70; txt('SALDO:', xT + 330, y, F(34, true)); line(xT + 330, y + 6, xT + 450, y + 6, 2.5); txt('$', xS + 10, y, F(30, true));
     g.fillStyle = D.saldo <= -0.5 ? '#1d4ed8' : D.saldo >= 0.5 ? '#b45309' : '#000'; txt(D.saldo ? (D.saldo < 0 ? '−' : '') + mon(Math.abs(D.saldo)) : '0', xV, y, F(34, true), 'right');
-    txt(D.saldo <= -0.5 ? 'A DEVOLVER AL CLIENTE' : D.saldo >= 0.5 ? 'A PAGAR POR EL CLIENTE' : 'SIN SALDO', xV, y + 40, F(22, true), 'right'); g.fillStyle = '#000'; line(xS, y + 12, R, y + 12, 2);
+    txt(D.saldo <= -0.5 ? (D.devuelto ? 'DEVUELTO AL CLIENTE' : 'A DEVOLVER AL CLIENTE') : D.saldo >= 0.5 ? 'A PAGAR POR EL CLIENTE' : 'SIN SALDO', xV, y + 40, F(22, true), 'right'); g.fillStyle = '#000'; line(xS, y + 12, R, y + 12, 2);
     y += 96; txt('OBSERVACIONES:', L + 20, y, F(26, true)); txt('Liquidación del ' + fD(D.fecha) + (t.tramite ? ' · ' + t.tramite : ''), L + 270, y, F(24));
     line(L + 260, y + 10, R - 20, y + 10, 1); line(L + 20, y + 60, R - 20, y + 60, 1); line(L + 20, y + 110, R - 20, y + 110, 1);
     return cv;
@@ -3786,6 +3787,17 @@
       <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-bottom:8px">Así le llega al cliente. ${D.saldo <= -0.5 ? 'Hay que devolverle <b>' + $c(-D.saldo) + '</b>.' : D.saldo >= 0.5 ? 'El cliente debe <b>' + $c(D.saldo) + '</b>.' : 'Sin saldo.'}</div>
       <img src="${url}" alt="Liquidación" style="width:100%;max-width:620px;display:block;margin:0 auto;border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.08)">`,
       `<button class="c2-btn" onclick="C2.cerrarModal();C2.cbaFicha(${D.t.id})">Volver a la ficha</button><button class="c2-btn pri" onclick="C2.cbaLiqDescargar()">⬇️ Descargar imagen</button>`);
+  };
+  // v3.9.312: desde Córdoba (todos los que usan Córdoba): trámite finalizado + liquidado + (si había que devolver) devolución pagada
+  C2.cbaLiqParaCba = async function (id) {
+    await cargarCaja();
+    const t = cbaT(id); if (!t) return { ok: false, motivo: 'No se encontró el trámite' };
+    if (!(t.entrega_doc_cliente || t.terminado)) return { ok: false, motivo: 'Primero el trámite tiene que estar finalizado' };
+    const y = C2.cbaCalc(t);
+    if (!y.LQ) return { ok: false, motivo: 'Todavía no se liquidó con el cliente (se hace en Contabilidad → Trámites Córdoba → ficha → Liquidar)' };
+    if (num(y.LQ.saldo) >= 0.5) { const d = y.G.find(g => g.dev); if (!d || d.pend >= 0.5 || !(d.pag >= 0.5)) return { ok: false, motivo: 'Falta devolverle la plata al cliente (' + $c(num(y.LQ.saldo)) + '): se habilita cuando se paga la devolución' }; }
+    const D = await C2.cbaLiqDatos(id), cv = await C2.cbaLiqCanvas(D);
+    return { ok: true, url: cv.toDataURL('image/png'), nom: 'Liquidacion_' + String(t.dominio || t.id).replace(/[^A-Za-z0-9]/g, '') + '_' + D.fecha + '.png', saldo: D.saldo };
   };
   C2.cbaLiqDescargar = function () { const o = C2._liqImg; if (!o) return; const a = document.createElement('a'); a.href = o.url; a.download = o.nom; document.body.appendChild(a); a.click(); a.remove(); };
   C2.cbaLiqModal = function (id) {

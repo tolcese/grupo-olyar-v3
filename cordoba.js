@@ -684,6 +684,7 @@
           ${r.presupuesto_id ? `<a href="#" class="cba-mini" style="text-align:center" onclick="CBA.verPresupuesto(${r.id},true);return false">cambiar el presupuesto vinculado</a>` : ''}
           ${r.presupuesto_id && CBA.caja.ok && !act.some(m => m.tipo === 'ingreso') && typeof presupReingresar === 'function' && puedeEd('tramites') ? `<button class="btn2 pri" onclick="presupReingresar('${esc(r.presupuesto_id)}')" title="La transferencia del presupuesto no está en Caja (o se anuló)">💰 Ingresar la transferencia del presupuesto en Caja</button>` : ''}
           <button class="btn2 wa" onclick="CBA.whatsapp(${r.id})">📲 Avisar por WhatsApp</button>
+          ${finDe(r) && !canc(r) ? `<button class="btn2" onclick="CBA.liqImagen(${r.id})" title="Se habilita cuando está liquidado y, si había que devolverle plata, ya se le devolvió">🖼️ Liquidación para el cliente</button>` : ''}
           ${typeof abrirFormEscOp === 'function' && typeof _puedeFormularios === 'function' && (_puedeFormularios() || (typeof _puedeEscribania === 'function' && _puedeEscribania())) ? `<button class="btn2" onclick="CBA.formEsc(${r.id})">📄 Formularios y escribanía</button>` : ''}
           ${puedeEd('tramites') ? (canc(r) ? `<button class="btn2" onclick="CBA.reactivar(${r.id})">↩ Reactivar trámite</button>` : (r.terminado ? `<button class="btn2" onclick="CBA.setTerminado(${r.id},false)">↩ Reabrir trámite</button>` : !r.entrega_doc_cliente ? `<button class="btn2" onclick="CBA.setTerminado(${r.id},true)">✔ Marcar como terminado</button>` : '') + (!finDe(r) ? `<button class="btn2 canc" onclick="CBA.cancelar(${r.id})">🚫 Cancelado / No avanzado</button>` : '')) : ''}
         </div>
@@ -1107,6 +1108,17 @@
   document.addEventListener('input', _marcarSucio); document.addEventListener('change', _marcarSucio);
   // v3.9.157: formularios usados y envíos a escribanía de este trámite
   CBA.formEsc = function (id) { const r = CBA.rows.find(x => String(x.id) === String(id)); if (!r) return; abrirFormEscOp('cordoba', r.id, [r.dominio, r.comprador, r.tramite].filter(Boolean).join(' · ')); };
+  // v3.9.312: imagen de la liquidación para el cliente (la arma Contabilidad; acá solo se ve y se descarga)
+  CBA.liqImagen = async function (id) {
+    if (typeof cargarC2Script !== 'function') { toast('Actualizá la página (falta la versión nueva del sistema)', 'warn'); return; }
+    toast('Armando la liquidación…', 'ok');
+    let R; try { await cargarC2Script(); R = await window.C2.cbaLiqParaCba(id); } catch (e) { toast('No se pudo armar: ' + (e.message || e), 'er'); return; }
+    if (!R.ok) { toast(R.motivo, 'warn'); return; }
+    CBA._liqImg = R;
+    modal('🖼️ Liquidación para el cliente', `<img src="${R.url}" alt="Liquidación" style="width:100%;max-width:560px;display:block;margin:0 auto;border:1px solid #e2e8f0;border-radius:6px">`,
+      `<button class="btn2" onclick="CBA.cerrar()">Cerrar</button><button class="btn2 pri" onclick="CBA.liqBajar()">⬇️ Descargar imagen</button>`);
+  };
+  CBA.liqBajar = function () { const o = CBA._liqImg; if (!o) return; const a = document.createElement('a'); a.href = o.url; a.download = o.nom; document.body.appendChild(a); a.click(); a.remove(); };
   CBA.verPresupuesto = function (id, elegir) {
     const r = CBA.rows.find(x => String(x.id) === String(id)); if (!r) return;
     if (CBA._sucio) { toast('Tenés cambios sin guardar en el trámite: tocá Guardar primero (o Cancelar si no querés guardarlos).', 'warn'); return; }
