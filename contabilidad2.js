@@ -3733,9 +3733,10 @@
     ['', 'PATENTES MUNICIPALES', 'pmun'], ['', 'PATENTES DE RENTAS (DGR)', 'dgr'], ['', 'MULTAS', 'multas'], ['7.', 'MOVILIDAD', 'mov'], ['8.', 'HONORARIOS', 'hon'],
     ['9.', 'HONORARIOS TRAMITE MUNICIPALIDAD Y RENTAS', 'hmr']];
   const liqRengDe = nom => { const n = cbaNomN(nom);
-    if (/arancel/.test(n)) return 'aran'; if (/formulario/.test(n)) return 'form'; if (/escriban|certific/.test(n)) return 'cert'; if (/titularidad/.test(n)) return 'tit';
+    if (/arancel|sellado/.test(n)) return 'aran';   /* v3.9.310: aranceles y sellados juntos en el 1 */ if (/formulario/.test(n)) return 'form'; if (/escriban|certific/.test(n)) return 'cert'; if (/titularidad/.test(n)) return 'tit';
     if (/alta/.test(n)) return 'alta'; if (/baja/.test(n)) return 'baja'; if (/multa/.test(n)) return 'multas'; if (/movilidad/.test(n)) return 'mov';
-    if (/renta municipalidad|juicios? municipalidad|patente/.test(n)) return 'pmun'; if (/rentas|dgr/.test(n)) return 'dgr'; return 'varios'; };
+    if (/renta municipalidad 2|rentas|dgr/.test(n)) return 'dgr';   // v3.9.310: «Renta municipalidad 2» es la deuda de Rentas
+    if (/renta municipalidad|municipal|patente/.test(n)) return 'pmun'; return 'varios'; };
   C2.cbaLiqDatos = async function (id) {
     const t = cbaT(id); if (!t) return null; const y = C2.cbaCalc(t);
     let pre = null; if (t.presupuesto_id) { try { const r = await SB.from('presupuestos').select('marca,modelo_anio,valuacion_dnrpa,registro,agencia').eq('id', t.presupuesto_id).maybeSingle(); pre = r.data || null; } catch (e) { } }
@@ -3757,7 +3758,7 @@
     let y = T + 130; const w1 = txt('GESTORIA GUSTAVO A. OLCESE', W / 2 - 60, y, F(46, true), 'center'); line(W / 2 - 60 - w1 / 2, y + 7, W / 2 - 60 + w1 / 2, y + 7, 3);
     y += 70; const w2 = txt('LIQUIDACIÓN DEL TRÁMITE', W / 2, y, F(28, true), 'center'); line(W / 2 - w2 / 2, y + 5, W / 2 + w2 / 2, y + 5, 2);
     y += 40; line(L, y, R, y, 6);
-    const t = D.t, pre = D.pre || {}, fld = (lbl, val, x, yy, w) => { const lw = txt(lbl, x, yy, F(28, true)); txt(String(val || ''), x + lw + 14, yy, F(27)); line(x + lw + 8, yy + 8, x + w, yy + 8, 1); };
+    const t = D.t, pre = D.pre || {}, fld = (lbl, val, x, yy, w) => { const lw = txt(lbl, x, yy, F(28, true)); let sz = 27; g.font = F(sz); while (sz > 16 && g.measureText(String(val || '')).width > w - lw - 24) { sz--; g.font = F(sz); } txt(String(val || ''), x + lw + 14, yy, F(sz)); line(x + lw + 8, yy + 8, x + w, yy + 8, 1); };
     const mid = L + 610; y += 58;
     fld('AGENCIA:', t.agencia || pre.agencia || '', L + 20, y, mid - L - 40); fld('PARTICULARES:', t.agencia || pre.agencia ? '' : 'SÍ', mid, y, R - mid - 20);
     y += 58; fld('CLIENTE:', t.comprador || '', L + 20, y, R - L - 40);
