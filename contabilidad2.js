@@ -8911,6 +8911,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       C2.vin.ok = true; C2.vin.err = null;
     } catch (e) { C2.vin.ok = false; C2.vin.err = /c2_vino|does not exist|schema cache/i.test(errTxt(e)) ? 'faltaSQL' : e; Object.keys(VIN_T).forEach(k => { C2.vin[k] = []; }); }
     C2.vin._X = null;
+    await cargarIG();   // v3.9.303
   }
   C2.cargarVinos = cargarVinos;
   const vById = (arr, id) => (C2.vin[arr] || []).find(x => String(x.id) === String(id));
@@ -9054,8 +9055,242 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   const mini = t => `<div class="c2-f" style="font-size:var(--c2-fs-xs)">${t}</div>`;
   const bBtn = (txt, on, tit, pri) => `<button class="c2-btn${pri ? ' pri' : ''}" style="padding:4px 9px" ${tit ? `title="${tit}"` : ''} onclick="${on}">${txt}</button>`;
 
+  // ══ v3.9.303: 📸 INSTAGRAM dentro de Vinos (pedido del dueño 21/12). Claude arma el plan de cada semana (posts e historias
+  // sobre las bodegas y vinos de la lista, historias y datos curiosos) y lo carga como «borrador» con ig_cargar_plan.py;
+  // acá se aprueba, se piden cambios, se descarga la placa y se marca publicado. Nunca precios. Las ventas son pedidos
+  // de Vinos con origen «Instagram» y el post que las trajo; las consultas por DM/WhatsApp se anotan aparte.
+  const IG_T = { ig: 'c2_vino_ig', igc: 'c2_vino_ig_consultas', igm: 'c2_vino_ig_metricas' };
+  Object.assign(C2.vin, { ig: [], igc: [], igm: [], igOk: false, igSem: '', igFotos: {} });
+  async function cargarIG() {   // aparte de cargarVinos: si falta el SQL, Vinos sigue andando
+    try {
+      const ks = Object.keys(IG_T), rs = await Promise.all(ks.map(k => SB.from(IG_T[k]).select('*').order('id')));
+      rs.forEach((r, i) => { if (r.error) throw r.error; C2.vin[ks[i]] = r.data || []; });
+      C2.vin.igOk = true;
+    } catch (e) { C2.vin.igOk = false; console.warn('Instagram (Vinos)', e); }
+  }
+  const IG_EST = { borrador: ['📝 Para revisar', 'am'], cambios: ['✏️ Pediste cambios', 're'], aprobado: ['✅ Aprobado', 'gr'], publicado: ['📲 Publicado', 'bl'], descartado: ['🚫 Descartado', ''] };
+  const IG_FMT = { post: 'Post', carrusel: 'Carrusel', reel: 'Reel', historia: 'Historia' };
+  const IG_TIPO = { venta: '🛒 Venta', educativo: '🎓 Aprendé', bodega: '🏛️ Bodega', curiosidad: '💡 Dato curioso' };
+  const IG_FONDOS = { bordo: ['#7A071C', '#F6F0E6', '#EA9E58'], claro: ['#EDF1E9', '#2A0F18', '#7A071C'], naranja: ['#EA9E58', '#2A0F18', '#7A071C'], verde: ['#7E9457', '#F6F0E6', '#2A0F18'] };
+  const IG_MARCA = 'CAVA 45';
+  const IG_DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+  const igLunes = f => { const d = new Date(String(f).slice(0, 10) + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
+  const igDia = f => { const d = new Date(String(f).slice(0, 10) + 'T12:00:00'); return IG_DIAS[d.getDay()] + ' ' + fD(f).slice(0, 5); };
+  const igB = (e) => `<span class="c2-b ${IG_EST[e][1]}">${IG_EST[e][0]}</span>`;
+  const igVivos = () => C2.vin.ig.filter(p => !p.anulado);
+  const igPorRevisar = () => igVivos().filter(p => p.estado === 'borrador' || p.estado === 'cambios').length;
+  const igNom = id => { const p = vById('ig', id); return p ? igDia(p.fecha) + ' · ' + p.titulo : '—'; };
+  const igPrecio = /\$\s*\d|\bARS\b|\d[\d.,]*\s*(pesos|lucas)/i;
+  function igSemanas() { return [...new Set(igVivos().map(p => igLunes(p.fecha)))].sort().reverse(); }
+  function igSemanaActual() {
+    const S = igSemanas(); if (C2.vin.igSem && S.includes(C2.vin.igSem)) return C2.vin.igSem;
+    const pend = igVivos().filter(p => p.estado === 'borrador' || p.estado === 'cambios').map(p => igLunes(p.fecha)).sort();
+    return pend[0] || S.find(s => s <= igLunes(hoy())) || S[S.length - 1] || '';
+  }
+  function igVentas(X) {   // pedidos que vinieron de cada post
+    const V = {};
+    Object.values(X.PD).forEach(d => { if (d.p.ig_id) { const v = V[d.p.ig_id] || (V[d.p.ig_id] = { n: 0, total: 0, peds: [] }); v.n++; v.total = r2(v.total + d.total); v.peds.push(d); } });
+    return V;
+  }
+  // ── placa (imagen 1080 × 1350 para posts, 1080 × 1920 para historias y reels), dibujada en el navegador ──
+  let igFuentes = null;
+  function igCargarFuentes() {
+    if (igFuentes) return igFuentes;
+    if (!document.getElementById('c2-ig-fuentes')) { const l = document.createElement('link'); l.id = 'c2-ig-fuentes'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Playfair+Display:wght@600&display=swap'; document.head.appendChild(l); }
+    igFuentes = document.fonts ? Promise.all(['600 100px "Playfair Display"', '400 40px Jost', '500 40px Jost', '600 40px Jost'].map(f => document.fonts.load(f))).catch(() => {}) : Promise.resolve();
+    return igFuentes;
+  }
+  function igLineas(ctx, t, ancho) {
+    const out = []; let l = '';
+    String(t || '').split(/\s+/).forEach(p => { const pr = l ? l + ' ' + p : p; if (ctx.measureText(pr).width > ancho && l) { out.push(l); l = p; } else l = pr; });
+    if (l) out.push(l); return out;
+  }
+  function igDibujar(cv, p) {
+    const pl = p.placa || {}, alto = p.formato === 'historia' || p.formato === 'reel' ? 1920 : 1350, W = 1080, m = 90, k = alto > 1500 ? 1.35 : 1.15;
+    cv.width = W; cv.height = alto;
+    const ctx = cv.getContext('2d'), col = IG_FONDOS[pl.fondo] || IG_FONDOS.bordo, foto = C2.vin.igFotos[p.id];
+    const J = (w, s) => `${w} ${Math.round(s)}px Jost, "Helvetica Neue", Arial, sans-serif`;
+    ctx.fillStyle = col[0]; ctx.fillRect(0, 0, W, alto);
+    let y0 = 0;
+    if (foto) {
+      const h = Math.round(alto * 0.56), e = Math.max(W / foto.width, h / foto.height), fw = foto.width * e, fh = foto.height * e;
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, h); ctx.clip(); ctx.drawImage(foto, (W - fw) / 2, (h - fh) / 2, fw, fh); ctx.restore(); y0 = h;
+    }
+    ctx.fillStyle = col[1];
+    if (!foto) { ctx.font = J(600, 34); ctx.letterSpacing = '8px'; ctx.fillText(IG_MARCA, m, 150); ctx.letterSpacing = '0px'; }
+    let tam = foto ? 84 : (alto > 1500 ? 118 : 104), lin;
+    do { ctx.font = `600 ${tam}px "Playfair Display", Georgia, serif`; lin = igLineas(ctx, pl.grande || p.titulo, W - 2 * m); tam -= 4; } while (lin.length > (foto ? 3 : 5) && tam > 50);
+    tam += 4;
+    ctx.font = J(400, 40 * k); const ch = igLineas(ctx, pl.chico, W - 2 * m), salto = Math.round(52 * k);
+    const bloque = (pl.arriba ? 80 * k : 0) + lin.length * tam * 1.15 + (ch.length ? 30 + ch.length * salto : 0);
+    const ini = foto ? y0 + 70 : 230, fin = alto - 190;
+    let y = foto ? ini : Math.max(ini, ini + (fin - ini - bloque) / 2);
+    if (pl.arriba) { ctx.fillStyle = col[2]; ctx.font = J(600, 34 * k); ctx.letterSpacing = '5px'; ctx.fillText(String(pl.arriba).toUpperCase(), m, y + 34 * k); ctx.letterSpacing = '0px'; y += 80 * k; }
+    ctx.fillStyle = col[1]; ctx.font = `600 ${tam}px "Playfair Display", Georgia, serif`;
+    lin.forEach(l => { y += tam; ctx.fillText(l, m, y); y += tam * 0.15; });
+    if (ch.length) { y += 30; ctx.font = J(400, 40 * k); ctx.globalAlpha = 0.85; ch.forEach(l => { y += salto; ctx.fillText(l, m, y); }); ctx.globalAlpha = 1; }
+    ctx.fillStyle = col[2]; ctx.fillRect(m, alto - 150, 120, 6);
+    ctx.fillStyle = col[1]; ctx.font = J(500, 36 * k); if (pl.abajo) ctx.fillText(pl.abajo, m, alto - 90);
+    if (foto || alto > 1500) { ctx.textAlign = 'right'; ctx.font = J(600, 30); ctx.letterSpacing = '6px'; ctx.fillText(IG_MARCA, W - m, alto - 90); ctx.textAlign = 'left'; ctx.letterSpacing = '0px'; }
+  }
+  C2.igDibujarTodo = function () {
+    igCargarFuentes().then(() => document.querySelectorAll('canvas[data-igplaca]').forEach(cv => { const p = vById('ig', cv.dataset.igplaca); if (p) igDibujar(cv, p); }));
+  };
+  // ── pestaña ──
+  function vinTabInstagram(X, w) {
+    const K = C2.vin;
+    if (!K.igOk) return aviso('Falta preparar Instagram', 'Hay que correr sql/vinos_instagram.sql en Supabase.');
+    const S = igSemanas(), sem = K.igSem = igSemanaActual(), V = igVentas(X);
+    const ps = igVivos().filter(p => igLunes(p.fecha) === sem && p.estado !== 'descartado').sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || '')));
+    const cuenta = {}; ps.forEach(p => { cuenta[p.estado] = (cuenta[p.estado] || 0) + 1; });
+    const semBtns = S.map(s => `<button class="c2-btn${s === sem ? ' pri' : ''}" style="padding:4px 9px" onclick="C2.vin.igSem='${s}';C2.render()">Semana del ${fD(s).slice(0, 5)}</button>`).join('');
+    const tarjeta = p => {
+      const alta = p.formato === 'historia' || p.formato === 'reel', v = V[p.id];
+      const edita = w && (p.estado === 'borrador' || p.estado === 'cambios');
+      return `<div class="c2-card" style="padding:10px;margin:0">
+        <canvas data-igplaca="${p.id}" style="width:100%;aspect-ratio:${alta ? '1080/1920' : '1080/1350'};border-radius:8px;display:block;background:#eee"></canvas>
+        <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:8px"><b style="text-transform:capitalize">${igDia(p.fecha)}${p.hora ? ' · ' + vEsc(p.hora) : ''}</b><span class="c2-b">${IG_FMT[p.formato]}</span><span class="c2-b">${IG_TIPO[p.tipo] || p.tipo}</span>${igB(p.estado)}</div>
+        <div style="font-weight:800;margin:6px 0">${vEsc(p.titulo)}</div>
+        <div style="white-space:pre-wrap;font-size:var(--c2-fs-sm);background:var(--surface,#f7f7f7);border-radius:8px;padding:8px;max-height:${alta ? 150 : 240}px;overflow:auto">${vEsc(p.texto)}${p.hashtags ? `\n\n<span style="color:var(--blue)">${vEsc(p.hashtags)}</span>` : ''}</div>
+        ${p.vinos ? mini('🍷 ' + vEsc(p.vinos)) : ''}${p.imagen ? mini('📷 ' + vEsc(p.imagen)) : ''}
+        ${p.estado === 'cambios' ? `<div class="c2-b re" style="display:block;white-space:normal;margin-top:6px">Pediste: ${vEsc(p.comentario)}</div>` : ''}
+        ${p.publicado_url ? mini(`<a href="${vEsc(p.publicado_url)}" target="_blank" rel="noopener">Ver publicación ↗</a>`) : ''}
+        ${v ? mini(`<b>🧾 ${v.n} pedido${v.n !== 1 ? 's' : ''} · ${$c(v.total)}</b>`) : ''}
+        <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px">
+          ${edita ? bBtn('✅ Aprobar', `C2.igEstado(${p.id},'aprobado')`, '', true) + bBtn('✏️ Pedir cambios', `C2.igCambios(${p.id})`) + bBtn('🚫', `C2.igEstado(${p.id},'descartado')`, 'Descartar') : ''}
+          ${w && p.estado === 'aprobado' ? bBtn('📲 Marcar publicado', `C2.igPublicado(${p.id})`, '', true) + bBtn('↩️', `C2.igEstado(${p.id},'borrador')`, 'Volver a revisar') : ''}
+          ${bBtn('📋 Copiar texto', `C2.igCopiar(${p.id},this)`)}${bBtn('⬇️ Placa', `C2.igBajar(${p.id})`, 'Descargar la imagen')}
+          <label class="c2-btn" style="padding:4px 9px;cursor:pointer" title="Poner una foto tuya arriba de la placa">🖼️ Foto<input type="file" accept="image/*" hidden onchange="C2.igFoto(${p.id},this)"></label>
+        </div></div>`;
+    };
+    const posts = ps.filter(p => p.formato !== 'historia'), hist = ps.filter(p => p.formato === 'historia');
+    let h = `<div class="c2-card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center">
+        <div><b>Plan de Instagram</b>${mini('Lo armo cada viernes para la semana siguiente. Ningún post lleva precios. Si pedís cambios, el viernes te mando la versión nueva (o pedímela antes).')}</div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap">${semBtns}</div></div>
+        ${ps.length ? `<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">${Object.keys(IG_EST).filter(e => cuenta[e]).map(e => igB(e) + ' ' + cuenta[e]).join(' ')}
+        ${w && cuenta.borrador ? bBtn('✅ Aprobar todo lo que está para revisar', 'C2.igAprobarSemana()', '', true) : ''}</div>` : ''}</div>`;
+    if (!ps.length) h += '<div class="c2-card c2-empty">Todavía no hay plan para esta semana.</div>';
+    if (posts.length) h += `<h3 style="margin:6px 0 8px">Posts (${posts.length})</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px">${posts.map(tarjeta).join('')}</div>`;
+    if (hist.length) h += `<h3 style="margin:16px 0 8px">Historias (${hist.length})</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px">${hist.map(tarjeta).join('')}</div>`;
+    // ventas por post
+    const conV = Object.keys(V).map(id => ({ p: vById('ig', id), v: V[id] })).filter(x => x.p).sort((a, b) => b.v.total - a.v.total);
+    const totIG = Object.values(X.PD).filter(d => d.p.origen === 'Instagram');
+    h += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;margin-top:16px">
+      <div class="c2-card" style="margin:0"><h3 style="margin:0 0 6px">🧾 Ventas que vinieron de Instagram</h3>${mini('Cuando cargás un pedido elegí «Vino de: Instagram» y el post. Total: <b>' + totIG.length + ' pedidos · ' + $c(r2(totIG.reduce((a, d) => a + d.total, 0))) + '</b>')}
+        ${conV.length ? `<table class="c2-t"><thead><tr><th>Post</th><th class="n">Pedidos</th><th class="n">Total</th></tr></thead><tbody>${conV.map(x => `<tr><td>${vEsc(igNom(x.p.id))}</td><td class="n">${x.v.n}</td><td class="n">${$c(x.v.total)}</td></tr>`).join('')}</tbody></table>` : '<div class="c2-empty" style="padding:10px">Todavía no hay pedidos marcados con un post.</div>'}</div>
+      <div class="c2-card" style="margin:0"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0 0 6px">💬 Consultas por DM y WhatsApp</h3>${w ? bBtn('➕ Consulta', 'C2.igConsulta()', '', true) : ''}</div>
+        ${K.igc.filter(c => !c.anulado).length ? `<table class="c2-t"><thead><tr><th>Fecha</th><th>Quién</th><th>Vino</th><th>Resultado</th><th></th></tr></thead><tbody>${K.igc.filter(c => !c.anulado).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.id - a.id).slice(0, 40).map(c => `<tr><td>${fD(c.fecha)}${mini(vEsc(c.canal))}</td><td>${vEsc(c.quien)}${c.ig_id ? mini('📸 ' + vEsc(igNom(c.ig_id))) : ''}${c.notas ? mini(vEsc(c.notas)) : ''}</td><td>${vEsc(c.vino || '')}</td><td>${w ? `<select onchange="C2.igResultado(${c.id},this.value)">${['pendiente', 'compró', 'no compró'].map(r => `<option${c.resultado === r ? ' selected' : ''}>${r}</option>`).join('')}</select>` : vEsc(c.resultado)}</td><td class="n">${w && c.resultado !== 'no compró' && !c.pedido_id ? bBtn('🧾', `C2.igAPedido(${c.id})`, 'Hacer el pedido') : c.pedido_id ? 'N° ' + c.pedido_id : ''}</td></tr>`).join('')}</tbody></table>${mini(K.igc.filter(c => !c.anulado && c.resultado === 'compró').length + ' de ' + K.igc.filter(c => !c.anulado).length + ' consultas terminaron en compra.')}` : '<div class="c2-empty" style="padding:10px">Sin consultas. Podés pasarme capturas y las cargo yo.</div>'}</div></div>`;
+    // métricas
+    const MC = [['seguidores', 'Seguidores'], ['alcance', 'Alcance'], ['interacciones', 'Interacciones'], ['guardados', 'Guardados'], ['visitas_perfil', 'Visitas al perfil'], ['clics_link', 'Clics al link']];
+    const ms = K.igm.slice().sort((a, b) => String(b.semana).localeCompare(String(a.semana)));
+    h += `<div class="c2-card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0 0 6px">📈 Métricas por semana</h3>${w ? bBtn('➕ Cargar semana', 'C2.igMetrica()', '', true) : ''}</div>${mini('Salen de Instagram → Panel profesional (o mandame la captura).')}
+      ${ms.length ? `<div style="overflow-x:auto"><table class="c2-t"><thead><tr><th>Semana del</th>${MC.map(c => `<th class="n">${c[1]}</th>`).join('')}</tr></thead><tbody>${ms.map(m => `<tr><td>${fD(m.semana)}</td>${MC.map(c => `<td class="n">${m[c[0]] == null ? '—' : fmtNum(m[c[0]])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="c2-empty" style="padding:10px">Sin métricas cargadas.</div>'}</div>`;
+    setTimeout(C2.igDibujarTodo, 0);
+    return h;
+  }
+  // ── acciones ──
+  const igUpd = (id, row) => SB.from(IG_T.ig).update(Object.assign(row, { actualizado_por: quien(), updated_at: new Date().toISOString() })).eq('id', id);
+  const igRefresh = async () => { await cargarIG(); C2.render(); };
+  C2.igEstado = async function (id, estado, extra) {
+    if (!vinW()) return;
+    const r = await igUpd(id, Object.assign({ estado }, extra || {}));
+    if (r.error) { toast('No se pudo: ' + errTxt(r.error), 'warn'); return; }
+    vinHist('c2_vino_ig', id, 'estado', (vById('ig', id) || {}).estado, estado);
+    C2.cerrarModal(); toast(IG_EST[estado][0], 'ok'); igRefresh();
+  };
+  C2.igAprobarSemana = async function () {
+    if (!vinW()) return;
+    const ids = igVivos().filter(p => igLunes(p.fecha) === C2.vin.igSem && p.estado === 'borrador').map(p => p.id);
+    if (!ids.length || !confirm('¿Aprobar las ' + ids.length + ' piezas que están para revisar?')) return;
+    const r = await SB.from(IG_T.ig).update({ estado: 'aprobado', actualizado_por: quien(), updated_at: new Date().toISOString() }).in('id', ids);
+    if (r.error) { toast('No se pudo: ' + errTxt(r.error), 'warn'); return; }
+    toast(ids.length + ' aprobadas ✓', 'ok'); igRefresh();
+  };
+  C2.igCambios = function (id) {
+    const p = vById('ig', id); if (!p) return;
+    C2.modal('✏️ Pedir cambios', `<div style="font-weight:700;margin-bottom:6px">${vEsc(p.titulo)}</div><label class="c2m-l">¿Qué querés cambiar?<textarea id="c2ig-c" rows="4" style="width:100%" placeholder="Ej.: cambiá el vino por uno de Catena, hacelo más corto, otra foto…">${vEsc(p.estado === 'cambios' ? p.comentario : '')}</textarea></label>`,
+      `<button class="c2-btn pri" onclick="C2.igCambiosOk(${id})">Enviar</button>`);
+  };
+  C2.igCambiosOk = function (id) { const c = String(val('c2ig-c') || '').trim(); if (!c) return mErr('Escribí qué querés cambiar'); C2.igEstado(id, 'cambios', { comentario: c }); };
+  C2.igPublicado = function (id) {
+    C2.modal('📲 Marcar publicado', `<label class="c2m-l">Link del post (opcional)<input type="url" id="c2ig-u" placeholder="https://www.instagram.com/p/…"></label><label class="c2m-l">Fecha<input type="date" id="c2ig-f" value="${hoy()}"></label>`,
+      `<button class="c2-btn pri" onclick="C2.igEstado(${id},'publicado',{publicado_url:String(val('c2ig-u')||'').trim()||null,publicado_el:val('c2ig-f')||hoy()})">Guardar</button>`);
+  };
+  C2.igCopiar = function (id, b) {
+    const p = vById('ig', id); if (!p) return;
+    navigator.clipboard.writeText(p.texto + (p.hashtags ? '\n\n' + p.hashtags : '')).then(() => { const t = b.textContent; b.textContent = '✓ Copiado'; setTimeout(() => { b.textContent = t; }, 1500); }).catch(() => toast('No se pudo copiar', 'warn'));
+  };
+  C2.igBajar = function (id) {
+    const cv = document.querySelector(`canvas[data-igplaca="${id}"]`), p = vById('ig', id); if (!cv || !p) return;
+    const a = document.createElement('a'); a.download = 'instagram-' + String(p.fecha).slice(0, 10) + '-' + id + '.png'; a.href = cv.toDataURL('image/png'); a.click();
+  };
+  C2.igFoto = function (id, inp) {
+    const f = inp.files && inp.files[0]; if (!f) return;
+    const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => { C2.vin.igFotos[id] = img; C2.igDibujarTodo(); }; img.src = r.result; }; r.readAsDataURL(f);
+  };
+  const igOpcPosts = sel => '<option value="">—</option>' + igVivos().filter(p => p.estado !== 'descartado' && p.fecha <= hoy()).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 40).map(p => `<option value="${p.id}"${String(p.id) === String(sel) ? ' selected' : ''}>${vEsc(igDia(p.fecha) + ' · ' + p.titulo)}</option>`).join('');
+  C2.igConsulta = function () {
+    C2.modal('💬 Nueva consulta', `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+      <label class="c2m-l">Quién *<input type="text" id="c2iq-q" placeholder="@usuario o nombre"></label>
+      <label class="c2m-l">Canal<select id="c2iq-c"><option>DM Instagram</option><option>WhatsApp</option><option>Comentario</option></select></label>
+      <label class="c2m-l">Cliente (si ya está cargado)<select id="c2iq-cli">${optSel(clisAct(), '', c => c.nombre, '—')}</select></label>
+      <label class="c2m-l">Fecha<input type="date" id="c2iq-f" value="${hoy()}" max="${hoy()}"></label>
+      <label class="c2m-l">Por qué vino<input type="text" id="c2iq-v"></label>
+      <label class="c2m-l">Desde qué post<select id="c2iq-p">${igOpcPosts('')}</select></label></div>
+      <label class="c2m-l" style="margin-top:10px">Notas<input type="text" id="c2iq-n"></label>`, `<button class="c2-btn pri" onclick="C2.igConsultaOk()">Guardar</button>`);
+  };
+  C2.igConsultaOk = async function () {
+    if (!vinW()) return;
+    const row = { quien: String(val('c2iq-q') || '').trim(), canal: val('c2iq-c'), cliente_id: Number(val('c2iq-cli')) || null, fecha: val('c2iq-f') || hoy(), vino: String(val('c2iq-v') || '').trim() || null, ig_id: Number(val('c2iq-p')) || null, notas: String(val('c2iq-n') || '').trim() || null, creado_por: quien() };
+    if (!row.quien) return mErr('Poné quién consultó');
+    const r = await SB.from(IG_T.igc).insert(row); if (r.error) return mErr('Error: ' + errTxt(r.error));
+    C2.cerrarModal(); toast('Consulta anotada ✓', 'ok'); igRefresh();
+  };
+  C2.igResultado = async function (id, res) {
+    const r = await SB.from(IG_T.igc).update({ resultado: res, actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('id', id);
+    if (r.error) toast('No se pudo: ' + errTxt(r.error), 'warn'); else igRefresh();
+  };
+  C2.igAPedido = function (cid) {   // de una consulta a un pedido, con origen Instagram y el post
+    const c = vById('igc', cid); if (!c) return;
+    C2.vin._igPre = { consulta: cid, ig_id: c.ig_id, origen: c.canal === 'WhatsApp' ? 'WhatsApp' : 'Instagram' };
+    C2.vinPedido(null, c.cliente_id);
+  };
+  C2.igMetrica = function () {
+    const MC = [['seguidores', 'Seguidores'], ['alcance', 'Alcance'], ['interacciones', 'Interacciones'], ['guardados', 'Guardados'], ['visitas_perfil', 'Visitas al perfil'], ['clics_link', 'Clics al link']];
+    C2.modal('📈 Métricas de la semana', `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px 12px"><label class="c2m-l">Semana (cualquier día)<input type="date" id="c2im-s" value="${hoy()}"></label>
+      ${MC.map(c => `<label class="c2m-l">${c[1]}<input type="text" inputmode="numeric" id="c2im-${c[0]}"></label>`).join('')}</div>`, `<button class="c2-btn pri" onclick="C2.igMetricaOk()">Guardar</button>`);
+  };
+  C2.igMetricaOk = async function () {
+    if (!vinW()) return;
+    const row = { semana: igLunes(val('c2im-s') || hoy()), actualizado_por: quien(), updated_at: new Date().toISOString() };
+    ['seguidores', 'alcance', 'interacciones', 'guardados', 'visitas_perfil', 'clics_link'].forEach(k => { const v = String(val('c2im-' + k) || '').trim(); row[k] = v === '' ? null : intIn(v); });
+    const ya = C2.vin.igm.find(m => String(m.semana).slice(0, 10) === row.semana);
+    const r = ya ? await SB.from(IG_T.igm).update(row).eq('id', ya.id) : await SB.from(IG_T.igm).insert(Object.assign(row, { creado_por: quien() }));
+    if (r.error) return mErr('Error: ' + errTxt(r.error));
+    C2.cerrarModal(); toast('Métricas guardadas ✓', 'ok'); igRefresh();
+  };
+  // en el pedido: de dónde vino
+  function igCamposPedido(p) {
+    if (!C2.vin.igOk) return '';
+    const pre = C2.vin._igPre || {}; C2.vin._igPreUsado = C2.vin._igPre; C2.vin._igPre = null;
+    const org = p ? p.origen || '' : pre.origen || '', ig = p ? p.ig_id : pre.ig_id;
+    return `<div style="display:grid;grid-template-columns:1fr 2fr;gap:10px 12px;margin-top:10px">
+      <label class="c2m-l">Vino de<select id="c2vp-org" onchange="document.getElementById('c2vp-igw').style.display=this.value==='Instagram'?'':'none'">${['', 'Instagram', 'WhatsApp', 'Recomendación', 'Cliente de siempre', 'Otro'].map(o => `<option value="${o}"${o === org ? ' selected' : ''}>${o || '—'}</option>`).join('')}</select></label>
+      <label class="c2m-l" id="c2vp-igw" style="${org === 'Instagram' ? '' : 'display:none'}">Post de Instagram<select id="c2vp-ig">${igOpcPosts(ig)}</select></label></div>`;
+  }
+  function igLeerPedido(row) {
+    if (!C2.vin.igOk || !document.getElementById('c2vp-org')) return;
+    row.origen = val('c2vp-org') || null;
+    row.ig_id = row.origen === 'Instagram' ? Number(val('c2vp-ig')) || null : null;
+  }
+  async function igTrasPedido(pid) {   // si el pedido salió de una consulta, la deja como «compró»
+    const pre = C2.vin._igPreUsado; C2.vin._igPreUsado = null;
+    if (pre && pre.consulta && pid) await SB.from(IG_T.igc).update({ resultado: 'compró', pedido_id: pid, actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('id', pre.consulta);
+    if (pre) await cargarIG();
+  }
+
   // ── pantalla ──
-  const VIN_TABS = [['resumen', '📊 Resumen'], ['pedidos', '🧾 Pedidos'], ['clientes', '👥 Clientes'], ['stock', '📦 Stock y precios'], ['lotes', '🍷 Lotes y e-cheq'], ['plata', '💵 Plata']];
+  const VIN_TABS = [['resumen', '📊 Resumen'], ['pedidos', '🧾 Pedidos'], ['clientes', '👥 Clientes'], ['stock', '📦 Stock y precios'], ['lotes', '🍷 Lotes y e-cheq'], ['plata', '💵 Plata'], ['instagram', '📸 Instagram']];   // v3.9.303: Instagram
   function vinNav() {   // v3.9.302: menú propio de la pantalla Vinos
     return `<div class="c2-ng"><button onclick="volverAlPanelPrincipal()"><span>← Panel</span></button>${VIN_TABS.map(([t, n]) => `<button class="${C2.vin.tab === t ? 'on' : ''}" onclick="C2.vin.tab='${t}';C2.render()"><span>${n}</span></button>`).join('')}</div>`;
   }
@@ -9069,7 +9304,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const tabs = C2.solo === 'vinos' ? '' : `<div class="c2-tabs" style="flex-wrap:wrap">${TABS.map(([t, n]) => `<button class="${K.tab === t ? 'on' : ''}" onclick="C2.vin.tab='${t}';C2.render()">${n}</button>`).join('')}</div>`;
     const acc = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px">${w ? `<button class="c2-btn pri" onclick="C2.vinPedido()">➕ Pedido</button><button class="c2-btn pri" onclick="C2.vinCobro()">💰 Cobro</button><button class="c2-btn" onclick="C2.vinLoteEditar()">🍷 Nuevo lote</button>` : ''}<button class="c2-btn" onclick="C2.vinExcel()">⬇️ Excel de todo</button></div>`;
     const alertas = X.alertas.length ? `<div class="c2-card" style="border-color:#fca5a5;background:#fff7f7;margin-bottom:12px"><h3 style="margin:0 0 6px">⚠️ Avisos</h3>${X.alertas.map(a => `<div style="margin:4px 0">${a.t === 're' ? '🔴' : '🟠'} ${a.txt}${a.cli ? ` · <a href="#" onclick="C2.vinCliente(${a.cli});return false">ver cliente</a>` : ''}</div>`).join('')}</div>` : '';
-    const body = K.tab === 'pedidos' ? vinTabPedidos(X, w) : K.tab === 'clientes' ? vinTabClientes(X, w) : K.tab === 'stock' ? vinTabStock(X, w) : K.tab === 'lotes' ? vinTabLotes(X, w) : K.tab === 'plata' ? vinTabPlata(X, w) : vinTabResumen(X, w);
+    const body = K.tab === 'pedidos' ? vinTabPedidos(X, w) : K.tab === 'clientes' ? vinTabClientes(X, w) : K.tab === 'stock' ? vinTabStock(X, w) : K.tab === 'lotes' ? vinTabLotes(X, w) : K.tab === 'plata' ? vinTabPlata(X, w) : K.tab === 'instagram' ? vinTabInstagram(X, w) : vinTabResumen(X, w);
     return tabs + acc + (K.tab === 'resumen' ? alertas : '') + body;
   }
   function vinKpis(X) {
@@ -9303,7 +9538,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       <div class="c2-kick" style="margin:12px 0 4px">Qué lleva</div>
       <div id="c2vp-its"></div>
       <button class="c2-btn" style="margin-top:6px" onclick="C2.vinPedFila()">➕ Otro vino</button>
-      <label class="c2m-l" style="margin-top:10px">Notas<input type="text" id="c2vp-o" value="${vEsc(p ? p.notas : '')}"></label>
+      <label class="c2m-l" style="margin-top:10px">Notas<input type="text" id="c2vp-o" value="${vEsc(p ? p.notas : '')}"></label>${igCamposPedido(p)}
       <div style="text-align:right;font-size:var(--c2-fs-lg);margin-top:8px">Total: <b id="c2vp-tot">$0</b></div></div>`,
       `${d && !d.its.some(x => x.ent) ? `<button class="c2-btn" onclick="C2.vinPedAnular(${p.id})">🚫 Anular pedido</button>` : ''}<button class="c2-btn pri" onclick="C2.vinPedGuardar(${p ? p.id : 'null'})">Guardar</button>`);
     vinPedPintar();
@@ -9350,6 +9585,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const X = C2.vinX(), d = id ? X.PD[id] : null;
     const row = { cliente_id: Number(val('c2vp-c')) || null, vendedor_id: Number(val('c2vp-v')) || null, fecha: val('c2vp-f') || hoy(), notas: String(val('c2vp-o') || '').trim() || null };
     if (!row.cliente_id) return mErr('Elegí el cliente');
+    igLeerPedido(row);   // v3.9.303: de dónde vino (Instagram y qué post)
     const its = C2.vin._pedIts.filter(it => !it.borrar && (it.k || it.cj || it.bt));
     if (!its.length) return mErr('Agregá al menos un vino');
     const usa = {};
@@ -9381,6 +9617,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     }
     const cli = vById('clientes', row.cliente_id);
     vinHist('pedidos', pid, id ? 'pedido · corregido' : 'pedido · nuevo', null, (cli ? cli.nombre : '') + ' · ' + its.length + ' renglón(es)');
+    await igTrasPedido(pid);   // v3.9.303
     C2.cerrarModal(); toast(id ? 'Pedido corregido ✓' : 'Pedido N° ' + pid + ' cargado ✓', 'ok'); await vinRefresh();
   };
   C2.vinPedAnular = async function (id) {
