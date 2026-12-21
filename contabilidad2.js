@@ -1,6 +1,6 @@
 // ══════════════════════════════════════════════════════════════
 // CONTABILIDAD 2 — Etapas 1 a 5 (v3.9.74). v3.9.76: en pantalla se llama solo "Contabilidad".
-// v3.9.304: 📸 INSTAGRAM DE CRÉDITOS (@comer.lukaya): pantalla aparte (C2.solo='igcred') desde el menú de Comercializadora, solo tolcese y admin. Plan semanal con guion de Luki; nunca bancos; cuotas «desde» + CFT. SQL sql/instagram_creditos.sql.
+// v3.9.304: 📸 INSTAGRAM DE CRÉDITOS (@comer.lukaya): pantalla aparte (C2.solo='igcred'), tarjeta propia del Panel principal desde v3.9.305, solo tolcese y admin. Plan semanal con guion de Luki; nunca bancos; cuotas «desde» + CFT. SQL sql/instagram_creditos.sql.
 // v3.9.210: la retribución del banco suma en el mes en que el banco la paga (fecha_pago_banco), no en el de la liquidación (C2.fotoMes).
 // v3.9.215: SÍ/NO "Va por Finso" por operación (c2_ajustes campo finso_aplica): CONTRERAS (03/12) pasó por la cuenta.
 // v3.9.213: ICBC y Galicia por FINSO (liquidados desde finso_desde): sin impuesto al crédito; a Caja entra solo la comisión (bruta − com. comercial); la agencia la paga Finso (solo fecha).
@@ -9296,7 +9296,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   }
 
   // ══ v3.9.304: 📸 INSTAGRAM DE CRÉDITOS (@comer.lukaya) — pedido del dueño 21/12. Pantalla aparte (C2.solo='igcred'),
-  // se abre desde el menú de Comercializadora y solo la ven tolcese y admin. Claude arma el plan semanal (3 posts: lun, mié,
+  // se abre desde su tarjeta del Panel principal (v3.9.305) y solo la ven tolcese y admin. Claude arma el plan semanal (3 posts: lun, mié,
   // vie) con el guion de Luki (avatar hecho con IA) y lo carga como «borrador» con ig_cargar_plan_creditos.py; acá se aprueba,
   // se piden cambios, se baja la placa y se marca publicado. Reglas: nunca el nombre de un banco; si hay números de cuotas o
   // tasa van con «desde», el CFT y «Sujeto a aprobación crediticia» (si falta algo no se puede aprobar).
@@ -9430,7 +9430,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     return h;
   }
   function icrNav() {
-    return `<div class="c2-ng"><button onclick="volverAlPanelPrincipal()"><span>← Panel</span></button><button onclick="irAModoPrincipal('comercializadora')"><span>← Comercializadora</span></button><button class="on"><span>📸 Instagram</span></button></div>`;
+    return `<div class="c2-ng"><button onclick="volverAlPanelPrincipal()"><span>← Panel</span></button><button class="on"><span>📸 Instagram</span></button></div>`;
   }
   // ── acciones ──
   const icrUpd = (id, row) => SB.from(ICR_T.posts).update(Object.assign(row, { actualizado_por: quien(), updated_at: new Date().toISOString() })).eq('id', id);

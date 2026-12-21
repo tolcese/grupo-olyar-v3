@@ -758,6 +758,7 @@ async function enterApp() {
   }
   { const _c2 = document.getElementById('pp-card-contabilidad2'); if (_c2) _c2.style.display = _puedeContabilidad2() ? '' : 'none'; }
   { const _vn = document.getElementById('pp-card-vinos'); if (_vn) _vn.style.display = _puedeVinosPanel() ? '' : 'none'; }   // v3.9.300
+  { const _ig = document.getElementById('pp-card-igcred'); if (_ig) _ig.style.display = _puedeIgCreditos() ? '' : 'none'; }   // v3.9.305: Instagram en el Panel
   if (_bloqContab()) { const _c1 = document.getElementById('pp-card-contabilidad'); if (_c1) _c1.style.display = 'none'; }
   // AutoCalc después de que la UI está estable para evitar titileo
   { const _salir=document.querySelector('.sb-item[onclick*="doLogout"]'); if(_salir) _salir.style.display=''; }
@@ -10235,7 +10236,6 @@ function aplicarModoSidebar(modo) {
     document.getElementById('sc-imp').style.display = 'none'; // v3.9.29: Total Importe oculto para todos
     document.getElementById('f-usu').style.display = ME.rol === 'admin' ? '' : 'none';
     if (document.getElementById('sb-usuarios')) document.getElementById('sb-usuarios').style.display = isAdmin ? '' : 'none';
-    if (document.getElementById('sb-instagram')) document.getElementById('sb-instagram').style.display = _puedeIgCreditos() ? '' : 'none';   // v3.9.304
     document.getElementById('sb-nueva').style.display = canEdit() ? '' : 'none';
     // Ocultar lo exclusivo de Presupuestos/Sociedades en este modo (igual para todos los roles, incluido admin)
     document.getElementById('sb-presupuestos').style.display = 'none';
@@ -10813,11 +10813,11 @@ function abrirVinos() {   // v3.9.302: pantalla aparte (como Empleados), no dent
   window._c2Solo = 'vinos';
   _abrirC2();
 }
-// v3.9.304: 📸 Instagram de créditos (@comer.lukaya): botón del menú de Comercializadora, solo tolcese y admin
+// v3.9.304 · v3.9.305: 📸 Instagram de créditos (@comer.lukaya): tarjeta propia del Panel principal (sección aparte), solo tolcese y admin
 function _puedeIgCreditos() { return ['tolcese', 'admin'].includes(String((typeof ME !== 'undefined' && ME && ME.usr) || '')); }
 function abrirIgCreditos() {
   if (!_puedeIgCreditos()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
-  window._modoPrincipal = 'comercializadora'; aplicarModoSidebar('empleados');   // menú mínimo; «← Comercializadora» vuelve
+  window._modoPrincipal = 'igcred'; aplicarModoSidebar('empleados');   // menú mínimo: Panel, Mi cuenta, Cerrar sesión
   window._c2Solo = 'igcred';
   _abrirC2();
 }
