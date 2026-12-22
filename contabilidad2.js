@@ -8930,9 +8930,9 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   // trámites que se pueden vincular (todavía sin cliente)
   function cliCandidatos() {
     const usados = new Set(C2.cli.V.map(v => v.ref)), out = [];
-    (C2.caja.cba && C2.caja.cba.tram || []).filter(cbaEnContab).forEach(t => { const r = 'cba:' + t.id; if (!usados.has(r)) out.push({ ref: r, area: 'Córdoba', nom: (t.dominio || '—').toUpperCase(), sub: [t.comprador, t.agencia].filter(Boolean).join(' · '), q: [t.dominio, t.comprador, t.agencia, t.dni].join(' ') }); });
-    (C2.soc.socs || []).filter(s => socTipo(s) !== 'johndeere').forEach(s => { const r = 'soc:' + s.id; if (!usados.has(r)) out.push({ ref: r, area: 'Sociedades', nom: s.nombre_sociedad || '—', sub: s.cuit ? 'CUIT ' + s.cuit : '', q: [s.nombre_sociedad, s.cuit].join(' ') }); });
-    (C2.cop.copias || []).filter(copParaOtro).forEach(c => { const r = 'cop:' + c.id; if (!usados.has(r)) out.push({ ref: r, area: 'Informes Banco', nom: (c.dominio || '—').toUpperCase(), sub: [c.nombre, 'para ' + copPara(c)].join(' · '), q: [c.dominio, c.nombre, copPara(c), c.dni].join(' ') }); });
+    (C2.caja.cba && C2.caja.cba.tram || []).filter(cbaEnContab).forEach(t => { const r = 'cba:' + t.id; if (!usados.has(r)) out.push({ ref: r, area: 'Córdoba', nom: (t.dominio || '—').toUpperCase(), sub: [t.comprador, t.agencia].filter(Boolean).join(' · '), q: [t.dominio, t.comprador, t.agencia, t.dni].join(' '), k: String(t.agencia || '').trim() || String(t.comprador || '').trim(), kc: String(t.agencia || '').trim() ? '' : String(t.dni || '').trim() }); });
+    (C2.soc.socs || []).filter(s => socTipo(s) !== 'johndeere').forEach(s => { const r = 'soc:' + s.id; if (!usados.has(r)) out.push({ ref: r, area: 'Sociedades', nom: s.nombre_sociedad || '—', sub: s.cuit ? 'CUIT ' + s.cuit : '', q: [s.nombre_sociedad, s.cuit].join(' '), k: String(s.nombre_sociedad || '').trim(), kc: String(s.cuit || '').trim() }); });
+    (C2.cop.copias || []).filter(copParaOtro).forEach(c => { const r = 'cop:' + c.id; if (!usados.has(r)) out.push({ ref: r, area: 'Informes Banco', nom: (c.dominio || '—').toUpperCase(), sub: [c.nombre, 'para ' + copPara(c)].join(' · '), q: [c.dominio, c.nombre, copPara(c), c.dni].join(' '), k: copPara(c), kc: '' }); });
     return out;
   }
   const cliNorm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -8942,6 +8942,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const k = C2.cli, w = cliW();
     const head = `${kicker()}<div class="c2-h1">👥 Cuentas de clientes</div><div class="c2-sub">Lo que debe cada cliente y la plata que tiene a favor, sumando sus trámites de Córdoba, Sociedades e Informes Banco (para otro).</div>`;
     if (!k.ok) return head + (k.err === 'faltaSQL' ? avisoSQL('las cuentas de clientes', 'sql/clientes_cuentas.sql') : avisoCarga('las cuentas de clientes', k.err));
+    if (C2.cliSin) return vistaSinCliente(w);   // v3.9.321
     if (C2.cliId && cliDe(C2.cliId)) return head.replace('<div class="c2-h1">👥 Cuentas de clientes</div>', '') + vistaCliente(C2.cliId, w);
     const filas = k.L.filter(c => c.activo !== false).map(c => Object.assign({ c }, cliCalc(c.id)))
       .filter(x => !C2.cliQ || cliNorm([x.c.nombre, x.c.cuit].join(' ')).includes(cliNorm(C2.cliQ)))
@@ -8952,7 +8953,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       <div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
         <div class="c2-kpi"><div class="l">Clientes que deben</div><div class="v neg">${$c(T.d)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${T.nd} cliente${T.nd !== 1 ? 's' : ''}</div></div>
         <div class="c2-kpi"><div class="l">Plata a favor de clientes</div><div class="v pos">${$c(T.f)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${T.nf} cliente${T.nf !== 1 ? 's' : ''} · se usa en otro trámite o se devuelve</div></div>
-        <div class="c2-kpi"><div class="l">Trámites sin cliente</div><div class="v">${sinCli}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">se vinculan desde la cuenta de cada cliente</div></div>
+        <div class="c2-kpi c2-kpi-click" onclick="C2.cliSin=true;C2.render()" title="Ver y asignar"><div class="l">Trámites sin cliente</div><div class="v">${sinCli}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">tocá para asignarlos ›</div></div>
       </div>
       <div class="c2-card">
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
@@ -8965,6 +8966,72 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         : `<div class="c2-empty">${k.L.length ? 'No hay clientes con esa búsqueda.' : 'Todavía no hay clientes.' + (w ? '<br><small>Tocá ＋ Nuevo cliente y después vinculale sus trámites.</small>' : '')}</div>`}
       </div>`;
   }
+  // v3.9.321: trámites sin cliente → asignar uno por uno (desplegable) o crear los clientes automáticos
+  function vistaSinCliente(w) {
+    const L = cliCandidatos().map(x => Object.assign(x, { it: cliItem(x.ref) })).filter(x => !C2.cliQ || cliNorm(x.q + ' ' + x.area).includes(cliNorm(C2.cliQ)))
+      .sort((a, b) => a.area.localeCompare(b.area) || cliNorm(a.k).localeCompare(cliNorm(b.k)) || a.nom.localeCompare(b.nom));
+    const cls = C2.cli.L.filter(c => c.activo !== false).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
+    const opts = x => `<option value="">— Elegí el cliente —</option><option value="nuevo">＋ Cliente nuevo${x.k ? ' «' + esc(x.k) + '»' : ''}…</option>` + cls.map(c => `<option value="${c.id}"${cliPareceA(c, x.q) ? ' style="font-weight:700"' : ''}>${cliPareceA(c, x.q) ? '⭐ ' : ''}${esc(c.nombre)}</option>`).join('');
+    return `<div class="c2-kick"><a href="#" onclick="C2.cliSin=false;C2.render();return false" style="color:inherit">← Cuentas de clientes</a></div>
+      <div class="c2-h1">🔗 Trámites sin cliente</div><div class="c2-sub">Elegí el cliente de cada trámite, o tocá ✨ Crear clientes automáticos: arma uno por agencia (Córdoba; si no tiene agencia, por comprador), por sociedad y por «Para» (informes), y te muestra la propuesta antes de crear nada.</div>
+      <div class="c2-card">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+          <input type="search" placeholder="Buscar dominio, agencia, comprador, sociedad…" value="${esc(C2.cliQ)}" oninput="C2.cliQ=this.value;clearTimeout(C2._cliT);C2._cliT=setTimeout(()=>{C2.render();const i=document.querySelector('.c2 input[type=search]');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},300)" style="flex:1;min-width:200px">
+          ${w && L.length ? '<button class="c2-btn pri" onclick="C2.cliAuto()">✨ Crear clientes automáticos</button>' : ''}
+        </div>
+        ${L.length ? `<div style="overflow-x:auto"><table class="c2-t ancha"><thead><tr><th>Área</th><th>Trámite</th><th>Cliente propuesto</th><th>Saldo</th><th>Asignar a</th></tr></thead><tbody>
+          ${L.map(x => `<tr><td>${esc(x.area)}</td><td><a href="#" onclick="${x.it ? x.it.ir : ''};return false"><b>${esc(x.nom)}</b></a>${x.sub ? `<div class="c2-l2">${esc(x.sub)}</div>` : ''}</td><td>${x.k ? esc(x.k) : '<span class="c2-f">—</span>'}</td><td>${x.it ? cliSaldoTxt(x.it.net) : ''}</td>
+            <td>${w ? `<select onchange="C2.cliAsignar('${esc(x.ref)}',this.value,this)" style="min-width:200px">${opts(x)}</select>` : ''}</td></tr>`).join('')}
+          <tr class="tot"><td colspan="5">${L.length} trámite${L.length !== 1 ? 's' : ''} sin cliente</td></tr></tbody></table></div>`
+        : `<div class="c2-empty">${C2.cliQ ? 'No hay trámites sin cliente con esa búsqueda.' : '✓ Todos los trámites tienen cliente.'}</div>`}
+      </div>`;
+  }
+  C2.cliAsignar = async function (ref, v, sel) {
+    if (!cliW() || !v) return;
+    const x = cliCandidatos().find(c => c.ref === ref); if (!x) { toast('Ese trámite ya tiene cliente', 'warn'); C2.render(); return; }
+    let id = v;
+    if (v === 'nuevo') {
+      const nombre = String(prompt('Nombre del cliente nuevo:', x.k || '') || '').trim(); if (!nombre) { if (sel) sel.value = ''; return; }
+      const ya = C2.cli.L.find(c => c.activo !== false && cliNorm(c.nombre) === cliNorm(nombre));
+      if (ya) id = ya.id;
+      else { const r = await SB.from('c2_clientes').insert({ nombre, cuit: x.kc || null, creado_por: quien() }).select().single(); if (r.error) { toast('Error: ' + errTxt(r.error), 'er'); return; } id = r.data.id; }
+    }
+    if (sel) sel.disabled = true;
+    const r = await SB.from('c2_cliente_vinc').insert({ cliente_id: Number(id), ref, creado_por: quien() });
+    if (r.error) { toast(/duplicate|unique/i.test(errTxt(r.error)) ? 'Ese trámite ya tiene cliente' : 'Error: ' + errTxt(r.error), 'er'); }
+    else toast('Asignado a ' + ((cliDe(id) || {}).nombre || 'el cliente') + ' ✓', 'ok');
+    await cargarClientes(); C2.render();
+  };
+  // propuesta automática: agrupa por la clave (agencia / comprador / sociedad / «Para») y une con clientes que ya existen por nombre
+  C2.cliAuto = function () {
+    if (!cliW()) return;
+    const G = {}; cliCandidatos().filter(x => x.k).forEach(x => { const k = cliNorm(x.k); (G[k] = G[k] || { nom: x.k, cuit: x.kc || '', refs: [], areas: new Set() }).refs.push(x.ref); G[k].areas.add(x.area); if (!G[k].cuit && x.kc) G[k].cuit = x.kc; });
+    const P = Object.entries(G).map(([k, g]) => Object.assign(g, { k, ex: C2.cli.L.find(c => c.activo !== false && cliNorm(c.nombre) === k) })).sort((a, b) => b.refs.length - a.refs.length || a.nom.localeCompare(b.nom));
+    const sinK = cliCandidatos().filter(x => !x.k).length;
+    if (!P.length) { toast('No hay trámites con agencia, comprador, sociedad o «Para» para agrupar', 'warn'); return; }
+    C2._cliAuto = P; C2._cliAutoSel = Object.fromEntries(P.map(g => [g.k, true]));
+    const nNue = P.filter(g => !g.ex).length;
+    C2.modal('✨ Crear clientes automáticos', `
+      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-bottom:8px">Así quedaría: <b>${nNue}</b> cliente${nNue !== 1 ? 's' : ''} nuevo${nNue !== 1 ? 's' : ''} y ${P.length - nNue} que ya existe${P.length - nNue !== 1 ? 'n' : ''} (se le suman los trámites). Destildá los que no quieras. Si dos nombres son el mismo cliente escritos distinto, destildá uno y asignalo después a mano.${sinK ? `<br>${sinK} trámite${sinK !== 1 ? 's' : ''} sin agencia ni comprador quedan para asignar a mano.` : ''}</div>
+      <div style="max-height:380px;overflow:auto;border:1px solid var(--line);border-radius:8px">${P.map(g => `<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer"><input type="checkbox" checked onchange="C2._cliAutoSel['${esc(g.k)}']=this.checked"><div><b>${esc(g.ex ? g.ex.nombre : g.nom)}</b> ${g.ex ? '<span class="c2-b gr">ya existe</span>' : '<span class="c2-b bl">nuevo</span>'}<div class="c2-l2">${g.refs.length} trámite${g.refs.length !== 1 ? 's' : ''} · ${[...g.areas].join(', ')}${g.cuit && !g.ex ? ' · ' + esc(g.cuit) : ''}</div></div></label>`).join('')}</div>`,
+      `<button class="c2-btn pri" onclick="C2.cliAutoOk()">Crear y asignar</button>`);
+  };
+  C2.cliAutoOk = async function () {
+    if (!cliW()) return;
+    const P = (C2._cliAuto || []).filter(g => C2._cliAutoSel[g.k]); if (!P.length) return mErr('Tildá al menos uno');
+    bloquear(true); mErr('');
+    const nue = P.filter(g => !g.ex);
+    if (nue.length) {
+      const r = await SB.from('c2_clientes').insert(nue.map(g => ({ nombre: g.nom, cuit: g.cuit || null, creado_por: quien() }))).select();
+      if (r.error) { bloquear(false); return mErr('Error al crear clientes: ' + errTxt(r.error)); }
+      (r.data || []).forEach(c => { const g = nue.find(x => cliNorm(x.nom) === cliNorm(c.nombre) && !x.ex); if (g) g.ex = c; });
+    }
+    const rows = P.filter(g => g.ex).flatMap(g => g.refs.map(ref => ({ cliente_id: Number(g.ex.id), ref, creado_por: quien() })));
+    const r2v = await SB.from('c2_cliente_vinc').insert(rows);
+    if (r2v.error) { bloquear(false); await cargarClientes(); return mErr(/duplicate|unique/i.test(errTxt(r2v.error)) ? 'Algún trámite ya tenía cliente (¿otra persona estaba asignando?). Tocá 🔄 Actualizar datos y probá de nuevo.' : 'Error al asignar: ' + errTxt(r2v.error)); }
+    C2.cerrarModal(); toast(rows.length + ' trámites asignados' + (nue.length ? ' · ' + nue.length + ' clientes nuevos' : '') + ' ✓', 'ok');
+    await cargarClientes(); C2.render();
+  };
   function vistaCliente(id, w) {
     const cl = cliDe(id), X = cliCalc(id), cc = cliCC(X.it);
     const conFavor = X.it.some(x => x.devM - x.devPag >= 0.5), conDeuda = X.it.some(x => x.net >= 0.5);
