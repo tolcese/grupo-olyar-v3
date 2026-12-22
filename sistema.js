@@ -5562,6 +5562,7 @@ function renderCopas() {
     (c.dominio||'').toLowerCase().includes(q) ||
     (c.nroTramite||'').toLowerCase().includes(q) ||
     (c.sucursal||'').toLowerCase().includes(q) ||
+    (c.tipo === 'informe' && copaPara(c).toLowerCase().includes(q)) ||
     (c.gestor||'').toLowerCase().includes(q)
   );
   const cnt = document.getElementById('copa-count');
@@ -5587,7 +5588,7 @@ function renderCopas() {
         </div>
       </td>
       <td style="padding:8px 12px;white-space:nowrap">${c.cancelado && !c.fechaEntregada ? `<span style="display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:700;background:#fee2e2;color:#b91c1c" title="${_copaEsc(c.canceladoMotivo || '')}">🚫 Cancelada / No avanzó</span><span style="margin-left:6px;font-size:11.5px;color:var(--muted)">${fmtD(c.cancelado)}</span>` : (u => `<span style="display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:700;${colEst(u.estado)}">${_copaEsc(u.estado)}</span>${u.fecha ? `<span style="margin-left:6px;font-size:12px;color:var(--muted);font-weight:600">${fmtD(u.fecha)}</span>` : ''}${c.fechaEntregada ? (c.pagado ? `<span style="display:inline-block;margin-left:6px;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:800;background:#dcfce7;color:#15803d" title="Cobrada el ${fmtD(c.pagado)}">✅ Finalizada</span>` : '<span style="display:inline-block;margin-left:6px;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:800;background:#fef3c7;color:#92400e" title="Falta registrar el cobro en Contabilidad">⏳ Pendiente de pago</span>') : ''}`)(copaUltimoEstado(c))}</td>
-      <td style="padding:8px 12px;font-weight:700">${val(c.nombre)}${c.nroTramite ? `<div style="font-family:ui-monospace,monospace;font-size:11px;font-weight:700;color:#1d4ed8;white-space:nowrap;margin-top:2px">${_copaEsc(c.nroTramite)}</div>` : ''}</td>
+      <td style="padding:8px 12px;font-weight:700">${val(c.nombre)}${c.nroTramite ? `<div style="font-family:ui-monospace,monospace;font-size:11px;font-weight:700;color:#1d4ed8;white-space:nowrap;margin-top:2px">${_copaEsc(c.nroTramite)}</div>` : ''}${c.tipo === 'informe' ? `<div style="font-size:11.5px;font-weight:700;margin-top:2px;color:${copaPara(c) === 'Santander' ? '#b91c1c' : '#7c3aed'}">Para: ${_copaEsc(copaPara(c))}</div>` : ''}</td>
       <td style="padding:8px 12px">${val(c.dni)}</td>
       <td style="padding:8px 12px;font-family:monospace;text-transform:uppercase">${val(c.dominio)}</td>
       <td style="padding:8px 12px">${val(c.sucursal)}</td>
@@ -5656,6 +5657,7 @@ function nuevaCopa() {
   badge.style.display = 'none'; badge.textContent = '';
   ['copa-nombre','copa-dni','copa-dominio','copa-sucursal','copa-fecha-pedido','copa-pedido-por','copa-obs'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('copa-fecha-pedido').value = hoyLocal();
+  copaParaPintar(null);   // v3.9.319
   _copaRenderPasos({});
   _copaGestoresOpts('');
   document.getElementById('copa-estado-meta').textContent = '—';
@@ -5683,6 +5685,7 @@ function editCopa(id) {
   document.getElementById('copa-fecha-pedido').value = c.fechaPedido || '';
   document.getElementById('copa-pedido-por').value = c.pedidoPor || '';
   document.getElementById('copa-obs').value = c.obs || '';
+  copaParaPintar(c);   // v3.9.319
   _copaRenderPasos(_copaPasosDe(c));
   _copaGestoresOpts(c.gestor || '');
   const fd = v => v ? String(v).slice(0, 10).split('-').reverse().join('/') : '';
@@ -5786,6 +5789,18 @@ async function copaReactivar(id) {
   toast(_copaTxt('Copia reactivada ✓'), 'ok'); COPAS_TAB = 'curso'; closeCopaForm();
 }
 
+// v3.9.319: Informes Banco · «Para: Santander / Otro» (se guarda en pasos._para; vacío = Santander)
+function copaPara(c) { const v = c && c.pasos && c.pasos._para; return v && String(v).trim() ? String(v).trim() : 'Santander'; }
+function copaParaPintar(c) {
+  const w = document.getElementById('copa-para-wrap'); if (!w) return;
+  w.style.display = COPAS_MODO === 'informe' ? '' : 'none';
+  const v = copaPara(c), otro = v !== 'Santander';
+  document.getElementById('copa-para').value = otro ? 'otro' : 'Santander';
+  document.getElementById('copa-para-otro').value = otro ? v : '';
+  copaParaCambio();
+}
+function copaParaCambio() { const o = document.getElementById('copa-para-otro'); if (o) o.style.display = document.getElementById('copa-para').value === 'otro' ? '' : 'none'; }
+
 function closeCopaForm() {
   showV('copas');
 }
@@ -5809,6 +5824,11 @@ async function saveCopa() {
   if (!dni)     { toast('Ingresá el DNI','er'); return; }
   if (!dominio) { toast('Ingresá el N° de dominio','er'); return; }   // (el campo Registro se guarda en la columna sucursal)
   if (!fPedido) { toast('Ingresá la fecha de pedido','er'); return; }
+  if (COPAS_MODO === 'informe') {   // v3.9.319: Informes Banco · para Santander o para otro
+    const pv = document.getElementById('copa-para').value, po = document.getElementById('copa-para-otro').value.trim();
+    if (pv === 'otro' && !po) { toast('Poné para quién es el informe','er'); return; }
+    pasos._para = pv === 'otro' ? po : 'Santander';
+  }
   if (fEntrega && fEntrega < fPedido) { toast('La fecha de entregada no puede ser anterior al pedido','er'); return; }
   const sinFecha = _copaPL().find(([k]) => pasos[k] && pasos[k].t && !pasos[k].f);
   if (sinFecha) { toast('Poné la fecha de "' + sinFecha[1] + '"','er'); return; }

@@ -833,13 +833,14 @@
     // lo que avanzó el último día hábil, contado para quien cargó la operación (no para quien la cambió)
     try {
       const todos = await traer(() => SB.from('historial_cambios').select('entidad,entidad_id,campo,valor_nuevo,created_at').in('entidad', Object.keys(DUENO)).gte('created_at', isoDia(prev)).lt('created_at', isoDia(sumar(prev, 1))).order('created_at'));
-      const av = new Map(); todos.forEach(x => { if (esAvance(x)) av.set(x.entidad + '|' + x.entidad_id, x); });
+      const esAvz = x => x.entidad === 'solicitud' && String(x.valor_nuevo == null ? '' : x.valor_nuevo).toUpperCase().trim() === 'AVANZA';   // v3.9.319: avanzar = pasar a AVANZA (prendas en curso)
+      const av = new Map(); todos.forEach(x => { if (esAvance(x) && (x.entidad !== 'solicitud' || esAvz(x))) av.set(x.entidad + '|' + x.entidad_id, x); });
       const dueno = await duenos([...av.values()]);
       const yoSoy = new Set(quienes.map(norm));
       const R = {}, mias = {}; let nMias = 0;
       av.forEach((x, k) => {
         const q = dueno[k]; if (!q) return;
-        (R[q] = R[q] || 0); R[q]++;
+        if (esAvz(x)) { (R[q] = R[q] || 0); R[q]++; }   // v3.9.319: el equipo cuenta solo solicitudes que pasaron a AVANZA
         if (yoSoy.has(norm(q))) { mias[x.entidad] = (mias[x.entidad] || 0) + 1; nMias++; }
       });
       if (nMias) {
@@ -855,7 +856,7 @@
         if (ranking.length || ca.length) {
           const med = ['🥇', '🥈', '🥉'];
           const ol = L => L.length ? '<ol>' + L.map((x, i) => `<li>${med[i]} ${h(primerNom(x[0]))}<b>${nf(x[1])}</b></li>`).join('') + '</ol>' : '<p>Nadie</p>';
-          EQ = `<div class="fe-eq"><div class="h">🏆 ${cuando} en el equipo</div><div class="cols"><div><div class="q">Avanzaron</div>${ol(ranking)}</div><div><div class="q">Cargaron</div>${ol(ca)}</div></div><div class="nota">Avanzaron: operaciones que se movieron, contadas para quien las cargó.</div></div>`;
+          EQ = `<div class="fe-eq"><div class="h">🏆 ${cuando} en el equipo</div><div class="cols"><div><div class="q">Avanzaron</div>${ol(ranking)}</div><div><div class="q">Cargaron</div>${ol(ca)}</div></div><div class="nota">Avanzaron: solicitudes que pasaron a AVANZA (prendas en curso), contadas para quien las cargó. Cargaron: solicitudes cargadas en Comercializadora.</div></div>`;
         }
       }
     } catch (e) { console.warn('fechas · avanzaron:', e); }
