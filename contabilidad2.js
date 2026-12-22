@@ -6327,14 +6327,14 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     C2.modal('✏️ ' + esc(c.dominio || '') + ' · ' + esc(c.nombre || ''), `
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
         ${honOtroOk(c) && !x.factura ? `<div class="c2m-l" style="grid-column:1/-1">Para<div style="font-size:var(--c2-fs-lg);font-weight:800;color:#7c3aed;padding:4px 0">${esc(copPara(c))}</div></div>
-        <label class="c2m-l">Precio (honorario) *<input type="text" inputmode="decimal" id="c2cp-ho" value="${x.l.hon_otro !== null && x.l.hon_otro !== undefined ? fmtIn(num(x.l.hon_otro)) : ''}" placeholder="$ 0"></label>
+        <label class="c2m-l">Precio (honorario)<input type="text" inputmode="decimal" id="c2cp-ho" value="${x.l.hon_otro !== null && x.l.hon_otro !== undefined ? fmtIn(num(x.l.hon_otro)) : ''}" placeholder="$ 0 (si solo cobrás gastos)"></label>
         <label class="c2m-l">¿Lleva IVA?<select id="c2cp-hoi"><option value="no"${x.l.hon_otro !== null && x.l.hon_otro !== undefined && !x.l.hon_otro_iva ? ' selected' : ''}>No</option><option value="si"${x.l.hon_otro === null || x.l.hon_otro === undefined || x.l.hon_otro_iva ? ' selected' : ''}>Sí (${String(C2.cop.tar.iva || 0).replace('.', ',')} %)</option></select></label>` : `
         <label class="c2m-l">Zona<select id="c2cp-zona">
           <option value=""${!x.zonaManual ? ' selected' : ''}>Automática (${COP_ZONA[x.zAuto]})</option>
           ${Object.entries(COP_ZONA).map(([v, t]) => `<option value="${v}"${x.zonaManual && x.l.zona === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
         <label class="c2m-l">Honorario${x.factura ? ' (ya facturada)' : ''}<input type="text" inputmode="decimal" id="c2cp-cobro" value="${x.l.cobro !== null && x.l.cobro !== undefined ? fmtIn(num(x.l.cobro)) : ''}" placeholder="vacío = tarifa (${$c(x.tarifa)})"${x.factura ? ' disabled' : ''}></label>`}
         ${C2.feCampo(x.l, copTipo(c), c.fecha_pedido || c.fecha_entregada, !!x.factura)}
-        <div style="grid-column:1/-1"><table class="c2m-tg"><thead><tr><th>Gasto</th><th>Pagamos</th><th style="text-align:center">¿Se cobra al banco?</th><th>Le cobramos</th></tr></thead><tbody>
+        <div style="grid-column:1/-1"><table class="c2m-tg"><thead><tr><th>Gasto</th><th>Pagamos</th><th style="text-align:center">${honOtroOk(c) ? '¿Se le cobra?' : '¿Se cobra al banco?'}</th><th>Le cobramos</th></tr></thead><tbody>
           ${COP_GASTOS.map(([k, n]) => `<tr><td><b>${k === 'otros' ? 'Otros' : n}</b>${x.g[k].pagado ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">ya pagado ${$c(x.g[k].pagado)}</div>` : ''}</td>
             <td><input type="text" inputmode="decimal" id="c2cp-${k}" value="${cDef(k) ? fmtIn(cDef(k)) : fmtIn(x.g[k].monto)}" placeholder="$ 0"></td>
             <td style="text-align:center"><input type="checkbox" id="c2cp-cb-${k}"${x.P.cobra[k] ? ' checked' : ''}${x.factura ? ' disabled' : ''} onchange="C2.copCbPrev()" style="width:18px;height:18px"></td>
@@ -6373,8 +6373,8 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const row = { copia_id: String(c.id), zona: val('c2cp-zona') || null, obs: String(val('c2cp-obs') || '').trim() || null, actualizado_por: quien(), updated_at: new Date().toISOString() };
     if (!x.factura) {
       if (honOtroOk(c)) {   // v3.9.327: informes «Para: Otro» → precio a mano + IVA Sí/No (no zona ni tarifa)
-        const h = numIn(String(val('c2cp-ho') || '').trim());
-        if (!(h > 0)) return mErr('Poné el precio del informe');
+        const ht = String(val('c2cp-ho') || '').trim(), h = ht ? numIn(ht) : 0;   // v3.9.328: $0 vale (se cobra solo con los gastos)
+        if (h === null || isNaN(h) || h < 0) return mErr('El precio no es válido');
         row.hon_otro = h; row.hon_otro_iva = val('c2cp-hoi') === 'si'; row.zona = null; row.cobro = null;
       } else {
       const t = String(val('c2cp-cobro') || '').trim();
@@ -6504,8 +6504,8 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   C2.copHonOtroVer = function () { const m = numIn(val('c2ho-m')) || 0, iv = val('c2ho-i') === 'si' ? Math.round(m * (C2.cop.tar.iva || 0)) / 100 : 0, e = document.getElementById('c2ho-t'); if (e) e.innerHTML = 'Honorario ' + $c(m) + (iv ? ' + IVA ' + $c(iv) : '') + ' = <b>' + $c(m + iv) + '</b>'; };
   C2.copHonOtroOk = async function (id, quitar) {
     if (!C2.puedeEscribir()) return;
-    const m = quitar ? null : numIn(val('c2ho-m')), iv = !quitar && val('c2ho-i') === 'si';
-    if (!quitar && !(m > 0)) return mErr('Poné el honorario');
+    const m = quitar ? null : (String(val('c2ho-m') || '').trim() ? numIn(val('c2ho-m')) : 0), iv = !quitar && val('c2ho-i') === 'si';
+    if (!quitar && (m === null || isNaN(m) || m < 0)) return mErr('El honorario no es válido');
     bloquear(true); mErr('');
     const r = await SB.from('c2_copias_liq').upsert({ copia_id: String(id), hon_otro: m, hon_otro_iva: quitar ? null : iv, actualizado_por: quien(), updated_at: new Date().toISOString() }, { onConflict: 'copia_id' });
     if (r.error) { bloquear(false); return mErr(/hon_otro/.test(errTxt(r.error)) ? 'Falta correr informes_hon_otro.sql en Supabase' : 'Error: ' + errTxt(r.error)); }
