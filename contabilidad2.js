@@ -72,11 +72,13 @@
   const dias = f => { if (!f) return null; const d = new Date(String(f).slice(0, 10) + 'T00:00:00'); if (isNaN(d)) return null; const h = new Date(); h.setHours(0, 0, 0, 0); return Math.floor((h - d) / 86400000); };
 
   // v3.9.96: si el usuario tiene permisos cargados (Usuarios → 🔐 Permisos), mandan esos; si no, las reglas de siempre
-  const _pn = k => typeof permNivel === 'function' ? permNivel('contab.' + (k === 'echeqs' || k === 'vinos' ? 'caja' : k)) : null;   // v3.9.271: E-cheq usa el permiso de Caja
+  const BCO_SECS = ['copias', 'empbanco', 'infbanco', 'cancel', 'restopais'];   // v3.9.324: «Todos los del banco» = el mejor permiso de los 5
+  const _pMejor = f => { const L = BCO_SECS.map(f); return L.includes('editar') ? 'editar' : L.includes('ver') ? 'ver' : L.every(x => x === null) ? null : 'no'; };
+  const _pn = k => k === 'banco' ? _pMejor(_pn) : typeof permNivel === 'function' ? permNivel('contab.' + (k === 'echeqs' || k === 'vinos' ? 'caja' : k)) : null;   // v3.9.271: E-cheq usa el permiso de Caja
   const _pConf = () => typeof permConfigurado === 'function' && permConfigurado();
   // v3.9.113: sin permisos cargados, cada sección sigue la regla vieja (permLegacy en index): Copias Registrales la ven
   //           admin, malvarez, tolcese y el rol Administración (que de Contabilidad solo ve esa sección)
-  const _pLeg = k => typeof permLegacy === 'function' ? permLegacy(ME, 'contab.' + (k === 'echeqs' || k === 'vinos' ? 'caja' : k)) : 'editar';
+  const _pLeg = k => k === 'banco' ? _pMejor(_pLeg) : typeof permLegacy === 'function' ? permLegacy(ME, 'contab.' + (k === 'echeqs' || k === 'vinos' ? 'caja' : k)) : 'editar';
   const VIN_USR = ['tolcese', 'golcese', 'admin'];   // v3.9.299: Vinos solo lo ven los socios y el admin
   C2.puedeVinos = () => VIN_USR.includes(String((typeof ME !== 'undefined' && ME && ME.usr) || ''));
   C2.puedeSeccion = k => k === 'inicio' ? true : k === 'clientes' ? C2.puedeSeccion('cobrarpagar') : k === 'vinos' ? C2.puedeVinos() : k === 'igcred' ? !!(C2.puedeIgCred && C2.puedeIgCred()) : k === 'empleados' ? !!(C2.puedeEmpleados && C2.puedeEmpleados()) : _pConf() ? (_pn(k) || 'no') !== 'no' : _pLeg(k) !== 'no';
@@ -565,6 +567,7 @@
     ['sueldos', 'Sueldos', 4],
     ['empleados', 'Empleados', 4],   // v3.9.168
     ['tramites', 'Trámites', 4],
+    ['banco', '🏦 Todos los del banco', 4],   // v3.9.324
     ['copias', 'Copias Registrales', 4],   // v3.9.113
     ['empbanco', 'Empleado de Banco', 4],   // v3.9.123
     ['infbanco', 'Informes Banco', 4],   // v3.9.141
@@ -587,7 +590,7 @@
   const GRUPOS = [
     ['', ['inicio']],   // v3.9.146: Inicio arriba de todo, sin título de grupo
     ['Día a día', ['pagos', 'calendario', 'caja', 'cobrarpagar', 'clientes', 'facturas']],
-    ['Operaciones', ['liquidacion', 'tramites', 'copias', 'empbanco', 'infbanco', 'cancel', 'restopais', 'sociedades', 'johndeere']],
+    ['Operaciones', ['liquidacion', 'tramites', 'banco', 'copias', 'empbanco', 'infbanco', 'cancel', 'restopais', 'sociedades', 'johndeere']],
     ['Costos', ['gastos', 'echeqs', 'sueldos', 'empleados', 'acuerdos', 'formularios', 'escribania']],
     ['Fin de mes', ['resumen', 'iva', 'ganancias', 'socios', 'cierres']],
     ['Configuración', ['parametros', 'controles']]
@@ -702,6 +705,7 @@
     else if (C2.seccion === 'ganancias') body = vistaGanancias();   // v3.9.202
     else if (C2.seccion === 'cobrarpagar') body = vistaCobrarPagar();
     else if (C2.seccion === 'clientes') body = vistaClientes();   // v3.9.320
+    else if (C2.seccion === 'banco') body = vistaBanco();   // v3.9.324
     else if (C2.seccion === 'facturas') body = vistaFacturas();   // v3.9.201
     else if (C2.seccion === 'gastos') body = vistaGastos();
     else if (C2.seccion === 'echeqs') body = `${kicker()}<div class="c2-h1">🧾 E-cheq emitidos</div><div class="c2-sub">Los e-cheq de Santander y Galicia que se emitieron: qué paga cada uno y cuándo se debita. También están en Caja y bancos.${C2.puedeEscribir() ? '' : SOLO_LECT}</div>` + vistaEcheqs(C2.puedeEscribir());   // v3.9.271
@@ -2522,10 +2526,61 @@
         <label class="c2m-l">Fecha de la factura<input type="date" id="c2sv-f" value="${hoy()}" max="${hoy()}"></label>
       </div>
       <div style="overflow-x:auto"><table class="c2-t" style="margin-top:12px"><thead><tr><th></th><th>${jd ? 'Trámite' : 'Cliente'}</th><th>${jd ? 'N°' : 'CUIT'}</th><th class="n">Honorario</th><th class="n">IVA</th><th class="n">Total</th></tr></thead><tbody>
-        ${xs.map(x => `<tr><td><input type="checkbox" data-svop="${esc(x.s.id)}"></td><td>${esc(x.s.nombre_sociedad || '—')}</td><td>${esc(jd ? x.s.nro_tramite || '' : x.s.cuit || '')}</td><td class="n">${$c(x.honorario)}</td><td class="n">${$c(x.iva)}</td><td class="n">${$c(x.total)}</td></tr>`).join('')}
+        ${xs.map(x => `<tr><td><input type="checkbox" data-svop="${esc(x.s.id)}"${(C2._svPre || {})[x.s.id] ? ' checked' : ''}></td><td>${esc(x.s.nombre_sociedad || '—')}</td><td>${esc(jd ? x.s.nro_tramite || '' : x.s.cuit || '')}</td><td class="n">${$c(x.honorario)}</td><td class="n">${$c(x.iva)}</td><td class="n">${$c(x.total)}</td></tr>`).join('')}
       </tbody></table></div>
       <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Tildá las que van en esta factura.${jd ? '' : ' Tienen que ser del mismo cliente.'} Al facturar quedan fijos el honorario, el IVA, los formularios y los gastos que se le cobran.</div>`,
       `<button class="c2-btn pri" onclick="C2.socConfirmarVarios('${tipo}')">Guardar factura</button>`);
+  };
+  C2.socFacturarSel = function () {   // v3.9.324: lo tildado en la lista de Sociedades
+    const ids = Object.keys(C2.socSel || {}).filter(k => C2.socSel[k]);
+    const xs = socPendFac('sociedad').filter(x => ids.includes(String(x.s.id)));
+    if (!xs.length) { toast('Tildá operaciones con honorario y sin factura', 'warn'); return; }
+    if (new Set(xs.map(socCliK)).size > 1) { toast('Una factura va a un solo cliente: tildá operaciones del mismo CUIT o nombre', 'warn'); return; }
+    C2._svPre = {}; xs.forEach(x => { C2._svPre[x.s.id] = 1; }); C2.socFacturarVarios('sociedad'); C2._svPre = null;
+  };
+  // v3.9.325: ✅ Ya cobradas (viejas): sociedades cobradas por fuera del sistema. No tocan Caja ni ganancia, salen de Contabilidad
+  //           (también sus gastos pendientes) y en Sociedades pasan a ✅ Cobradas. Solo tolcese y admin, con contraseña. Se deshace igual.
+  C2.socViejaAbrir = function (ids, deshacer) {
+    if (!puedeVolverFac()) { toast('Solo Terce o el Administrador', 'warn'); return; }
+    const xs = ids.map(socDe).filter(Boolean); if (!xs.length) return;
+    C2._sv = { ids: xs.map(s => String(s.id)), deshacer: !!deshacer };
+    C2.modal(deshacer ? '↩️ Volver a Contabilidad' : '✅ Ya cobradas (viejas) · ' + xs.length, `
+      <div style="font-size:var(--c2-fs);margin-bottom:10px">${deshacer ? 'Vuelven a Contabilidad como estaban (sin facturar) y en Sociedades vuelven a Pendiente de pago.' : 'Se cobraron por fuera del sistema: <b>no entra plata a Caja ni suma ganancia</b>. Salen de Contabilidad (también sus gastos sin pagar) y en Sociedades pasan a <b>✅ Cobradas</b>.'}</div>
+      <div style="max-height:34vh;overflow:auto"><table class="c2-t"><tbody>${xs.map(s => `<tr><td>${fD(s.fecha)}</td><td><b>${esc(s.nombre_sociedad || '—')}</b><div class="c2-l2">${esc(s.cuit || '')}</div></td></tr>`).join('')}</tbody></table></div>
+      ${deshacer ? '' : `<label class="c2m-l" style="margin-top:10px;max-width:240px">Fecha de cobro (si no sabés, dejala vacía: usa la de entrega)<input type="date" id="c2sv-vf" max="${hoy()}"></label>`}
+      <label class="c2m-l" style="margin-top:10px">Tu contraseña (la de entrar al sistema)<input type="password" id="c2sv-pw" autocomplete="current-password" onkeydown="if(event.key==='Enter')C2.socViejaOk()"></label>`,
+      `<button class="c2-btn pri" onclick="C2.socViejaOk()">${deshacer ? '↩️ Volver a Contabilidad' : '✅ Marcar cobradas'}</button>`);
+  };
+  C2.socViejaMarcar = function () {
+    const ids = Object.keys(C2.socSel || {}).filter(k => C2.socSel[k]).filter(k => { const s = socDe(k); if (!s) return false; const x = C2.socCalc(s); return x.estado === 'sin' && !x.cobrado; });
+    const conMov = ids.filter(k => socMovs(k).length);
+    if (conMov.length) { toast(conMov.length + ' de las tildadas ya tiene' + (conMov.length > 1 ? 'n' : '') + ' movimientos en Caja (cobros o gastos pagados): esas no se pueden marcar como viejas', 'warn'); return; }
+    if (!ids.length) { toast('Tildá sociedades sin facturar', 'warn'); return; }
+    C2.socViejaAbrir(ids);
+  };
+  C2.socViejaOk = async function () {
+    const o = C2._sv; if (!o || !puedeVolverFac()) return;
+    const pw = val('c2sv-pw'); if (!pw) return mErr('Poné tu contraseña');
+    const f0 = o.deshacer ? null : val('c2sv-vf') || null;
+    if (f0 && f0 > hoy()) return mErr('La fecha no puede ser futura');
+    bloquear(true); mErr('');
+    const r = await SB.rpc('clave_confirmar', { p_pwd: pw });
+    if (r.error || r.data !== true) { bloquear(false); const el = document.getElementById('c2sv-pw'); if (el) { el.value = ''; el.focus(); } return mErr(!r.error ? 'Contraseña incorrecta' : String(r.error.message || r.error)); }
+    const ts = new Date().toISOString();
+    for (const id of o.ids) {
+      const s = socDe(id); if (!s) continue;
+      const f = o.deshacer ? null : f0 || String(s.prenda_fecha_entrega || s.terminado || s.fecha || hoy()).slice(0, 10);
+      const a = await SB.from('c2_soc_liq').upsert({ sociedad_id: String(id), vieja_fecha: f, vieja_por: o.deshacer ? null : quien(), actualizado_por: quien(), updated_at: ts }, { onConflict: 'sociedad_id' });
+      if (a.error) { bloquear(false); await cargarSociedades(); return mErr(/vieja_/.test(errTxt(a.error)) ? 'Falta correr soc_viejas.sql en Supabase' : 'Error: ' + errTxt(a.error)); }
+      await SB.from('sociedades').update({ pagado: f, pagado_por: f ? 'Contabilidad · cobrada vieja (fuera del sistema)' : null }).eq('id', id);
+      if (typeof registrarHistorial === 'function') registrarHistorial('sociedades', id, [{ campo: 'contabilidad · cobrada vieja', ant: o.deshacer ? 'sí' : null, nuevo: o.deshacer ? null : f }]);
+    }
+    C2.socSel = {}; C2.cerrarModal(); toast(o.deshacer ? 'Volvió a Contabilidad ✓' : o.ids.length + ' marcada' + (o.ids.length !== 1 ? 's' : '') + ' como cobrada' + (o.ids.length !== 1 ? 's' : '') + ' (vieja' + (o.ids.length !== 1 ? 's' : '') + ') ✓', 'ok');
+    await cargarSociedades(); C2.render();
+  };
+  C2.socViejasVer = function () {
+    const xs = C2.soc.socs.filter(socVieja);
+    C2.modal('✅ Cobradas viejas (fuera del sistema) · ' + xs.length, xs.length ? `<div style="max-height:56vh;overflow:auto"><table class="c2-t"><thead><tr><th>Cargada</th><th>Sociedad</th><th>Cobrada</th><th>Marcó</th><th></th></tr></thead><tbody>${xs.map(s => { const l = C2.soc.liq[String(s.id)]; return `<tr><td>${fD(s.fecha)}</td><td><b>${esc(s.nombre_sociedad || '—')}</b><div class="c2-l2">${esc(s.cuit || '')}</div></td><td>${fD(l.vieja_fecha)}</td><td>${esc(l.vieja_por || '')}</td><td>${puedeVolverFac() ? `<button class="c2-btn" style="padding:3px 9px" onclick="C2.socViejaAbrir(['${esc(String(s.id)).replace(/'/g, "\\'")}'],true)">↩️ Volver</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="c2-empty">No hay.</div>', '');
   };
   C2.socConfirmarVarios = async function (tipo) {
     if (!C2.puedeEscribir()) return;
@@ -2566,10 +2621,37 @@
         <label class="c2m-l">Observaciones<input type="text" id="c2cv-o"></label>
       </div>
       <div style="overflow-x:auto"><table class="c2-t" style="margin-top:12px"><thead><tr><th></th><th>Tipo</th><th>Finalizada</th><th>Dominio</th><th>Nombre</th><th class="n">IVA</th><th class="n">Total</th></tr></thead><tbody>
-        ${xs.map(x => `<tr><td><input type="checkbox" data-cvop="${esc(x.c.id)}"></td><td>${esc(COP_NOM[copTipo(x.c)])}</td><td>${fD(x.c.fecha_entregada)}</td><td>${esc(x.c.dominio || '—')}</td><td>${esc(x.c.nombre || '—')}</td><td class="n">${$c(x.P.iva)}</td><td class="n">${$c(x.cobro)}</td></tr>`).join('')}
+        ${xs.map(x => `<tr><td><input type="checkbox" data-cvop="${esc(x.c.id)}"${(C2._cvPre || {})[x.c.id] ? ' checked' : ''}></td><td>${esc(COP_NOM[copTipo(x.c)])}</td><td>${fD(x.c.fecha_entregada)}</td><td>${esc(x.c.dominio || '—')}</td><td>${esc(x.c.nombre || '—')}</td><td class="n">${$c(x.P.iva)}</td><td class="n">${$c(x.cobro)}</td></tr>`).join('')}
       </tbody></table></div>
       <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Tildá las que van en esta factura (de cualquiera de los 5 tipos). Al facturar quedan fijos honorario, IVA, envío, formularios, legalización y gastos de cada una. La ganancia cuenta en el mes en que el banco paga.</div>`,
       `<button class="c2-btn pri" onclick="C2.copConfirmarVarios()">Guardar factura</button>`);
+  };
+  // v3.9.324: 🏦 Todos los del banco (Operaciones): lo terminado sin facturar de los 5 tipos, para facturar junto
+  C2.bcoSel = C2.bcoSel || {};
+  function vistaBanco() {
+    if (!C2.cop.ok) return kicker() + '<div class="c2-h1">Todos los del banco</div>' + (C2.cop.err ? avisoCarga('las operaciones del banco', C2.cop.err) : '<div class="c2-empty">Cargando…</div>');
+    const w = C2.puedeEscribir(), f = C2.bcoF || (C2.bcoF = { t: '', q: '' }), q = String(f.q || '').toLowerCase().trim();
+    const T = copPendFac(), L = T.filter(x => (!f.t || copTipo(x.c) === f.t) && (!q || [x.c.dominio, x.c.nombre, x.c.gestor_interviniente, copPara(x.c)].join(' ').toLowerCase().includes(q)))
+      .sort((a, b) => String(a.c.fecha_entregada || '').localeCompare(String(b.c.fecha_entregada || '')));
+    const sel = T.filter(x => C2.bcoSel[x.c.id]), tipos = [...new Set(T.map(x => copTipo(x.c)))];
+    const kq = s => esc(s).replace(/'/g, "\\'");
+    return `${kicker()}<div class="c2-h1">🏦 Todos los del banco</div>
+      <div class="c2-sub">Copias Registrales, Empleado de Banco, Informes, Cancelación de Prendas y Resto del País terminados y sin facturar. Tildá los que van en la misma factura y tocá 🧾 Facturar al banco.</div>
+      <div class="c2-kpis" style="margin:12px 0">${[['', 'Todos']].concat(tipos.map(t => [t, COP_NOM[t]])).map(([t, n]) => { const xs = t ? T.filter(x => copTipo(x.c) === t) : T; return `<div class="c2-kpi click${f.t === t ? ' on' : ''}" style="cursor:pointer${f.t === t ? ';border-color:var(--c2-acc)' : ''}" onclick="C2.bcoF.t='${t}';C2.render()"><div class="l">${esc(n)}</div><div class="v">${xs.length}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${$c(xs.reduce((a, x) => a + x.cobro, 0))}</div></div>`; }).join('')}</div>
+      ${w && sel.length ? `<div class="c2-note" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--c2-info-bg);margin:0 0 10px">${sel.length} tildado${sel.length !== 1 ? 's' : ''} · <b>${$c(sel.reduce((a, x) => a + x.cobro, 0))}</b>
+        <button class="c2-btn pri" onclick="C2.bcoFacturar()">🧾 Facturar al banco</button><button class="c2-btn" onclick="C2.bcoSel={};C2.render()">Destildar</button></div>` : ''}
+      <div class="c2-card"><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><input type="text" placeholder="Buscar dominio, nombre, gestor…" value="${esc(f.q)}" oninput="C2.bcoF.q=this.value;clearTimeout(C2._bcoT);C2._bcoT=setTimeout(()=>{C2.render();var e=document.getElementById('c2bco-q');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}},350)" id="c2bco-q" style="flex:1;min-width:220px">
+        ${w && L.length ? `<button class="c2-btn" onclick="C2.bcoTodos(true)">☑ Tildar los ${L.length} de la lista</button>` : ''}</div>
+      <div style="overflow-x:auto">${L.length ? `<table class="c2-t"><thead><tr><th style="width:28px"></th><th>Tipo</th><th>Terminado</th><th>Dominio</th><th>Nombre</th><th class="n">Honorario</th><th class="n">IVA</th><th class="n">Total</th></tr></thead><tbody>${L.map(x => `<tr class="click" onclick="C2.verCopiaContab('${kq(x.c.id)}')">
+        <td onclick="event.stopPropagation()">${w ? `<input type="checkbox" style="width:17px;height:17px"${C2.bcoSel[x.c.id] ? ' checked' : ''} onchange="C2.bcoSel['${kq(x.c.id)}']=this.checked;C2.render()">` : ''}</td>
+        <td>${esc(COP_NOM[copTipo(x.c)])}${copTipo(x.c) === 'informe' ? '<div class="c2-l2">Para ' + esc(copPara(x.c)) + '</div>' : ''}</td><td>${fD(x.c.fecha_entregada)}</td><td>${esc(x.c.dominio || '—')}</td><td>${esc(x.c.nombre || '—')}</td>
+        <td class="n">${x.P.honorario ? $c(x.P.honorario) : '<span class="c2-b am">$0</span>'}</td><td class="n">${$c(x.P.iva)}</td><td class="n" style="font-weight:800">${$c(x.cobro)}</td></tr>`).join('')}
+        <tr class="tot"><td></td><td colspan="4">Total (${L.length})</td><td class="n">${$c(L.reduce((a, x) => a + x.P.honorario, 0))}</td><td class="n">${$c(L.reduce((a, x) => a + x.P.iva, 0))}</td><td class="n">${$c(L.reduce((a, x) => a + x.cobro, 0))}</td></tr></tbody></table>` : '<div class="c2-empty">No hay operaciones del banco terminadas sin facturar' + (f.t || q ? ' con ese filtro' : '') + '.</div>'}</div></div>`;
+  }
+  C2.bcoTodos = function () { const f = C2.bcoF || {}, q = String(f.q || '').toLowerCase().trim(); copPendFac().filter(x => (!f.t || copTipo(x.c) === f.t) && (!q || [x.c.dominio, x.c.nombre, x.c.gestor_interviniente, copPara(x.c)].join(' ').toLowerCase().includes(q))).forEach(x => { C2.bcoSel[x.c.id] = true; }); C2.render(); };
+  C2.bcoFacturar = function () {
+    const ids = copPendFac().filter(x => C2.bcoSel[x.c.id]); if (!ids.length) { toast('Tildá lo que va en la factura', 'warn'); return; }
+    C2._cvPre = {}; ids.forEach(x => { C2._cvPre[x.c.id] = 1; }); C2.copFacturarVarios(); C2._cvPre = null;
   };
   C2.copConfirmarVarios = async function () {
     if (!C2.puedeEscribir()) return;
@@ -2594,7 +2676,7 @@
     const rl = await SB.from('c2_copias_liq').upsert(rows, { onConflict: 'copia_id' });
     if (rl.error) { bloquear(false); await cargarCopias(); return mErr('La factura se creó pero no se pudieron asignar las operaciones: ' + rl.error.message); }
     if (typeof registrarHistorial === 'function') xs.forEach(x => registrarHistorial('copas_registrales', x.c.id, [{ campo: 'contabilidad · factura', ant: null, nuevo: numero + ' · ' + banco + ' · ' + x.cobro }]));
-    C2.cerrarModal(); C2.copSel = {}; toast('Factura ' + numero + ' cargada (' + xs.length + ' operaci' + (xs.length !== 1 ? 'ones' : 'ón') + ') ✓', 'ok');
+    C2.cerrarModal(); C2.copSel = {}; C2.bcoSel = {}; toast('Factura ' + numero + ' cargada (' + xs.length + ' operaci' + (xs.length !== 1 ? 'ones' : 'ón') + ') ✓', 'ok');
     await cargarCopias(); C2.render();
   };
 
@@ -3987,6 +4069,7 @@
         else if (!si && c.pagado) cambios.push(['copas_registrales', c, null]);
       });
       if (C2.soc.ok && C2.soc.socs.length && 'pagado' in C2.soc.socs[0]) C2.soc.socs.forEach(so => {
+        if (socVieja(so)) return;   // v3.9.325: cobrada vieja: el «pagado» lo puso Contabilidad a mano
         const x = C2.socCalc(so), si = x.estado === 'cobrada';
         if (si && !so.pagado) cambios.push(['sociedades', so, ultFecha(x.cobros)]);
         else if (!si && so.pagado) cambios.push(['sociedades', so, null]);
@@ -6661,7 +6744,9 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   const socMovs = id => C2.caja.movs.filter(m => !m.anulado && m.soc_id && String(m.soc_id) === String(id)).concat(retPs('soc_id', id));   // v3.9.204: + retenciones
   // en Contabilidad: cargadas desde la fecha de arranque (o que ya tienen plata cargada)
   // v3.9.136: una cancelada (no avanzó) solo queda si ya tiene factura o plata cargada
-  const socEnContab = s => !!C2.soc.liq[String(s.id)] || (!!s.cancelado && !!s.cancelado_cobra) || socMovs(s.id).length > 0 || (!s.cancelado && socTipo(s) === 'johndeere') || (!s.cancelado && !!socDesdeDe(socTipo(s)) && String(s.fecha || '').slice(0, 10) >= socDesdeDe(socTipo(s)));   // v3.9.161: John Deere entra apenas se crea   // v3.9.138: desde propio de John Deere
+  const socVieja = s => { const l = C2.soc.liq[String(s.id)]; return !!(l && l.vieja_fecha); };   // v3.9.325: cobrada vieja, por fuera del sistema → no está en Contabilidad
+  C2.socVieja = socVieja;
+  const socEnContab = s => !socVieja(s) && (!!C2.soc.liq[String(s.id)] || (!!s.cancelado && !!s.cancelado_cobra) || socMovs(s.id).length > 0 || (!s.cancelado && socTipo(s) === 'johndeere') || (!s.cancelado && !!socDesdeDe(socTipo(s)) && String(s.fecha || '').slice(0, 10) >= socDesdeDe(socTipo(s))));   // v3.9.161: John Deere entra apenas se crea   // v3.9.138: desde propio de John Deere
   const socFin = s => !!(s.prenda_fecha_envio && s.prenda_fecha_entrega);
   const socEstOp = s => socFin(s) ? 'Finalizada' : s.cancelado ? 'Cancelada' : s.fecha && String(s.fecha).slice(0, 10) < hoy() ? 'En trámite' : 'Iniciada';
   const socOpBadge = s => { const e = socEstOp(s); return `<span class="c2-b ${e === 'Finalizada' ? 'gr' : e === 'Cancelada' ? 're' : e === 'En trámite' ? 'bl' : 'gy'}">${e === 'Cancelada' ? '🚫 Cancelada' : e}</span>`; };
@@ -7035,9 +7120,11 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     }).sort((a, b) => String(b.s.fecha || '').localeCompare(String(a.s.fecha || '')) || String(b.s.id).localeCompare(String(a.s.id)));
     const tot = lista.reduce((a, x) => { a.h += x.honorario; a.i += x.iva; a.c += x.total; a.g += x.gastos; return a; }, { h: 0, i: 0, c: 0, g: 0 });
     const jd = C2.socModo === 'johndeere', selOk = x => x.estado === 'sin' && (x.honorario > 0 || x.cancCobra);   // v3.9.170: John Deere se factura junto, como Empleado de Banco
-    const sel = jd ? xs.filter(x => C2.socSel[x.s.id] && selOk(x)) : [];
+    const selV = !jd ? xs.filter(x => C2.socSel[x.s.id] && x.estado === 'sin' && !x.cobrado) : [];   // v3.9.325: también para «Ya cobradas (viejas)»
+    const sel = jd ? xs.filter(x => C2.socSel[x.s.id] && selOk(x)) : selV.filter(selOk);   // v3.9.324: Sociedades también se tildan para facturar juntas
     const filaCba = x => { const falta = x.facturada ? Math.max(x.saldo, 0) : x.total;   // v3.9.279: Sociedades se ve como Córdoba (pedido del dueño 17/12)
       return `<tr class="click" onclick="C2.sfFicha('${esc(String(x.s.id))}')" title="Ver la ficha: cobro y gastos">
+        <td onclick="event.stopPropagation()" style="width:28px">${w && x.estado === 'sin' && !x.cobrado && (selOk(x) || puedeVolverFac()) && !bloqF(x) ? `<input type="checkbox" title="Para facturar junto con otras o marcar como cobrada vieja" style="width:17px;height:17px"${C2.socSel[x.s.id] ? ' checked' : ''} onchange="C2.socSel['${esc(x.s.id)}']=this.checked;C2.render()">` : ''}</td>
         <td style="white-space:nowrap">${fD(x.s.fecha)}</td>
         <td style="font-weight:800">${esc(x.s.nombre_sociedad || '—')}<div class="c2-l2">${esc(x.s.cuit || '')}${x.s.nro_tramite ? ' · N° ' + esc(x.s.nro_tramite) : ''}</div></td>
         <td>${esc(x.s.gestor || '—')}<div style="margin-top:3px">${socOpBadge(x.s)}</div></td>
@@ -7078,11 +7165,14 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         </div>
         ${w && jd && sel.length ? `<div class="c2-note" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--c2-info-bg);margin:0 0 10px">${sel.length} operaci${sel.length !== 1 ? 'ones tildadas' : 'ón tildada'} · <b>${$c(sel.reduce((a, x) => a + x.total, 0))}</b>
           <button class="c2-btn pri" onclick="C2.jdFacturar()">🧾 Facturar a John Deere</button><button class="c2-btn" onclick="C2.socSel={};C2.render()">Destildar</button></div>`
-        : w ? `<div class="c2-sub" style="margin-bottom:8px">${jd ? 'Para facturar: tildá las operaciones que van en la misma factura y tocá 🧾 Facturar a John Deere. Cuando John Deere paga, tocá 💰 Pagado. Tocá una fila para cargar el honorario y los gastos.' : 'Tocá una operación para cargar el honorario y los gastos y facturarla al cliente. Cuando paga, tocá 💰 Pagado. · <a href="#" onclick="C2.socFacturarVarios(\'sociedad\');return false">🧾 Facturar varias juntas (mismo cliente)</a>'}</div>` : ''}
+        : w && !jd && selV.length ? `<div class="c2-note" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--c2-info-bg);margin:0 0 10px">${selV.length} operaci${selV.length !== 1 ? 'ones tildadas' : 'ón tildada'}${sel.length ? ' · <b>' + $c(sel.reduce((a, x) => a + x.total, 0)) + '</b>' : ''}
+          ${sel.length ? `<button class="c2-btn pri" onclick="C2.socFacturarSel()">🧾 Facturar juntas</button>` : ''}${puedeVolverFac() ? `<button class="c2-btn" onclick="C2.socViejaMarcar()" title="Ya se cobraron por fuera del sistema: pasan a Finalizadas y cobradas sin tocar Caja ni ganancia">✅ Ya cobradas (viejas)</button>` : ''}<button class="c2-btn" onclick="C2.socSel={};C2.render()">Destildar</button></div>`
+        : w ? `<div class="c2-sub" style="margin-bottom:8px">${jd ? 'Para facturar: tildá las operaciones que van en la misma factura y tocá 🧾 Facturar a John Deere. Cuando John Deere paga, tocá 💰 Pagado. Tocá una fila para cargar el honorario y los gastos.' : 'Tildá ☑ varias para facturarlas juntas, o tocá una operación para cargar el honorario y los gastos y facturarla al cliente. Cuando paga, tocá 💰 Pagado. · <a href="#" onclick="C2.socFacturarVarios(\'sociedad\');return false">🧾 Facturar varias juntas (mismo cliente)</a>'}</div>` : ''}
+        ${!jd && C2.soc.socs.some(socVieja) ? `<div class="c2-sub" style="margin-bottom:6px">✅ ${C2.soc.socs.filter(socVieja).length} marcada${C2.soc.socs.filter(socVieja).length !== 1 ? 's' : ''} como cobrada${C2.soc.socs.filter(socVieja).length !== 1 ? 's' : ''} vieja${C2.soc.socs.filter(socVieja).length !== 1 ? 's' : ''} (fuera de Contabilidad) · <a href="#" onclick="C2.socViejasVer();return false">ver</a></div>` : ''}
         <div class="c2-sub" style="margin-bottom:8px">${lista.length} operaci${lista.length !== 1 ? 'ones' : 'ón'} · Total <b>${$c(tot.c)}</b> · Gastos <b class="neg">${$c(-tot.g)}</b> · Ganancia <b class="${tot.c - tot.i - tot.g < 0 ? 'neg' : 'pos'}">${$c(tot.c - tot.i - tot.g)}</b></div>
         <div style="overflow-x:auto">
         ${lista.length && !jd ? (() => { const T = lista.reduce((a, x) => { a.c += x.total; a.g += x.gastos; a.gan += x.ganancia; a.fc += x.facturada ? Math.max(x.saldo, 0) : x.total; a.fp += x.gPend; return a; }, { c: 0, g: 0, gan: 0, fc: 0, fp: 0 });
-          return `<table class="c2-t" style="min-width:860px"><thead><tr><th>Cargada</th><th>Sociedad · CUIT</th><th>Gestor · operación</th><th class="n">Le cobra</th><th class="n">Gastos</th><th class="n">Ganancia</th><th class="n">Falta cobrar</th><th class="n">Falta pagar</th><th>Estado</th></tr></thead><tbody>${filas}
+          return `<table class="c2-t" style="min-width:860px"><thead><tr><th></th><th>Cargada</th><th>Sociedad · CUIT</th><th>Gestor · operación</th><th class="n">Le cobra</th><th class="n">Gastos</th><th class="n">Ganancia</th><th class="n">Falta cobrar</th><th class="n">Falta pagar</th><th>Estado</th></tr></thead><tbody>${filas}
           <tr class="tot"><td colspan="3">Total (${lista.length})</td><td class="n">${$c(T.c)}</td><td class="n">${$c(T.g)}</td><td class="n">${$c(T.gan)}</td><td class="n">${$c(T.fc)}</td><td class="n">${$c(T.fp)}</td><td></td></tr></tbody></table>`; })()
         : lista.length ? `<table class="c2-t ancha"><thead><tr>${jd ? '<th></th>' : ''}<th>Cargada</th><th>Sociedad · CUIT</th><th>Gestor · operación</th><th class="n">Honorario</th><th class="n">IVA</th><th class="n">Total cliente</th><th class="n">Gastos</th><th class="n">Ganancia</th><th>Estado</th></tr></thead><tbody>${filas}
           <tr class="tot"><td colspan="${jd ? 4 : 3}">Total (${lista.length} operaci${lista.length !== 1 ? 'ones' : 'ón'})</td><td class="n">${$c(tot.h)}</td><td class="n">${$c(tot.i)}</td><td class="n">${$c(tot.c)}</td><td class="n">${tot.g ? $c(-tot.g) : ''}</td><td class="n">${$c(tot.c - tot.i - tot.g)}</td><td></td></tr></tbody></table>`
