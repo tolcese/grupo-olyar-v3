@@ -9601,8 +9601,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       const [auto, luki, logoC, logoB] = await Promise.all([
         pl.auto && (vis === 'auto' || vis === 'ambos') ? icrImg('ig/autos/' + String(pl.auto).replace(/[^a-z0-9-]/gi, '') + '.jpg' + v) : null,
         vis !== 'auto' ? icrImg('ig/luki.png' + v) : null, icrImg('ig/logo-color.png' + v), icrImg('ig/logo-blanco.png' + v)]);
-      const lukiOrig = pl.fondo === 'blanco' && vis !== 'auto' ? await icrImg('ig/luki-original.png' + v) : null;
-      icrDibujar(cv, p, { auto, luki, logoC, logoB, lukiOrig });
+      icrDibujar(cv, p, { auto, luki, logoC, logoB });   // v3.9.318: ig/luki.png es el Luki vectorizado del dueño (sin fondo), sirve para todas
     }));
   };
   function vistaIgCred() {
