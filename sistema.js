@@ -15012,7 +15012,7 @@ document.addEventListener('keydown', e => { if (!document.getElementById('wr-ov'
 // ══ v3.9.258: 🔔 ALERTAS CON HISTORIAL (tabla alertas · SQL sql/alertas.sql) ══
 // Las arma la base: Banco Santander → tolcese, golcese, admin · Caja, Pagos del día y Comercializadora → admin, tolcese · mails enviados → los tres.
 const ALR = { visto: 0, antes: 0, timer: null, tipo: '', q: '', lista: [], ok: null };
-const ALR_TIPOS = { banco: ['🏦', 'Banco Santander'], caja: ['💰', 'Caja'], pagos: ['💸', 'Pagos del día'], comercial: ['🚗', 'Comercializadora'], mail: ['📧', 'Mails enviados'] };
+const ALR_TIPOS = { banco: ['🏦', 'Banco Santander'], caja: ['💰', 'Caja'], pagos: ['💸', 'Pagos del día'], comercial: ['🚗', 'Comercializadora'], mail: ['📧', 'Mails enviados'], clave: ['🔑', 'Contraseñas'] };
 const _alrPuede = () => !!(typeof ME !== 'undefined' && ME && ['tolcese', 'golcese', 'admin'].includes(ME.usr));
 function _alrBadge(n) {
   const b = document.getElementById('tb-alertas'), e = document.getElementById('tb-alertas-n'); if (!b) return;
@@ -15082,6 +15082,7 @@ function alrIr(ref) {
     if (ref.indexOf('sol:') === 0) { const id = ref.slice(4), r = (typeof RECORDS !== 'undefined' ? RECORDS : []).find(x => String(x.id) === id);
       if (r) editRec(r.id); else toast('Esa solicitud no está en la lista cargada', 'warn'); return; }
     if (ref === 'rbs') { abrirReporteBanco(); return; }
+    if (ref === 'clave') { clvPanel(); return; }   // v3.9.331
     if (ref === 'caja' || ref === 'pagos') { irAModoPrincipal('contabilidad2'); setTimeout(() => { try { C2.ir(ref); } catch (e) {} }, 300); }
   } catch (e) {}
 }
@@ -15152,4 +15153,95 @@ function _rbsCartel(html) {
   let c = document.getElementById('rbs-cartel');
   if (!c) { c = document.createElement('div'); c.id = 'rbs-cartel'; c.style.cssText = 'position:fixed;right:18px;top:140px;z-index:99998;background:#ec0000;color:#fff;border-radius:12px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:340px;font-size:13px;line-height:1.4;display:flex;gap:10px;align-items:flex-start;cursor:pointer'; document.body.appendChild(c); }
   c.innerHTML = `<div style="flex:1" onclick="abrirReporteBanco();document.getElementById('rbs-cartel').remove()">${html}<div style="font-size:11.5px;opacity:.9;margin-top:4px">Tocá para ver el reporte</div></div><button onclick="event.stopPropagation();this.parentNode.remove()" style="background:none;border:none;color:#fff;font-size:16px;cursor:pointer">✕</button>`;
+}
+
+
+// ══ v3.9.331: RECUPERO DE CONTRASEÑA CON CÓDIGO (sql/clave_recupero.sql) ══
+// El empleado lo pide en la pantalla de ingreso → le llega a admin y tolcese (🔔 y mail) → «Dar código» (6 números, 30 minutos, una vez)
+// → el empleado pone el código y su contraseña nueva. Nadie ve las contraseñas.
+const _clvEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function _clvOv(html) {
+  let ov = document.getElementById('clv-ov'); if (ov) ov.remove();
+  ov = document.createElement('div'); ov.id = 'clv-ov';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px';
+  ov.innerHTML = `<div style="background:#fff;color:#0f172a;border-radius:14px;max-width:460px;width:100%;max-height:90vh;overflow:auto;padding:22px 22px 18px;box-shadow:0 20px 60px rgba(0,0,0,.3);font-size:15px">${html}</div>`;
+  ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
+  document.body.appendChild(ov); return ov;
+}
+const _clvCerrar = () => { const o = document.getElementById('clv-ov'); if (o) o.remove(); };
+const _clvIn = (id, lab, tipo, ph, val) => `<label style="display:block;font-weight:700;font-size:13.5px;margin-top:12px">${lab}<input id="${id}" type="${tipo || 'text'}" placeholder="${ph || ''}" value="${_clvEsc(val || '')}" autocomplete="off" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:9px;font-size:16px"></label>`;
+const _clvBtns = b => `<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px">${b}</div>`;
+const _clvB = (t, on, pri) => `<button type="button" onclick="${on}" style="padding:10px 16px;border-radius:9px;font-size:15px;font-weight:700;cursor:pointer;border:1.5px solid ${pri ? '#0f1f3d' : '#cbd5e1'};background:${pri ? '#0f1f3d' : '#fff'};color:${pri ? '#fff' : '#0f172a'}">${t}</button>`;
+const _clvErr = t => { const e = document.getElementById('clv-err'); if (e) { e.textContent = t || ''; e.style.display = t ? 'block' : 'none'; } };
+const _clvErrBox = '<div id="clv-err" style="display:none;margin-top:12px;padding:9px 12px;border-radius:8px;background:#fef2f2;color:#b91c1c;font-size:14px"></div>';
+function clvAbrir() {
+  const u = (document.getElementById('l-u') || {}).value || '';
+  _clvOv(`<div style="font-size:19px;font-weight:800">🔑 ¿Olvidaste tu contraseña?</div>
+    <div style="color:#475569;margin-top:6px">Poné tu usuario y tocá <b>Pedir código</b>. Le llega un aviso al Administrador, que te va a pasar un código de 6 números (por WhatsApp). Con ese código elegís tu contraseña nueva.</div>
+    ${_clvIn('clv-u', 'Usuario', 'text', 'usuario', u)}${_clvErrBox}
+    ${_clvBtns(_clvB('Ya tengo el código', 'clvCodigo()') + _clvB('Pedir código', 'clvPedir()', true))}`);
+  setTimeout(() => { const i = document.getElementById('clv-u'); if (i) i.focus(); }, 50);
+}
+async function clvPedir() {
+  const u = String((document.getElementById('clv-u') || {}).value || '').trim(); if (!u) return _clvErr('Poné tu usuario');
+  _clvErr('');
+  try {
+    const { data, error } = await SB.rpc('pwd_recupero_pedir', { p_usr: u, p_agente: (navigator.userAgent || '').slice(0, 250) });
+    if (error) throw error;
+    if (data && data.muchos) return _clvErr('Ya pediste varios códigos en la última hora. Esperá o hablá con el Administrador.');
+  } catch (e) { return _clvErr(/pwd_recupero/.test(String(e.message || e)) ? 'Todavía no está activado el recupero de contraseña. Hablá con el Administrador.' : 'No se pudo pedir: ' + (e.message || e)); }
+  _clvOv(`<div style="font-size:19px;font-weight:800">✅ Listo, ya se pidió</div>
+    <div style="color:#475569;margin-top:6px">Si el usuario <b>${_clvEsc(u)}</b> existe, al Administrador le llegó el aviso. Cuando te pase el código (dura <b>30 minutos</b>), tocá <b>Ya tengo el código</b>.</div>
+    ${_clvBtns(_clvB('Cerrar', '_clvCerrar()') + _clvB('Ya tengo el código', `clvCodigo('${_clvEsc(u).replace(/'/g, "\\'")}')`, true))}`);
+}
+function clvCodigo(u) {
+  u = u || String((document.getElementById('clv-u') || {}).value || (document.getElementById('l-u') || {}).value || '').trim();
+  _clvOv(`<div style="font-size:19px;font-weight:800">🔑 Contraseña nueva</div>
+    ${_clvIn('clv-u', 'Usuario', 'text', 'usuario', u)}${_clvIn('clv-c', 'Código (6 números)', 'text', '000000')}
+    ${_clvIn('clv-n1', 'Contraseña nueva', 'password', 'al menos 4 caracteres')}${_clvIn('clv-n2', 'Repetí la contraseña nueva', 'password')}${_clvErrBox}
+    ${_clvBtns(_clvB('Cancelar', '_clvCerrar()') + _clvB('Guardar contraseña', 'clvUsar()', true))}`);
+  const c = document.getElementById('clv-c'); if (c) { c.setAttribute('inputmode', 'numeric'); c.setAttribute('maxlength', '6'); }
+  setTimeout(() => { const i = document.getElementById(u ? 'clv-c' : 'clv-u'); if (i) i.focus(); }, 50);
+}
+async function clvUsar() {
+  const g = id => String((document.getElementById(id) || {}).value || '');
+  const u = g('clv-u').trim(), c = g('clv-c').replace(/\D/g, ''), n1 = g('clv-n1'), n2 = g('clv-n2');
+  if (!u) return _clvErr('Poné tu usuario');
+  if (c.length !== 6) return _clvErr('El código tiene 6 números');
+  if (n1.length < 4) return _clvErr('La contraseña nueva debe tener al menos 4 caracteres');
+  if (n1 !== n2) return _clvErr('Las dos contraseñas no coinciden');
+  _clvErr('');
+  try { const { error } = await SB.rpc('pwd_recupero_usar', { p_usr: u, p_codigo: c, p_nueva: n1 }); if (error) throw error; }
+  catch (e) { return _clvErr(String(e.message || e)); }
+  _clvCerrar();
+  const lu = document.getElementById('l-u'), lp = document.getElementById('l-p'); if (lu) lu.value = u; if (lp) { lp.value = ''; lp.focus(); }
+  if (typeof toast === 'function') toast('Contraseña cambiada ✓ Ya podés entrar con la nueva', 'ok');
+}
+// lado del Administrador / Terce: lista de pedidos y «Dar código»
+const _clvPuede = () => !!(typeof ME !== 'undefined' && ME && ['admin', 'tolcese'].includes(String(ME.usr || '').toLowerCase()));
+async function clvPanel() {
+  if (!_clvPuede()) { if (typeof toast === 'function') toast('Solo el Administrador o Terce dan códigos', 'warn'); return; }
+  let L = [];
+  try { L = await _rpc('pwd_recupero_listar') || []; }
+  catch (e) { if (typeof toast === 'function') toast(/pwd_recupero/.test(String(e.message || e)) ? 'Falta correr clave_recupero.sql en Supabase' : 'Error: ' + (e.message || e), 'er'); return; }
+  const est = x => x.estado === 'usado' ? '<span style="color:#15803d;font-weight:700">✅ ya la cambió</span>' : x.estado === 'codigo' ? `<span style="color:#b45309;font-weight:700">código dado por ${_clvEsc(x.code_por || '')} · vence ${new Date(x.vence).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</span>` : x.estado === 'vencido' ? '<span style="color:#64748b">vencido / reemplazado</span>' : '<span style="color:#1d4ed8;font-weight:700">⏳ esperando código</span>';
+  _clvOv(`<div style="font-size:19px;font-weight:800">🔑 Pedidos de contraseña</div><div style="color:#475569;margin-top:4px;font-size:14px">Últimas 24 horas. El código sirve una vez y vence a los 30 minutos. Dáselo solo si sabés que lo pidió esa persona.</div>
+    <div style="margin-top:12px">${L.length ? L.map(x => `<div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">
+      <div><b>${_clvEsc(x.nom || x.usr)}</b> <span style="color:#64748b">(${_clvEsc(x.usr)})</span><div style="font-size:13px;margin-top:2px">pidió a las ${new Date(x.pedido_at).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })} · ${est(x)}</div></div>
+      ${x.estado === 'pedido' || x.estado === 'codigo' ? _clvB(x.estado === 'codigo' ? 'Dar otro código' : 'Dar código', `clvDar(${Number(x.id)})`, true) : ''}</div>`).join('') : '<div style="color:#64748b;padding:10px 0">No hay pedidos en las últimas 24 horas.</div>'}</div>
+    ${_clvBtns(_clvB('Cerrar', '_clvCerrar()'))}`);
+}
+async function clvDar(id) {
+  if (!_clvPuede()) return;
+  let r;
+  try { r = await _rpc('pwd_recupero_codigo', { p_id: id }); }
+  catch (e) { if (typeof toast === 'function') toast('Error: ' + (e.message || e), 'er'); return; }
+  const msg = `Hola! Tu código para cambiar la contraseña del sistema es ${r.codigo}. Vence a las ${r.vence}. En la pantalla de ingreso tocá «¿Olvidaste tu contraseña?» → «Ya tengo el código».`;
+  window._clvMsg = msg;
+  if (typeof registrarHistorial === 'function') try { registrarHistorial('usuarios', r.usr, [{ campo: 'Recupero de contraseña', ant: null, nuevo: 'código dado (vence ' + r.vence + ')' }]); } catch (e) { }
+  _clvOv(`<div style="font-size:19px;font-weight:800">🔑 Código para ${_clvEsc(r.usr)}</div>
+    <div style="font-size:44px;font-weight:900;letter-spacing:10px;text-align:center;margin:18px 0 6px;font-family:ui-monospace,monospace">${_clvEsc(r.codigo)}</div>
+    <div style="text-align:center;color:#475569">Vence a las <b>${_clvEsc(r.vence)}</b> · sirve una sola vez · no se vuelve a mostrar</div>
+    <div style="margin-top:14px;padding:10px 12px;background:#f1f5f9;border-radius:9px;font-size:14px">${_clvEsc(msg)}</div>
+    ${_clvBtns(_clvB('Cerrar', '_clvCerrar()') + _clvB('📋 Copiar mensaje', "navigator.clipboard&&navigator.clipboard.writeText(window._clvMsg).then(()=>toast('Mensaje copiado ✓','ok'))", true))}`);
 }
