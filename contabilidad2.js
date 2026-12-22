@@ -9617,6 +9617,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   const fmtNum = n => Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 });
   // botellas → «4 cajas + 3 bot.»
   const cjBt = (bot, v) => { bot = Math.round(bot || 0); const n = bpc(v), neg = bot < 0, a = Math.abs(bot), c = Math.floor(a / n), b = a % n;
+    if (n === 1) return (neg ? '−' : '') + a + ' u.';   // v3.9.335: otras bebidas, por unidad
     const t = (c ? c + ' caja' + (c !== 1 ? 's' : '') : '') + (c && b ? ' + ' : '') + (b ? b + ' bot.' : '') || '0';
     return (neg ? '−' : '') + t; };
   const SOC_V = [['terce', 'Terce'], ['gustavo', 'Gustavo']];
@@ -9749,6 +9750,30 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     if (v.tipo === 'retiro') return '🍷 Vinos · retiro de ' + ((SOC_V.find(x => x[0] === v.socio) || [, v.socio])[1]);
     return '🍷 Vinos';
   };
+  // ══ v3.9.335: tipos de vino, filtros, lista de precios en PDF e importar Excel (decisiones del dueño 22/12) ══
+  const VTIPOS = [['tinto', '🍷', 'Tintos'], ['blanco', '🥂', 'Blancos'], ['rosado', '🌸', 'Rosés'], ['espumante', '🍾', 'Espumantes / Champagne'], ['otros', '🥃', 'Otras bebidas']];
+  const vTipo = v => VTIPOS.find(t => t[0] === (v && v.tipo)) || ['', '❔', 'Sin tipo'];
+  const vCepa = v => String((v && (v.cepa || v.varietal)) || '').trim();
+  const vDisp = (v, X) => Object.values(X.ST).filter(s => String(s.vino_id) === String(v.id)).reduce((a, s) => a + s.disp, 0);
+  function vinFiltrar(vs, X, f) {
+    f = f || {}; const q = String(f.q || '').toLowerCase().trim(), mn = numIn(f.pmin), mx = numIn(f.pmax);
+    return vs.filter(v => (!f.t || (f.t === 'sin' ? !v.tipo : v.tipo === f.t)) && (!f.cepa || vCepa(v).toLowerCase() === f.cepa.toLowerCase()) && (!f.bod || String(v.bodega || '').toLowerCase() === f.bod.toLowerCase())
+      && (!f.st || (f.st === 'con' ? vDisp(v, X) > 0 : vDisp(v, X) <= 0)) && (!mn || (num(v.precio_caja) || 0) >= mn) && (!mx || (num(v.precio_caja) || 0) <= mx)
+      && (!q || [v.bodega, v.varietal, v.cepa, v.notas, vTipo(v)[2]].join(' ').toLowerCase().includes(q)));
+  }
+  function vinFiltrosHtml(vs, X, f, on) {
+    const cnt = t => vs.filter(v => t === 'sin' ? !v.tipo : !t || v.tipo === t).length;
+    const tabs = [['', '📋', 'Todos']].concat(VTIPOS).concat(vs.some(v => !v.tipo) ? [['sin', '❔', 'Sin tipo']] : []);
+    const uniq = a => [...new Set(a.filter(Boolean).map(x => String(x).trim()))].sort((a, b) => a.localeCompare(b, 'es'));
+    const base = vs.filter(v => !f.t || (f.t === 'sin' ? !v.tipo : v.tipo === f.t));
+    const sel = (k, ph, L) => `<select onchange="${on}.${k}=this.value;C2.render()" style="max-width:200px"><option value="">${ph}</option>${L.map(x => `<option value="${vEsc(x)}"${String(f[k] || '') === x ? ' selected' : ''}>${vEsc(x)}</option>`).join('')}</select>`;
+    const inp = (k, ph, w2) => `<input type="text" value="${vEsc(f[k] || '')}" placeholder="${ph}" style="width:${w2}px" onchange="${on}.${k}=this.value;C2.render()">`;
+    return `<div class="c2-tabs" style="margin:0 0 8px;flex-wrap:wrap">${tabs.map(([k, i, t]) => `<button class="c2-tab${(f.t || '') === k ? ' on' : ''}" onclick="${on}.t='${k}';${on}.cepa='';C2.render()">${i} ${t} <span class="c2-f">${cnt(k)}</span></button>`).join('')}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">${inp('q', '🔍 Buscar…', 170)}${sel('cepa', 'Todos los varietales', uniq(base.map(vCepa)))}${sel('bod', 'Todas las bodegas', uniq(base.map(v => v.bodega)))}
+        <select onchange="${on}.st=this.value;C2.render()"><option value="">Con y sin stock</option><option value="con"${f.st === 'con' ? ' selected' : ''}>Solo con stock</option><option value="sin"${f.st === 'sin' ? ' selected' : ''}>Solo sin stock</option></select>
+        <span class="c2-f">Precio caja</span>${inp('pmin', 'desde $', 100)}${inp('pmax', 'hasta $', 100)}
+        ${['q', 'cepa', 'bod', 'st', 'pmin', 'pmax', 't'].some(k => f[k]) ? `<a href="#" onclick="${on}={};C2.render();return false">Limpiar filtros</a>` : ''}</div>`;
+  }
   const vinosAct = () => C2.vin.vinos.filter(v => v.activo !== false).sort((a, b) => vinoNom(a).localeCompare(vinoNom(b), 'es'));
   const clisAct = () => C2.vin.clientes.filter(c => c.activo !== false).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   const vendsAct = () => C2.vin.vendedores.filter(v => v.activo !== false).sort((a, b) => (a.orden || 0) - (b.orden || 0) || a.id - b.id);
@@ -10384,13 +10409,14 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         <td class="n" style="white-space:nowrap">${w ? bBtn('💰', `C2.vinCobro(${c.c.id})`, 'Registrar pago', true) + ' ' : ''}${bBtn('📄', `C2.vinPdfCliente(${c.c.id})`, 'Estado de cuenta (PDF)')} ${w ? bBtn('✏️', `C2.vinClienteEditar(${c.c.id})`, 'Editar') : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="c2-empty" style="padding:12px">Todavía no hay clientes. Tocá ➕ Cliente (o crealo al hacer un pedido).</div>'}</div></div>`;
   }
   function vinTabStock(X, w) {
-    const vs = vinosAct();
-    const rows = vs.map(v => {
+    const todos = vinosAct(), f = C2.vin.fs = C2.vin.fs || {};
+    const vs = vinFiltrar(todos, X, f).sort((a, b) => (VTIPOS.findIndex(t => t[0] === a.tipo) + 99) % 99 - (VTIPOS.findIndex(t => t[0] === b.tipo) + 99) % 99 || vinoNom(a).localeCompare(vinoNom(b), 'es'));
+    const rows = vs.map((v, i) => {
       const ss = Object.values(X.ST).filter(s => String(s.vino_id) === String(v.id) && (s.comprado || s.vendido));
       const disp = ss.reduce((a, s) => a + s.disp, 0), fis = ss.reduce((a, s) => a + s.fisico, 0), baj = ss.reduce((a, s) => a + s.bajas, 0), cam = ss.reduce((a, s) => a + s.enCamino, 0);
-      const maxCj = Math.floor(disp / bpc(v)), q = (C2.vin.stPed || {})[v.id] || '';
-      return `<tr>
-        <td><b>${vEsc(vinoNom(v))}</b>${mini('caja de ' + bpc(v) + ' bot.' + (v.notas ? ' · ' + vEsc(v.notas) : ''))}</td>
+      const maxCj = Math.floor(disp / bpc(v)), q = (C2.vin.stPed || {})[v.id] || '', tp = vTipo(v);
+      return `${!f.t && (i === 0 || vTipo(vs[i - 1])[0] !== tp[0]) ? `<tr><td colspan="9" style="background:var(--c2-soft,#f3f4f6);font-weight:800;padding:7px 10px">${tp[1]} ${tp[2]}</td></tr>` : ''}<tr>
+        <td><b>${vEsc(vinoNom(v))}</b>${mini(tp[1] + ' ' + (v.cepa ? vEsc(v.cepa) + ' · ' : '') + (bpc(v) === 1 ? 'por unidad' : 'caja de ' + bpc(v) + ' bot.') + (v.notas ? ' · ' + vEsc(v.notas) : ''))}</td>
         <td class="n">${v.precio_caja ? $c(num(v.precio_caja)) : '—'}${mini(v.precio_botella ? 'bot. ' + $c(num(v.precio_botella)) : '')}</td>
         <td class="n">${v.costo_caja ? $c(num(v.costo_caja)) : '—'}</td>
         <td class="n" style="font-weight:700">${cjBt(disp, v)}</td><td class="n">${cjBt(fis, v)}</td><td class="n">${cam ? '🚚 ' + cjBt(cam, v) : '—'}</td>
@@ -10399,8 +10425,8 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         <td class="n" style="white-space:nowrap">${w ? bBtn('✂️', `C2.vinCorregir(${v.id})`, 'Corregir cajas cargadas de más (error de carga, no es pérdida)') + ' ' + bBtn('📉', `C2.vinBaja(${v.id})`, 'Rotura, regalo o consumo') + ' ' + bBtn('✏️', `C2.vinVino(${v.id})`, 'Editar vino y precios') : ''}</td></tr>`;
     }).join('');
     const bajas = X.aj.filter(a => a.tipo !== 'devolucion').sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
-    return `${w ? `<div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="c2-btn pri" onclick="C2.vinVino()">➕ Vino</button><button class="c2-btn" onclick="C2.vin.tab='lotes';C2.vinLoteEditar(null)">🚚 Pedido a la bodega</button><span style="flex:1"></span><span id="c2vst-tot" class="c2-f"></span><button class="c2-btn pri" onclick="C2.vinStPedido()">🧾 Armar pedido de un cliente con lo de «Pedir»</button></div>` : ''}
-      <div class="c2-card"><div class="c2-sub" style="margin:0 0 8px">«Para vender» = lo que queda sin comprometer en pedidos. «En depósito» = lo que está físicamente (incluye lo vendido que falta entregar).</div><div style="overflow-x:auto">${vs.length ? `<table class="c2-t"><thead><tr><th>Vino</th><th class="n">Precio caja</th><th class="n">Costo caja</th><th class="n">Para vender</th><th class="n">En depósito</th><th class="n">En camino</th><th class="n">Pedir (cajas)</th><th>Por lote</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="c2-empty" style="padding:12px">Todavía no hay vinos. Tocá ➕ Vino para cargar bodega, varietal, añada, botellas por caja y precios.</div>'}</div></div>
+    return `${w ? `<div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="c2-btn pri" onclick="C2.vinVino()">➕ Vino</button><button class="c2-btn" onclick="C2.vinImportar()">📥 Importar Excel</button><button class="c2-btn" onclick="C2.vinListaPDF()">📄 Lista de precios</button><button class="c2-btn" onclick="C2.vin.tab='lotes';C2.vinLoteEditar(null)">🚚 Pedido a la bodega</button><span style="flex:1"></span><span id="c2vst-tot" class="c2-f"></span><button class="c2-btn pri" onclick="C2.vinStPedido()">🧾 Armar pedido de un cliente con lo de «Pedir»</button></div>` : ''}
+      <div class="c2-card">${vinFiltrosHtml(todos, X, f, 'C2.vin.fs')}<div class="c2-sub" style="margin:0 0 8px">«Para vender» = lo que queda sin comprometer en pedidos. «En depósito» = lo que está físicamente (incluye lo vendido que falta entregar).</div><div style="overflow-x:auto">${vs.length ? `<table class="c2-t"><thead><tr><th>Vino</th><th class="n">Precio caja</th><th class="n">Costo caja</th><th class="n">Para vender</th><th class="n">En depósito</th><th class="n">En camino</th><th class="n">Pedir (cajas)</th><th>Por lote</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : todos.length ? '<div class="c2-empty" style="padding:12px">Ningún vino coincide con los filtros.</div>' : '<div class="c2-empty" style="padding:12px">Todavía no hay vinos. Tocá ➕ Vino o 📥 Importar Excel.</div>'}</div></div>
       ${bajas.length ? `<div class="c2-card" style="margin-top:14px"><h3 style="margin:0 0 8px">📉 Roturas, regalos y consumo</h3><div style="overflow-x:auto"><table class="c2-t"><thead><tr><th>Fecha</th><th>Tipo</th><th>Vino</th><th>Lote</th><th class="n">Cantidad</th><th>Notas</th><th></th></tr></thead><tbody>${bajas.map(a => { const v = vById('vinos', a.vino_id), l = vinLote(a.lote_id); return `<tr><td>${fD(a.fecha)}</td><td>${TIPO_AJ[a.tipo] || a.tipo}</td><td>${vEsc(vinoNom(v))}</td><td>${vEsc(l ? l.nombre : '—')}</td><td class="n">${cjBt(a.botellas, v)}</td><td>${vEsc(a.notas || '')}</td><td class="n">${w && !(l && l.cerrado_fecha) ? bBtn('🚫', `C2.vinAjAnular(${a.id})`, 'Anular') : ''}</td></tr>`; }).join('')}</tbody></table></div></div>` : ''}`;
   }
   function vinTabLotes(X, w) {
@@ -10451,10 +10477,12 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const v = id ? vById('vinos', id) : null;
     C2.modal(v ? '✏️ ' + vEsc(vinoNom(v)) : '➕ Vino nuevo', `
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+        <label class="c2m-l">Tipo<select id="c2vn-t" onchange="if(this.value==='otros'){const n=document.getElementById('c2vn-n');if(n)n.value='1'}"><option value="">— elegí —</option>${VTIPOS.map(t => `<option value="${t[0]}"${v && v.tipo === t[0] ? ' selected' : ''}>${t[1]} ${t[2]}</option>`).join('')}</select></label>
+        <label class="c2m-l">Varietal (para buscar)<input type="text" id="c2vn-ce" list="c2vn-cel" value="${vEsc(v ? v.cepa || '' : '')}" placeholder="Ej.: Malbec"><datalist id="c2vn-cel">${[...new Set(C2.vin.vinos.map(vCepa).filter(Boolean))].sort().map(x => `<option value="${vEsc(x)}">`).join('')}</datalist></label>
         <label class="c2m-l">Bodega<input type="text" id="c2vn-b" value="${vEsc(v ? v.bodega : '')}" placeholder="Ej.: Catena Zapata"></label>
-        <label class="c2m-l">Varietal / nombre *<input type="text" id="c2vn-v" value="${vEsc(v ? v.varietal : '')}" placeholder="Ej.: Malbec Reserva"></label>
+        <label class="c2m-l">Nombre del vino *<input type="text" id="c2vn-v" value="${vEsc(v ? v.varietal : '')}" placeholder="Ej.: Malbec Reserva"></label>
         <label class="c2m-l">Añada<input type="text" inputmode="numeric" id="c2vn-a" value="${v && v.anada ? v.anada : ''}" placeholder="Ej.: 2022"></label>
-        <label class="c2m-l">Botellas por caja *<input type="text" inputmode="numeric" id="c2vn-n" value="${v ? bpc(v) : 6}"></label>
+        <label class="c2m-l">Botellas por caja * <span class="c2-f" style="font-weight:400">(1 = se vende por unidad)</span><input type="text" inputmode="numeric" id="c2vn-n" value="${v ? bpc(v) : 6}"></label>
         <label class="c2m-l">Precio de venta por caja<input type="text" inputmode="decimal" id="c2vn-pc" value="${v && v.precio_caja ? fmt2(num(v.precio_caja)) : ''}" placeholder="$ 0"></label>
         <label class="c2m-l">Precio por botella suelta<input type="text" inputmode="decimal" id="c2vn-pb" value="${v && v.precio_botella ? fmt2(num(v.precio_botella)) : ''}" placeholder="$ 0"></label>
         <label class="c2m-l">Costo por caja (referencia)<input type="text" inputmode="decimal" id="c2vn-c" value="${v && v.costo_caja ? fmt2(num(v.costo_caja)) : ''}" placeholder="$ 0"></label>
@@ -10465,14 +10493,15 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     if (!vinW()) return;
     const row = { bodega: String(val('c2vn-b') || '').trim() || null, varietal: String(val('c2vn-v') || '').trim(), anada: intIn(val('c2vn-a')) || null, bot_caja: intIn(val('c2vn-n')),
       precio_caja: numIn(val('c2vn-pc')) || null, precio_botella: numIn(val('c2vn-pb')) || null, costo_caja: numIn(val('c2vn-c')) || null, notas: String(val('c2vn-o') || '').trim() || null };
-    if (!row.varietal) return mErr('Poné el varietal o nombre del vino');
+    if (document.getElementById('c2vn-t')) { row.tipo = val('c2vn-t') || null; row.cepa = String(val('c2vn-ce') || '').trim() || null; }   // v3.9.335
+    if (!row.varietal) return mErr('Poné el nombre del vino');
     if (!row.bot_caja || row.bot_caja < 1) return mErr('Poné cuántas botellas trae la caja');
     if (id && row.bot_caja !== bpc(vById('vinos', id)) && C2.vin.items.some(i => !i.anulado && String(i.vino_id) === String(id))) return mErr('Ese vino ya está en un lote: no se pueden cambiar las botellas por caja');
     if (row.precio_caja && !row.precio_botella) row.precio_botella = r2(row.precio_caja / row.bot_caja);
     if (C2.vin.vinos.some(v => v.activo !== false && String(v.id) !== String(id) && vinoNom(v).toLowerCase() === vinoNom(row).toLowerCase())) return mErr('Ya hay un vino igual');
     bloquear(true); mErr('');
     const r = id ? await vinUpd('vinos', id, row) : await vinIns('vinos', row);
-    if (r.error) { bloquear(false); return mErr(vinErr(r.error)); }
+    if (r.error) { bloquear(false); return mErr(/\b(tipo|cepa)\b/.test(errTxt(r.error)) ? 'Falta correr vinos_tipos.sql en Supabase' : vinErr(r.error)); }
     vinHist('vinos', id || r.data.id, id ? 'vino · corregido' : 'vino · nuevo', null, vinoNom(row) + ' · caja ' + (row.precio_caja || '') + ' · bot ' + (row.precio_botella || ''));
     C2.cerrarModal(); toast(id ? 'Vino corregido ✓' : 'Vino cargado ✓', 'ok'); await vinRefresh();
     if (C2.vin._volver && C2.vin._volver.para === 'vino') { const f = C2.vin._volver.f; C2.vin._volver = null; f(r.data && r.data.id); }
@@ -10536,6 +10565,87 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
 
   // ── pedidos ──
   // opciones de vino+lote con lo disponible (en botellas); «extra» suma lo que ya tiene este pedido (al corregir)
+  // v3.9.335: 📄 lista de precios (con los filtros de Stock y precios), para mandar a clientes
+  C2.vinListaPDF = function () {
+    const X = C2.vinX(), f = C2.vin.fs || {}, vs = vinFiltrar(vinosAct(), X, f);
+    if (!vs.length) return toast('No hay vinos con esos filtros', 'warn');
+    const filt = [f.t ? vTipo({ tipo: f.t === 'sin' ? null : f.t })[2] : '', f.cepa, f.bod, f.st === 'con' ? 'con stock' : f.st === 'sin' ? 'sin stock' : ''].filter(Boolean).join(' · ');
+    const grupos = VTIPOS.concat([['', '❔', 'Otros vinos']]).map(t => [t, vs.filter(v => (v.tipo || '') === t[0])]).filter(g => g[1].length);
+    const e = x => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Lista de precios · Vinos</title><style>body{font-family:Arial,sans-serif;margin:28px;color:#111}h1{font-size:22px;margin:0 0 4px}.s{color:#555;margin-bottom:16px}h2{font-size:16px;margin:18px 0 6px;border-bottom:2px solid #7f1d1d;padding-bottom:3px;color:#7f1d1d}table{width:100%;border-collapse:collapse;font-size:13.5px}th,td{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left}th{background:#f3f4f6}.n{text-align:right;white-space:nowrap}@media print{button{display:none}}</style></head><body>
+      <h1>🍷 Lista de precios</h1><div class="s">Fecha: ${fD(hoy())}${filt ? ' · ' + e(filt) : ''} · Precios sujetos a disponibilidad</div>
+      ${grupos.map(([t, L]) => `<h2>${t[1]} ${e(t[2])}</h2><table><thead><tr><th>Vino</th><th>Bodega</th><th>Varietal</th><th>Presentación</th><th class="n">Precio caja</th><th class="n">Precio unidad</th></tr></thead><tbody>${L.map(v => `<tr><td><b>${e(v.varietal)}${v.anada ? ' ' + v.anada : ''}</b></td><td>${e(v.bodega || '')}</td><td>${e(v.cepa || '')}</td><td>${bpc(v) === 1 ? 'unidad' : 'caja de ' + bpc(v)}</td><td class="n">${bpc(v) === 1 ? '—' : v.precio_caja ? $c(num(v.precio_caja)) : '—'}</td><td class="n">${v.precio_botella ? $c(num(v.precio_botella)) : bpc(v) === 1 && v.precio_caja ? $c(num(v.precio_caja)) : v.precio_caja ? $c(Math.round(num(v.precio_caja) / bpc(v))) : '—'}</td></tr>`).join('')}</tbody></table>`).join('')}
+      <div style="margin-top:20px"><button onclick="print()">🖨️ Imprimir / guardar PDF</button></div><script>setTimeout(()=>print(),400)<\/script></body></html>`;
+    const w = window.open('', '_blank'); if (!w) return toast('El navegador bloqueó la ventana: permití ventanas emergentes', 'warn');
+    w.document.write(html); w.document.close();
+  };
+  // v3.9.335: 📥 importar la lista de vinos desde un Excel: agrega los nuevos y actualiza los que ya están (muestra antes qué cambia)
+  const VIMP = { bodega: ['bodega', 'marca', 'productor'], varietal: ['nombre', 'vino', 'producto', 'descripcion', 'descripción', 'articulo', 'artículo', 'detalle', 'linea', 'línea'], cepa: ['varietal', 'cepa', 'uva'],
+    tipo: ['tipo', 'categoria', 'categoría', 'color', 'rubro'], anada: ['añada', 'anada', 'año', 'ano', 'cosecha'], bot_caja: ['botellas por caja', 'bot x caja', 'botellas', 'unidades por caja', 'u x caja', 'x caja', 'presentacion', 'presentación', 'bultos'],
+    precio_caja: ['precio caja', 'precio de venta caja', 'precio venta', 'precio', 'pvp', 'lista'], precio_botella: ['precio botella', 'precio unidad', 'precio unitario', 'precio x botella', 'unitario'], costo_caja: ['costo caja', 'costo', 'precio costo', 'compra'], notas: ['notas', 'observaciones', 'obs'] };
+  const vNorm = x => String(x == null ? '' : x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  const vTipoDe = x => { const t = vNorm(x); if (!t) return null; if (/\botr|whisk|gin\b|vodka|\bron\b|cerve|licor|aperit|fernet|bebid/.test(t)) return 'otros'; if (/tint/.test(t)) return 'tinto'; if (/blanc/.test(t)) return 'blanco'; if (/\bros/.test(t)) return 'rosado'; if (/espum|champ|spark|brut|cava|prosecco/.test(t)) return 'espumante'; if (/otr|whisk|gin|vodka|ron|cerve|licor|aperit|fernet|bebid/.test(t)) return 'otros'; return null; };
+  C2.vinImportar = function () {
+    if (!vinW()) return;
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.xls,.csv';
+    inp.onchange = async () => {
+      const file = inp.files && inp.files[0]; if (!file) return;
+      try {
+        if (!window.XLSX) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+        const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+        const rowsA = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
+        vinImpPreparar(rowsA, file.name);
+      } catch (e) { toast('No se pudo leer el Excel: ' + (e.message || e), 'er'); }
+    };
+    inp.click();
+  };
+  function vinImpPreparar(rowsA, nombre) {
+    // la fila de títulos = la primera que tenga una columna de nombre/vino
+    let hi = rowsA.findIndex(r => r.some(c => VIMP.varietal.includes(vNorm(c)) || VIMP.cepa.includes(vNorm(c))));
+    if (hi < 0) return toast('No encontré la fila de títulos (tiene que haber una columna «Vino», «Nombre» o «Varietal»). Pasame el Excel y lo adapto.', 'warn');
+    const H = rowsA[hi].map(vNorm), col = {};
+    Object.keys(VIMP).forEach(k => { const i = H.findIndex((h, j) => VIMP[k].includes(h) && !Object.values(col).includes(j)); if (i >= 0) col[k] = i; });
+    if (col.varietal == null && col.cepa != null) { col.varietal = col.cepa; }
+    const L = [], X = C2.vinX();
+    rowsA.slice(hi + 1).forEach(r => {
+      const g = k => col[k] == null ? '' : String(r[col[k]] == null ? '' : r[col[k]]).trim();
+      const nom = g('varietal'); if (!nom) return;
+      const o = { bodega: g('bodega') || null, varietal: nom, cepa: g('cepa') || null, tipo: vTipoDe(g('tipo')) || vTipoDe(nom), anada: intIn(g('anada')) || null, notas: g('notas') || null };
+      const bc = intIn(String(g('bot_caja')).replace(/\D+/g, ' ').trim().split(' ')[0]); o.bot_caja = o.tipo === 'otros' ? 1 : bc || null;
+      ['precio_caja', 'precio_botella', 'costo_caja'].forEach(k => { const v = g(k); o[k] = v === '' ? null : numIn(String(v).replace(/[$\s]/g, '')) || null; });
+      if (o.cepa === o.varietal) o.cepa = null;
+      const ya = C2.vin.vinos.find(v => v.activo !== false && vNorm(vinoNom(v)) === vNorm(vinoNom(o)));
+      const ch = ya ? ['tipo', 'cepa', 'precio_caja', 'precio_botella', 'costo_caja', 'bot_caja', 'notas'].filter(k => o[k] != null && o[k] !== '' && String(o[k]) !== String(ya[k] == null ? '' : (['precio_caja', 'precio_botella', 'costo_caja'].includes(k) ? num(ya[k]) : ya[k])))
+        .filter(k => k !== 'bot_caja' || !C2.vin.items.some(i => !i.anulado && String(i.vino_id) === String(ya.id))) : [];
+      L.push({ o, ya, ch });
+    });
+    if (!L.length) return toast('El Excel no tiene vinos debajo de los títulos', 'warn');
+    C2.vin._imp = L;
+    const nuevos = L.filter(x => !x.ya), cambian = L.filter(x => x.ya && x.ch.length), igual = L.filter(x => x.ya && !x.ch.length);
+    const nomC = { tipo: 'tipo', cepa: 'varietal', precio_caja: '$ caja', precio_botella: '$ unidad', costo_caja: 'costo', bot_caja: 'bot./caja', notas: 'notas' };
+    const fmtV = (k, v) => v == null || v === '' ? '—' : ['precio_caja', 'precio_botella', 'costo_caja'].includes(k) ? $c(num(v)) : k === 'tipo' ? vTipo({ tipo: v })[2] : vEsc(v);
+    const sinCol = ['tipo', 'precio_caja'].filter(k => col[k] == null).map(k => nomC[k]);
+    C2.modal('📥 Importar vinos · ' + vEsc(nombre), `<div class="c2-vinw">
+      <div class="c2-note" style="background:var(--c2-info-bg);margin:0 0 10px">${L.length} renglones: <b>${nuevos.length}</b> vinos nuevos · <b>${cambian.length}</b> con cambios · ${igual.length} sin cambios.${sinCol.length ? ' <br>⚠️ No encontré columna de ' + sinCol.join(' ni ') + ': esos datos los completás después con ✏️.' : ''}<br>Columnas que tomé: ${Object.keys(col).map(k => '<b>' + (nomC[k] || (k === 'varietal' ? 'nombre' : k)) + '</b> = «' + vEsc(rowsA[hi][col[k]]) + '»').join(' · ')}</div>
+      <div style="max-height:52vh;overflow:auto"><table class="c2-t"><thead><tr><th><input type="checkbox" checked onchange="document.querySelectorAll('.c2vimp').forEach(c=>c.checked=this.checked)"></th><th>Vino</th><th>Qué pasa</th></tr></thead><tbody>
+      ${L.map((x, i) => !x.ya || x.ch.length ? `<tr><td><input type="checkbox" class="c2vimp" data-i="${i}" checked></td><td><b>${vEsc(vinoNom(x.o))}</b>${mini(vTipo(x.o)[1] + ' ' + vTipo(x.o)[2] + (x.o.cepa ? ' · ' + vEsc(x.o.cepa) : ''))}</td>
+        <td>${!x.ya ? `<span class="c2-b gr">➕ nuevo</span> ${x.o.precio_caja ? $c(x.o.precio_caja) + ' la caja' : 'sin precio'}${x.o.bot_caja ? '' : ' · caja de 6 (no vino en el Excel)'}` : x.ch.map(k => `${nomC[k]}: ${fmtV(k, x.ya[k])} → <b>${fmtV(k, x.o[k])}</b>`).join('<br>')}</td></tr>` : '').join('')}
+      </tbody></table></div></div>`, `<button class="c2-btn pri" onclick="C2.vinImpOk()">Importar lo tildado</button>`);
+  }
+  C2.vinImpOk = async function () {
+    if (!vinW()) return;
+    const L = C2.vin._imp || [], sel = [...document.querySelectorAll('.c2vimp')].filter(c => c.checked).map(c => L[Number(c.dataset.i)]).filter(Boolean);
+    if (!sel.length) return mErr('No tildaste nada');
+    bloquear(true); mErr(''); let n = 0, u = 0;
+    for (const x of sel) {
+      let r;
+      if (!x.ya) { const row = Object.assign({}, x.o); row.bot_caja = row.bot_caja || 6; if (row.precio_caja && !row.precio_botella) row.precio_botella = r2(row.precio_caja / row.bot_caja); r = await vinIns('vinos', row); if (!r.error) n++; }
+      else { const row = {}; x.ch.forEach(k => row[k] = x.o[k]); r = await vinUpd('vinos', x.ya.id, row); if (!r.error) u++; }
+      if (r.error) { bloquear(false); await vinRefresh(); return mErr((/\b(tipo|cepa)\b/.test(errTxt(r.error)) ? 'Falta correr vinos_tipos.sql en Supabase' : vinErr(r.error)) + (n || u ? ` (ya se importaron ${n} nuevos y ${u} cambios)` : '')); }
+    }
+    vinHist('vinos', null, 'vinos · importados de Excel', null, n + ' nuevos · ' + u + ' actualizados');
+    C2.cerrarModal(); toast(`📥 Listo: ${n} vino${n !== 1 ? 's' : ''} nuevo${n !== 1 ? 's' : ''} y ${u} actualizado${u !== 1 ? 's' : ''} ✓`, 'ok'); C2.vin.tab = 'stock'; await vinRefresh();
+  };
   function vinOpcStock(extra) {
     const X = C2.vinX();
     return Object.values(X.ST).filter(s => s.v && s.l && !s.l.anulado && (s.disp + (extra[s.vino_id + '|' + s.lote_id] || 0)) > 0)
@@ -10598,14 +10708,16 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     if (!opc.length && !d) { toast('No hay stock para vender: cargá un lote con vinos primero', 'warn'); return; }
     C2.vin._pedOpc = opc;
     const its = d ? d.its.map(x => ({ id: x.i.id, k: x.i.vino_id + '|' + x.i.lote_id, cj: parseInt(x.i.cajas, 10) || 0, bt: parseInt(x.i.botellas, 10) || 0, pc: num(x.i.precio_caja) || 0, pb: num(x.i.precio_botella) || 0, pbMan: Math.abs((num(x.i.precio_botella) || 0) - r2((num(x.i.precio_caja) || 0) / bpc(x.v))) > 0.5, ent: x.ent, dev: x.dev })) : pre && pre.length ? pre.map(x => ({ k: x.k, cj: x.cj, bt: 0 })) : [{}];
-    C2.vin._pedIts = its;
+    C2.vin._pedIts = its; C2.vin._pedF = {};   // v3.9.335: filtro de vinos del pedido
     C2.modal(p ? '✏️ Pedido N° ' + p.id : '➕ Pedido nuevo', `<div class="c2-vinw">
       <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px 12px">
         <label class="c2m-l">Cliente * ${`<a href="#" style="font-weight:400" onclick="C2.vinPedNuevoCli();return false">➕ nuevo</a>`}<select id="c2vp-c">${optSel(clisAct(), p ? p.cliente_id : cliId, c => c.nombre, '— elegí —')}</select></label>
         <label class="c2m-l">Vendió<select id="c2vp-v">${optSel(vendsAct(), p ? p.vendedor_id : '', v => v.nombre, '—')}</select></label>
         <label class="c2m-l">Fecha<input type="date" id="c2vp-f" value="${vEsc(p ? String(p.fecha).slice(0, 10) : hoy())}" max="${hoy()}"></label>
       </div>
-      <div class="c2-kick" style="margin:12px 0 4px">Qué lleva</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0 4px"><div class="c2-kick" style="margin:0">Qué lleva</div><span style="flex:1"></span>
+        <select id="c2vp-ft" onchange="C2.vinPedFiltro()"><option value="">Todos los tipos</option>${VTIPOS.map(t => `<option value="${t[0]}">${t[1]} ${t[2]}</option>`).join('')}</select>
+        <input type="text" id="c2vp-fq" placeholder="🔍 Varietal o bodega" style="width:170px" oninput="C2.vinPedFiltro()"></div>
       <div id="c2vp-its"></div>
       <button class="c2-btn" style="margin-top:6px" onclick="C2.vinPedFila()">➕ Otro vino</button>
       <label class="c2m-l" style="margin-top:10px">Notas<input type="text" id="c2vp-o" value="${vEsc(p ? p.notas : '')}"></label>${igCamposPedido(p)}
@@ -10621,11 +10733,13 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       it.k = val('c2vp-k' + n); it.cj = intIn(val('c2vp-cj' + n)); it.bt = intIn(val('c2vp-bt' + n)); it.pc = numIn(val('c2vp-pc' + n)) || 0; it.pb = numIn(val('c2vp-pb' + n)) || 0;
     });
   }
+  C2.vinPedFiltro = function () { vinPedLeer(); C2.vin._pedF = { t: val('c2vp-ft') || '', q: String(val('c2vp-fq') || '').toLowerCase().trim() }; vinPedPintar(); };
   function vinPedPintar() {
     const box = document.getElementById('c2vp-its'); if (!box) return;
-    const opc = C2.vin._pedOpc || [];
+    const pf = C2.vin._pedF || {}, opc0 = C2.vin._pedOpc || [];
+    const opc = opc0, pasa = o => (!pf.t || o.s.v.tipo === pf.t) && (!pf.q || [o.s.v.bodega, o.s.v.varietal, o.s.v.cepa].join(' ').toLowerCase().includes(pf.q));
     box.innerHTML = (C2.vin._pedIts || []).map((it, n) => it.borrar ? '' : `<div style="display:grid;grid-template-columns:minmax(200px,3fr) 70px 70px 110px 110px 30px;gap:6px;align-items:end;margin-bottom:6px">
-        <label class="c2m-l">${n === 0 ? 'Vino · lote (queda)' : ''}<select id="c2vp-k${n}" onchange="C2.vinPedCambio(${n},true)"${it.ent ? ' disabled' : ''}><option value="">— elegí —</option>${opc.map(o => `<option value="${o.k}"${o.k === it.k ? ' selected' : ''}>${vEsc(vinoNom(o.s.v))} · ${vEsc(o.s.l.nombre)} (${cjBt(o.d, o.s.v)})${o.s.camino ? ' · 🚚 en camino' : ''}</option>`).join('')}</select></label>
+        <label class="c2m-l">${n === 0 ? 'Vino · lote (queda)' : ''}<select id="c2vp-k${n}" onchange="C2.vinPedCambio(${n},true)"${it.ent ? ' disabled' : ''}><option value="">— elegí —</option>${opc0.filter(o => pasa(o) || o.k === it.k).map(o => `<option value="${o.k}"${o.k === it.k ? ' selected' : ''}>${vEsc(vinoNom(o.s.v))} · ${vEsc(o.s.l.nombre)} (${cjBt(o.d, o.s.v)})${o.s.camino ? ' · 🚚 en camino' : ''}</option>`).join('')}</select></label>
         <label class="c2m-l">${n === 0 ? 'Cajas' : ''}<input type="text" inputmode="numeric" id="c2vp-cj${n}" value="${it.cj || ''}" oninput="C2.vinPedCambio(${n})"></label>
         <label class="c2m-l">${n === 0 ? 'Bot. sueltas' : ''}<input type="text" inputmode="numeric" id="c2vp-bt${n}" value="${it.bt || ''}" oninput="C2.vinPedCambio(${n})"></label>
         <label class="c2m-l">${n === 0 ? '$ caja' : ''}<input type="text" inputmode="decimal" id="c2vp-pc${n}" value="${it.pc ? fmt2(it.pc) : ''}" oninput="C2.vinPedCambio(${n},false,'pc')"></label>
