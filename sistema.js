@@ -8569,6 +8569,12 @@ function _socDiasTxt(r) {
   if (_socFin(r)) return `<span style="font-size:11.5px;color:var(--muted)">${r.terminado && !(r.prendaFechaEnvio && r.prendaFechaEntrega) ? 'terminada ' + fmtFechaSoc(r.terminado) : 'finalizada'}</span>`;
   const d = _socDias(_socUltMov(r)); return `<span class="soc-dias${d > SOC_DIAS_VIEJO ? ' viejo' : d > SOC_DIAS_TRAB ? ' trab' : ''}">${d === 0 ? 'hoy' : 'hace ' + d + ' día' + (d === 1 ? '' : 's')}</span>`;
 }
+// v3.9.322: «Pendiente de pago» (finalizadas sin cobrar) y «Cobradas» en la misma fila de pestañas
+function _socFinBtns(on) {
+  if (typeof permVe === 'function' && permVe('soc.finalizadas') === false) return '';
+  const F = SOCIEDADES.filter(r => estadoSociedad(r) === 'FINALIZADA');
+  return [['pend', '⏳ Pendiente de pago', F.filter(r => !r.pagado).length], ['pag', '✅ Cobradas', F.filter(r => r.pagado).length]].map(([t, n, c]) => `<button class="${on === t ? 'on' : ''}" onclick="window._socFinTab='${t}';setSocTab('finalizadas')">${n} <span>${c}</span></button>`).join('');
+}
 const SOC_TABS2 = [['curso', '🔄 En curso'], ['entregar', '📦 Por entregar'], ['trab', '⏰ Trabadas'], ['todas', 'Todas sin terminar'], ['canc', '🚫 Canceladas']];
 const _socEnTab2 = (r, t) => t === 'todas' ? _socAbierta(r) : t === 'trab' ? _socTrab(r) : _socTabDe(r) === t;
 function socIrTab2(t) { window._socTab2 = t; renderSociedades(); }
@@ -8578,7 +8584,7 @@ function _socCabecera() {
   const box = document.getElementById('soc-cab'); if (!box) return;
   if (window._socTab === 'finalizadas') {   // v3.9.168: pestañas Pendiente de pago / Finalizadas
     const F = SOCIEDADES.filter(r => estadoSociedad(r) === 'FINALIZADA'), ft = window._socFinTab || 'pend';
-    box.innerHTML = `<div class="soc-tabs2">${[['pend', '⏳ Pendiente de pago', F.filter(r => !r.pagado).length], ['pag', '✅ Finalizadas', F.filter(r => r.pagado).length]].map(([t, n, c]) => `<button class="${ft === t ? 'on' : ''}" onclick="window._socFinTab='${t}';renderSociedades()">${n} <span>${c}</span></button>`).join('')}</div>`;
+    box.innerHTML = `<div class="soc-tabs2">${SOC_TABS2.map(([t, n]) => `<button onclick="setSocTab('todas');socIrTab2('${t}')">${n} <span>${SOCIEDADES.filter(r => _socEnTab2(r, t)).length}</span></button>`).join('')}${_socFinBtns(ft)}</div>`;   // v3.9.322: todas las pestañas en una fila
     return;
   }
   const R = SOCIEDADES, abiertas = R.filter(_socAbierta), trab = R.filter(_socTrab), mes = hoyLocal().slice(0, 7);
@@ -8593,7 +8599,7 @@ function _socCabecera() {
       ${kpi('✅ Finalizadas este mes', finMes, '')}
     </div>
     ${(viejos || mal || sinGes) && ed ? `<div class="soc-aviso">🧹 ${[viejos ? `<b>${viejos}</b> sin moverse hace más de ${SOC_DIAS_VIEJO} días` : '', sinGes ? `<b>${sinGes}</b> sin gestor` : '', mal ? `<b>${mal}</b> con fechas que no cierran (⚠️)` : ''].filter(Boolean).join(' · ')}<button class="btn btn-p" style="margin-left:auto;padding:6px 12px;font-size:12px" onclick="socAlDia()">Poner al día ›</button></div>` : ''}
-    <div class="soc-tabs2">${SOC_TABS2.map(([t, n]) => `<button class="${t2 === t ? 'on' : ''}" onclick="socIrTab2('${t}')">${n} <span>${R.filter(r => _socEnTab2(r, t)).length}</span></button>`).join('')}</div>`;
+    <div class="soc-tabs2">${SOC_TABS2.map(([t, n]) => `<button class="${t2 === t ? 'on' : ''}" onclick="socIrTab2('${t}')">${n} <span>${R.filter(r => _socEnTab2(r, t)).length}</span></button>`).join('')}${_socFinBtns(null)}</div>`;
 }
 function _socFila(r, n) {
   const mal = _socMal(r), u = socUltimoPaso(r);

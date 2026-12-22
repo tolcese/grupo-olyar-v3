@@ -10247,6 +10247,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         </div>
         <div class="c2-kpis" style="margin:12px 0 4px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">
           <div class="c2-kpi"><div class="l">Costo (e-cheq)</div><div class="v neg">${$c(x.costo)}</div>${mini(!x.echTot ? (x.compra ? 'sin e-cheq cargado · vinos ' + $c(x.compra) : 'sin e-cheq cargado') : 'debitado ' + $c(x.echPag) + (dif ? ' · <span style="color:#b45309">vinos ' + $c(x.compra) + '</span>' : ''))}</div>
+          ${(() => { const ve = r2(x.li.reduce((a, i) => a + (num(i.cajas) || 0) * (num(i.precio_venta) || num((vById('vinos', i.vino_id) || {}).precio_caja) || 0), 0)), co = x.echTot || x.compra; return ve ? `<div class="c2-kpi"><div class="l">Si vendés todo</div><div class="v">${$c(ve)}</div>${mini('ganancia esperada <b>' + $c(r2(ve - co - x.gTot)) + '</b>' + (x.echTot ? '' : ' (con lo que cuestan los vinos)'))}</div>` : ''; })()}
           <div class="c2-kpi"><div class="l">Vendido</div><div class="v">${$c(x.vendido)}</div>${mini('quedan ' + fmtNum(x.quedan) + ' bot. sin vender')}</div>
           <div class="c2-kpi"><div class="l">Cobrado</div><div class="v pos">${$c(x.cobrado)}</div>${mini('falta ' + $c(r2(x.vendido - x.cobrado)))}</div>
           ${x.gTot ? `<div class="c2-kpi"><div class="l">Gastos</div><div class="v neg">${$c(x.gTot)}</div>${mini(x.gastos.length + ' gasto(s)')}</div>` : ''}
@@ -10420,7 +10421,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   }
   // v3.9.313: $ botella = $ caja ÷ botellas por caja (se recalcula al cambiar el $ caja, salvo que lo hayas cambiado a mano)
   C2.vinPedCambio = function (n, vino, campo) {
-    if (vino) { vinPedLeer(); const it = C2.vin._pedIts[n], o = (C2.vin._pedOpc || []).find(x => x.k === it.k); if (o) { it.pc = num(o.s.v.precio_caja) || 0; it.pb = it.pc ? r2(it.pc / bpc(o.s.v)) : num(o.s.v.precio_botella) || 0; it.pbMan = false; } vinPedPintar(); return; }
+    if (vino) { vinPedLeer(); const it = C2.vin._pedIts[n], o = (C2.vin._pedOpc || []).find(x => x.k === it.k); if (o) { const li = C2.vin.items.find(i => !i.anulado && String(i.lote_id) === String(o.s.lote_id) && String(i.vino_id) === String(o.s.v.id)); it.pc = num(li && li.precio_venta) || num(o.s.v.precio_caja) || 0; it.pb = it.pc ? r2(it.pc / bpc(o.s.v)) : num(o.s.v.precio_botella) || 0; it.pbMan = false; } vinPedPintar(); return; }
     const it = (C2.vin._pedIts || [])[n];
     if (it && campo === 'pb') it.pbMan = !!String(val('c2vp-pb' + n) || '').trim();
     if (it && campo === 'pc' && !it.pbMan) {
@@ -10625,7 +10626,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     if (!vinW()) return;
     const l = id ? vinLote(id) : null, X = C2.vinX(), lt = l ? X.LT[l.id] : null;
     if (!vinosAct().length && !draft) { C2.vin._volver = { para: 'vino', f: () => C2.vinLoteEditar(id) }; toast('Primero cargá los vinos del lote', 'warn'); C2.vinVino(); return; }
-    const its = draft ? draft.its : lt ? lt.li.map(i => ({ id: i.id, vino: i.vino_id, cj: num(i.cajas), co: num(i.costo_caja) })) : [{}];
+    const its = draft ? draft.its : lt ? lt.li.map(i => ({ id: i.id, vino: i.vino_id, cj: num(i.cajas), co: num(i.costo_caja), pv: num(i.precio_venta) || num((vById('vinos', i.vino_id) || {}).precio_caja) || 0 })) : [{}];
     C2.vin._loteIts = its;
     C2.modal(l ? '✏️ Lote ' + vEsc(l.nombre) : '🍷 Nuevo lote', `<div class="c2-vinw">
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px 12px">
@@ -10639,22 +10640,28 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       <div class="c2-kick" style="margin:12px 0 4px">Vinos que trae <a href="#" style="font-weight:400;text-transform:none" onclick="C2.vinLoteNuevoVino(${l ? l.id : 'null'});return false">➕ vino nuevo</a></div>
       <div id="c2vl-its"></div><button class="c2-btn" style="margin-top:6px" onclick="C2.vinLoteFila()">➕ Otro vino</button>
       <div style="text-align:right;font-size:var(--c2-fs-lg);margin-top:8px">Total de la compra: <b id="c2vl-tot">$0</b></div>
+      <div id="c2vl-gan" style="text-align:right;font-size:var(--c2-fs);margin-top:4px"></div>
       <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:6px">Después agregá el o los e-cheq con que lo pagás (🧾 E-cheq). Los paga la empresa: Vinos se lo devuelve con 🏢 Devolver a la empresa.</div></div>`,
       `${l && !lt.le.length && !lt.lits.length ? `<button class="c2-btn" onclick="C2.vinLoteAnular(${l.id})">🚫 Anular lote</button>` : ''}<button class="c2-btn pri" onclick="C2.vinLoteGuardar(${l ? l.id : 'null'})">Guardar</button>`);
     vinLotePintar();
   };
-  function vinLoteLeer() { (C2.vin._loteIts || []).forEach((it, n) => { if (!document.getElementById('c2vl-v' + n)) return; it.vino = val('c2vl-v' + n); it.cj = numIn(val('c2vl-c' + n)) || 0; it.co = numIn(val('c2vl-k' + n)) || 0; }); }
+  function vinLoteLeer() { (C2.vin._loteIts || []).forEach((it, n) => { if (!document.getElementById('c2vl-v' + n)) return; it.vino = val('c2vl-v' + n); it.cj = numIn(val('c2vl-c' + n)) || 0; it.co = numIn(val('c2vl-k' + n)) || 0; it.pv = numIn(val('c2vl-pv' + n)) || 0; }); }
   function vinLotePintar() {
     const box = document.getElementById('c2vl-its'); if (!box) return;
-    box.innerHTML = C2.vin._loteIts.map((it, n) => it.borrar ? '' : `<div style="display:grid;grid-template-columns:minmax(200px,3fr) 90px 130px 30px;gap:6px;align-items:end;margin-bottom:6px">
+    box.innerHTML = C2.vin._loteIts.map((it, n) => it.borrar ? '' : `<div style="display:grid;grid-template-columns:minmax(200px,3fr) 90px 130px 130px 30px;gap:6px;align-items:end;margin-bottom:6px">
       <label class="c2m-l">${n === 0 ? 'Vino' : ''}<select id="c2vl-v${n}" onchange="C2.vinLoteCambio(${n},true)"><option value="">— elegí —</option>${vinosAct().map(v => `<option value="${v.id}"${String(v.id) === String(it.vino) ? ' selected' : ''}>${vEsc(vinoNom(v))} (caja ${bpc(v)})</option>`).join('')}</select></label>
       <label class="c2m-l">${n === 0 ? 'Cajas' : ''}<input type="text" inputmode="decimal" id="c2vl-c${n}" value="${it.cj ? fmtNum(it.cj) : ''}" oninput="C2.vinLoteCambio(${n})"></label>
-      <label class="c2m-l">${n === 0 ? 'Costo por caja' : ''}<input type="text" inputmode="decimal" id="c2vl-k${n}" value="${it.co ? fmt2(it.co) : ''}" oninput="C2.vinLoteCambio(${n})"></label>
+      <label class="c2m-l">${n === 0 ? 'Me cuesta la caja' : ''}<input type="text" inputmode="decimal" id="c2vl-k${n}" value="${it.co ? fmt2(it.co) : ''}" oninput="C2.vinLoteCambio(${n})"></label>
+      <label class="c2m-l">${n === 0 ? 'La vendo a (caja)' : ''}<input type="text" inputmode="decimal" id="c2vl-pv${n}" value="${it.pv ? fmt2(it.pv) : ''}" oninput="C2.vinLoteCambio(${n})"></label>
       <div><button class="c2-btn" style="padding:4px 8px" onclick="C2.vinLoteQuitar(${n})">✕</button></div></div>`).join('');
     vinLoteTot();
   }
-  function vinLoteTot() { vinLoteLeer(); const e = document.getElementById('c2vl-tot'); if (e) e.textContent = $c(C2.vin._loteIts.filter(i => !i.borrar).reduce((a, i) => a + i.cj * i.co, 0)); }
-  C2.vinLoteCambio = function (n, vino) { if (vino) { vinLoteLeer(); const it = C2.vin._loteIts[n], v = vById('vinos', it.vino); if (v && !it.co && v.costo_caja) it.co = num(v.costo_caja); vinLotePintar(); return; } vinLoteTot(); };
+  function vinLoteTot() {
+    vinLoteLeer(); const L = C2.vin._loteIts.filter(i => !i.borrar), co = r2(L.reduce((a, i) => a + i.cj * i.co, 0)), ve = r2(L.reduce((a, i) => a + i.cj * (i.pv || 0), 0));
+    const e = document.getElementById('c2vl-tot'); if (e) e.textContent = $c(co);
+    const g = document.getElementById('c2vl-gan'); if (g) g.innerHTML = ve ? `Si vendés todo: <b>${$c(ve)}</b> · ganancia esperada <b style="color:${ve - co < 0 ? 'var(--c2-neg)' : 'var(--c2-pos)'}">${$c(r2(ve - co))}</b>${co ? ' (' + Math.round((ve - co) / co * 100) + ' %)' : ''}` : '<span class="c2-f">Poné a cuánto vendés cada caja para ver la ganancia esperada</span>';
+  }
+  C2.vinLoteCambio = function (n, vino) { if (vino) { vinLoteLeer(); const it = C2.vin._loteIts[n], v = vById('vinos', it.vino); if (v && !it.co && v.costo_caja) it.co = num(v.costo_caja); if (v && !it.pv && v.precio_caja) it.pv = num(v.precio_caja); vinLotePintar(); return; } vinLoteTot(); };
   C2.vinLoteFila = function () { vinLoteLeer(); C2.vin._loteIts.push({}); vinLotePintar(); };
   C2.vinLoteQuitar = function (n) { vinLoteLeer(); const it = C2.vin._loteIts[n]; if (it.id) it.borrar = true; else C2.vin._loteIts.splice(n, 1); if (!C2.vin._loteIts.some(x => !x.borrar)) C2.vin._loteIts.push({}); vinLotePintar(); };
   C2.vinLoteNuevoVino = function (id) {
@@ -10686,12 +10693,13 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     if (r.error) { bloquear(false); return mErr(vinErr(r.error)); }
     const lid = id || r.data.id;
     for (const i of C2.vin._loteIts) {
-      let q; const f = { vino_id: Number(i.vino), cajas: i.cj, costo_caja: i.co || 0 };
+      let q; const f = { vino_id: Number(i.vino), cajas: i.cj, costo_caja: i.co || 0, precio_venta: i.pv || null };   // v3.9.322: + a cuánto se vende la caja
       if (i.id && i.borrar) q = await vinUpd('items', i.id, { anulado: true });
       else if (i.id) q = await vinUpd('items', i.id, f);
       else if (!i.borrar && i.vino) q = await vinIns('items', Object.assign(f, { lote_id: lid }));
       if (q && q.error) { bloquear(false); await vinRefresh(); return toast('Se guardó el lote pero falló un vino: ' + errTxt(q.error), 'er'); }
     }
+    for (const i of its) { const v = vById('vinos', i.vino); if (v && i.pv && Math.abs((num(v.precio_caja) || 0) - i.pv) >= 0.5) await vinUpd('vinos', v.id, { precio_caja: i.pv, precio_botella: r2(i.pv / bpc(v)) }); }   // v3.9.322: actualiza el precio de lista
     vinHist('lotes', lid, id ? 'lote · corregido' : 'lote · nuevo', null, row.nombre + ' · ' + its.length + ' vino(s) · T ' + row.pct_terce + '% / G ' + row.pct_gustavo + '%');
     C2.cerrarModal(); toast(id ? 'Lote corregido ✓' : 'Lote creado ✓ Ahora agregale el e-cheq', 'ok'); C2.vin.tab = 'lotes'; await vinRefresh();
     if (!id) C2.vinEch(lid);
