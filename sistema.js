@@ -10730,7 +10730,8 @@ const OLYAR_MANUALES = [
   ['sociedades', '🏛️', 'Sociedades', 'Operaciones de sociedades'],
   ['johndeere', '🚜', 'John Deere', 'Operaciones de John Deere'],
   ['formularios', '📄', 'Formularios', 'Stock, pedidos y uso de formularios'],
-  ['contabilidad', '📊', 'Contabilidad', 'Caja, facturas, costos y fin de mes']];
+  ['contabilidad', '📊', 'Contabilidad', 'Caja, facturas, costos y fin de mes'],
+  ['vinos', '🍷', 'Vinos', 'Pedidos, clientes, stock y lotes de vinos (solo socios)']];   // v3.9.334
 window.OLYAR_MANUALES = OLYAR_MANUALES;
 async function abrirManual(k) {
   if (!OLYAR_MANUALES.some(m => m[0] === k)) return;
