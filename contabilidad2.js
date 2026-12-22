@@ -79,7 +79,7 @@
   const _pLeg = k => typeof permLegacy === 'function' ? permLegacy(ME, 'contab.' + (k === 'echeqs' || k === 'vinos' ? 'caja' : k)) : 'editar';
   const VIN_USR = ['tolcese', 'golcese', 'admin'];   // v3.9.299: Vinos solo lo ven los socios y el admin
   C2.puedeVinos = () => VIN_USR.includes(String((typeof ME !== 'undefined' && ME && ME.usr) || ''));
-  C2.puedeSeccion = k => k === 'inicio' ? true : k === 'vinos' ? C2.puedeVinos() : k === 'igcred' ? !!(C2.puedeIgCred && C2.puedeIgCred()) : k === 'empleados' ? !!(C2.puedeEmpleados && C2.puedeEmpleados()) : _pConf() ? (_pn(k) || 'no') !== 'no' : _pLeg(k) !== 'no';
+  C2.puedeSeccion = k => k === 'inicio' ? true : k === 'clientes' ? C2.puedeSeccion('cobrarpagar') : k === 'vinos' ? C2.puedeVinos() : k === 'igcred' ? !!(C2.puedeIgCred && C2.puedeIgCred()) : k === 'empleados' ? !!(C2.puedeEmpleados && C2.puedeEmpleados()) : _pConf() ? (_pn(k) || 'no') !== 'no' : _pLeg(k) !== 'no';
   C2.puede = () => _pConf() ? !!(typeof permVeModulo === 'function' && permVeModulo('contab')) :
     (typeof _bloqContab !== 'function' || !_bloqContab()) && (typeof canEdit !== 'function' || canEdit()) &&
     (ME?.rol === 'admin' || ['claudionieva', 'golcese', 'tolcese', 'Invitado', 'malvarez'].includes(ME?.usr) || _pLeg('copias') !== 'no' || _pLeg('empbanco') !== 'no' || _pLeg('infbanco') !== 'no' || _pLeg('cancel') !== 'no' || _pLeg('restopais') !== 'no' || _pLeg('sociedades') !== 'no' || _pLeg('socios') !== 'no');   // v3.9.63: + malvarez · v3.9.113: + copias · v3.9.120: + sociedades
@@ -107,6 +107,7 @@
     const pVac = cargarVacaciones();   // v3.9.168
     const pFac = cargarFacturas();   // v3.9.201
     const pRf = cargarRetrib();   // v3.9.211
+    const pCli = cargarClientes();   // v3.9.320
     try {
       const [rc, rk, rb] = await Promise.all([
         _sbAll(() => SB.from('contabilidad').select('*').order('solicitud_id')),
@@ -135,6 +136,7 @@
     await pFe;
     await pFac;
     await pRf;
+    await pCli;
     await pPg;
     await pVac;
     C2.cargando = false;
@@ -571,6 +573,7 @@
     ['sociedades', 'Sociedades', 4],   // v3.9.120
     ['johndeere', 'John Deere', 4],   // v3.9.138
     ['acuerdos', 'Acuerdos de deudas', 4],   // v3.9.138
+    ['clientes', 'Cuentas de clientes', 3],   // v3.9.320
     ['formularios', 'Formularios', 4],   // v3.9.156
     ['escribania', 'Escribanía', 4],   // v3.9.160: sección propia (Carnero y Gonzalo)
     ['socios', 'Socios', 5],   // v3.9.138 · v3.9.142: la Oficina pasó a Gastos → Oficina
@@ -583,7 +586,7 @@
   // v3.9.114: menú agrupado. El nombre del grupo también va arriba del título de cada sección.
   const GRUPOS = [
     ['', ['inicio']],   // v3.9.146: Inicio arriba de todo, sin título de grupo
-    ['Día a día', ['pagos', 'calendario', 'caja', 'cobrarpagar', 'facturas']],
+    ['Día a día', ['pagos', 'calendario', 'caja', 'cobrarpagar', 'clientes', 'facturas']],
     ['Operaciones', ['liquidacion', 'tramites', 'copias', 'empbanco', 'infbanco', 'cancel', 'restopais', 'sociedades', 'johndeere']],
     ['Costos', ['gastos', 'echeqs', 'sueldos', 'empleados', 'acuerdos', 'formularios', 'escribania']],
     ['Fin de mes', ['resumen', 'iva', 'ganancias', 'socios', 'cierres']],
@@ -698,6 +701,7 @@
     else if (C2.seccion === 'iva') body = vistaIva();   // v3.9.167
     else if (C2.seccion === 'ganancias') body = vistaGanancias();   // v3.9.202
     else if (C2.seccion === 'cobrarpagar') body = vistaCobrarPagar();
+    else if (C2.seccion === 'clientes') body = vistaClientes();   // v3.9.320
     else if (C2.seccion === 'facturas') body = vistaFacturas();   // v3.9.201
     else if (C2.seccion === 'gastos') body = vistaGastos();
     else if (C2.seccion === 'echeqs') body = `${kicker()}<div class="c2-h1">🧾 E-cheq emitidos</div><div class="c2-sub">Los e-cheq de Santander y Galicia que se emitieron: qué paga cada uno y cuándo se debita. También están en Caja y bancos.${C2.puedeEscribir() ? '' : SOLO_LECT}</div>` + vistaEcheqs(C2.puedeEscribir());   // v3.9.271
@@ -8845,6 +8849,291 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       else if (!/c2_pagos_aviso|does not exist|schema cache/i.test(errTxt(r.error))) console.warn('aviso pagos', r.error);
     } catch (e) { console.warn('aviso pagos', e); }
   };
+  // ══════════════════════════════════════════════════════════════
+  // v3.9.320 — CUENTAS DE CLIENTES (SQL clientes_cuentas.sql)
+  // Lista de clientes (c2_clientes). Cada trámite se vincula a un cliente (c2_cliente_vinc.ref = 'cba:ID' | 'soc:ID' | 'cop:ID').
+  // Saldo de cada trámite = lo que se le cobra − lo cobrado − EF entregado − devolución de la liquidación + lo ya devuelto
+  // (+ = el cliente debe · − = tiene plata a favor). Mismas cuentas que las fichas de Córdoba / Sociedades / Informes.
+  // «Usar saldo a favor»: devolución de un trámite que se usa para cobrar otro. Son dos movimientos en la misma cuenta
+  // (egreso de la devolución + ingreso del cobro) que se compensan: la plata de la cuenta no cambia (c2_movimientos.compensa).
+  // Lo ven los que ven «Cobrar y pagar». El PDF es para el cliente: lo descargan todos los que ven la sección.
+  // ══════════════════════════════════════════════════════════════
+  C2.cli = { ok: false, err: null, L: [], V: [] };
+  C2.cliId = null; C2.cliQ = '';
+  async function cargarClientes() {
+    const k = C2.cli;
+    try {
+      const [a, b] = await Promise.all([
+        _sbAll(() => SB.from('c2_clientes').select('*').order('nombre').order('id')),
+        _sbAll(() => SB.from('c2_cliente_vinc').select('*').eq('anulado', false).order('id'))
+      ]);
+      if (a.error) throw a.error; if (b.error) throw b.error;
+      k.L = a.data || []; k.V = b.data || []; k.ok = true; k.err = null;
+    } catch (e) { const m = errTxt(e); k.ok = false; k.err = /does not exist|relation|schema cache|Could not find/i.test(m) ? 'faltaSQL' : m; }
+  }
+  C2.cargarClientes = cargarClientes;
+  const cliW = () => { const s = C2.seccion; C2.seccion = 'cobrarpagar'; try { return C2.puedeEscribir(); } finally { C2.seccion = s; } };
+  const cliDe = id => C2.cli.L.find(c => String(c.id) === String(id));
+  const cliRefs = id => C2.cli.V.filter(v => String(v.cliente_id) === String(id)).map(v => v.ref);
+  const cliDeRef = ref => { const v = C2.cli.V.find(x => x.ref === ref); return v ? cliDe(v.cliente_id) : null; };
+  const copParaOtro = c => !!c && copTipo(c) === 'informe' && copPara(c) !== 'Santander';
+  // un trámite visto desde la cuenta del cliente
+  function cliItem(ref) {
+    const [tp, id] = String(ref).split(':'); const sm = L => r2(L.reduce((a, m) => a + (num(m.monto) || 0), 0));
+    if (tp === 'cba') {
+      const t = cbaT(id); if (!t) return null; const y = C2.cbaCalc(t);
+      const cobros = y.ms.filter(m => m.tipo === 'ingreso'), dv = y.G.find(g => g.dev);
+      const devPagos = dv ? y.ms.filter(m => m.tipo === 'egreso' && String(m.cba_concepto_id) === String(dv.cid)) : [];
+      const devM = dv ? dv.m : 0, devPag = dv ? dv.pag : 0, cargo = y.liq ? y.total : 0;
+      return { ref, tp, id, area: 'Córdoba', nom: (t.dominio || '—').toUpperCase(), sub: [t.comprador, t.agencia].filter(Boolean).join(' · '), fecha: String(t.ingreso_oficina || t.created_at || '').slice(0, 10), fLiq: y.LQ && y.LQ.f || '',
+        cargo, cobros, ef: y.efSin || 0, devM, devPag, devPagos, devCid: dv ? dv.cid : null, sinDatos: !y.liq,
+        net: r2(cargo - sm(cobros) - (y.efSin || 0) - devM + devPag), ir: `C2.verTramite(${t.id})` };
+    }
+    if (tp === 'soc') {
+      const s = socDe(id); if (!s || socTipo(s) === 'johndeere') return null; const x = C2.socCalc(s);
+      const dv = (x.G || []).find(g => g.dev), devPagos = dv ? x.movs.filter(m => m.tipo === 'egreso' && String(m.soc_gasto) === String(dv.cid)) : [];
+      const devM = dv ? dv.m : 0, devPag = dv ? dv.pag : 0;
+      return { ref, tp, id, area: 'Sociedades', nom: s.nombre_sociedad || '—', sub: s.cuit ? 'CUIT ' + s.cuit : '', fecha: String(s.fecha || s.created_at || '').slice(0, 10), fLiq: x.LQ && x.LQ.f || '',
+        cargo: x.total, cobros: x.cobros, ef: 0, devM, devPag, devPagos, devCid: dv ? dv.cid : null,
+        net: r2(x.total - x.cobrado - devM + devPag), ir: `C2.verSocContab('${esc(String(s.id))}')` };
+    }
+    if (tp === 'cop') {
+      const c = copDe(id); if (!c) return null; const x = C2.copCalc(c);
+      const cobros = x.factura ? (x.fc ? x.fc.movs : []) : x.movs.filter(m => m.tipo === 'ingreso' && m.copia_gasto === 'cobro_sf');
+      const cargo = x.factura ? x.cobro : (x.sf !== null && x.sf !== undefined ? Math.max(num(c.pasos && c.pasos._monto) || 0, x.sf) : num(c.pasos && c.pasos._monto) || 0);
+      return { ref, tp, id, area: COP_NOM[copTipo(c)], nom: (c.dominio || '—').toUpperCase(), sub: [c.nombre, copTipo(c) === 'informe' ? 'para ' + copPara(c) : ''].filter(Boolean).join(' · '), fecha: String(c.fecha_pedido || '').slice(0, 10), fLiq: '',
+        cargo, cobros, ef: 0, devM: 0, devPag: 0, devPagos: [], devCid: null, sinDatos: !cargo,
+        net: r2(cargo - sm(cobros)), ir: `C2.verCopiaContab('${esc(String(c.id))}')` };
+    }
+    return null;
+  }
+  function cliCalc(id) {
+    const it = cliRefs(id).map(cliItem).filter(Boolean);
+    const debe = r2(it.reduce((a, x) => a + Math.max(x.net, 0), 0)), favor = r2(it.reduce((a, x) => a + Math.max(-x.net, 0), 0));
+    return { it, debe, favor, neto: r2(debe - favor) };
+  }
+  // cuenta corriente: movimientos por fecha con saldo corrido (+ = debe)
+  function cliCC(it) {
+    const L = [];
+    it.forEach(x => {
+      if (x.cargo) L.push({ f: x.fecha, t: x.area + ' ' + x.nom + ' · se le cobra', d: x.cargo });
+      x.cobros.forEach(m => L.push({ f: String(m.fecha), t: x.area + ' ' + x.nom + ' · ' + (m.compensa ? 'saldo a favor usado' : 'cobro'), h: num(m.monto) || 0 }));
+      if (x.ef) L.push({ f: x.fecha, t: x.area + ' ' + x.nom + ' · efectivo entregado a cuenta', h: x.ef });
+      if (x.devM) L.push({ f: x.fLiq || x.fecha, t: x.area + ' ' + x.nom + ' · a devolver (liquidación)', h: x.devM });
+      x.devPagos.forEach(m => L.push({ f: String(m.fecha), t: x.area + ' ' + x.nom + ' · ' + (m.compensa ? 'devolución usada en otro trámite' : 'devuelto al cliente'), d: num(m.monto) || 0 }));
+    });
+    L.sort((a, b) => String(a.f).localeCompare(String(b.f)));
+    let s = 0; L.forEach(l => { s = r2(s + (l.d || 0) - (l.h || 0)); l.s = s; });
+    return L;
+  }
+  const cliSaldoTxt = v => v >= 0.5 ? `<b class="neg">debe ${$c(v)}</b>` : v <= -0.5 ? `<b class="pos">a favor ${$c(-v)}</b>` : '<span class="c2-f">al día</span>';
+  // trámites que se pueden vincular (todavía sin cliente)
+  function cliCandidatos() {
+    const usados = new Set(C2.cli.V.map(v => v.ref)), out = [];
+    (C2.caja.cba && C2.caja.cba.tram || []).filter(cbaEnContab).forEach(t => { const r = 'cba:' + t.id; if (!usados.has(r)) out.push({ ref: r, area: 'Córdoba', nom: (t.dominio || '—').toUpperCase(), sub: [t.comprador, t.agencia].filter(Boolean).join(' · '), q: [t.dominio, t.comprador, t.agencia, t.dni].join(' ') }); });
+    (C2.soc.socs || []).filter(s => socTipo(s) !== 'johndeere').forEach(s => { const r = 'soc:' + s.id; if (!usados.has(r)) out.push({ ref: r, area: 'Sociedades', nom: s.nombre_sociedad || '—', sub: s.cuit ? 'CUIT ' + s.cuit : '', q: [s.nombre_sociedad, s.cuit].join(' ') }); });
+    (C2.cop.copias || []).filter(copParaOtro).forEach(c => { const r = 'cop:' + c.id; if (!usados.has(r)) out.push({ ref: r, area: 'Informes Banco', nom: (c.dominio || '—').toUpperCase(), sub: [c.nombre, 'para ' + copPara(c)].join(' · '), q: [c.dominio, c.nombre, copPara(c), c.dni].join(' ') }); });
+    return out;
+  }
+  const cliNorm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const cliPareceA = (cl, q) => { const n = cliNorm(cl.nombre).split(' ').filter(w => w.length >= 3), t = cliNorm(q); return (cl.cuit && String(q).replace(/\D/g, '').includes(String(cl.cuit).replace(/\D/g, '')) && String(cl.cuit).replace(/\D/g, '').length >= 8) || (n.length && n.every(w => t.includes(w))); };
+
+  function vistaClientes() {
+    const k = C2.cli, w = cliW();
+    const head = `${kicker()}<div class="c2-h1">👥 Cuentas de clientes</div><div class="c2-sub">Lo que debe cada cliente y la plata que tiene a favor, sumando sus trámites de Córdoba, Sociedades e Informes Banco (para otro).</div>`;
+    if (!k.ok) return head + (k.err === 'faltaSQL' ? avisoSQL('las cuentas de clientes', 'sql/clientes_cuentas.sql') : avisoCarga('las cuentas de clientes', k.err));
+    if (C2.cliId && cliDe(C2.cliId)) return head.replace('<div class="c2-h1">👥 Cuentas de clientes</div>', '') + vistaCliente(C2.cliId, w);
+    const filas = k.L.filter(c => c.activo !== false).map(c => Object.assign({ c }, cliCalc(c.id)))
+      .filter(x => !C2.cliQ || cliNorm([x.c.nombre, x.c.cuit].join(' ')).includes(cliNorm(C2.cliQ)))
+      .sort((a, b) => b.neto - a.neto || String(a.c.nombre).localeCompare(String(b.c.nombre)));
+    const T = filas.reduce((a, x) => { a.d += x.debe; a.f += x.favor; if (x.neto >= 0.5) a.nd++; if (x.neto <= -0.5) a.nf++; return a; }, { d: 0, f: 0, nd: 0, nf: 0 });
+    const sinCli = cliCandidatos().length;
+    return head + `
+      <div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
+        <div class="c2-kpi"><div class="l">Clientes que deben</div><div class="v neg">${$c(T.d)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${T.nd} cliente${T.nd !== 1 ? 's' : ''}</div></div>
+        <div class="c2-kpi"><div class="l">Plata a favor de clientes</div><div class="v pos">${$c(T.f)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${T.nf} cliente${T.nf !== 1 ? 's' : ''} · se usa en otro trámite o se devuelve</div></div>
+        <div class="c2-kpi"><div class="l">Trámites sin cliente</div><div class="v">${sinCli}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">se vinculan desde la cuenta de cada cliente</div></div>
+      </div>
+      <div class="c2-card">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+          <input type="search" placeholder="Buscar cliente o CUIT…" value="${esc(C2.cliQ)}" oninput="C2.cliQ=this.value;clearTimeout(C2._cliT);C2._cliT=setTimeout(()=>{C2.render();const i=document.querySelector('.c2 input[type=search]');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},300)" style="flex:1;min-width:200px">
+          ${w ? '<button class="c2-btn pri" onclick="C2.cliEditar()">＋ Nuevo cliente</button>' : ''}
+        </div>
+        ${filas.length ? `<div style="overflow-x:auto"><table class="c2-t ancha"><thead><tr><th>Cliente</th><th class="n">Trámites</th><th class="n">Debe</th><th class="n">A favor</th><th>Saldo</th><th></th></tr></thead><tbody>
+          ${filas.map(x => `<tr class="click" onclick="C2.cliId='${esc(String(x.c.id))}';C2.render()"><td><b>${esc(x.c.nombre)}</b>${x.c.cuit ? `<div class="c2-l2">CUIT ${esc(x.c.cuit)}</div>` : ''}</td><td class="n">${x.it.length}</td><td class="n ${x.debe ? 'neg' : ''}">${x.debe ? $c(x.debe) : ''}</td><td class="n ${x.favor ? 'pos' : ''}">${x.favor ? $c(x.favor) : ''}</td><td>${cliSaldoTxt(x.neto)}</td><td style="text-align:right;color:var(--c2-info)">ver ›</td></tr>`).join('')}
+          <tr class="tot"><td>Total (${filas.length})</td><td></td><td class="n">${$c(T.d)}</td><td class="n">${$c(T.f)}</td><td>${cliSaldoTxt(r2(T.d - T.f))}</td><td></td></tr></tbody></table></div>`
+        : `<div class="c2-empty">${k.L.length ? 'No hay clientes con esa búsqueda.' : 'Todavía no hay clientes.' + (w ? '<br><small>Tocá ＋ Nuevo cliente y después vinculale sus trámites.</small>' : '')}</div>`}
+      </div>`;
+  }
+  function vistaCliente(id, w) {
+    const cl = cliDe(id), X = cliCalc(id), cc = cliCC(X.it);
+    const conFavor = X.it.some(x => x.devM - x.devPag >= 0.5), conDeuda = X.it.some(x => x.net >= 0.5);
+    return `<div class="c2-kick"><a href="#" onclick="C2.cliId=null;C2.render();return false" style="color:inherit">← Cuentas de clientes</a></div>
+      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start">
+        <div><div class="c2-h1">${esc(cl.nombre)}</div><div class="c2-sub">${[cl.cuit ? 'CUIT ' + esc(cl.cuit) : '', cl.telefono ? '📞 ' + esc(cl.telefono) : '', cl.notas ? esc(cl.notas) : ''].filter(Boolean).join(' · ') || '&nbsp;'}</div></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${w ? `<button class="c2-btn" onclick="C2.cliEditar('${esc(String(id))}')">✏️ Editar</button><button class="c2-btn" onclick="C2.cliVincular('${esc(String(id))}')">🔗 Vincular trámites</button>` : ''}
+          ${w && conFavor && conDeuda && C2.caja.ok ? `<button class="c2-btn pri" onclick="C2.cliUsar('${esc(String(id))}')">💸 Usar saldo a favor</button>` : ''}
+          <button class="c2-btn" onclick="C2.cliPDF('${esc(String(id))}')">🖨️ PDF para el cliente</button>
+        </div>
+      </div>
+      <div class="c2-franja" style="margin-top:14px">
+        <div><div class="l">Debe</div><div class="v" style="color:var(--c2-neg)">${$c(X.debe)}</div></div>
+        <div><div class="l">A favor</div><div class="v" style="color:var(--c2-pos)">${$c(X.favor)}</div></div>
+        <div><div class="l">Saldo hoy</div><div style="margin-top:6px">${cliSaldoTxt(X.neto)}</div></div>
+      </div>
+      <div class="c2-card" style="margin-top:16px"><h3>Trámites del cliente</h3>
+        ${X.it.length ? `<table class="c2-t" style="margin-top:8px"><thead><tr><th>Área</th><th>Trámite</th><th class="n">Se le cobra</th><th class="n">Pagó</th><th>Saldo</th><th></th></tr></thead><tbody>
+          ${X.it.map(x => { const pag = r2(x.cobros.reduce((a, m) => a + (num(m.monto) || 0), 0) + x.ef); return `<tr><td>${esc(x.area)}</td><td><a href="#" onclick="${x.ir};return false"><b>${esc(x.nom)}</b></a>${x.sub ? `<div class="c2-l2">${esc(x.sub)}</div>` : ''}${x.sinDatos ? '<div class="c2-f" style="font-size:var(--c2-fs-xs)">sin montos cargados todavía</div>' : ''}</td><td class="n">${x.cargo ? $c(x.cargo) : ''}</td><td class="n">${pag ? $c(pag) : ''}</td><td>${cliSaldoTxt(x.net)}${x.devM - x.devPag >= 0.5 ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">falta devolver ${$c(r2(x.devM - x.devPag))}</div>` : ''}</td><td style="text-align:right">${w ? `<button class="c2-ed" title="Sacar este trámite de la cuenta" onclick="C2.cliDesvincular('${esc(String(id))}','${esc(x.ref)}')">✕</button>` : ''}</td></tr>`; }).join('')}
+          </tbody></table>` : `<div class="c2-empty">Todavía no tiene trámites vinculados.${w ? '<br><small>Tocá 🔗 Vincular trámites.</small>' : ''}</div>`}
+      </div>
+      <div class="c2-card"><h3>Cuenta corriente</h3><div class="c2-sub">Cada movimiento con su fecha y cómo queda el saldo (+ debe · − a favor)</div>
+        ${cc.length ? `<table class="c2-t" style="margin-top:8px"><thead><tr><th>Fecha</th><th>Detalle</th><th class="n">Debe</th><th class="n">Pagó / a favor</th><th class="n">Saldo</th></tr></thead><tbody>
+          ${cc.map(l => `<tr><td style="white-space:nowrap">${fD(l.f)}</td><td>${esc(l.t)}</td><td class="n">${l.d ? $c(l.d) : ''}</td><td class="n pos">${l.h ? $c(l.h) : ''}</td><td class="n ${l.s >= 0.5 ? 'neg' : l.s <= -0.5 ? 'pos' : ''}">${l.s < 0 ? '−' : ''}${$c(Math.abs(l.s))}</td></tr>`).join('')}
+          <tr class="tot"><td colspan="4">Saldo hoy</td><td class="n">${cliSaldoTxt(X.neto)}</td></tr></tbody></table>` : '<div class="c2-empty">Sin movimientos.</div>'}
+      </div>`;
+  }
+  // ── alta / edición de cliente ──
+  C2.cliEditar = function (id) {
+    if (!cliW()) return;
+    const c = id ? cliDe(id) : {};
+    C2.modal(id ? '✏️ Editar cliente' : '＋ Nuevo cliente', `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+        <label class="c2m-l" style="grid-column:1/-1">Nombre *<input type="text" id="c2cl-n" value="${esc(c.nombre || '')}" placeholder="Agencia, sociedad o persona"></label>
+        <label class="c2m-l">CUIT / DNI<input type="text" id="c2cl-c" value="${esc(c.cuit || '')}"></label>
+        <label class="c2m-l">Teléfono<input type="text" id="c2cl-t" value="${esc(c.telefono || '')}"></label>
+        <label class="c2m-l" style="grid-column:1/-1">Notas<input type="text" id="c2cl-o" value="${esc(c.notas || '')}"></label>
+      </div>`,
+      `${id ? `<button class="c2-btn" onclick="C2.cliBaja('${esc(String(id))}')">Dar de baja</button>` : ''}<button class="c2-btn pri" onclick="C2.cliGuardar(${id ? `'${esc(String(id))}'` : 'null'})">Guardar</button>`);
+    setTimeout(() => { const i = document.getElementById('c2cl-n'); if (i) i.focus(); }, 30);
+  };
+  C2.cliGuardar = async function (id) {
+    if (!cliW()) return;
+    const nombre = String(val('c2cl-n') || '').trim(); if (!nombre) return mErr('Poné el nombre del cliente');
+    const otro = C2.cli.L.find(c => c.activo !== false && cliNorm(c.nombre) === cliNorm(nombre) && String(c.id) !== String(id));
+    if (otro) return mErr('Ya hay un cliente con ese nombre');
+    const row = { nombre, cuit: String(val('c2cl-c') || '').trim() || null, telefono: String(val('c2cl-t') || '').trim() || null, notas: String(val('c2cl-o') || '').trim() || null };
+    bloquear(true); mErr('');
+    const r = id ? await SB.from('c2_clientes').update(Object.assign(row, { actualizado_por: quien(), updated_at: new Date().toISOString() })).eq('id', id).select().single()
+      : await SB.from('c2_clientes').insert(Object.assign(row, { creado_por: quien() })).select().single();
+    if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
+    C2.cerrarModal(); toast(id ? 'Cliente guardado ✓' : 'Cliente creado ✓ · ahora vinculale sus trámites', 'ok');
+    await cargarClientes(); if (!id && r.data) C2.cliId = String(r.data.id); C2.render();
+  };
+  C2.cliBaja = async function (id) {
+    if (!cliW()) return;
+    const X = cliCalc(id); if (Math.abs(X.neto) >= 0.5 && !confirm('Este cliente tiene saldo (' + $c(Math.abs(X.neto)) + (X.neto > 0 ? ' que debe' : ' a favor') + '). ¿Darlo de baja igual?')) return;
+    if (!confirm('¿Dar de baja el cliente? Sus trámites quedan sin cliente (no se borra nada).')) return;
+    bloquear(true);
+    const r = await SB.from('c2_clientes').update({ activo: false, actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('id', id);
+    if (!r.error) await SB.from('c2_cliente_vinc').update({ anulado: true }).eq('cliente_id', id).eq('anulado', false);
+    if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
+    C2.cerrarModal(); C2.cliId = null; toast('Cliente dado de baja', 'ok'); await cargarClientes(); C2.render();
+  };
+  // ── vincular trámites ──
+  C2.cliVincular = function (id) {
+    if (!cliW()) return;
+    const cl = cliDe(id); C2._cliSel = {};
+    const L = cliCandidatos().map(x => Object.assign(x, { sug: cliPareceA(cl, x.q) })).sort((a, b) => (b.sug - a.sug) || a.area.localeCompare(b.area) || a.nom.localeCompare(b.nom));
+    C2._cliCand = L;
+    C2.modal('🔗 Vincular trámites a ' + esc(cl.nombre), `
+      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-bottom:8px">Tildá los trámites de este cliente. Arriba, los que parecen ser suyos por el nombre o el CUIT (⭐). Cada trámite va a un solo cliente.</div>
+      <input type="search" id="c2cl-q" placeholder="Buscar dominio, nombre, agencia, CUIT…" oninput="C2.cliVincFiltrar()" style="width:100%;margin-bottom:8px">
+      <div id="c2cl-lista" style="max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:8px"></div>`,
+      `<button class="c2-btn pri" onclick="C2.cliVincOk('${esc(String(id))}')">Vincular tildados</button>`);
+    C2.cliVincFiltrar();
+  };
+  C2.cliVincFiltrar = function () {
+    const q = cliNorm(val('c2cl-q')), el = document.getElementById('c2cl-lista'); if (!el) return;
+    const L = (C2._cliCand || []).filter(x => !q || cliNorm(x.q + ' ' + x.area).includes(q)).slice(0, 150);
+    el.innerHTML = L.length ? L.map(x => `<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer"><input type="checkbox"${C2._cliSel[x.ref] ? ' checked' : ''} onchange="C2._cliSel['${esc(x.ref)}']=this.checked"><div><b>${x.sug ? '⭐ ' : ''}${esc(x.nom)}</b> <span class="c2-b gy">${esc(x.area)}</span>${x.sub ? `<div class="c2-l2">${esc(x.sub)}</div>` : ''}</div></label>`).join('')
+      : '<div class="c2-empty">No hay trámites sin cliente con esa búsqueda.</div>';
+  };
+  C2.cliVincOk = async function (id) {
+    if (!cliW()) return;
+    const refs = Object.keys(C2._cliSel || {}).filter(r => C2._cliSel[r]); if (!refs.length) return mErr('Tildá al menos un trámite');
+    bloquear(true); mErr('');
+    const r = await SB.from('c2_cliente_vinc').insert(refs.map(ref => ({ cliente_id: Number(id), ref, creado_por: quien() })));
+    if (r.error) { bloquear(false); return mErr(/duplicate|unique/i.test(errTxt(r.error)) ? 'Alguno de esos trámites ya está en otro cliente. Tocá 🔄 Actualizar datos y probá de nuevo.' : 'Error: ' + errTxt(r.error)); }
+    C2.cerrarModal(); toast(refs.length + ' trámite' + (refs.length !== 1 ? 's' : '') + ' vinculado' + (refs.length !== 1 ? 's' : '') + ' ✓', 'ok'); await cargarClientes(); C2.render();
+  };
+  C2.cliDesvincular = async function (id, ref) {
+    if (!cliW()) return;
+    if (!confirm('¿Sacar este trámite de la cuenta del cliente? El trámite no cambia, solo queda sin cliente.')) return;
+    const r = await SB.from('c2_cliente_vinc').update({ anulado: true, anulado_por: quien(), anulado_at: new Date().toISOString() }).eq('cliente_id', id).eq('ref', ref).eq('anulado', false);
+    if (r.error) { toast('Error: ' + errTxt(r.error), 'er'); return; }
+    toast('Trámite sacado de la cuenta', 'ok'); await cargarClientes(); C2.render();
+  };
+  // ── usar saldo a favor en otro trámite ──
+  C2.cliUsar = function (id) {
+    if (!cliW()) return;
+    const X = cliCalc(id), O = X.it.filter(x => x.devM - x.devPag >= 0.5 && x.devCid), D = X.it.filter(x => x.net >= 0.5 && (x.tp === 'cba' || x.tp === 'soc' || (x.tp === 'cop' && !copCalcRef(x).factura)));
+    if (!O.length || !D.length) { toast('Hace falta un trámite con plata a devolver y otro que deba', 'warn'); return; }
+    const ef = C2.caja.cuentas.find(c => c.activa && c.tipo === 'efectivo');
+    C2.modal('💸 Usar saldo a favor', `
+      <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-bottom:10px">La plata que hay que devolverle en un trámite se usa para pagar otro. Quedan dos movimientos en la cuenta que elijas (sale la devolución y entra el cobro, por el mismo monto): <b>la plata de la cuenta no cambia</b>.</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+        <label class="c2m-l" style="grid-column:1/-1">De (tiene plata a favor)<select id="c2cu-o" onchange="C2.cliUsarMonto()">${O.map(x => `<option value="${esc(x.ref)}" data-m="${r2(x.devM - x.devPag)}">${esc(x.area + ' ' + x.nom)} · a devolver ${$c(r2(x.devM - x.devPag))}</option>`).join('')}</select></label>
+        <label class="c2m-l" style="grid-column:1/-1">Para pagar<select id="c2cu-d" onchange="C2.cliUsarMonto()">${D.map(x => `<option value="${esc(x.ref)}" data-m="${x.net}">${esc(x.area + ' ' + x.nom)} · debe ${$c(x.net)}</option>`).join('')}</select></label>
+        <label class="c2m-l">Monto<input type="text" inputmode="decimal" id="c2cu-m"></label>
+        <label class="c2m-l">Fecha<input type="date" id="c2cu-f" value="${hoy()}" max="${hoy()}"></label>
+        <label class="c2m-l" style="grid-column:1/-1">Cuenta donde quedan los dos movimientos<select id="c2cu-c">${optCuentas(ef ? ef.id : '')}</select></label>
+      </div>`,
+      `<button class="c2-btn pri" onclick="C2.cliUsarOk('${esc(String(id))}')">Usar saldo</button>`);
+    C2.cliUsarMonto();
+  };
+  const copCalcRef = x => C2.copCalc(copDe(x.id));
+  C2.cliUsarMonto = function () {
+    const o = document.getElementById('c2cu-o'), d = document.getElementById('c2cu-d'), m = document.getElementById('c2cu-m'); if (!o || !d || !m) return;
+    m.value = fmtIn(Math.min(num(o.selectedOptions[0].dataset.m) || 0, num(d.selectedOptions[0].dataset.m) || 0));
+  };
+  C2.cliUsarOk = async function (id) {
+    if (!cliW()) return;
+    const X = cliCalc(id), o = X.it.find(x => x.ref === val('c2cu-o')), d = X.it.find(x => x.ref === val('c2cu-d'));
+    const monto = numIn(val('c2cu-m')), fecha = val('c2cu-f'), cta = val('c2cu-c');
+    if (!o || !d) return mErr('Elegí los dos trámites');
+    if (o.ref === d.ref) return mErr('Tienen que ser dos trámites distintos');
+    if (!monto || monto <= 0) return mErr('El monto tiene que ser mayor a cero');
+    if (monto > r2(o.devM - o.devPag) + 0.5) return mErr('Supera lo que hay que devolverle (' + $c(r2(o.devM - o.devPag)) + ')');
+    if (monto > d.net + 0.5) return mErr('Supera lo que debe ese trámite (' + $c(d.net) + ')');
+    const ef = validarFechaCuenta(fecha, cta); if (ef) return mErr(ef);
+    if (C2.mesCerrado && C2.mesCerrado(fecha)) return mErr('Ese mes está cerrado');
+    const cl = cliDe(id), comp = 'cli:' + id + ':' + Date.now(), det = 'Saldo a favor de ' + (cl ? cl.nombre : 'cliente') + ': ' + o.area + ' ' + o.nom + ' → ' + d.area + ' ' + d.nom;
+    const base = { fecha, cuenta_id: Number(cta), monto, detalle: det, creado_por: quien(), compensa: comp };
+    const eg = Object.assign({ tipo: 'egreso' }, base, o.tp === 'cba' ? { cba_tramite_id: Number(o.id), cba_concepto_id: Number(o.devCid) } : { soc_id: String(o.id), soc_gasto: String(o.devCid) });
+    const ig = Object.assign({ tipo: 'ingreso' }, base, d.tp === 'cba' ? { cba_tramite_id: Number(d.id) } : d.tp === 'soc' ? { soc_id: String(d.id) } : { copia_id: String(d.id), copia_gasto: 'cobro_sf' });
+    bloquear(true); mErr('');
+    const r = await SB.from('c2_movimientos').insert([eg, ig]);
+    if (r.error) { bloquear(false); return mErr(/compensa/i.test(errTxt(r.error)) ? 'Falta correr clientes_cuentas.sql en Supabase.' : 'Error: ' + errTxt(r.error)); }
+    if (typeof registrarHistorial === 'function') try { registrarHistorial('c2_clientes', String(id), [{ campo: 'saldo a favor usado', ant: o.ref, nuevo: d.ref + ' · ' + monto }]); } catch (e) { }
+    C2.cerrarModal(); toast('Saldo a favor usado ✓', 'ok'); await cargarCaja(); await Promise.all([cargarCopias(), cargarSociedades()]); C2.render();
+  };
+  // ── PDF de la cuenta para mandarle al cliente (documento del cliente: lo bajan todos los que ven la sección) ──
+  C2.cliPDF = function (id) {
+    const cl = cliDe(id); if (!cl) return; const X = cliCalc(id), cc = cliCC(X.it);
+    const m = v => (v < 0 ? '−' : '') + $c(Math.abs(v)), e = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Cuenta ${e(cl.nombre)} ${hoy()}</title><style>
+      body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:28px;font-size:13px}h1{font-size:20px;margin:0}h2{font-size:15px;margin:22px 0 6px}
+      .s{color:#555;margin-top:4px}table{width:100%;border-collapse:collapse;margin-top:6px}th,td{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left}th{background:#f3f4f6;font-size:12px}
+      .n{text-align:right;white-space:nowrap}.tot{font-weight:700;font-size:15px;margin-top:14px;padding:10px 12px;border:2px solid #111;display:inline-block}@media print{button{display:none}}</style></head><body>
+      <button onclick="print()" style="float:right;padding:8px 14px">🖨️ Imprimir / Guardar PDF</button>
+      <h1>GESTORÍA GUSTAVO A. OLCESE</h1><div class="s">Estado de cuenta al ${fD(hoy())}</div>
+      <h2>${e(cl.nombre)}${cl.cuit ? ' · CUIT ' + e(cl.cuit) : ''}</h2>
+      <table><thead><tr><th>Área</th><th>Trámite</th><th class="n">Saldo</th></tr></thead><tbody>${X.it.map(x => `<tr><td>${e(x.area)}</td><td>${e(x.nom)}${x.sub ? ' · ' + e(x.sub) : ''}</td><td class="n">${x.net >= 0.5 ? 'debe ' + m(x.net) : x.net <= -0.5 ? 'a favor ' + m(-x.net) : 'al día'}</td></tr>`).join('')}</tbody></table>
+      <h2>Movimientos</h2><table><thead><tr><th>Fecha</th><th>Detalle</th><th class="n">Debe</th><th class="n">Pagó / a favor</th><th class="n">Saldo</th></tr></thead><tbody>${cc.map(l => `<tr><td>${fD(l.f)}</td><td>${e(l.t)}</td><td class="n">${l.d ? m(l.d) : ''}</td><td class="n">${l.h ? m(l.h) : ''}</td><td class="n">${m(l.s)}</td></tr>`).join('')}</tbody></table>
+      <div class="tot">${X.neto >= 0.5 ? 'SALDO A PAGAR: ' + m(X.neto) : X.neto <= -0.5 ? 'SALDO A FAVOR DEL CLIENTE: ' + m(-X.neto) : 'SIN SALDO'}</div>
+      </body></html>`;
+    const wv = window.open('', '_blank'); if (!wv) { toast('El navegador bloqueó la ventana: permití las ventanas emergentes', 'warn'); return; }
+    wv.document.open(); wv.document.write(html); wv.document.close();
+  };
+  // para la foto del mail contable: clientes que deben (más deuda primero)
+  C2.cliParaFoto = function () {
+    if (!C2.cli.ok) return null;
+    const L = C2.cli.L.filter(c => c.activo !== false).map(c => { const X = cliCalc(c.id); return { n: c.nombre, debe: X.neto }; }).filter(x => x.debe >= 0.5).sort((a, b) => b.debe - a.debe);
+    const favor = r2(C2.cli.L.filter(c => c.activo !== false).reduce((a, c) => { const X = cliCalc(c.id); return a + (X.neto <= -0.5 ? -X.neto : 0); }, 0));
+    return { n: L.length, total: r2(L.reduce((a, x) => a + x.debe, 0)), favor, top: L.slice(0, 15).map(x => ({ n: x.n, m: r2(x.debe) })) };
+  };
+
   C2.fotoContable = function () {
     const hoyF = hoy(), en7 = enDias(7), ym = hoyF.slice(0, 7);
     const sumD = (f, n) => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -8884,7 +9173,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         ntCubre = r2(ntCubre);
       } catch (e) { }
       const echeqs = echEmitidos().concat(echPendCaja()).map(e => ({ n: e.numero, quien: e.beneficiario, cta: echCta(e), f: String(e.fecha_pago).slice(0, 10), monto: r2(num(e.monto)), paga: e.pago_det || e.concepto || '', sinCaja: echSinCaja(e) }));   // v3.9.269
-      return { v: 1, ntCubre, echeqs, dia: hoyF, tomada: new Date().toISOString(), cargado: C2._cargadoAt || null, usuario: quien(), desc, pagos, noTocar: nt, cobrar, viejas: viejas.slice(0, 20), esperan: sinFecha, mes: rMes, mesAnt: rAnt, socios, semana };
+      return { v: 1, ntCubre, echeqs, dia: hoyF, tomada: new Date().toISOString(), cargado: C2._cargadoAt || null, usuario: quien(), desc, pagos, noTocar: nt, cobrar, viejas: viejas.slice(0, 20), esperan: sinFecha, mes: rMes, mesAnt: rAnt, socios, semana, clientes: C2.cliParaFoto ? C2.cliParaFoto() : null };   // v3.9.320: + clientes que deben
     } finally { C2.puedeSeccion = ps; }
   };
   C2.fotoGuardar = async function () {

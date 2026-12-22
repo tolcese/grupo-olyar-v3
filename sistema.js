@@ -5057,7 +5057,7 @@ function permAplicarMenus() {
   card('#pp-card-rp', 'restopais');   // v3.9.186
   card('#pp-card-cordoba', 'cordoba');
   card('#pp-card-formularios', 'form');   // v3.9.156
-  card('#pp-card-escribania', 'esc');   // v3.9.160
+  document.querySelectorAll('#pp-card-escribania').forEach(c => { c.style.display = 'none'; });   // v3.9.320: oculta en el Panel para todos
   card('#pp-card-contabilidad2', 'contab');
   card('#pp-card-administracion', 'admin');
   card('#pp-card-seguros', 'seguros');
@@ -5797,9 +5797,10 @@ function copaParaPintar(c) {
   const v = copaPara(c), otro = v !== 'Santander';
   document.getElementById('copa-para').value = otro ? 'otro' : 'Santander';
   document.getElementById('copa-para-otro').value = otro ? v : '';
+  { const m = c && c.pasos && Number(c.pasos._monto); document.getElementById('copa-para-monto').value = otro && m ? Math.round(m).toLocaleString('es-AR') : ''; }   // v3.9.320: lo que se le cobra (cuenta del cliente)
   copaParaCambio();
 }
-function copaParaCambio() { const o = document.getElementById('copa-para-otro'); if (o) o.style.display = document.getElementById('copa-para').value === 'otro' ? '' : 'none'; }
+function copaParaCambio() { const v = document.getElementById('copa-para').value === 'otro' ? '' : 'none'; ['copa-para-otro', 'copa-para-monto'].forEach(id => { const o = document.getElementById(id); if (o) o.style.display = v; }); }
 
 function closeCopaForm() {
   showV('copas');
@@ -5828,6 +5829,8 @@ async function saveCopa() {
     const pv = document.getElementById('copa-para').value, po = document.getElementById('copa-para-otro').value.trim();
     if (pv === 'otro' && !po) { toast('Poné para quién es el informe','er'); return; }
     pasos._para = pv === 'otro' ? po : 'Santander';
+    const pm = Number(String(document.getElementById('copa-para-monto').value || '').replace(/\./g, '').replace(',', '.'));   // v3.9.320
+    if (pv === 'otro' && pm > 0) pasos._monto = Math.round(pm * 100) / 100;
   }
   if (fEntrega && fEntrega < fPedido) { toast('La fecha de entregada no puede ser anterior al pedido','er'); return; }
   const sinFecha = _copaPL().find(([k]) => pasos[k] && pasos[k].t && !pasos[k].f);
@@ -11262,7 +11265,7 @@ function showV(v) {
     const _pem=document.getElementById('pp-card-empleados'); if(_pem) _pem.style.display=_puedeEmpleados()?'':'none';   // v3.9.168
     const _pc=document.getElementById('pp-card-cordoba'); if(_pc) _pc.style.display=_puedeCordoba()?'':'none';
     const _pfo=document.getElementById('pp-card-formularios'); if(_pfo) _pfo.style.display=_puedeFormularios()?'':'none';   // v3.9.156
-    const _pes=document.getElementById('pp-card-escribania'); if(_pes) _pes.style.display=_puedeEscribania()?'':'none';   // v3.9.160
+    const _pes=document.getElementById('pp-card-escribania'); if(_pes) _pes.style.display='none';   // v3.9.320: oculta en el Panel para todos (decisión del dueño); sigue en Contabilidad   // v3.9.160
     const _par=document.getElementById('pp-card-areas'); if(_par) _par.style.display=(typeof _eaVeAlguna==='function' && _eaVeAlguna())?'':'none';   // v3.9.227: 🗂️ Reporte por área
     if (ME?.usr==='rrodriguez') aplicarMenuRrodriguez();
   }

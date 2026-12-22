@@ -224,7 +224,7 @@
       b.onclick = ev => { const f = ev.target.closest('.fl'); if (f) { ev.stopPropagation(); mano = Date.now(); paso(Number(f.dataset.d)); return; } abrir(t, S); };
       b.onkeydown = ev => { if (ev.target !== b) return; if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abrir(t, S); } else if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { ev.preventDefault(); mano = Date.now(); paso(ev.key === 'ArrowRight' ? 1 : -1); } };
       b.onmouseenter = () => { quieto = true; }; b.onmouseleave = () => { quieto = false; };
-      if (N > 1) FE._rot.push(setInterval(() => {
+      if (false && N > 1) FE._rot.push(setInterval(() => {   // v3.9.320: ya no rota solo (en Windows parpadeaba); se pasa con las flechas
         if (quieto || document.hidden || Date.now() - mano < 8000) return;
         if (sinMov()) { paso(1); return; }
         const cu = b.querySelector('.cu'); if (cu) cu.style.opacity = '0';
