@@ -9870,14 +9870,14 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const F = K.igFil;
     const base = igVivos().filter(p => (F.todas || igLunes(p.fecha) === sem) && (F.est === 'descartado' ? p.estado === 'descartado' : p.estado !== 'descartado'));
     const cuenta = {}; base.forEach(p => { cuenta[p.estado] = (cuenta[p.estado] || 0) + 1; });
-    const ps = base.filter(p => (!F.tipo || p.tipo === F.tipo) && (!F.est || p.estado === F.est) && (!F.fmt || (F.fmt === 'historia' ? p.formato === 'historia' : p.formato !== 'historia')))
+    const ps = base.filter(p => (!F.tipo || p.tipo === F.tipo) && (!F.est || p.estado === F.est) && (!F.fmt || (F.fmt === 'historia' || F.fmt === 'reel' ? p.formato === F.fmt : p.formato !== 'historia' && p.formato !== 'reel')))
       .sort((a, b) => (F.todas ? -1 : 1) * (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || '')));
     const nTipo = {}; base.forEach(p => { nTipo[p.tipo] = (nTipo[p.tipo] || 0) + 1; });
     const chip = (k, v, txt, n) => `<button class="c2-btn${F[k] === v ? ' pri' : ''}" style="padding:3px 9px" onclick="C2.igFiltro('${k}','${v}')">${txt}${n != null ? ' <span style="opacity:.7">' + n + '</span>' : ''}</button>`;
     const fila = (t, x) => `<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center"><span style="min-width:62px;font-size:var(--c2-fs-sm);opacity:.75">${t}</span>${x}</div>`;
     const filtros = `<div style="margin-top:10px;display:flex;flex-direction:column;gap:6px">
         ${fila('Tipo', chip('tipo', '', 'Todos', base.length) + Object.keys(IG_TIPO).map(t => chip('tipo', t, IG_TIPO[t], nTipo[t] || 0)).join(''))}
-        ${fila('Formato', chip('fmt', '', 'Todo') + chip('fmt', 'post', '🖼️ Posts y carruseles') + chip('fmt', 'historia', '📱 Historias'))}
+        ${fila('Formato', chip('fmt', '', 'Todo') + chip('fmt', 'post', '🖼️ Posts y carruseles') + chip('fmt', 'reel', '🎬 Reels') + chip('fmt', 'historia', '📱 Historias'))}
         ${fila('Estado', chip('est', '', 'Todos') + Object.keys(IG_EST).map(e => chip('est', e, IG_EST[e][0])).join(''))}
         ${fila('Ver', `<button class="c2-btn${!F.todas ? ' pri' : ''}" style="padding:3px 9px" onclick="C2.igFiltro('todas',false)">Esta semana</button><button class="c2-btn${F.todas ? ' pri' : ''}" style="padding:3px 9px" onclick="C2.igFiltro('todas',true)">Todas las semanas</button>` + (F.tipo || F.fmt || F.est || F.todas ? `<button class="c2-btn" style="padding:3px 9px" onclick="C2.igFiltro('limpiar')">✕ Sacar filtros</button>` : ''))}</div>`;
     const semBtns = S.map(s => `<button class="c2-btn${s === sem ? ' pri' : ''}" style="padding:4px 9px" onclick="C2.vin.igSem='${s}';C2.render()">Semana del ${fD(s).slice(0, 5)}</button>`).join('');
@@ -9896,11 +9896,11 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px">
           ${edita ? bBtn('✅ Aprobar', `C2.igEstado(${p.id},'aprobado')`, '', true) + bBtn('✏️ Pedir cambios', `C2.igCambios(${p.id})`) + bBtn('🚫', `C2.igEstado(${p.id},'descartado')`, 'Descartar') : ''}
           ${w && p.estado === 'aprobado' ? bBtn('📲 Marcar publicado', `C2.igPublicado(${p.id})`, '', true) + bBtn('↩️', `C2.igEstado(${p.id},'borrador')`, 'Volver a revisar') : ''}
-          ${bBtn('📋 Copiar texto', `C2.igCopiar(${p.id},this)`)}${bBtn('⬇️ Placa', `C2.igBajar(${p.id})`, 'Descargar la imagen')}
+          ${bBtn('📋 Copiar texto', `C2.igCopiar(${p.id},this)`)}${bBtn('⬇️ Placa', `C2.igBajar(${p.id})`, 'Descargar la imagen')}${p.formato === 'reel' ? bBtn('🎬 Video', `C2.igVideo(${p.id})`, 'Ver y bajar el reel armado en video', true) : ''}
           <label class="c2-btn" style="padding:4px 9px;cursor:pointer" title="Poner una foto tuya arriba de la placa">🖼️ Foto<input type="file" accept="image/*" hidden onchange="C2.igFoto(${p.id},this)"></label>
         </div></div>`;
     };
-    const posts = ps.filter(p => p.formato !== 'historia'), hist = ps.filter(p => p.formato === 'historia');
+    const posts = ps.filter(p => p.formato !== 'historia' && p.formato !== 'reel'), reels = ps.filter(p => p.formato === 'reel'), hist = ps.filter(p => p.formato === 'historia');
     let h = `<div class="c2-card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center">
         <div><b>Plan de Instagram</b>${mini('Lo armo cada viernes para la semana siguiente. Ningún post lleva precios. Si pedís cambios, el viernes te mando la versión nueva (o pedímela antes).')}</div>
         <div style="display:flex;gap:5px;flex-wrap:wrap;${F.todas ? 'opacity:.4;pointer-events:none' : ''}">${semBtns}</div></div>
@@ -9909,6 +9909,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         ${w && cuenta.borrador && !F.todas ? bBtn('✅ Aprobar todo lo que está para revisar', 'C2.igAprobarSemana()', '', true) : ''}</div>` : ''}</div>`;
     if (!ps.length) h += `<div class="c2-card c2-empty">${base.length ? 'No hay piezas con esos filtros.' : 'Todavía no hay plan para esta semana.'}</div>`;
     if (posts.length) h += `<h3 style="margin:6px 0 8px">Posts (${posts.length})</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px">${posts.map(tarjeta).join('')}</div>`;
+    if (reels.length) h += `<h3 style="margin:16px 0 4px">Reels (${reels.length})</h3>${mini('Tocá 🎬 Video para ver el reel armado con placas animadas y bajarlo en MP4. En Instagram: + → Reel, elegís el video, le ponés música y activás «Reel de prueba». El guion de cada uno (📷) sirve si preferís filmarlo vos.')}<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-top:8px">${reels.map(tarjeta).join('')}</div>`;
     if (hist.length) h += `<h3 style="margin:16px 0 8px">Historias (${hist.length})</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px">${hist.map(tarjeta).join('')}</div>`;
     // ventas por post
     const conV = Object.keys(V).map(id => ({ p: vById('ig', id), v: V[id] })).filter(x => x.p).sort((a, b) => b.v.total - a.v.total);
@@ -9966,6 +9967,63 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   C2.igBajar = function (id) {
     const cv = document.querySelector(`canvas[data-igplaca="${id}"]`), p = vById('ig', id); if (!cv || !p) return;
     const a = document.createElement('a'); a.download = 'instagram-' + String(p.fecha).slice(0, 10) + '-' + id + '.png'; a.href = cv.toDataURL('image/png'); a.click();
+  };
+  // ── video del reel (placas animadas, se graba en el navegador con MediaRecorder; MP4 donde se puede) ──
+  function igEscenas(p) {
+    const q = [...String(p.imagen || '').matchAll(/«([^»]{1,90})»/g)].map(m => m[1].trim()).filter(Boolean);
+    const pl = p.placa || {};
+    return (q.length ? q : [pl.grande || p.titulo, pl.chico].filter(Boolean)).slice(0, 6);
+  }
+  function igEscena(ctx, W, H, txt, fondo, t, foto) {
+    const col = IG_FONDOS[fondo] || IG_FONDOS.bordo, m = 90, a = Math.min(1, t / 0.35), e = 1 - Math.pow(1 - a, 3);
+    const J = (w, s) => `${w} ${Math.round(s)}px Jost, "Helvetica Neue", Arial, sans-serif`;
+    let tx = col[1], ac = col[2];
+    if (foto) {
+      const k = Math.max(W / foto.width, H / foto.height) * (1.04 + 0.04 * Math.min(1, t / 2.2)), fw = foto.width * k, fh = foto.height * k;
+      ctx.drawImage(foto, (W - fw) / 2, (H - fh) / 2, fw, fh); ctx.fillStyle = 'rgba(20,6,10,.52)'; ctx.fillRect(0, 0, W, H); tx = '#F6F0E6'; ac = '#EA9E58';
+    } else { ctx.fillStyle = col[0]; ctx.fillRect(0, 0, W, H); }
+    ctx.textAlign = 'left'; ctx.fillStyle = tx; ctx.font = J(600, 34); ctx.letterSpacing = '8px'; ctx.fillText(IG_MARCA, m, 160); ctx.letterSpacing = '0px';
+    let tam = 120, lin;
+    do { ctx.font = `600 ${tam}px "Playfair Display", Georgia, serif`; lin = igLineas(ctx, txt, W - 2 * m); tam -= 6; } while (lin.length > 6 && tam > 56);
+    tam += 6;
+    const alto = lin.length * tam * 1.18; let y = (H - alto) / 2 + (1 - e) * 60;
+    ctx.globalAlpha = e; ctx.font = `600 ${tam}px "Playfair Display", Georgia, serif`;
+    lin.forEach(l => { y += tam; ctx.fillText(l, m, y); y += tam * 0.18; });
+    ctx.globalAlpha = 1; ctx.fillStyle = ac; ctx.fillRect(m, y + 40, 160 * e, 8);
+    ctx.fillStyle = tx; ctx.font = J(500, 36); ctx.fillText('@cava45bebidas', m, H - 140);
+  }
+  C2.igVideo = async function (id) {
+    const p = vById('ig', id); if (!p) return;
+    if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) { toast('Este navegador no puede armar videos. Probá con Chrome o desde el celular.', 'warn'); return; }
+    const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
+    C2.modal('🎬 ' + vEsc(p.titulo), `<div id="c2igv-st" style="margin-bottom:8px">Armando el video… <b id="c2igv-pct">0%</b> (dejá esta ventana abierta)</div>
+      <video id="c2igv" controls playsinline loop style="width:100%;max-width:340px;aspect-ratio:9/16;display:none;margin:0 auto;border-radius:10px;background:#000"></video>`,
+      `<a id="c2igv-dl" class="c2-btn pri" style="display:none">⬇️ Bajar video</a>`);
+    await igCargarFuentes();
+    const W = 1080, H = 1920, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d'), tapa = document.createElement('canvas'); igDibujar(tapa, p);
+    const foto = C2.vin.igFotos[p.id], esc = igEscenas(p), pl = p.placa || {};
+    const rot = ['bordo', 'naranja', 'verde', 'claro'], i0 = Math.max(0, rot.indexOf(pl.fondo || 'bordo'));
+    const D = 2.3, DF = 2.8, total = esc.length * D + DF;
+    const dibujar = t => {
+      const n = Math.floor(t / D);
+      if (n < esc.length) igEscena(ctx, W, H, esc[n], rot[(i0 + n) % rot.length], t - n * D, foto);
+      else { const a = Math.min(1, (t - esc.length * D) / 0.4); igEscena(ctx, W, H, esc[esc.length - 1], rot[(i0 + esc.length - 1) % rot.length], D, foto); ctx.globalAlpha = a; ctx.drawImage(tapa, 0, 0, W, H); ctx.globalAlpha = 1; }
+    };
+    dibujar(0);
+    const rec = new MediaRecorder(cv.captureStream(30), { mimeType: mime, videoBitsPerSecond: 8e6 }), partes = [];
+    rec.ondataavailable = e => { if (e.data && e.data.size) partes.push(e.data); };
+    const listo = new Promise(r => { rec.onstop = r; });
+    rec.start(250);
+    const t0 = performance.now();
+    await new Promise(fin => { const paso = () => { const t = (performance.now() - t0) / 1000; dibujar(Math.min(t, total)); const el = document.getElementById('c2igv-pct'); if (el) el.textContent = Math.min(100, Math.round(t / total * 100)) + '%'; if (t >= total) return fin(); requestAnimationFrame(paso); }; paso(); });
+    rec.stop(); await listo;
+    const tipo = mime.split(';')[0], blob = new Blob(partes, { type: tipo }), url = URL.createObjectURL(blob), ext = tipo === 'video/mp4' ? 'mp4' : 'webm';
+    const v = document.getElementById('c2igv'), dl = document.getElementById('c2igv-dl'), st = document.getElementById('c2igv-st');
+    if (!v) return;
+    v.src = url; v.style.display = 'block'; v.play().catch(() => {});
+    dl.href = url; dl.download = 'cava45-reel-' + String(p.fecha).slice(0, 10) + '.' + ext; dl.style.display = '';
+    st.innerHTML = `Listo: ${Math.round(total)} segundos${ext === 'webm' ? ' (este navegador lo guarda en WEBM: para Instagram conviene armarlo desde Chrome o el celular, que lo dan en MP4)' : ''}. Si le ponés una foto con 🖼️ antes, queda de fondo.`;
   };
   C2.igFoto = function (id, inp) {
     const f = inp.files && inp.files[0]; if (!f) return;
