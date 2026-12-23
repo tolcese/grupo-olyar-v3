@@ -10199,7 +10199,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         tc.drawImage(logo, 0, 0, t.width, t.height); tc.globalCompositeOperation = 'source-in'; tc.fillStyle = '#FFFFFF'; tc.fillRect(0, 0, t.width, t.height); ctx.drawImage(t, lx, ly);
       } else ctx.drawImage(logo, lx, ly, lw, lh);
     }
-    else { ctx.fillStyle = conFoto ? '#FFFFFF' : tinta; ctx.font = F(800, 52); ctx.fillText('Luka ya', m, 120); }
+    else { ctx.fillStyle = conFoto ? '#FFFFFF' : tinta; ctx.font = F(800, 52); ctx.fillText('LUKAYA!', m, 120); }
     // Luki parado sobre la banda de abajo, a la derecha
     let lukiW = 0, lukiTop = alto;
     if (conLuki) {
