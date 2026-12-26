@@ -15056,7 +15056,7 @@ async function abrirAlertas() {
       <div style="padding:10px 16px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px"><div id="alr-chips" style="display:flex;gap:6px;flex-wrap:wrap"></div>
         <input id="alr-q" type="text" placeholder="Buscar (cliente, monto, usuario…)" oninput="ALR.q=this.value;alrRender()" style="border:1.5px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px"></div>
       <div id="alr-list" style="flex:1;overflow-y:auto;padding:6px 0"><div style="padding:20px;color:var(--muted)">Cargando…</div></div>
-      <div style="padding:8px 16px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted)">Se guardan 90 días.</div></div>`;
+      <div style="padding:8px 16px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:10px"><span style="flex:1">Se guardan 90 días. Lo que borrás se va solo de tu lista.</span><button class="btn btn-d" id="alr-del" onclick="alrBorrarLeidas()">🗑️ Borrar leídas</button></div></div>`;
     document.body.appendChild(ov);
   }
   await alrCargar();
@@ -15074,8 +15074,7 @@ function alrRender() {
   const cuenta = t => ALR.lista.filter(x => !t || x.tipo === t).length;
   if (ch) ch.innerHTML = [['', '📋', 'Todas']].concat(Object.entries(ALR_TIPOS).map(([k, v]) => [k, v[0], v[1]])).filter(([k]) => !k || cuenta(k))
     .map(([k, i, n]) => `<button class="btn btn-s" style="${ALR.tipo === k ? 'background:var(--navy,#0f1f3d);color:#fff;' : ''}" onclick="ALR.tipo='${k}';alrRender()">${i} ${n} (${cuenta(k)})</button>`).join('');
-  const q = String(ALR.q || '').toLowerCase().trim();
-  const L = ALR.lista.filter(x => (!ALR.tipo || x.tipo === ALR.tipo) && (!q || [x.titulo, x.detalle, x.usuario].join(' ').toLowerCase().includes(q)));
+  const q = String(ALR.q || '').toLowerCase().trim(), L = _alrVistas();
   if (!L.length) { l.innerHTML = '<div style="padding:20px;color:var(--muted)">No hay alertas' + (ALR.tipo || q ? ' con ese filtro' : '') + '.</div>'; return; }
   const dia = s => { const d = new Date(s), f = d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }), h = new Date(), y = new Date(Date.now() - 864e5);
     return f === h.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }) ? 'Hoy' : f === y.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }) ? 'Ayer' : f; };
@@ -15085,8 +15084,31 @@ function alrRender() {
     h += `<div ${x.ref ? `onclick="alrIr('${_rbsEsc(x.ref)}')" ` : ''}style="display:flex;gap:10px;padding:9px 16px;border-bottom:1px solid #f1f5f9;${x.ref ? 'cursor:pointer;' : ''}${nueva ? 'background:#eff6ff;' : ''}">
       <div style="font-size:18px;line-height:1.2">${t[0]}</div>
       <div style="flex:1;min-width:0"><div style="font-size:13.5px;${nueva ? 'font-weight:800' : 'font-weight:600'}">${_rbsEsc(x.titulo)}</div>${x.detalle ? `<div style="font-size:12.5px;color:var(--muted);margin-top:2px;word-break:break-word">${_rbsEsc(x.detalle)}</div>` : ''}
-      <div style="font-size:11.5px;color:var(--muted);margin-top:2px">${hora} · ${_rbsEsc(t[1])}${x.usuario ? ' · ' + _rbsEsc(x.usuario) : ''}</div></div></div>`; });
+      <div style="font-size:11.5px;color:var(--muted);margin-top:2px">${hora} · ${_rbsEsc(t[1])}${x.usuario ? ' · ' + _rbsEsc(x.usuario) : ''}</div></div><button title="Borrar de mi lista" aria-label="Borrar esta alerta" onclick="event.stopPropagation();alrBorrar(${Number(x.id)})" style="border:none;background:none;color:var(--muted);font-size:16px;cursor:pointer;padding:4px 8px;align-self:flex-start">✕</button></div>`; });
   l.innerHTML = h;
+}
+// v3.9.340: borrar las leídas (las que no están en celeste) o una sola. Respeta el filtro y la búsqueda; solo de la lista de quien borra (SQL alertas_borrar.sql)
+function _alrVistas() {
+  const q = String(ALR.q || '').toLowerCase().trim();
+  return ALR.lista.filter(x => (!ALR.tipo || x.tipo === ALR.tipo) && (!q || [x.titulo, x.detalle, x.usuario].join(' ').toLowerCase().includes(q)));
+}
+async function alrBorrarLeidas() {
+  const L = _alrVistas().filter(x => Number(x.id) <= ALR.antes), q = String(ALR.q || '').trim();
+  if (!L.length) { toast('No hay alertas leídas para borrar' + (ALR.lista.length ? '. Las nuevas (en celeste) se pueden borrar la próxima vez que abras la campanita, o con la ✕' : ''), 'in'); return; }
+  const que = [ALR.tipo ? '«' + (ALR_TIPOS[ALR.tipo] || ['', ALR.tipo])[1] + '»' : '', q ? 'que coinciden con «' + q + '»' : ''].filter(Boolean).join(' ');
+  if (!confirm('¿Borrar ' + (ALR.lista.length >= 500 && !q ? 'todas las alertas leídas' : L.length + (L.length === 1 ? ' alerta leída' : ' alertas leídas')) + (que ? ' ' + que : '') + '?\n\nSe borran solo de tu lista y no se pueden recuperar.')) return;
+  const b = document.getElementById('alr-del'); if (b) b.disabled = true;
+  const antes = ALR.antes;
+  const r = await SB.rpc('alertas_borrar', q ? { p_ids: L.map(x => x.id) } : { p_hasta: antes, p_tipo: ALR.tipo || null });
+  if (b) b.disabled = false;
+  if (r.error) { toast('No se pudieron borrar las alertas', 'er'); return; }
+  await alrCargar(); ALR.antes = antes; if (!ALR.lista.some(x => x.tipo === ALR.tipo)) ALR.tipo = ''; alrRender();   // las nuevas siguen en celeste
+  toast(r.data === 1 ? 'Se borró 1 alerta' : 'Se borraron ' + (r.data || 0) + ' alertas');
+}
+async function alrBorrar(id) {
+  const r = await SB.rpc('alertas_borrar', { p_ids: [id] });
+  if (r.error) { toast('No se pudo borrar la alerta', 'er'); return; }
+  ALR.lista = ALR.lista.filter(x => Number(x.id) !== id); alrRender();
 }
 function alrIr(ref) {
   const ov = document.getElementById('alr-ov'); if (ov) ov.remove();
