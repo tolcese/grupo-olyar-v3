@@ -10985,7 +10985,7 @@ function _puedeVinosPanel() { return ['tolcese', 'golcese', 'admin'].includes(St
 function abrirVinos() {   // v3.9.302: pantalla aparte (como Empleados), no dentro de Contabilidad
   if (!_puedeVinosPanel()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
   window._modoPrincipal = 'vinos'; aplicarModoSidebar('empleados');   // menú mínimo: Panel, Mi cuenta, Cerrar sesión
-  window._c2Solo = 'vinos';
+  window._c2Solo = 'vinos'; if (window.C2 && C2.vin) C2.vin.tab = 'resumen';   // v3.9.341: siempre abre en la portada
   _abrirC2();
 }
 // v3.9.304 · v3.9.305: 📸 Instagram de créditos (@comer.lukaya): tarjeta propia del Panel principal (sección aparte), solo tolcese y admin
@@ -11211,6 +11211,7 @@ function showV(v) {
   if (tbNav) tbNav.style.display = (v === 'panel-principal' || v === 'cordoba' || v === 'formularios' || v === 'escribania' || v === 'areas' || v === 'rbs') ? 'none' : ''; // v3.9.61: Córdoba sin la barra de accesos de arriba
   if (v === 'panel-principal') closeSidebar();
   document.body.classList.toggle('pp-bg', v === 'panel-principal');
+  if (v !== 'contabilidad2') document.body.classList.remove('vin-bg');   // v3.9.341: el fondo de Vinos no sigue en otras pantallas
 
   if (v === 'nueva' && !canEdit()) { toast('No tenés permisos para crear solicitudes', 'warn'); return; }
   if ((v === 'contabilidad' || v === 'bancos') && !canEdit()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
