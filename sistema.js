@@ -759,6 +759,7 @@ async function enterApp() {
   { const _c2 = document.getElementById('pp-card-contabilidad2'); if (_c2) _c2.style.display = _puedeContabilidad2() ? '' : 'none'; }
   { const _vn = document.getElementById('pp-card-vinos'); if (_vn) _vn.style.display = _puedeVinosPanel() ? '' : 'none'; }   // v3.9.300
   { const _ig = document.getElementById('pp-card-igcred'); if (_ig) _ig.style.display = _puedeIgCreditos() ? '' : 'none'; }   // v3.9.305: Instagram en el Panel
+  { const _hj = document.getElementById('pp-card-hijo'); if (_hj) _hj.style.display = _puedeHijo() ? '' : 'none'; }   // v3.9.338
   if (_bloqContab()) { const _c1 = document.getElementById('pp-card-contabilidad'); if (_c1) _c1.style.display = 'none'; }
   // AutoCalc después de que la UI está estable para evitar titileo
   { const _salir=document.querySelector('.sb-item[onclick*="doLogout"]'); if(_salir) _salir.style.display=''; }
@@ -889,6 +890,7 @@ function doLogout() {
 
   limpiarSesion();
   { const _sb = document.getElementById('sem-box'); if (_sb) _sb.remove(); const _aa = document.getElementById('acc-aviso'); if (_aa) _aa.remove(); clearTimeout(window._accT1); clearTimeout(window._accT2); }   // v3.9.176 / 178
+  if (window.HIJO) HIJO.limpiar();   // v3.9.338
   ME = null; RECORDS = []; editId = null;
   const _lw = document.getElementById('login-wrap');
   _lw.style.display = 'flex';
@@ -10977,6 +10979,22 @@ function abrirVinos() {   // v3.9.302: pantalla aparte (como Empleados), no dent
   window._c2Solo = 'vinos';
   _abrirC2();
 }
+// v3.9.338: 👶 Mi hijo — sección personal, solo admin y tolcese (la base lo controla aparte: sesion_hijo())
+function _puedeHijo() { return ['tolcese', 'admin'].includes(String((typeof ME !== 'undefined' && ME && ME.usr) || '')); }
+function abrirHijo() {
+  if (!_puedeHijo()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
+  window._modoPrincipal = 'hijo'; aplicarModoSidebar('empleados');   // menú mínimo: Panel, Mi cuenta, Cerrar sesión
+  showV('hijo');
+  if (window.HIJO) { HIJO.init(); return; }
+  const cont = document.getElementById('v-hijo');
+  if (cont) cont.innerHTML = '<div style="text-align:center;color:var(--muted);padding:60px">⏳ Cargando…</div>';
+  if (document.getElementById('hijo-script')) return;
+  const s = document.createElement('script'); s.id = 'hijo-script';
+  s.src = 'hijo.js?v=' + encodeURIComponent(window.OLYAR_VER || Date.now());
+  s.onload = () => { const e = document.getElementById('v-hijo'); if (window.HIJO && e && e.style.display !== 'none') HIJO.init(); };
+  s.onerror = () => { s.remove(); if (cont) cont.innerHTML = '<div style="text-align:center;color:#b91c1c;padding:60px">No se pudo cargar hijo.js.</div>'; };
+  document.head.appendChild(s);
+}
 // v3.9.304 · v3.9.305: 📸 Instagram de créditos (@comer.lukaya): tarjeta propia del Panel principal (sección aparte), solo tolcese y admin
 function _puedeIgCreditos() { return ['tolcese', 'admin'].includes(String((typeof ME !== 'undefined' && ME && ME.usr) || '')); }
 function abrirIgCreditos() {
@@ -11193,11 +11211,13 @@ function showV(v) {
     }
     if (v !== 'nueva') window._volverC2 = null;
   }
+  if (v === 'hijo' && !_puedeHijo()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }   // v3.9.338
+  if (v !== 'hijo' && window.HIJO) HIJO.limpiar();   // v3.9.338: al salir no queda nada en pantalla ni en memoria
   // Panel Principal: ocultar acceso al sidebar y nav superior
   const hb = document.getElementById('hamburger-btn');
   if (hb) hb.style.display = v === 'panel-principal' ? 'none' : '';
   const tbNav = document.querySelector('.tb-nav');
-  if (tbNav) tbNav.style.display = (v === 'panel-principal' || v === 'cordoba' || v === 'formularios' || v === 'escribania' || v === 'areas' || v === 'rbs') ? 'none' : ''; // v3.9.61: Córdoba sin la barra de accesos de arriba
+  if (tbNav) tbNav.style.display = (v === 'panel-principal' || v === 'cordoba' || v === 'formularios' || v === 'escribania' || v === 'areas' || v === 'rbs' || v === 'hijo') ? 'none' : ''; // v3.9.61: Córdoba sin la barra de accesos de arriba
   if (v === 'panel-principal') closeSidebar();
   document.body.classList.toggle('pp-bg', v === 'panel-principal');
 
@@ -11244,7 +11264,7 @@ function showV(v) {
       showRepTab(_TB.tab || 'tablero');
     }
   }
-  ['sol','gestores','concesionarias','prendas','prenda-edit','nueva','usuarios','config','micuenta','reportes','backup','coeficientes','contabilidad2','cordoba','formularios','escribania','areas','rbs','creditos','bancos','datero','calendario','presupuestos','historico-presup','calculadores','codigopostal','genpdf','envios-gestor','administracion','calc-galicia-mail','sociedades','soc-nueva','soc-seguimiento','soc-seguimiento-lista','soc-presupuestos','soc-presupuesto-form','panel-principal','seguros','seguros-nueva','central-deudores','copas','copa-form','mails','token-galicia','permisos','prendas-finalizadas','prendas-entregadas','prendas-canceladas','miespacio'].forEach(id => {
+  ['sol','gestores','concesionarias','prendas','prenda-edit','nueva','usuarios','config','micuenta','reportes','backup','coeficientes','contabilidad2','cordoba','hijo','formularios','escribania','areas','rbs','creditos','bancos','datero','calendario','presupuestos','historico-presup','calculadores','codigopostal','genpdf','envios-gestor','administracion','calc-galicia-mail','sociedades','soc-nueva','soc-seguimiento','soc-seguimiento-lista','soc-presupuestos','soc-presupuesto-form','panel-principal','seguros','seguros-nueva','central-deudores','copas','copa-form','mails','token-galicia','permisos','prendas-finalizadas','prendas-entregadas','prendas-canceladas','miespacio'].forEach(id => {
     const el = document.getElementById('v-'+id);
     if (el) el.style.display = id===v ? '' : 'none';
 
@@ -15013,7 +15033,7 @@ document.addEventListener('keydown', e => { if (!document.getElementById('wr-ov'
 // ══ v3.9.258: 🔔 ALERTAS CON HISTORIAL (tabla alertas · SQL sql/alertas.sql) ══
 // Las arma la base: Banco Santander → tolcese, golcese, admin · Caja, Pagos del día y Comercializadora → admin, tolcese · mails enviados → los tres.
 const ALR = { visto: 0, antes: 0, timer: null, tipo: '', q: '', lista: [], ok: null };
-const ALR_TIPOS = { banco: ['🏦', 'Banco Santander'], caja: ['💰', 'Caja'], pagos: ['💸', 'Pagos del día'], comercial: ['🚗', 'Comercializadora'], mail: ['📧', 'Mails enviados'], clave: ['🔑', 'Contraseñas'] };
+const ALR_TIPOS = { banco: ['🏦', 'Banco Santander'], caja: ['💰', 'Caja'], pagos: ['💸', 'Pagos del día'], comercial: ['🚗', 'Comercializadora'], mail: ['📧', 'Mails enviados'], clave: ['🔑', 'Contraseñas'], hijo: ['👶', 'Personal'] };
 const _alrPuede = () => !!(typeof ME !== 'undefined' && ME && ['tolcese', 'golcese', 'admin'].includes(ME.usr));
 function _alrBadge(n) {
   const b = document.getElementById('tb-alertas'), e = document.getElementById('tb-alertas-n'); if (!b) return;
@@ -15083,6 +15103,7 @@ function alrIr(ref) {
     if (ref.indexOf('sol:') === 0) { const id = ref.slice(4), r = (typeof RECORDS !== 'undefined' ? RECORDS : []).find(x => String(x.id) === id);
       if (r) editRec(r.id); else toast('Esa solicitud no está en la lista cargada', 'warn'); return; }
     if (ref === 'rbs') { abrirReporteBanco(); return; }
+    if (ref === 'hijo') { abrirHijo(); return; }   // v3.9.338
     if (ref === 'clave') { clvPanel(); return; }   // v3.9.331
     if (ref === 'caja' || ref === 'pagos') { irAModoPrincipal('contabilidad2'); setTimeout(() => { try { C2.ir(ref); } catch (e) {} }, 300); }
   } catch (e) {}
