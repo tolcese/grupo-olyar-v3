@@ -636,7 +636,7 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
   // cuántas cosas pendientes hay en cada sección (número al lado del botón del menú)
   function pendientesNav() {
     const out = {}, prueba = (k, fn) => { try { const v = fn(); if (v && v.n) out[k] = v; } catch (e) { /* si algo no cargó, no muestra número */ } };
-    prueba('cobrarpagar', () => C2.caja.ok ? { n: C2.pendTodo().length, t: 'cosas pendientes de cobrar o pagar en todo el negocio', c: 'gy' } : null);   // v3.9.138: todo el negocio
+    prueba('cobrarpagar', () => C2.caja.ok ? { n: C2.pendConPagos().length, t: 'cosas pendientes de cobrar o pagar en todo el negocio', c: 'gy' } : null);   // v3.9.138: todo el negocio
     prueba('johndeere', () => C2.soc.ok ? { n: C2.soc.socs.filter(s => socTipo(s) === 'johndeere').filter(socEnContab).map(C2.socCalc).filter(x => x.estado === 'sin' && x.fin).length, t: 'operaciones de John Deere finalizadas sin facturar', c: 'am' } : null);
     prueba('pagos', () => C2.pg.ok ? { n: C2.pg.items.filter(p => p.estado !== 'descartado' && String(p.fecha) <= hoy() && !echClaves()['pg:' + p.id]).map(C2.pgCalc).filter(x => x.falta >= 0.5).length + C2.progPend().filter(x => x.f <= hoy() && !echClaves()[x.r.clave]).length, t: 'pagos de hoy o vencidos sin pagar', c: 'rj' } : null);   // v3.9.167
     if (C2.ech.ok) { const n = echEmitidos().filter(e => String(e.fecha_pago) <= hoy()).length; if (n) out.pagos = { n: (out.pagos ? out.pagos.n : 0) + n, t: 'pagos de hoy o vencidos sin pagar (con e-cheq a marcar como debitados)', c: 'rj' }; }   // v3.9.269
@@ -5386,7 +5386,7 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
     if (!verCaja && !verCP && !verMes && !verCierre) return head + conTarjetas();
     const S = arr => arr.reduce((a, p) => a + p.monto, 0);
     // pendientes de todo el negocio
-    const P = verCP ? C2.pendTodo() : [];
+    const P = verCP ? C2.pendConPagos() : [];
     const cob = P.filter(p => p.tipo === 'cobrar'), pag = P.filter(p => p.tipo === 'pagar');
     const venc = pag.filter(p => p.vencido).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
     const semana = pag.filter(p => p.vence && p.fecha >= h && p.fecha <= en7).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
@@ -8649,6 +8649,19 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     return out;
   };
 
+  // v3.9.343: lo mismo + lo cargado a mano en Pagos del día (portada y Cobrar y pagar). Va aparte de pendTodo porque
+  // Pagos del día, avisos y e-cheq ya suman las dos listas. Lo que se paga con un e-cheq sin debitar cuenta una vez y lo aclara (los e-cheq no se suman acá).
+  C2.pendConPagos = function () {
+    const out = C2.pendTodo();
+    if (!C2.pg.ok || !C2.puedeSeccion('pagos')) return out;
+    const EK = echClaves();
+    C2.pg.items.filter(p => p.estado !== 'descartado').map(C2.pgCalc).filter(x => x.falta >= 0.5).forEach(x => {
+      const e = EK['pg:' + x.p.id], d = String((e && e.fecha_pago) || x.p.fecha).slice(0, 10);
+      out.push({ area: 'Pagos del día', tipo: 'pagar', quien: x.p.a_quien || x.p.detalle || '—', det: (x.p.detalle || '') + (e ? ' · e-cheq N° ' + e.numero + ' sin debitar' : ''), monto: r2(x.falta), fecha: d, dias: dias(d), ir: e && C2.puedeSeccion('echeqs') ? `C2.ir('echeqs')` : `C2.pg.dia='${d}';C2.ir('pagos')`, vence: true, vencido: d < hoy() });
+    });
+    return out;
+  };
+
   // v3.9.200: pagar varios gastos de operaciones juntos (un movimiento de Caja por cada gasto, igual que el botón Pagar)
   C2.cpPgSel = {};
   C2.cpPgTildar = function (k, on) { if (on) C2.cpPgSel[k] = true; else delete C2.cpPgSel[k]; C2.render(); };
@@ -8770,7 +8783,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     try { (new Function(x.p.ir))(); } catch (e) { toast('No se pudo abrir: ' + (e.message || e), 'er'); }
   };
   function vistaCPTodo() {
-    const todos = C2.pendTodo(), f = C2.cpF2;
+    const todos = C2.pendConPagos(), f = C2.cpF2;
     const fil = todos.filter(p => (!f.tipo || p.tipo === f.tipo) && (!f.area || p.area === f.area) && (!f.venc || p.vencido)
       && (!f.q || [p.area, p.quien, p.det].join(' ').toLowerCase().includes(f.q.toLowerCase())));
     const S = arr => arr.reduce((a, p) => a + p.monto, 0);
