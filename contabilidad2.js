@@ -1139,7 +1139,6 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
           <tr><td>Retribución banco</td><td class="n">${pct(C2.coef.retribBanco)}</td></tr>
           <tr><td>Bancos que pagan retribución <span class="c2-b gy" style="font-size:var(--c2-fs-xs);padding:1px 6px">se factura + IVA</span></td><td class="n">${esc(rfBancos().map(bancoDisplay).join(', '))}${C2.puedeEscribir() && C2.rf.ok ? ` · <a href="#" onclick="C2.rfEditBancos();return false">cambiar</a>` : ''}</td></tr>
           <tr><td>Comisión gestor</td><td class="n">${pct(C2.coef.comGestor)}</td></tr>
-          <tr><td>IIBB (alícuota)</td><td class="n" style="color:var(--muted)">etapa 5</td></tr>
         </tbody></table>
       </div>
       <div class="c2-card">
