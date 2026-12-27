@@ -1,5 +1,6 @@
 // ══════════════════════════════════════════════════════════════
 // CONTABILIDAD 2 — Etapas 1 a 5 (v3.9.74). v3.9.76: en pantalla se llama solo "Contabilidad".
+// v3.9.347: Vinos › Instagram acepta placas TERMINADAS (imagen en ig/…, ruta en placa.archivo) y carga las 9 de Cava45 como «Para revisar» con un botón.
 // v3.9.316: placas de Instagram de créditos con foto: visual auto / luki / ambos / color, fotos en ig/ (Unsplash, libres), foco y texto arriba.
 // v3.9.304: 📸 INSTAGRAM DE CRÉDITOS (@comer.lukaya): pantalla aparte (C2.solo='igcred'), tarjeta propia del Panel principal desde v3.9.305, solo tolcese y admin. Plan semanal con guion de Luki; nunca bancos; cuotas «desde» + CFT. SQL sql/instagram_creditos.sql.
 // v3.9.210: la retribución del banco suma en el mes en que el banco la paga (fecha_pago_banco), no en el de la liquidación (C2.fotoMes).
@@ -9857,6 +9858,27 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   const IG_TIPO = { venta: '🛒 Venta', educativo: '🎓 Aprendé', bodega: '🏛️ Bodega', curiosidad: '💡 Dato curioso' };
   const IG_FONDOS = { bordo: ['#7A071C', '#F6F0E6', '#EA9E58'], claro: ['#EDF1E9', '#2A0F18', '#7A071C'], naranja: ['#EA9E58', '#2A0F18', '#7A071C'], verde: ['#7E9457', '#F6F0E6', '#2A0F18'] };
   const IG_MARCA = 'CAVA 45';
+  // v3.9.347: placas TERMINADAS (imagen hecha afuera, guardada en el repo en ig/…). La fila guarda la ruta en placa.archivo
+  // y la tarjeta muestra esa imagen en vez de dibujarla desde el texto. Solo rutas propias (ig/…png|jpg|webp).
+  const igArchOk = a => typeof a === 'string' && /^ig\/[\w\/.-]+\.(png|jpe?g|webp)$/i.test(a) && a.indexOf('..') < 0;
+  const igArch = p => { const a = (p && p.placa || {}).archivo; return igArchOk(a) ? a : ''; };
+  C2.vin.igArchImg = {};
+  const IG_LOTES = [{ clave: 'cava45-1', nombre: 'las 9 placas de Cava45', piezas: [
+    ['ig/cava45/01-bienvenida.png', 'Bienvenidos a Cava45', 'venta', 'Bienvenidos a Cava45. Vinos argentinos en cajas cerradas de 6 botellas: nosotros elegimos los vinos y vos elegís la caja. 🍷'],
+    ['ig/cava45/02-quien-soy.png', 'Hola, soy Terce', 'venta', 'Hola, soy Terce. Detrás de cada caja de Cava45 hay alguien que la arma pensando en quién la va a abrir.'],
+    ['ig/cava45/03-dia-del-malbec.png', 'Día Mundial del Malbec (17 de abril)', 'curiosidad', 'El 17 de abril es el Día Mundial del Malbec. Ese día de 1853 se presentó en Mendoza el proyecto de la Quinta Normal de Agricultura, una idea de Sarmiento. Con esa escuela llegó el Malbec, traído desde Francia por Michel Pouget.'],
+    ['ig/cava45/04-bodegas.png', '15 bodegas en nuestras cajas', 'bodega', '15 bodegas en nuestras cajas: de las que ya conocés a las que vale la pena descubrir. ¿Cuál es tu preferida?'],
+    ['ig/cava45/05-torrontes.png', 'Torrontés, la blanca argentina', 'curiosidad', '¿Sabías que el Torrontés es la uva blanca emblema del país? Un estudio de ADN mostró que el Torrontés Riojano es hijo de dos uvas: la Moscatel de Alejandría y la Criolla Chica.'],
+    ['ig/cava45/06-cajas.png', '4 cajas, 6 botellas cada una', 'venta', '4 cajas, 6 botellas cada una: De todos los días, De verano, Para descubrir y Para regalar. ¿Cuál va con vos?'],
+    ['ig/cava45/07-bebida-nacional.png', 'Desde 2013, bebida nacional', 'curiosidad', 'Desde 2013 el vino argentino es bebida nacional: lo dice la Ley 26.870. El mismo año, otra ley declaró al mate infusión nacional.'],
+    ['ig/cava45/08-vinos-de-altura.png', 'Vinos de altura', 'curiosidad', 'En los Valles Calchaquíes de Salta hay viñedos plantados entre 1.700 y 3.000 metros sobre el nivel del mar. Están entre los viñedos más altos de la Argentina.'],
+    ['ig/cava45/09-como-pedir.png', '¿Armamos tu caja?', 'venta', '¿Armamos tu caja? Elegí la caja que va con vos, escribinos por mensaje y coordinamos el pago y la entrega. Te leemos por mensaje directo.']] }];
+  const igLoteCargado = L => C2.vin.ig.some(p => L.piezas.some(x => x[0] === igArch(p)));
+  function igCargarArchivos() {   // precarga las placas terminadas; dibuja cada una cuando llega
+    const pend = [];
+    C2.vin.ig.forEach(p => { const a = igArch(p); if (a && !C2.vin.igArchImg[a]) pend.push(a); });
+    return Promise.all([...new Set(pend)].map(a => new Promise(ok => { const im = new Image(); im.onload = () => { C2.vin.igArchImg[a] = im; ok(); }; im.onerror = () => ok(); im.src = a + '?v=' + encodeURIComponent(window.OLYAR_VER || ''); })));
+  }
   const IG_DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
   const igLunes = f => { const d = new Date(String(f).slice(0, 10) + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
   const igDia = f => { const d = new Date(String(f).slice(0, 10) + 'T12:00:00'); return IG_DIAS[d.getDay()] + ' ' + fD(f).slice(0, 5); };
@@ -9894,6 +9916,8 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     cv.width = W; cv.height = alto;
     const ctx = cv.getContext('2d'), col = IG_FONDOS[pl.fondo] || IG_FONDOS.bordo, foto = C2.vin.igFotos[p.id];
     const J = (w, s) => `${w} ${Math.round(s)}px Jost, "Helvetica Neue", Arial, sans-serif`;
+    const lista = C2.vin.igArchImg[igArch(p)];   // v3.9.347: placa terminada
+    if (lista) { const e = Math.max(W / lista.width, alto / lista.height), fw = lista.width * e, fh = lista.height * e; ctx.drawImage(lista, (W - fw) / 2, (alto - fh) / 2, fw, fh); return; }
     ctx.fillStyle = col[0]; ctx.fillRect(0, 0, W, alto);
     let y0 = 0;
     if (foto) {
@@ -9918,7 +9942,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     if (foto || alto > 1500) { ctx.textAlign = 'right'; ctx.font = J(600, 30); ctx.letterSpacing = '6px'; ctx.fillText(IG_MARCA, W - m, alto - 90); ctx.textAlign = 'left'; ctx.letterSpacing = '0px'; }
   }
   C2.igDibujarTodo = function () {
-    igCargarFuentes().then(() => document.querySelectorAll('canvas[data-igplaca]').forEach(cv => { const p = vById('ig', cv.dataset.igplaca); if (p) igDibujar(cv, p); }));
+    Promise.all([igCargarFuentes(), igCargarArchivos()]).then(() => document.querySelectorAll('canvas[data-igplaca]').forEach(cv => { const p = vById('ig', cv.dataset.igplaca); if (p) igDibujar(cv, p); }));
   };
   // ── pestaña ──
   function vinTabInstagram(X, w) {
@@ -9947,7 +9971,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:8px"><b style="text-transform:capitalize">${igDia(p.fecha)}${p.hora ? ' · ' + vEsc(p.hora) : ''}</b><span class="c2-b">${IG_FMT[p.formato]}</span><span class="c2-b">${IG_TIPO[p.tipo] || p.tipo}</span>${igB(p.estado)}</div>
         <div style="font-weight:800;margin:6px 0">${vEsc(p.titulo)}</div>
         <div style="white-space:pre-wrap;font-size:var(--c2-fs-sm);background:var(--surface,#f7f7f7);border-radius:8px;padding:8px;max-height:${alta ? 150 : 240}px;overflow:auto">${vEsc(p.texto)}${p.hashtags ? `\n\n<span style="color:var(--blue)">${vEsc(p.hashtags)}</span>` : ''}</div>
-        ${p.vinos ? mini('🍷 ' + vEsc(p.vinos)) : ''}${p.imagen ? mini('📷 ' + vEsc(p.imagen)) : ''}
+        ${p.vinos ? mini('🍷 ' + vEsc(p.vinos)) : ''}${p.imagen ? mini('📷 ' + vEsc(p.imagen)) : ''}${igArch(p) ? mini('🖼️ Imagen terminada: se publica tal cual.') : ''}
         ${p.estado === 'cambios' ? `<div class="c2-b re" style="display:block;white-space:normal;margin-top:6px">Pediste: ${vEsc(p.comentario)}</div>` : ''}
         ${p.publicado_url ? mini(`<a href="${vEsc(p.publicado_url)}" target="_blank" rel="noopener">Ver publicación ↗</a>`) : ''}
         ${v ? mini(`<b>🧾 ${v.n} pedido${v.n !== 1 ? 's' : ''} · ${$c(v.total)}</b>`) : ''}
@@ -9955,7 +9979,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
           ${edita ? bBtn('✅ Aprobar', `C2.igEstado(${p.id},'aprobado')`, '', true) + bBtn('✏️ Pedir cambios', `C2.igCambios(${p.id})`) + bBtn('🚫', `C2.igEstado(${p.id},'descartado')`, 'Descartar') : ''}
           ${w && p.estado === 'aprobado' ? bBtn('📲 Marcar publicado', `C2.igPublicado(${p.id})`, '', true) + bBtn('↩️', `C2.igEstado(${p.id},'borrador')`, 'Volver a revisar') : ''}
           ${bBtn('📋 Copiar texto', `C2.igCopiar(${p.id},this)`)}${bBtn('⬇️ Placa', `C2.igBajar(${p.id})`, 'Descargar la imagen')}${p.formato === 'reel' ? bBtn('🎬 Video', `C2.igVideo(${p.id})`, 'Ver y bajar el reel armado en video', true) : ''}
-          <label class="c2-btn" style="padding:4px 9px;cursor:pointer" title="Poner una foto tuya arriba de la placa">🖼️ Foto<input type="file" accept="image/*" hidden onchange="C2.igFoto(${p.id},this)"></label>
+          ${igArch(p) ? '' : `<label class="c2-btn" style="padding:4px 9px;cursor:pointer" title="Poner una foto tuya arriba de la placa">🖼️ Foto<input type="file" accept="image/*" hidden onchange="C2.igFoto(${p.id},this)"></label>`}
         </div></div>`;
     };
     const posts = ps.filter(p => p.formato !== 'historia' && p.formato !== 'reel'), reels = ps.filter(p => p.formato === 'reel'), hist = ps.filter(p => p.formato === 'historia');
@@ -9965,6 +9989,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         ${filtros}
         ${base.length ? `<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">${Object.keys(IG_EST).filter(e => cuenta[e]).map(e => igB(e) + ' ' + cuenta[e]).join(' ')}
         ${w && cuenta.borrador && !F.todas ? bBtn('✅ Aprobar todo lo que está para revisar', 'C2.igAprobarSemana()', '', true) : ''}</div>` : ''}</div>`;
+    IG_LOTES.forEach((L, i) => { if (w && !igLoteCargado(L)) h += `<div class="c2-card" style="margin-bottom:12px;border:1.5px dashed var(--blue);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><b>🖼️ Hay ${L.piezas.length} imágenes terminadas para cargar</b>${mini('Son ' + vEsc(L.nombre) + '. Entran como «📝 Para revisar», una por día de publicación, para que las apruebes acá.')}</div>${bBtn('📥 Cargar las ' + L.piezas.length, `C2.igLote(${i})`, '', true)}</div>`; });
     if (!ps.length) h += `<div class="c2-card c2-empty">${base.length ? 'No hay piezas con esos filtros.' : 'Todavía no hay plan para esta semana.'}</div>`;
     if (posts.length) h += `<h3 style="margin:6px 0 8px">Posts (${posts.length})</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px">${posts.map(tarjeta).join('')}</div>`;
     if (reels.length) h += `<h3 style="margin:16px 0 4px">Reels (${reels.length})</h3>${mini('Tocá 🎬 Video para ver el reel armado con placas animadas y bajarlo en MP4. En Instagram: + → Reel, elegís el video, le ponés música y activás «Reel de prueba». El guion de cada uno (📷) sirve si preferís filmarlo vos.')}<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-top:8px">${reels.map(tarjeta).join('')}</div>`;
@@ -10024,7 +10049,32 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   };
   C2.igBajar = function (id) {
     const cv = document.querySelector(`canvas[data-igplaca="${id}"]`), p = vById('ig', id); if (!cv || !p) return;
-    const a = document.createElement('a'); a.download = 'instagram-' + String(p.fecha).slice(0, 10) + '-' + id + '.png'; a.href = cv.toDataURL('image/png'); a.click();
+    const a = document.createElement('a'), arc = igArch(p); a.download = 'instagram-' + String(p.fecha).slice(0, 10) + '-' + id + (arc ? arc.slice(arc.lastIndexOf('.')) : '.png'); a.href = arc || cv.toDataURL('image/png'); a.click();
+  };
+  // v3.9.347: cargar un lote de placas terminadas como «Para revisar». Lun, mié y vie desde la fecha elegida.
+  const igProxLunes = () => { const d = new Date(hoy() + 'T12:00:00'); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); return d.toISOString().slice(0, 10); };
+  function igFechasLote(desde, n, ritmo) {
+    const dias = ritmo === 'diario' ? [0, 1, 2, 3, 4, 5, 6] : [1, 3, 5], out = [], d = new Date(desde + 'T12:00:00');
+    while (out.length < n) { if (dias.length === 7 || dias.includes(d.getDay())) out.push(d.toISOString().slice(0, 10)); d.setDate(d.getDate() + 1); }
+    return out;
+  }
+  C2.igLote = function (i) {
+    const L = IG_LOTES[i]; if (!L || !vinW()) return;
+    C2.modal('📥 Cargar ' + vEsc(L.nombre), `<div style="margin-bottom:8px">Entran ${L.piezas.length} posts como «📝 Para revisar», en este orden: ${L.piezas.map(x => vEsc(x[1])).join(' · ')}.</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px"><label class="c2m-l">Desde<input type="date" id="c2igl-f" value="${igProxLunes()}"></label>
+      <label class="c2m-l">Días<select id="c2igl-r"><option value="lmv">Lunes, miércoles y viernes</option><option value="diario">Uno por día</option></select></label></div>`,
+      `<button class="c2-btn pri" onclick="C2.igLoteOk(${i})">Cargar</button>`);
+  };
+  C2.igLoteOk = async function (i) {
+    const L = IG_LOTES[i]; if (!L || !vinW()) return;
+    if (igLoteCargado(L) || C2.vin._igLoteYa) { C2.cerrarModal(); return igRefresh(); }
+    C2.vin._igLoteYa = true;   // evita cargarlo dos veces con doble clic
+    const fs = igFechasLote(val('c2igl-f') || igProxLunes(), L.piezas.length, val('c2igl-r'));
+    const rows = L.piezas.map((x, k) => ({ fecha: fs[k], formato: 'post', tipo: x[2], estado: 'borrador', titulo: x[1], texto: x[3], placa: { archivo: x[0] }, creado_por: quien() }));
+    let r = await SB.from(IG_T.ig).insert(rows);
+    if (r.error && /creado_por/.test(errTxt(r.error))) r = await SB.from(IG_T.ig).insert(rows.map(x => { const y = Object.assign({}, x); delete y.creado_por; return y; }));
+    if (r.error) { C2.vin._igLoteYa = false; return mErr('No se pudo: ' + errTxt(r.error)); }
+    C2.vin.igSem = igLunes(fs[0]); C2.cerrarModal(); toast(L.piezas.length + ' posts cargados para revisar ✓', 'ok'); igRefresh();
   };
   // ── video del reel (placas animadas, se graba en el navegador con MediaRecorder; MP4 donde se puede) ──
   function igEscenas(p) {
