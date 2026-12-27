@@ -5103,6 +5103,7 @@ function permRefrescarPantalla() {
   if (v === 'escribania' && typeof _puedeEscribania === 'function' && !_puedeEscribania()) fuera = true;
   if (v === 'areas' && typeof _eaVeAlguna === 'function' && !_eaVeAlguna()) fuera = true;   // v3.9.227
   if (v === 'rbs' && !_rbsPuede()) fuera = true;   // v3.9.241
+  if (v === 'oficina' && !_semPuede()) fuera = true;   // v3.9.348
   if (v === 'contabilidad2' && typeof _puedeContabilidad2 === 'function' && !_puedeContabilidad2() && !(window.C2 && C2.solo === 'empleados' && _puedeEmpleados()) && !(window.C2 && C2.solo === 'vinos' && _puedeVinosPanel()) && !(window.C2 && C2.solo === 'igcred' && _puedeIgCreditos())) fuera = true;
   if (fuera) { try { volverAlPanelPrincipal(); } catch (e) { showV('panel-principal'); } return; }
   // la pantalla sigue permitida: se redibuja con los permisos nuevos (botones de cargar, secciones de Contabilidad…)
@@ -10510,6 +10511,19 @@ function abrirReporteAreas() {
   if (typeof _eaVeAlguna !== 'function' || !_eaVeAlguna()) { toast('No tenés permiso en ninguna de las áreas de este reporte', 'warn'); return; }
   showV('areas'); renderEstadoAreas();
 }
+// v3.9.348: 🏢 La oficina en vivo (solo administrador): todo está en oficina.js, que se baja la primera vez que se abre
+function abrirOficina() {
+  if (!_semPuede()) { toast('La oficina en vivo es solo para administradores', 'warn'); return; }
+  showV('oficina');
+  if (window.OFI) { window.OFI.abrir(); return; }
+  const cont = document.getElementById('ofi-root'); if (cont) cont.innerHTML = '<div style="text-align:center;color:var(--muted);padding:60px">⏳ Cargando la oficina…</div>';
+  if (document.getElementById('ofi-script')) return;
+  const s = document.createElement('script'); s.id = 'ofi-script';
+  s.src = 'oficina.js?v=' + encodeURIComponent(window.OLYAR_VER || Date.now());
+  s.onload = () => { try { if (cont) cont.innerHTML = ''; window.OFI.abrir(); } catch (e) { console.warn('oficina:', e); } };
+  s.onerror = () => { s.remove(); if (cont) cont.innerHTML = '<div style="text-align:center;color:var(--muted);padding:60px">No se pudo cargar la oficina. Probá de nuevo.</div>'; };
+  document.head.appendChild(s);
+}
 function abrirFormularios() {
   if (!_puedeFormularios()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
   showV('formularios');
@@ -11208,7 +11222,7 @@ function showV(v) {
   const hb = document.getElementById('hamburger-btn');
   if (hb) hb.style.display = v === 'panel-principal' ? 'none' : '';
   const tbNav = document.querySelector('.tb-nav');
-  if (tbNav) tbNav.style.display = (v === 'panel-principal' || v === 'cordoba' || v === 'formularios' || v === 'escribania' || v === 'areas' || v === 'rbs') ? 'none' : ''; // v3.9.61: Córdoba sin la barra de accesos de arriba
+  if (tbNav) tbNav.style.display = (v === 'panel-principal' || v === 'cordoba' || v === 'formularios' || v === 'escribania' || v === 'areas' || v === 'oficina' || v === 'rbs') ? 'none' : ''; // v3.9.61: Córdoba sin la barra de accesos de arriba
   if (v === 'panel-principal') closeSidebar();
   document.body.classList.toggle('pp-bg', v === 'panel-principal');
   if (v !== 'contabilidad2') document.body.classList.remove('vin-bg', 'con-bg');   // v3.9.341: el fondo de Vinos no sigue en otras pantallas
@@ -11256,7 +11270,7 @@ function showV(v) {
       showRepTab(_TB.tab || 'tablero');
     }
   }
-  ['sol','gestores','concesionarias','prendas','prenda-edit','nueva','usuarios','config','micuenta','reportes','backup','coeficientes','contabilidad2','cordoba','formularios','escribania','areas','rbs','creditos','bancos','datero','calendario','presupuestos','historico-presup','calculadores','codigopostal','genpdf','envios-gestor','administracion','calc-galicia-mail','sociedades','soc-nueva','soc-seguimiento','soc-seguimiento-lista','soc-presupuestos','soc-presupuesto-form','panel-principal','seguros','seguros-nueva','central-deudores','copas','copa-form','mails','token-galicia','permisos','prendas-finalizadas','prendas-entregadas','prendas-canceladas','miespacio'].forEach(id => {
+  ['sol','gestores','concesionarias','prendas','prenda-edit','nueva','usuarios','config','micuenta','reportes','backup','coeficientes','contabilidad2','cordoba','formularios','escribania','areas','oficina','rbs','creditos','bancos','datero','calendario','presupuestos','historico-presup','calculadores','codigopostal','genpdf','envios-gestor','administracion','calc-galicia-mail','sociedades','soc-nueva','soc-seguimiento','soc-seguimiento-lista','soc-presupuestos','soc-presupuesto-form','panel-principal','seguros','seguros-nueva','central-deudores','copas','copa-form','mails','token-galicia','permisos','prendas-finalizadas','prendas-entregadas','prendas-canceladas','miespacio'].forEach(id => {
     const el = document.getElementById('v-'+id);
     if (el) el.style.display = id===v ? '' : 'none';
 
@@ -11270,8 +11284,8 @@ function showV(v) {
   if (v==='copas' || v==='copa-form') aplicarSidebarCopas();   // v3.9.84: sidebar con en curso / finalizadas
   else ['sb-copas-curso','sb-copas-fin'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = 'none'; });
   document.body.classList.toggle('in-copas', v === 'copas' || v === 'copa-form');
-  document.body.classList.toggle('in-simple', v === 'cordoba' || v === 'formularios' || v === 'escribania' || v === 'areas' || v === 'rbs');   // v3.9.165: menú propio (solo Panel y la cuenta)
-  if (v === 'cordoba' || v === 'formularios' || v === 'escribania' || v === 'areas' || v === 'rbs') { window._modoPrincipal = null; aplicarSidebarSimple(); }
+  document.body.classList.toggle('in-simple', v === 'cordoba' || v === 'formularios' || v === 'escribania' || v === 'areas' || v === 'oficina' || v === 'rbs');   // v3.9.165: menú propio (solo Panel y la cuenta)
+  if (v === 'cordoba' || v === 'formularios' || v === 'escribania' || v === 'areas' || v === 'oficina' || v === 'rbs') { window._modoPrincipal = null; aplicarSidebarSimple(); }
   _socTopbar(v);   // v3.9.108
   if (v==='panel-principal') {
     try { borrPanel(); } catch (e) {}   // v3.9.165
@@ -11285,6 +11299,7 @@ function showV(v) {
     const _pc=document.getElementById('pp-card-cordoba'); if(_pc) _pc.style.display=_puedeCordoba()?'':'none';
     const _pfo=document.getElementById('pp-card-formularios'); if(_pfo) _pfo.style.display=_puedeFormularios()?'':'none';   // v3.9.156
     const _pes=document.getElementById('pp-card-escribania'); if(_pes) _pes.style.display='none';   // v3.9.320: oculta en el Panel para todos (decisión del dueño); sigue en Contabilidad   // v3.9.160
+    const _pof=document.getElementById('pp-card-oficina'); if(_pof) _pof.style.display=_semPuede()?'':'none';   // v3.9.348: 🏢 La oficina en vivo (solo administrador)
     const _par=document.getElementById('pp-card-areas'); if(_par) _par.style.display=(typeof _eaVeAlguna==='function' && _eaVeAlguna())?'':'none';   // v3.9.227: 🗂️ Reporte por área
     if (ME?.usr==='rrodriguez') aplicarMenuRrodriguez();
   }
