@@ -11004,7 +11004,7 @@ function abrirEmpleados() {
 }
 function abrirContabilidad2() {
   if (!_puedeContabilidad2()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
-  window._c2Solo = null;
+  window._c2Solo = null; if (window.C2 && C2.ir) C2.seccion = 'inicio';   // v3.9.342: siempre abre en la portada con tarjetas
   _abrirC2();
 }
 // v3.9.312: carga contabilidad2.js sin abrir la pantalla (para usar sus cuentas desde Córdoba)
@@ -11211,7 +11211,7 @@ function showV(v) {
   if (tbNav) tbNav.style.display = (v === 'panel-principal' || v === 'cordoba' || v === 'formularios' || v === 'escribania' || v === 'areas' || v === 'rbs') ? 'none' : ''; // v3.9.61: Córdoba sin la barra de accesos de arriba
   if (v === 'panel-principal') closeSidebar();
   document.body.classList.toggle('pp-bg', v === 'panel-principal');
-  if (v !== 'contabilidad2') document.body.classList.remove('vin-bg');   // v3.9.341: el fondo de Vinos no sigue en otras pantallas
+  if (v !== 'contabilidad2') document.body.classList.remove('vin-bg', 'con-bg');   // v3.9.341: el fondo de Vinos no sigue en otras pantallas
 
   if (v === 'nueva' && !canEdit()) { toast('No tenés permisos para crear solicitudes', 'warn'); return; }
   if ((v === 'contabilidad' || v === 'bancos') && !canEdit()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }

@@ -414,6 +414,15 @@ body.vin-bg{--c2-acc:#7b1e3a;--c2-acc-bg:#f9e8ec;--c2-acc-line:#dba6b4;--c2-acc-
 .vin-vs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:14px}.vin-tp{grid-column:1/-1;font-size:16px;font-weight:800;color:#4a1022;margin:6px 0 -4px}.vin-v{background:#fff;border:1.5px solid #eadfd9;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:12px;font-size:13.5px;min-width:0}.vin-v .vh{display:flex;gap:12px;align-items:center}.vin-v .vh>div{min-width:0}.vin-v i{font-style:normal;flex:none;width:52px;height:52px;line-height:52px;text-align:center;font-size:28px;border-radius:14px}.vin-v .vh b{display:block;font-size:16px;font-weight:800;line-height:1.25}.vin-v small{display:block;font-size:12.5px;color:#7a6a65}.vin-v .vp{display:flex;gap:16px;flex-wrap:wrap}.vin-v .vp b{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}.vin-v .vp b.c{font-weight:600;color:#6b5a55}.vin-v .vs{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#e9f8ee;color:#14632f;border-radius:10px;padding:9px 12px}.vin-v .vs b{font-size:16px;font-weight:900}.vin-v.no .vs{background:#f3f1ef;color:#6b5a55}.vin-v .vd{color:#6b5a55;line-height:1.6}.vin-v .va{margin-top:auto;border-top:1px solid #f3ece8;padding-top:12px;display:flex;flex-direction:column;gap:10px}.vin-v .va label{display:flex;align-items:center;gap:8px;font-weight:700}#v-contabilidad2 .vin-v .va input{width:70px;text-align:right}.vin-v .va .vin-ac{gap:6px}
 .vin-pie{position:sticky;bottom:10px;z-index:5;margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border:1.5px solid var(--c2-acc-line);border-radius:14px;padding:10px 14px;box-shadow:0 8px 24px rgba(74,16,34,.18);font-size:14px}#v-contabilidad2 .vin .c2-kpi .l{text-transform:none;letter-spacing:0;font-size:13px}#v-contabilidad2 .vin .c2-kpi .v{font-size:20px}
 @media(max-width:1000px){.vin-g{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:800px){.vin-ks{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.vin-ay>div{position:fixed;left:12px;right:12px;top:130px;width:auto}.vin-g{grid-template-columns:repeat(2,minmax(0,1fr))}.vin-k{padding:12px}.vin-tt{font-size:22px}#v-contabilidad2 .vin .c2-card{padding:14px}#v-contabilidad2 .vin .c2-kpis{grid-template-columns:repeat(2,minmax(0,1fr)) !important}#v-contabilidad2 .vin input[type=search]{max-width:none;flex-basis:100%}}
+body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-soft:#f4f8ff}body.con-bg .main{background:linear-gradient(170deg,#e9f2fd 0%,#f4f9ff 45%,#fbfdff 100%);min-height:calc(100dvh - 56px);max-width:none}body.con-bg #v-contabilidad2{max-width:1500px;margin-left:auto;margin-right:auto}#v-contabilidad2 .c2.con{grid-template-columns:minmax(0,1fr)}
+.con-h{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.con-tt{font-size:26px;font-weight:900;color:#12275c}.con-st{font-size:13.5px;color:#52627d;margin-top:2px}.con-ac{display:flex;gap:8px;flex-wrap:wrap}.con-b{display:flex;gap:10px;align-items:flex-start;margin:0 0 18px;padding-bottom:14px;border-bottom:1.5px solid #cfdff5}.con-b>.c2-btn{flex:none}.con-chs{display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:0}.con-ch{display:inline-flex;align-items:center;gap:6px;border:1.5px solid #d3e0f3;background:#fff;border-radius:999px;padding:7px 13px;font:600 13px Inter,sans-serif;color:#334763;cursor:pointer}.con-ch:hover{border-color:var(--c2-acc)}.con-ch.on{background:var(--c2-acc-bg);border-color:var(--c2-acc);color:var(--c2-acc);font-weight:800}#v-contabilidad2 .con-sel{display:none}
+.con-ks{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:14px 0 16px}#v-contabilidad2 .con-ks .c2-kpi{border:1.5px solid #d3e0f3;border-radius:16px;padding:16px}#v-contabilidad2 .con-ks .c2-kpi:hover{border-color:var(--c2-acc)}#v-contabilidad2 .con-ks .l{text-transform:none;letter-spacing:0;font-size:13.5px;color:#52627d}#v-contabilidad2 .con-ks .v{font-size:clamp(20px,2.1vw,27px);margin:5px 0 2px;white-space:nowrap}#v-contabilidad2 .con-ks .c2-f{font-size:12.5px !important}
+.con-gt{font-size:12.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#1e3a75;margin:24px 0 10px 4px;display:flex;align-items:center;gap:10px}.con-gt::after{content:'';flex:1;height:1px;background:#bfd3ef}.con-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:12px}.con-c{position:relative;display:flex;align-items:center;gap:13px;text-align:left;background:#fff;border:1.5px solid #d3e0f3;border-radius:16px;padding:13px 14px;min-height:82px;cursor:pointer;font-family:Inter,sans-serif;color:var(--ink);transition:all .15s;box-shadow:0 2px 8px rgba(18,39,92,.05);min-width:0}.con-c:hover{border-color:var(--c2-acc);box-shadow:0 10px 24px rgba(18,39,92,.14);transform:translateY(-2px)}.con-c:focus-visible,.con-ch:focus-visible{outline:3px solid #93b4f5;outline-offset:2px}.con-c>i:not(.c2-cnt){font-style:normal;flex:none;width:54px;height:54px;line-height:54px;text-align:center;font-size:29px;border-radius:15px}.con-c span{min-width:0}.con-c b{display:block;font-size:15px;font-weight:800;line-height:1.25}.con-c small{display:block;font-size:12.5px;color:#5b6b85;margin-top:3px;line-height:1.3}#v-contabilidad2 .con-c .c2-cnt{position:absolute;top:-8px;right:-6px;height:24px;min-width:24px;border-radius:12px;border:2px solid #fff;font-size:12px}
+.con-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:16px;align-items:start}.con-li{display:flex;align-items:center;gap:12px;padding:10px 2px;border-top:1px solid #edf2fa;cursor:pointer}.con-li:hover{background:var(--c2-acc-soft)}.con-li>div{flex:1;min-width:0}.con-li b{display:block;font-size:14px}.con-li small{font-size:12.5px;color:#5b6b85}.con-li em{font-style:normal;font-size:20px;color:var(--c2-acc)}#v-contabilidad2 .con-li .c2-b{min-width:38px;text-align:center}.con-mas summary{cursor:pointer;color:var(--c2-acc);font-weight:700;padding:10px 2px;font-size:13.5px}
+#v-contabilidad2 .con .c2-h1.con-hay,#v-contabilidad2 .con h3.con-hay{display:flex;align-items:center;gap:10px;flex-wrap:wrap}#v-contabilidad2 .con .c2-h1{color:#12275c;margin-bottom:12px}#v-contabilidad2 .con .vin-ay{overflow:visible;border:none;background:none;padding:0;margin:0;box-shadow:none;text-transform:none;letter-spacing:0}.con .vin-ay>div{font-weight:500;font-size:14px}#v-contabilidad2 .con button[data-n]::after{content:' ' attr(data-n);font-size:12.5px;font-weight:600}#v-contabilidad2 .con button[data-n]{white-space:nowrap;width:auto}
+#v-contabilidad2 .con .c2-card{border-color:#d9e4f4}#v-contabilidad2 .con .c2-card.c2-ini-urg{border-left-color:var(--c2-neg)}#v-contabilidad2 .con .c2-kick:has(+.c2-h1){display:none}#v-contabilidad2 .con table.c2-t th{background:#f3f7fd;color:#40547a;padding:11px 10px;border-bottom-color:#d3e0f3}#v-contabilidad2 .con table.c2-t td{padding:12px 10px;border-bottom-color:#e9eff8}#v-contabilidad2 .con table.c2-t>tbody>tr:hover>td{background:#f8fbff}#v-contabilidad2 .con table.c2-t tr.tot td,#v-contabilidad2 .con table.c2-t tr.tot td:first-child{background:#e6eeff;color:#12275c;font-weight:800;font-size:14px;border-top:2px solid #a9c2f7}
+#v-contabilidad2 .con .c2-tabs{flex-wrap:wrap}@media(max-width:700px){#v-contabilidad2 .con div[style*="display:flex"]{flex-wrap:wrap}#v-contabilidad2 .con div[style*="display:grid"]>*{min-width:0}#v-contabilidad2 .con div[style*="display:grid"]:has(>* table.c2-t){grid-template-columns:minmax(0,1fr) !important}#v-contabilidad2 .con table.c2-t:not(.ancha):not(.cel) td{white-space:normal !important;padding:10px 6px;overflow-wrap:break-word}#v-contabilidad2 .con table.c2-t:not(.ancha):not(.cel) td.n{white-space:nowrap !important}#v-contabilidad2 .con table.c2-t:not(.ancha):not(.cel) td:has(>button){white-space:normal !important}}@media(max-width:800px){.con-b{flex-wrap:wrap}.con-chs{display:none}#v-contabilidad2 .con-sel{display:block;flex:1 1 150px;min-width:0;border:1.5px solid #a9c2f7;border-radius:9px;padding:9px 10px;font:700 14px Inter,sans-serif;background:#fff;color:#12275c}#v-contabilidad2 .c2-ini{grid-template-columns:minmax(0,1fr)}}@media(max-width:560px){.con-ks{grid-template-columns:repeat(2,minmax(0,1fr))}#v-contabilidad2 .con-ks .c2-kpi{padding:12px}.con-g{grid-template-columns:repeat(2,minmax(0,1fr))}.con-c{flex-direction:column;text-align:center;gap:8px;padding:14px 8px}.con-tt{font-size:22px}#v-contabilidad2 .con .c2-card{padding:14px}}
+@media(max-width:700px){#v-contabilidad2 table.c2-t.cel{min-width:0 !important}#v-contabilidad2 table.c2-t.cel>thead{display:none}#v-contabilidad2 table.c2-t.cel>tbody>tr{display:block;border:1px solid var(--line);border-radius:12px;margin:0 0 10px;padding:6px 2px;background:#fff}#v-contabilidad2 table.c2-t.cel>tbody>tr>td{display:block;border:none !important;padding:4px 10px !important;text-align:right;overflow:hidden}#v-contabilidad2 table.c2-t.cel>tbody>tr>td[data-l]::before{content:attr(data-l);float:left;margin-right:12px;font-size:var(--c2-fs-xs);color:var(--muted);font-weight:700;text-transform:uppercase;text-align:left;white-space:nowrap;line-height:1.9}#v-contabilidad2 table.c2-t.cel>tbody>tr>td:empty{display:none}#v-contabilidad2 table.c2-t.cel>tbody>tr.tot{background:#fafaf9}}
 #v-contabilidad2 .c2-note{background:#f5f5f4;border-radius:10px;padding:10px 12px;font-size:var(--c2-fs-sm);color:#44403c}
 #v-contabilidad2 .c2-empty{text-align:center;color:var(--muted);padding:40px 10px}
 #v-contabilidad2 .c2-tabs{display:flex;gap:6px;margin:14px 0}
@@ -675,34 +684,53 @@ body.vin-bg{--c2-acc:#7b1e3a;--c2-acc-bg:#f9e8ec;--c2-acc-line:#dba6b4;--c2-acc-
     if (sec === 'acuerdos' && C2.seccion !== 'acuerdos' && !opId) C2.acuId = C2.acuId || null;
     C2.seccion = sec;
     C2.opId = opId || null;
-    { const g = grupoDe(sec); if (g && g !== 'Contabilidad' && (g in C2._navAb) && !C2._navAb[g]) { C2._navAb[g] = true; try { localStorage.setItem('c2NavAb', JSON.stringify(C2._navAb)); } catch (e) {} } }   // v3.9.148
+
     C2.render();
     try { document.getElementById('v-contabilidad2').scrollIntoView({ block: 'start' }); } catch (e) {}
   };
 
-  // v3.9.148: menú con grupos plegables (se recuerda en este navegador)
-  C2._navAb = (() => { try { return JSON.parse(localStorage.getItem('c2NavAb') || '{}') || {}; } catch (e) { return {}; } })();
-  C2.navAbierto = g => (g in C2._navAb) ? !!C2._navAb[g] : g === grupoDe(C2.seccion);
-  C2.navToggle = function (g) { C2._navAb[g] = !C2.navAbierto(g); try { localStorage.setItem('c2NavAb', JSON.stringify(C2._navAb)); } catch (e) {} C2.render(); };
+  // v3.9.342: portada con tarjetas + barra corta con las secciones del mismo grupo (pedido del dueño 26/12)
+  const CON_SEC = {
+    pagos: ['💳', '#fee2e2', 'Lo que hay que pagar hoy'], calendario: ['📅', '#dbeafe', 'Vencimientos del mes'], caja: ['🏦', '#dcfce7', 'Movimientos y saldos'], cobrarpagar: ['⚖️', '#fef3c7', 'Todo lo pendiente'], clientes: ['👥', '#e0e7ff', 'Saldos y pagos'], facturas: ['🧾', '#f3e8ff', 'Emitidas y cobradas'],
+    liquidacion: ['💰', '#dcfce7', 'Operaciones de Comer'], tramites: ['📍', '#ffedd5', 'Trámites de Córdoba'], banco: ['🏛️', '#dbeafe', 'Las cinco áreas juntas'], copias: ['📄', '#f1f5f9', 'Copias registrales'], empbanco: ['🧑‍💼', '#e0e7ff', 'Operaciones de empleados'], infbanco: ['🔎', '#cffafe', 'Informes pedidos'], cancel: ['🔓', '#fef3c7', 'Prendas canceladas'], restopais: ['🗺️', '#ccfbf1', 'Operaciones del interior'], sociedades: ['🏢', '#f3e8ff', 'Trámites y facturas'], johndeere: ['🚜', '#dcfce7', 'Operaciones y facturas'],
+    gastos: ['🧮', '#fee2e2', 'Por categoría y oficina'], echeqs: ['✍️', '#fef3c7', 'Emitidos y a debitar'], sueldos: ['💵', '#dcfce7', 'Liquidaciones y pagos'], empleados: ['🪪', '#e0e7ff', 'Fichas y licencias'], acuerdos: ['🤝', '#ffedd5', 'Deudas en cuotas'], formularios: ['📋', '#cffafe', 'Uso y precios'], escribania: ['🖋️', '#f3e8ff', 'Envíos y precios'],
+    resumen: ['📈', '#dbeafe', 'Resultado del mes'], iva: ['🧷', '#ffedd5', 'Débito y crédito'], ganancias: ['📊', '#fee2e2', 'Impuesto por factura'], socios: ['👔', '#e0e7ff', 'Reparto y retiros'], cierres: ['✅', '#dcfce7', 'Cerrar cada mes'],
+    parametros: ['⚙️', '#f1f5f9', 'Porcentajes y valores'], controles: ['🛡️', '#fee2e2', 'Diferencias a revisar'] };
+  const conTit = k => String(NAV_TXT[k] || (SECCIONES.find(x => x[0] === k) || [, k])[1]).replace(/^[^A-Za-zÁ-ú]+/, '');
+  const conCnt = x => x ? `<i class="c2-cnt ${x.c}" title="${x.n} ${esc(x.t)}">${x.n > 99 ? '99+' : x.n}</i>` : '';
+  const conAct = '<button class="c2-btn" onclick="C2.cargar(true)" title="Volver a traer los datos">🔄 Actualizar</button>';
+  const conHead = txt => `<div class="con-h"><div><div class="con-tt">💼 Contabilidad</div>${txt ? `<div class="con-st">${txt}</div>` : ''}</div><div class="con-ac">${conAct}<button class="c2-btn" onclick="volverAlPanelPrincipal()">← Panel</button></div></div>`;
+  function conBarra() {
+    const g = GRUPOS.find(x => x[1].includes(C2.seccion)) || ['', []], ks = g[1].filter(k => C2.puedeSeccion(k)), P = C2.cargado ? pendientesNav() : {};
+    return `<div class="con-b"><button class="c2-btn pri" onclick="C2.ir('inicio')">← Contabilidad</button>
+      ${ks.length > 1 ? `<div class="con-chs">${ks.map(k => `<button class="con-ch${k === C2.seccion ? ' on' : ''}" onclick="C2.ir('${k}')">${CON_SEC[k] ? CON_SEC[k][0] : ''} ${esc(conTit(k))}${conCnt(P[k])}</button>`).join('')}</div>
+      <select class="con-sel" aria-label="Ir a otra sección" onchange="C2.ir(this.value)">${ks.map(k => `<option value="${k}"${k === C2.seccion ? ' selected' : ''}>${esc(conTit(k))}${P[k] ? ' (' + P[k].n + ')' : ''}</option>`).join('')}</select>` : '<div class="con-chs"></div>'}${conAct}</div>`;
+  }
+  function conTarjetas() {
+    const P = pendientesNav();
+    return GRUPOS.filter(([g]) => g).map(([g, ks]) => { const vis = ks.filter(k => C2.puedeSeccion(k)); return vis.length ? `<div class="con-gt">${g}</div><div class="con-g">${vis.map(k => { const s = CON_SEC[k] || ['📁', '#f1f5f9', '']; return `<button type="button" class="con-c" onclick="C2.ir('${k}')">${conCnt(P[k])}<i style="background:${s[1]}">${s[0]}</i><span><b>${esc(conTit(k))}</b><small>${s[2]}</small></span></button>`; }).join('')}</div>` : ''; }).join('');
+  }
+  // Después de dibujar: explicaciones largas detrás de un «?» y nombre en los botones que eran solo un dibujo.
+  // El nombre va por CSS (data-n): así no se mete en el Excel de las listas.
+  const CON_BTN = { '✏️': 'Corregir', '🗑️': 'Borrar', '🗑': 'Borrar', '🚫': 'Anular', '📅': 'Programar', '↩️': 'Deshacer', '↩': 'Deshacer', '✓': 'Pagado', '🔄': 'Actualizar' };
+  function conProlijo(root) {
+    root.querySelectorAll('.c2-sub').forEach(d => {
+      const h = d.previousElementSibling, t = d.textContent.trim();
+      if (!h || !(h.classList.contains('c2-h1') || h.tagName === 'H3') || t.length < 110 || t.includes('$') || t.includes('⚠️') || d.querySelector('button,a,input,select,label')) return;
+      const lee = t.includes('Solo lectura'), x = document.createElement('details'); x.className = 'vin-ay';
+      x.innerHTML = '<summary title="¿Qué es esto?" aria-label="Ayuda">?</summary><div></div>'; x.lastChild.innerHTML = d.innerHTML;
+      h.classList.add('con-hay'); h.appendChild(x); d.remove();
+      if (lee) { const b = document.createElement('span'); b.className = 'c2-b gy'; b.textContent = 'Solo lectura'; h.appendChild(b); }
+    });
+    root.querySelectorAll('button').forEach(b => { const t = b.textContent.trim(), n = CON_BTN[t] || (t === '✕' && /quitar|sacar/i.test(b.title) ? 'Quitar' : ''); if (n) { b.dataset.n = n; b.setAttribute('aria-label', n); } });
+  }
   C2.render = function () {
     clearTimeout(C2._avisoT); C2._avisoT = setTimeout(() => { C2.avisoPagos(); C2.echVincular(); }, 4000);   // v3.9.255 · v3.9.269: e-cheq
     const root = document.getElementById('v-contabilidad2');
     if (!root) return;
     css();
     if (!C2.puedeSeccion(C2.seccion || 'resumen')) { const ok = SECCIONES.find(([k]) => C2.puedeSeccion(k)); if (ok) { C2.seccion = ok[0]; C2.opId = null; } }   // v3.9.96
-    const P = C2.cargado ? pendientesNav() : {}, tit = k => NAV_TXT[k] || (SECCIONES.find(x => x[0] === k) || [, k])[1];
-    const nav = GRUPOS.map(([g, ks]) => {
-      // v3.9.148: grupos plegables. Abierto = el que el usuario dejó abierto o, si nunca lo tocó, el de la sección actual.
-      const vis = ks.filter(k => C2.puedeSeccion(k)); if (!vis.length) return '';
-      const ab = !g || C2.navAbierto(g);
-      if (g && !ab) {
-        const cs = vis.filter(k => P[k]), n = cs.reduce((a, k) => a + P[k].n, 0), col = cs.some(k => P[k].c === 'rj') ? 'rj' : cs.some(k => P[k].c === 'am') ? 'am' : 'gy';
-        const tt = cs.map(k => tit(k) + ': ' + P[k].n).join(' · ');
-        return `<div class="c2-ng cerrado"><button class="c2-ngb" onclick="C2.navToggle('${g}')" title="Abrir ${esc(g)}${tt ? ' · ' + esc(tt) : ''}"><span>▸ ${g}</span>${n ? `<i class="c2-cnt ${col}">${n > 99 ? '99+' : n}</i>` : ''}</button></div>`;
-      }
-      const bs = vis.map(k => `<button class="${C2.seccion === k ? 'on' : ''}" onclick="C2.ir('${k}')"><span>${tit(k)}</span>${P[k] ? `<i class="c2-cnt ${P[k].c}" title="${P[k].n} ${P[k].t}">${P[k].n > 99 ? '99+' : P[k].n}</i>` : ''}</button>`).join('');
-      return `<div class="c2-ng">${g ? `<button class="c2-ngb abierto" onclick="C2.navToggle('${g}')" title="Plegar ${esc(g)}"><span>▾ ${g}</span></button>` : ''}${bs}</div>`;
-    }).join('');
+    const con = !C2.solo;   // v3.9.342: Contabilidad (no Empleados, Vinos ni Instagram)
     let body;
     if (!C2.cargado) body = `<div class="c2-card c2-empty">${C2.cargando ? '⏳ Cargando datos contables…' : 'No hay datos cargados. Tocá 🔄 Actualizar datos.'}</div>`;
     else if (C2.seccion === 'inicio') body = vistaInicio();   // v3.9.146
@@ -738,17 +766,19 @@ body.vin-bg{--c2-acc:#7b1e3a;--c2-acc-bg:#f9e8ec;--c2-acc-line:#dba6b4;--c2-acc-
     if (C2.solo === 'empleados') C2.seccion = 'empleados';   // v3.9.168
     if (C2.solo === 'vinos') C2.seccion = 'vinos';   // v3.9.302: Vinos es una pantalla aparte
     if (C2.solo === 'igcred') C2.seccion = 'igcred';   // v3.9.304
+    document.body.classList.toggle('con-bg', con && root.style.display !== 'none');
     document.body.classList.toggle('vin-bg', C2.solo === 'vinos' && root.style.display !== 'none');   // v3.9.341: bordó, solo en Vinos (showV lo saca al salir)
-    root.innerHTML = C2.solo === 'vinos' ? `<div class="c2 vin"><div>${body}</div></div>` : `<div class="c2">
+    root.innerHTML = C2.solo === 'vinos' ? `<div class="c2 vin"><div>${body}</div></div>` : con ? `<div class="c2 con"><div>${C2.seccion === 'inicio' ? (C2.cargado ? '' : conHead('')) : conBarra()}${body}</div></div>${C2.cargado ? qaHTML() : ''}` : `<div class="c2">
       <div class="c2-nav">
-        ${C2.solo === 'igcred' ? '<div class="c2-brand"><div class="c2-logo">📸</div><div><div style="font-weight:900;font-size:var(--c2-fs-lg)">Instagram</div><div style="font-size:var(--c2-fs-sm);color:var(--muted)">@comer.lukaya</div></div></div>' : C2.solo === 'empleados' ? '<div class="c2-brand"><div class="c2-logo">👥</div><div><div style="font-weight:900;font-size:var(--c2-fs-lg)">Empleados</div><div style="font-size:var(--c2-fs-sm);color:var(--muted)">Administración</div></div></div>' : '<div class="c2-brand"><div class="c2-logo">GG</div><div><div style="font-weight:900;font-size:var(--c2-fs-lg)">GOLCESE GROUP</div><div style="font-size:var(--c2-fs-sm);color:var(--muted)">Contabilidad</div></div></div>'}
-        ${C2.solo === 'igcred' ? icrNav() : C2.solo === 'empleados' ? empNav() : '<div class="c2-ng"><button onclick="volverAlPanelPrincipal()" title="Volver al Panel principal"><span>← Panel</span></button></div>' + nav}
+        ${C2.solo === 'igcred' ? '<div class="c2-brand"><div class="c2-logo">📸</div><div><div style="font-weight:900;font-size:var(--c2-fs-lg)">Instagram</div><div style="font-size:var(--c2-fs-sm);color:var(--muted)">@comer.lukaya</div></div></div>' : C2.solo === 'empleados' ? '<div class="c2-brand"><div class="c2-logo">👥</div><div><div style="font-weight:900;font-size:var(--c2-fs-lg)">Empleados</div><div style="font-size:var(--c2-fs-sm);color:var(--muted)">Administración</div></div></div>' : ''}
+        ${C2.solo === 'igcred' ? icrNav() : C2.solo === 'empleados' ? empNav() : ''}
         <div style="border-top:1px solid var(--line);margin:10px 4px 0;padding-top:10px"><button onclick="C2.cargar(true)">🔄 Actualizar datos</button></div>
       </div>
       <div>${body}</div>
-    </div>${C2.cargado && !C2.solo ? qaHTML() : ''}`;
+    </div>`;
     if (C2.cargado) { try { c2Tablas(root); } catch (e) { console.warn('tablas:', e); } C2._recGuardar(); }   // v3.9.150
-    try { root.querySelectorAll('table.c2-t.ancha').forEach(t => { const th = [...t.querySelectorAll(':scope>thead>tr>th')].map(h => h.textContent.trim()); t.querySelectorAll(':scope>tbody>tr').forEach(tr => { let i = 0; [...tr.children].forEach(td => { if (th[i]) td.setAttribute('data-l', th[i]); i += Number(td.getAttribute('colspan') || 1); }); }); }); } catch (e) {}   // v3.9.199: títulos para verlas como tarjetas en el celular
+    if (con && C2.cargado) { try { conProlijo(root); root.querySelectorAll('table.c2-t:not(.ancha)').forEach(t => { if (t.tHead && t.tHead.rows.length === 1 && t.tHead.rows[0].cells.length >= 4 && !t.parentElement.closest('table')) t.classList.add('cel'); }); } catch (e) { console.warn('prolijo:', e); } }   // v3.9.342
+    try { root.querySelectorAll('table.c2-t.ancha,table.c2-t.cel').forEach(t => { const th = [...t.querySelectorAll(':scope>thead>tr>th')].map(h => h.textContent.trim()); t.querySelectorAll(':scope>tbody>tr').forEach(tr => { let i = 0; [...tr.children].forEach(td => { if (th[i] && Number(td.getAttribute('colspan') || 1) < 3) td.setAttribute('data-l', th[i]); i += Number(td.getAttribute('colspan') || 1); }); }); }); } catch (e) {}   // v3.9.199: títulos para verlas como tarjetas en el celular
   };
 
   // ══ v3.9.150: PROLIJIDAD ══
@@ -5325,10 +5355,10 @@ body.vin-bg{--c2-acc:#7b1e3a;--c2-acc-bg:#f9e8ec;--c2-acc-line:#dba6b4;--c2-acc-
     if (!C2.cargado) return '';
     const P = pendientesNav(), ord = { rj: 0, am: 1, gy: 2 };
     const xs = Object.entries(P).filter(([k, v]) => v && v.n && C2.puedeSeccion(k) && k !== 'cobrarpagar' && k !== 'echeqs').sort((a, b) => (ord[a[1].c] ?? 3) - (ord[b[1].c] ?? 3) || b[1].n - a[1].n);
-    if (!xs.length) return `<div class="c2-card" style="margin-top:12px"><h3>📝 Para hacer</h3><div class="c2-sub">🎉 No hay nada pendiente.</div></div>`;
+    if (!xs.length) return `<div class="c2-card"><h3>📝 Para hacer</h3><div class="c2-sub">🎉 No hay nada pendiente.</div></div>`;
     const tit = k => (SECCIONES.find(x => x[0] === k) || [, k])[1];
-    return `<div class="c2-card" style="margin-top:12px"><h3>📝 Para hacer</h3><div class="c2-sub">Lo pendiente en cada sección, lo más urgente primero.</div>
-      <table class="c2-t" style="margin-top:6px"><tbody>${xs.map(([k, v]) => `<tr class="click" onclick="C2.ir('${k}')"><td style="width:44px"><span class="c2-b ${v.c === 'rj' ? 're' : v.c === 'gy' ? 'gy' : 'am'}">${v.n}</span></td><td><div style="font-weight:700">${esc(v.t.replace(/^./, c => c.toUpperCase()))}</div><div class="c2-l2">${esc(tit(k))}</div></td><td style="text-align:right"><a href="#" onclick="event.stopPropagation();C2.ir('${k}');return false">ir ›</a></td></tr>`).join('')}</tbody></table></div>`;
+    const fila = ([k, v]) => `<div class="con-li" onclick="C2.ir('${k}')"><span class="c2-b ${v.c === 'rj' ? 're' : v.c === 'gy' ? 'gy' : 'am'}">${v.n}</span><div><b>${esc(v.t.replace(/^./, c => c.toUpperCase()))}</b><small>${esc(tit(k))}</small></div><em>›</em></div>`;
+    return `<div class="c2-card"><h3 style="margin-bottom:6px">📝 Para hacer</h3>${xs.slice(0, 7).map(fila).join('')}${xs.length > 7 ? `<details class="con-mas"><summary>Ver ${xs.length - 7} más</summary>${xs.slice(7).map(fila).join('')}</details>` : ''}</div>`;
   }
   // v3.9.199: buscador general (dominio, nombre, CUIT, N° de trámite o de factura) en todas las secciones
   C2.busq = '';
@@ -5352,8 +5382,8 @@ body.vin-bg{--c2-acc:#7b1e3a;--c2-acc-bg:#f9e8ec;--c2-acc-line:#dba6b4;--c2-acc-
     const ym = hoy().slice(0, 7), h = hoy(), en7 = _iniMas7();
     const fecha = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     const verCaja = C2.puedeSeccion('caja') && C2.caja.ok, verCP = C2.puedeSeccion('cobrarpagar') && C2.caja.ok, verMes = C2.puedeSeccion('resumen') && C2.caja.ok, verCierre = C2.puedeSeccion('cierres') && C2.cierresOk;
-    const head = `<div class="c2-h1">Inicio</div><div class="c2-sub" style="text-transform:none">${esc(fecha.replace(/^./, c => c.toUpperCase()))} · lo importante de hoy, de un vistazo.</div>`;
-    if (!verCaja && !verCP && !verMes && !verCierre) return head + '<div class="c2-card c2-empty" style="margin-top:16px">Elegí una sección en el menú de la izquierda.</div>';
+    const head = conHead(esc(fecha.replace(/^./, c => c.toUpperCase())));
+    if (!verCaja && !verCP && !verMes && !verCierre) return head + conTarjetas();
     const S = arr => arr.reduce((a, p) => a + p.monto, 0);
     // pendientes de todo el negocio
     const P = verCP ? C2.pendTodo() : [];
@@ -5404,11 +5434,11 @@ body.vin-bg{--c2-acc:#7b1e3a;--c2-acc-bg:#f9e8ec;--c2-acc-line:#dba6b4;--c2-acc-
           ${chk.length ? `<table class="c2-t" style="margin-top:6px"><tbody>${chk.slice(0, 5).map(x => `<tr><td>${x.bloquea ? '<span class="c2-b re">frena</span>' : '<span class="c2-b am">revisar</span>'} ${esc(x.txt)}</td><td class="n">${x.n}</td></tr>`).join('')}</tbody></table>` : ''}</div>`;
       } else cardCierre = `<div class="c2-card"><div class="c2-ini-h"><h3>✅ Cierres al día</h3><button class="c2-btn" onclick="C2.ir('cierres')">Cierres ›</button></div><div class="c2-sub">Todos los meses anteriores están cerrados.</div></div>`;
     }
-    return head + iniBuscador() + iniParaHacer() + `<div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:12px">${kpis}</div>
-      <div class="c2-ini">
-        <div class="c2-ini-col">${cardVenc}${cardSem}</div>
-        <div class="c2-ini-col">${cardCierre}${cardCtas}</div>
-      </div>${cardMes}`;
+    // v3.9.342: orden del dueño: plata · para hacer y vencimientos · tarjetas · el resto
+    return head + iniBuscador() + `<div class="con-ks">${kpis}</div>
+      <div class="c2-ini"><div class="c2-ini-col">${iniParaHacer()}</div><div class="c2-ini-col">${cardVenc}${cardSem}</div></div>
+      ${conTarjetas()}
+      ${cardCierre || cardCtas ? `<div class="con-gt">Cuentas y cierre</div><div class="con-2">${cardCtas}${cardCierre}</div>` : ''}${cardMes}`;
   }
 
   // ══ v3.9.147: GRÁFICOS del Resumen del mes — los 12 meses que terminan en el mes elegido ══
