@@ -658,7 +658,7 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
     prueba('escribania', () => C2.fe.ok ? { n: C2.feMes(hoy().slice(0, 7)).sinPrecioEsc, t: 'envíos a escribanía de este mes sin precio cargado', c: 'am' } : null);   // v3.9.160
     prueba('cierres', () => C2.cierresOk ? { n: mesesDisponibles().filter(m => m < hoy().slice(0, 7) && !(cierreDe(m) && cierreDe(m).estado === 'cerrado')).length, t: 'meses anteriores sin cerrar', c: 'am' } : null);
     prueba('facturas', () => C2.caja.ok ? { n: facTodas().filter(o => o.vencida).length, t: 'facturas vencidas sin cobrar', c: 'rj' } : null);   // v3.9.201
-    prueba('controles', () => ({ n: C2.controles().filter(o => o.liq).length, t: 'operaciones liquidadas con diferencias para revisar', c: 'rj' }));
+    prueba('controles', () => ({ n: C2.controles().filter(o => o.liq && o.rev.length).length, t: 'operaciones liquidadas con datos para corregir', c: 'rj' }));
     return out;
   }
   // v3.9.221: resumen para Reportes → 🗂️ Por área (los mismos números del menú + facturas a cobrar)
@@ -1148,6 +1148,7 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
   }
 
   // ── CONTROLES ──
+  // v3.9.346: tercer dato en true = hay que corregirlo (cuenta en el globito); el resto es informativo (pedido del dueño 26/12)
   C2.controles = function () {
     const out = [];
     (RECORDS || []).forEach(r => {
@@ -1156,10 +1157,10 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
       if (!liq && !av) return;
       const x = C2.calc(r);
       const probs = [];
-      if (liq && !x.fechaLiq) probs.push(['re', 'Sin fecha de Liquidado ni de Pagado']);
-      if (x.fLiqEstimada) probs.push(['bl', 'Sin fecha de Liquidado: se usa la de Pagado (' + fD(x.fechaLiq) + ')']);
-      if (liq && !x.c) probs.push(['am', 'Sin fila en Contabilidad']);
-      if (!x.I) probs.push(['re', 'Sin importe']);
+      if (liq && !x.fechaLiq) probs.push(['re', 'Sin fecha de Liquidado ni de Pagado', true]);
+      if (x.fLiqEstimada) probs.push(['bl', 'Sin fecha de Liquidado: se usa la de Pagado (' + fD(x.fechaLiq) + ')', true]);
+      if (liq && !x.c) probs.push(['am', 'Sin fila en Contabilidad', true]);
+      if (!x.I) probs.push(['re', 'Sin importe', true]);
       Object.keys(x.it).forEach(k => { const i = x.it[k]; if (i.ajuste) probs.push(['am', `Ajuste ${AJN[i.campo]}: ${$(i.valor)} (calculado ${$(i.calc)})`]); });
       if (!x.aplicaGest) probs.push(['gy', 'Sin comisión gestor']);
       if (!x.aplicaRetrib) probs.push(['gy', 'Sin retribución banco']);
@@ -1169,8 +1170,8 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
         vv.forEach(([k, t, v]) => { const o = x.vieja[k]; if (o !== null && Math.abs(o - v) > 1) probs.push(['bl', `${t}: vieja ${$(o)} · C2 ${$(v)}`]); });
       }
       const bLegacy = String(r.banco || '').toUpperCase().trim();
-      if (bLegacy && bLegacy !== x.banco) probs.push(['bl', `Banco de la solicitud ${bLegacy} ≠ banco en AVANZA ${x.banco}`]);
-      if (probs.length) out.push({ x, probs, liq });
+      if (bLegacy && bLegacy !== x.banco) probs.push(['bl', `Banco de la solicitud ${bLegacy} ≠ banco en AVANZA ${x.banco}`, true]);
+      if (probs.length) out.push({ x, probs, liq, rev: probs.filter(q => q[2]), info: probs.filter(q => !q[2]) });
     });
     return out;
   };
@@ -1178,26 +1179,28 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
     const f = C2.filtro;
     let lista = C2.controles();
     if (f.alcance !== 'avanza') lista = lista.filter(o => o.liq);
-    const filas = lista.map(o => `<tr class="click" onclick="C2.ir('liquidacion','${esc(o.x.r.id)}')">
-        <td style="font-weight:700;white-space:nowrap">${esc(o.x.r.nombrecliente || '—')}</td>
+    const tabla = (L, k) => `<div style="overflow-x:auto;margin-top:8px"><table class="c2-t ancha"><thead><tr><th>Cliente</th><th>Banco</th><th>Estado</th><th>${k === 'rev' ? 'Qué corregir' : 'Observaciones'}</th></tr></thead><tbody>${L.map(o => `<tr class="click" onclick="C2.ir('liquidacion','${esc(o.x.r.id)}')">
+        <td style="font-weight:700">${esc(o.x.r.nombrecliente || '—')}</td>
         <td>${colorBanco(o.x.banco)}</td>
         <td><span class="c2-b gy">${esc(o.x.r.creditoEstado || o.x.r.estado || '—')}</span></td>
-        <td>${o.probs.map(p => `<span class="c2-b ${p[0]}" style="margin:2px 4px 2px 0">${esc(p[1])}</span>`).join('')}</td>
-      </tr>`).join('');
+        <td>${o[k].map(p => `<span class="c2-b ${p[0]}" style="margin:2px 4px 2px 0;white-space:normal">${esc(p[1])}</span>`).join('')}</td>
+      </tr>`).join('')}</tbody></table></div>`;
+    const rev = lista.filter(o => o.rev.length), inf = lista.filter(o => o.info.length), ops = n => n + (n === 1 ? ' operación' : ' operaciones');
     return `
       ${kicker()}
       <div class="c2-h1">Controles</div>
-      <div class="c2-sub">En amarillo: ajustes manuales hechos acá. En azul: diferencias con lo guardado en la Contabilidad vieja (por ejemplo, operaciones guardadas con otro %).</div>
+      <div class="c2-sub">Datos de las operaciones que faltan o no coinciden. Tocá una para abrirla.</div>
       <div class="c2-fil">
         <select onchange="C2.filtro.alcance=this.value;C2.render()">
           <option value="liquidadas"${f.alcance === 'liquidadas' ? ' selected' : ''}>Solo liquidadas</option>
           <option value="avanza"${f.alcance === 'avanza' ? ' selected' : ''}>Liquidadas + todas en AVANZA</option>
         </select>
-        <span class="c2-kick">${lista.length} ${lista.length !== 1 ? 'operaciones' : 'operación'} con observaciones</span>
       </div>
-      <div class="c2-card" style="overflow-x:auto">
-        ${lista.length ? `<table class="c2-t ancha"><thead><tr><th>Cliente</th><th>Banco</th><th>Estado</th><th>Observaciones</th></tr></thead><tbody>${filas}</tbody></table>` : '<div class="c2-empty">✅ Sin diferencias</div>'}
-      </div>`;
+      <div class="c2-card"><h3>🔴 Para corregir${rev.length ? ' · ' + ops(rev.length) : ''}</h3>
+        ${rev.length ? tabla(rev, 'rev') : '<div class="c2-empty">✅ No hay nada para corregir.</div>'}</div>
+      ${inf.length ? `<details class="c2-card"${C2._ctlInf ? ' open' : ''} ontoggle="C2._ctlInf=this.open"><summary style="cursor:pointer;font-weight:800">ℹ️ Solo informativo · ${ops(inf.length)}</summary>
+        <div class="c2-sub" style="margin-top:8px">No son errores y no suman en el aviso. En amarillo: ajustes hechos a mano. En azul: diferencias con lo guardado en la Contabilidad vieja. En gris: lo que no corresponde en esa operación.</div>
+        ${tabla(inf, 'info')}</details>` : ''}`;
   }
 
   // Abre la solicitud en Comercializadora; al volver (o guardar) regresa a esta operación (ver showV en index)
