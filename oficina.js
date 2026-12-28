@@ -1,4 +1,4 @@
-// ── v3.9.348: 🏢 LA OFICINA EN VIVO (solo administrador). Una oficina pixel art con una sala por sección del Panel principal.
+// ── v3.9.348: 🏢 LA OFICINA EN VIVO (solo la ven tolcese y admin). Una oficina pixel art con una sala por sección del Panel principal.
 //    Cada usuario es un muñequito: cuando cambia algo en el sistema, entra a la sala de esa sección, busca la carpeta en el
 //    archivo, se sienta en la compu y la carga. Los datos salen de lo que el sistema ya guarda:
 //      · historial_cambios (quién, qué sección, a qué estado y a qué hora) y las solicitudes nuevas de hoy (RECORDS: usuario + id S<hora>)
@@ -418,6 +418,7 @@
   }
   let dia = '';
   async function abrir() {
+    if (typeof _ofiPuede === 'function' && !_ofiPuede()) return;
     montar(); if (abierto) return; abierto = true;
     $('ofi-clock').innerHTML = '⏳<small>cargando la oficina…</small>';
     const d = hoyIso(); if (d !== dia) { dia = d; EV = []; FEED = []; ultimoTs = null; ultSol = 0; P.forEach(p => { p.log = []; p.last = null; p.lastT = 0; }); }

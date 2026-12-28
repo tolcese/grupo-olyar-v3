@@ -5103,7 +5103,7 @@ function permRefrescarPantalla() {
   if (v === 'escribania' && typeof _puedeEscribania === 'function' && !_puedeEscribania()) fuera = true;
   if (v === 'areas' && typeof _eaVeAlguna === 'function' && !_eaVeAlguna()) fuera = true;   // v3.9.227
   if (v === 'rbs' && !_rbsPuede()) fuera = true;   // v3.9.241
-  if (v === 'oficina' && !_semPuede()) fuera = true;   // v3.9.348
+  if (v === 'oficina' && !_ofiPuede()) fuera = true;   // v3.9.348
   if (v === 'contabilidad2' && typeof _puedeContabilidad2 === 'function' && !_puedeContabilidad2() && !(window.C2 && C2.solo === 'empleados' && _puedeEmpleados()) && !(window.C2 && C2.solo === 'vinos' && _puedeVinosPanel()) && !(window.C2 && C2.solo === 'igcred' && _puedeIgCreditos())) fuera = true;
   if (fuera) { try { volverAlPanelPrincipal(); } catch (e) { showV('panel-principal'); } return; }
   // la pantalla sigue permitida: se redibuja con los permisos nuevos (botones de cargar, secciones de Contabilidad…)
@@ -10511,9 +10511,10 @@ function abrirReporteAreas() {
   if (typeof _eaVeAlguna !== 'function' || !_eaVeAlguna()) { toast('No tenés permiso en ninguna de las áreas de este reporte', 'warn'); return; }
   showV('areas'); renderEstadoAreas();
 }
-// v3.9.348: 🏢 La oficina en vivo (solo administrador): todo está en oficina.js, que se baja la primera vez que se abre
+// v3.9.348: 🏢 La oficina en vivo: solo la ven tolcese y admin (decisión del dueño 27/12). Todo está en oficina.js, que se baja la primera vez que se abre
+function _ofiPuede() { return !!ME && ['tolcese', 'admin'].includes(ME.usr); }
 function abrirOficina() {
-  if (!_semPuede()) { toast('La oficina en vivo es solo para administradores', 'warn'); return; }
+  if (!_ofiPuede()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
   showV('oficina');
   if (window.OFI) { window.OFI.abrir(); return; }
   const cont = document.getElementById('ofi-root'); if (cont) cont.innerHTML = '<div style="text-align:center;color:var(--muted);padding:60px">⏳ Cargando la oficina…</div>';
@@ -11299,7 +11300,7 @@ function showV(v) {
     const _pc=document.getElementById('pp-card-cordoba'); if(_pc) _pc.style.display=_puedeCordoba()?'':'none';
     const _pfo=document.getElementById('pp-card-formularios'); if(_pfo) _pfo.style.display=_puedeFormularios()?'':'none';   // v3.9.156
     const _pes=document.getElementById('pp-card-escribania'); if(_pes) _pes.style.display='none';   // v3.9.320: oculta en el Panel para todos (decisión del dueño); sigue en Contabilidad   // v3.9.160
-    const _pof=document.getElementById('pp-card-oficina'); if(_pof) _pof.style.display=_semPuede()?'':'none';   // v3.9.348: 🏢 La oficina en vivo (solo administrador)
+    const _pof=document.getElementById('pp-card-oficina'); if(_pof) _pof.style.display=_ofiPuede()?'':'none';   // v3.9.348: 🏢 La oficina en vivo (solo tolcese y admin)
     const _par=document.getElementById('pp-card-areas'); if(_par) _par.style.display=(typeof _eaVeAlguna==='function' && _eaVeAlguna())?'':'none';   // v3.9.227: 🗂️ Reporte por área
     if (ME?.usr==='rrodriguez') aplicarMenuRrodriguez();
   }
