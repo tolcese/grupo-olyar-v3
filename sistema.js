@@ -5790,7 +5790,7 @@ function copaCancelar(id) {
     Object.assign(c, { cancelado: u.cancelado, canceladoMotivo: u.cancelado_motivo, canceladoPor: u.cancelado_por, canceladoCobra: u.cancelado_cobra });
     if (typeof registrarHistorial === 'function') registrarHistorial('copas_registrales', id, [{ campo: 'Cancelada / No avanzó', ant: null, nuevo: u.cancelado + ' · ' + mot + (cobra ? ' · gastos: se le cobran' : ' · gastos: los absorbemos') }]);
     toast(_copaTxt('Copia marcada como cancelada'), 'ok'); COPAS_TAB = 'canc'; closeCopaForm();
-  });
+  }, { tipos: ['copia', 'empleado', 'informe', 'cancelacion', 'restopais'], ids: [id] });
 }
 async function copaReactivar(id) {
   const c = COPAS_CACHE.find(x => x.id === id); if (!c || !requireEdit() || !confirm(_copaTxt('¿Reactivar la copia? Vuelve a En curso.'))) return;
@@ -8607,7 +8607,114 @@ function _socPasosForm() {
 
 // ══ v3.9.136: 🚫 CANCELADO / NO AVANZADO — ventana común (Sociedades, Copias Registrales, Empleado de Banco; Córdoba tiene la suya)
 // Guarda cancelado (fecha), cancelado_motivo y cancelado_por en la tabla. No borra nada; se puede reactivar. SQL: cancelado.sql
-function cancModal(titulo, quien, onOk) {
+// ══ v3.9.355: qué hacer con los formularios de un trámite que se cancela (stock / otro trámite / quedan) y pasarlos de un trámite a otro ══
+const FEP = {
+  T: { solicitud: 'Solicitud', sociedad: 'Sociedad', johndeere: 'John Deere', copia: 'Copia registral', empleado: 'Empleado de banco', informe: 'Informe banco', cancelacion: 'Cancelación de prenda', restopais: 'Resto del País', cordoba: 'Trámite Córdoba' },
+  ENT: t => t === 'solicitud' ? 'solicitudes' : t === 'cordoba' ? 'cba_tramites' : t === 'sociedad' || t === 'johndeere' ? 'sociedades' : 'copas_registrales',
+  nom: u => u.producto + ' N° ' + Number(u.numero).toLocaleString('es-AR'),
+  st: null, C: {},
+  nk: v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''),
+  // trámites a los que se puede pasar: los que están en curso y, aunque ya estén finalizados, los del mismo dominio o CUIT
+  async ops(t) {
+    if (FEP.C[t]) return FEP.C[t];
+    let r, L; const j = a => a.filter(Boolean).join(' · ');
+    if (t === 'sociedad' || t === 'johndeere') {
+      r = await _sbAll(() => SB.from('sociedades').select('id,nro_tramite,nombre_sociedad,cuit,tipo,cancelado,terminado,prenda_fecha_envio,prenda_fecha_entrega').order('id', { ascending: false }));
+      L = (r.data || []).filter(x => (t === 'johndeere') === (x.tipo === 'johndeere')).map(x => ({ id: x.id, k: FEP.nk(x.cuit), canc: !!x.cancelado, fin: !!x.terminado || !!(x.prenda_fecha_envio && x.prenda_fecha_entrega), txt: j([x.nro_tramite || 'sin N°', x.nombre_sociedad, x.cuit]) }));
+    } else if (t === 'cordoba') {
+      r = await _sbAll(() => SB.from('cba_tramites').select('id,nro_tramite,dominio,comprador,tramite,cancelado,terminado,entrega_doc_cliente').order('id', { ascending: false }));
+      L = (r.data || []).map(x => ({ id: x.id, k: FEP.nk(x.dominio), canc: !!x.cancelado, fin: !!(x.terminado || x.entrega_doc_cliente), txt: j([x.nro_tramite || 'sin N°', x.dominio, x.comprador, x.tramite]) }));
+    } else if (t === 'solicitud') {
+      r = await _sbAll(() => SB.from('solicitudes').select('id,dominio,nombrecliente,fecha').order('fecha', { ascending: false }).order('id'));
+      L = (r.data || []).map(x => ({ id: x.id, k: FEP.nk(x.dominio), txt: j([x.dominio, x.nombrecliente, x.fecha ? String(x.fecha).slice(0, 10).split('-').reverse().join('/') : '']) }));
+    } else {
+      r = await _sbAll(() => SB.from('copas_registrales').select('id,nro_tramite,nombre,dominio,cancelado,fecha_entregada').eq('tipo', t).order('id', { ascending: false }));
+      L = (r.data || []).map(x => ({ id: x.id, k: FEP.nk(x.dominio), canc: !!x.cancelado, fin: !!x.fecha_entregada, txt: j([x.nro_tramite || 'sin N°', x.dominio, x.nombre]) }));
+    }
+    if (r.error) throw r.error;
+    return FEP.C[t] = L;
+  },
+  // buscador del trámite de destino. o = { tipo, us: formularios }
+  async pick(el, o) {
+    if (!el) return;
+    const s = FEP.st = { el, us: o.us, tipo: FEP.T[o.tipo] ? o.tipo : 'copia', q: '', dest: null, L: [] }; FEP.C = {};
+    s.ks = new Set(); el.innerHTML = '<div style="font-size:12px;color:var(--muted);padding:6px 0">⏳ Buscando trámites…</div>';
+    for (const u of o.us) { if (!FEP.T[u.uso_tipo] || !u.uso_ref) continue; try { const x = (await FEP.ops(u.uso_tipo)).find(y => String(y.id) === String(u.uso_ref)); if (x && x.k.length >= 5) s.ks.add(x.k); } catch (e) {} }
+    if (FEP.st !== s) return;
+    el.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><select id="fep-t" style="flex:1 1 150px;min-width:0;padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:13px" onchange="FEP.st.tipo=this.value;FEP.st.dest=null;FEP.ver()">${Object.entries(FEP.T).map(([k, n]) => `<option value="${k}"${k === s.tipo ? ' selected' : ''}>${n}</option>`).join('')}</select>
+      <input id="fep-q" autocomplete="off" placeholder="🔍 N°, dominio, CUIT o nombre" style="flex:2 1 190px;min-width:0;box-sizing:border-box;padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:13px" oninput="FEP.st.q=this.value;FEP.st.dest=null;FEP.ver()"></div><div id="fep-l"></div>`;
+    await FEP.ver();
+  },
+  async ver() {
+    const s = FEP.st, el = document.getElementById('fep-l'); if (!s || !el) return;
+    if (s.dest) { el.innerHTML = `<div style="margin-top:8px;background:#f0fdf4;border:1.5px solid #bbf7d0;border-radius:10px;padding:9px 12px;font-size:13px">➡️ Pasan a <b>${_copaEsc(s.dest.txt)}</b> <button type="button" class="btn btn-s" style="padding:3px 9px;font-size:12px" onclick="FEP.st.dest=null;FEP.ver()">Cambiar</button></div>`; return; }
+    const t = s.tipo; let L;
+    if (!FEP.C[t]) el.innerHTML = '<div style="font-size:12px;color:var(--muted);padding:6px 0">⏳ Cargando trámites…</div>';
+    try { L = await FEP.ops(t); } catch (e) { el.innerHTML = `<div style="font-size:12px;color:#b91c1c;padding:6px 0">No se pudieron traer los trámites: ${_copaEsc(e.message || e)}</div>`; return; }
+    if (FEP.st !== s || s.tipo !== t || s.dest) return;
+    const q = s.q.trim().toLowerCase(), qk = FEP.nk(q), orig = new Set(s.us.map(u => u.uso_tipo + ':' + u.uso_ref)), igual = x => !!x.k && s.ks.has(x.k);
+    const X = L.filter(x => !x.canc && !orig.has(t + ':' + x.id) && (igual(x) || !x.fin) && (!q || x.txt.toLowerCase().includes(q) || (qk.length >= 3 && FEP.nk(x.txt).includes(qk)))).sort((a, b) => igual(b) - igual(a));
+    s.L = X.slice(0, 8);
+    el.innerHTML = `<div style="display:flex;flex-direction:column;gap:4px;margin-top:6px;max-height:210px;overflow:auto">${s.L.map((x, i) => `<button type="button" style="text-align:left;border:1px solid ${igual(x) ? '#93c5fd' : 'var(--line)'};background:${igual(x) ? '#eff6ff' : '#fff'};border-radius:8px;padding:7px 10px;font-size:13px;cursor:pointer;font-family:inherit;color:var(--ink)" onclick="FEP.st.dest=Object.assign({tipo:FEP.st.tipo},FEP.st.L[${i}]);FEP.ver()">${_copaEsc(x.txt)}${igual(x) ? ` <b style="color:var(--blue);font-size:11.5px">· mismo ${/^\d{11}$/.test(x.k) ? 'CUIT' : 'dominio'}${x.fin ? ' · finalizado' : ''}</b>` : ''}</button>`).join('')}</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:4px">${!X.length ? 'No hay trámites en curso que coincidan.' : X.length > 8 ? `Se muestran 8 de ${X.length}: escribí para filtrar.` : 'Tocá el trámite al que pasan.'}</div>`;
+  },
+  // cambia los formularios de trámite. Devuelve cuántos cambió; tira error si falla
+  async pasar(us, dest) {
+    let n = 0; const G = {};
+    us.forEach(u => (G[(u.uso_tipo || '') + '|' + (u.uso_ref || '') + '|' + (u.obs || '')] = G[(u.uso_tipo || '') + '|' + (u.uso_ref || '') + '|' + (u.obs || '')] || []).push(u));
+    for (const g of Object.values(G)) {
+      const u = g[0], de = String(u.uso_desc || '').split(' · ')[0] || 'otro uso';
+      let q = SB.from('form_unidades').update({ uso_tipo: dest.tipo, uso_ref: String(dest.id), uso_desc: dest.txt, obs: [u.obs, 'viene de ' + de].filter(Boolean).join(' · '), updated_at: new Date().toISOString() }).in('id', g.map(x => x.id)).eq('estado', 'usado').eq('uso_tipo', u.uso_tipo);
+      q = u.uso_ref ? q.eq('uso_ref', String(u.uso_ref)) : q.is('uso_ref', null);
+      const { data, error } = await q.select('id'); if (error) throw error;
+      const ok = g.filter(x => (data || []).some(d => String(d.id) === String(x.id))); n += ok.length; if (!ok.length) continue;
+      const tx = ok.map(FEP.nom).join(', ');
+      if (u.uso_ref && FEP.T[u.uso_tipo]) registrarHistorial(FEP.ENT(u.uso_tipo), u.uso_ref, [{ campo: 'Formularios', ant: tx, nuevo: 'pasados a ' + dest.txt }]);
+      registrarHistorial(FEP.ENT(dest.tipo), dest.id, [{ campo: 'Formularios', ant: null, nuevo: tx + ' · vienen de ' + (u.uso_desc || de) }]);
+    }
+    return n;
+  },
+  async alStock(us) {
+    let n = 0;
+    for (const u of us) {
+      const { data, error } = await SB.from('form_unidades').update({ estado: 'disponible', uso_tipo: null, uso_ref: null, uso_desc: null, uso_fecha: null, uso_por: null, obs: null, updated_at: new Date().toISOString() }).eq('id', u.id).eq('estado', 'usado').eq('uso_tipo', u.uso_tipo).eq('uso_ref', String(u.uso_ref)).select('id');
+      if (error) throw error; if (!(data || []).length) continue;
+      n++; registrarHistorial(FEP.ENT(u.uso_tipo), u.uso_ref, [{ campo: 'Formularios', ant: FEP.nom(u), nuevo: 'volvió al stock' }]);
+    }
+    return n;
+  },
+  // ── pregunta dentro de la ventana de cancelar. tipos = usos posibles de esa sección, ids = trámites que se cancelan
+  async cancMontar(boxId, tipos, ids) {
+    const c = FEP.canc = { us: [], q: null, tipos, ids, ok: false }, el = document.getElementById(boxId); if (!el) return;
+    el.innerHTML = '<div style="font-size:12px;color:var(--muted);margin-top:12px">⏳ Mirando si tiene formularios…</div>';
+    let r; try { r = await SB.from('form_unidades').select('id,producto,numero,uso_tipo,uso_ref,uso_desc,obs').eq('estado', 'usado').in('uso_tipo', tipos).in('uso_ref', ids.map(String)); } catch (e) { r = { error: e }; }
+    if (FEP.canc !== c || !document.getElementById(boxId)) return;
+    if (r.error) { el.innerHTML = `<div style="font-size:12.5px;color:#b91c1c;margin-top:12px">No se pudo mirar si tiene formularios. <button type="button" class="btn btn-s" style="padding:3px 9px;font-size:12px" onclick="FEP.cancMontar('${boxId}',FEP.canc.tipos,FEP.canc.ids)">Reintentar</button></div>`; return; }
+    c.ok = true; c.us = r.data || []; if (!c.us.length) { el.innerHTML = ''; return; }
+    const uno = c.us.length === 1, op = (v, t, d) => `<label style="display:flex;flex-direction:row;gap:8px;align-items:flex-start;margin-top:4px;cursor:pointer;font-weight:400"><input type="radio" name="fep-canc" value="${v}" style="width:auto;margin-top:3px" onchange="FEP.cancElegir('${v}')"><span><b>${t}</b> · ${d}</span></label>`;
+    el.innerHTML = `<div style="font-size:12px;font-weight:700;color:var(--muted);margin-top:12px">📄 Tiene ${uno ? 'un formulario cargado' : c.us.length + ' formularios cargados'}: ¿qué hacemos? (obligatorio)</div>
+      <div style="font-size:13px;margin:4px 0 6px">${c.us.map(u => `<b>${_copaEsc(FEP.nom(u))}</b>${ids.length > 1 ? ` <span style="color:var(--muted)">(${_copaEsc(u.uso_desc || '')})</span>` : ''}`).join(ids.length > 1 ? '<br>' : ' · ')}</div>
+      ${op('stock', uno ? 'Vuelve al stock' : 'Vuelven al stock', 'no se usó, queda disponible')}
+      ${ids.length === 1 ? op('pasar', uno ? 'Pasa a otro trámite' : 'Pasan a otro trámite', 'por ejemplo, si se rehace con otro número') + '<div id="fep-canc-p"></div>' : ''}
+      ${op('queda', uno ? 'Queda en este trámite' : 'Quedan en este trámite', 'ya se usó, cuenta como gasto')}
+      ${ids.length > 1 ? '<div style="font-size:12px;color:var(--muted);margin-top:4px">Vale para todos los tildados. Para pasarlos a otro trámite, cancelá ese trámite solo.</div>' : ''}`;
+  },
+  cancElegir(v) { const c = FEP.canc; c.q = v; const p = document.getElementById('fep-canc-p'); if (!p) return; if (v === 'pasar') FEP.pick(p, { tipo: c.us[0].uso_tipo, us: c.us }); else { p.innerHTML = ''; FEP.st = null; } },
+  // texto del error, o '' si está todo elegido
+  cancFalta() { const c = FEP.canc; if (!c) return ''; if (!c.ok) return 'Esperá a que termine de mirar los formularios (o tocá Reintentar)'; if (!c.us.length) return ''; if (!c.q) return 'Elegí qué hacemos con los formularios'; return c.q === 'pasar' && !(FEP.st && FEP.st.dest) ? 'Elegí a qué trámite pasan los formularios' : ''; },
+  // se toma lo elegido ANTES de cancelar (la ventana se cierra) y se aplica después
+  cancTomar() { const c = FEP.canc; FEP.canc = null; return c && c.us.length ? { q: c.q, us: c.us, dest: FEP.st && FEP.st.dest } : null; },
+  async cancAplicar(x) {
+    if (!x || x.q === 'queda') return;
+    try {
+      const n = x.q === 'stock' ? await FEP.alStock(x.us) : await FEP.pasar(x.us, x.dest), f = x.us.length - n;
+      if (n) toast(x.q === 'stock' ? (n === 1 ? 'El formulario volvió al stock ✓' : n + ' formularios volvieron al stock ✓') : `${n === 1 ? 'Formulario pasado' : n + ' formularios pasados'} a ${x.dest.txt.split(' · ')[0]} ✓`, 'ok');
+      if (f) toast(`${f} formulario${f === 1 ? '' : 's'} ya había${f === 1 ? '' : 'n'} cambiado: miralo en Formularios`, 'warn');
+    } catch (e) { toast('El trámite se canceló, pero los formularios no se pudieron cambiar: hacelo desde Formularios (' + (e.message || e) + ')', 'er'); }
+    if (window.FRM && FRM.ok) FRM.cargar(true);
+  }
+};
+function cancModal(titulo, quien, onOk, fe) {   // v3.9.355: fe = { tipos, ids } para preguntar por los formularios
   let m = document.getElementById('canc-modal'); if (!m) { m = document.createElement('div'); m.id = 'canc-modal'; m.addEventListener('mousedown', e => { if (e.target === m) m.remove(); }); document.body.appendChild(m); }
   window._cancOk = onOk;
   m.innerHTML = `<div class="soc-adb" style="max-width:480px"><div class="soc-adh"><b>🚫 ${_copaEsc(titulo)}</b><button onclick="document.getElementById('canc-modal').remove()">✕</button></div><div class="soc-adc">
@@ -8617,20 +8724,25 @@ function cancModal(titulo, quien, onOk) {
     <div style="font-size:12px;font-weight:700;color:var(--muted);margin-top:12px">¿Se le cobran los gastos que ya se hicieron? (obligatorio)</div>
     <label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px;cursor:pointer"><input type="radio" name="canc-cob" value="si" style="margin-top:3px"><span><b>Sí, se le cobran</b> · sin honorario, solo lo que se llegó a gastar, a lo que se le cobra</span></label>
     <label style="display:flex;gap:8px;align-items:flex-start;margin-top:4px;cursor:pointer"><input type="radio" name="canc-cob" value="no" style="margin-top:3px"><span><b>No, los absorbemos</b> · quedan como costo nuestro (se ven en Contabilidad → Resumen del mes)</span></label>
+    <div id="canc-fe"></div>
     <div style="font-size:12px;color:var(--muted);margin-top:8px">Sale de las listas en curso y pasa a 🚫 Canceladas. No se borra nada y se puede reactivar. Lo de los gastos se puede cambiar después en la ficha de Contabilidad.</div>
     <div id="canc-err" style="color:var(--red);font-size:12.5px;font-weight:700;margin-top:6px"></div>
     <div style="text-align:right;margin-top:14px"><button class="btn btn-s" onclick="document.getElementById('canc-modal').remove()">Volver</button> <button class="btn btn-p" id="canc-ok" onclick="cancConfirmar()">Confirmar</button></div></div></div>`;
   setTimeout(() => document.getElementById('canc-mot')?.focus(), 30);
+  FEP.canc = null; if (fe) FEP.cancMontar('canc-fe', fe.tipos, fe.ids);
 }
 async function cancConfirmar() {
   const mot = String(document.getElementById('canc-mot')?.value || '').trim(), e = document.getElementById('canc-err'), b = document.getElementById('canc-ok');
   if (mot.length < 3) { if (e) e.textContent = 'Escribí el motivo'; return; }
   const rc = document.querySelector('input[name="canc-cob"]:checked');   // v3.9.275: ¿se le cobran los gastos?
   if (!rc) { if (e) e.textContent = 'Elegí si se le cobran los gastos o los absorbemos'; return; }
+  const ff = FEP.cancFalta(); if (ff) { if (e) e.textContent = ff; return; }
   if (b) b.disabled = true;
-  const err = await window._cancOk(mot, rc.value === 'si');
+  const cx = FEP.canc, err = await window._cancOk(mot, rc.value === 'si');
   if (err) { if (e) e.textContent = /cancelado_cobra/i.test(err) ? 'Falta correr cancelados_gastos.sql en Supabase' : /cancelado/i.test(err) ? 'Falta correr cancelado.sql en Supabase' : 'Error: ' + err; if (b) b.disabled = false; return; }
+  FEP.canc = cx; const fx = FEP.cancTomar();
   const m = document.getElementById('canc-modal'); if (m) m.remove();
+  await FEP.cancAplicar(fx);
 }
 const cancUpd = (mot, cobra) => mot === null ? { cancelado: null, cancelado_motivo: null, cancelado_por: null, cancelado_cobra: null } : { cancelado: hoyLocal(), cancelado_motivo: mot, cancelado_por: ME?.nom || ME?.usr || null, cancelado_cobra: !!cobra };   // v3.9.275: + cancelado_cobra
 
@@ -8759,7 +8871,7 @@ function socCancelar(varias) {
     if (typeof registrarHistorial === 'function') ids.forEach(id => registrarHistorial('sociedades', id, [{ campo: 'Cancelada / No avanzó', ant: null, nuevo: hoyLocal() + ' · ' + mot + (cobra ? ' · gastos: se le cobran' : ' · gastos: los absorbemos') }]));
     window._socSelV = {}; toast(ids.length === 1 ? 'Operación marcada como cancelada' : ids.length + ' operaciones marcadas como canceladas', 'ok');
     await loadSociedades(); if (varias) socAlDia(); else socAsideRender();
-  });
+  }, { tipos: ['sociedad', 'johndeere'], ids });
 }
 async function socReactivar() {
   const id = document.getElementById('soc-id').value, r = SOCIEDADES.find(x => x.id === id); if (!r || !permPuedeEditar('soc.sociedades')) return;

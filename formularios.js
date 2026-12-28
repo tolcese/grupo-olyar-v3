@@ -357,7 +357,7 @@
       ${Object.keys(porTipo).length ? `<div class="frm-rangos" style="margin-bottom:10px">${Object.keys(porTipo).sort((a, b) => porTipo[b] - porTipo[a]).map(t => `<span>${tipoIc(t)} ${esc(tipoNom(t))}: <b>${porTipo[t]}</b></span>`).join('')}</div>` : ''}
       <div style="overflow-x:auto"><table class="frm-t"><thead><tr><th>Fecha</th><th>Producto</th><th class="n">Número</th><th>Para</th><th>Detalle</th><th>Nota</th><th>Cargó</th><th></th></tr></thead><tbody>
       ${ver.map(u => `<tr${u.estado === 'anulado' ? ' class="anul"' : ''}><td>${fD(u.uso_fecha)}</td><td><b>${esc(u.producto)}</b></td><td class="n">${nF(u.numero)}</td><td>${u.estado === 'anulado' ? '<span class="frm-chip rojo">Anulado</span>' : tipoIc(u.uso_tipo) + ' ' + esc(tipoNom(u.uso_tipo))}</td><td>${esc(u.uso_desc || '')}</td><td>${esc(u.obs || '')}</td><td>${esc(u.uso_por || '')}</td>
-        <td class="n">${ed ? `<button class="frm-b chico" title="Volver a dejarlo disponible (si se cargó por error)" onclick="FRM.liberar(${u.id})">↩</button>${u.estado === 'usado' ? `<button class="frm-b chico" title="Anular (roto, mal llenado…)" onclick="FRM.anular(${u.id})">❌</button>` : ''}` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="frm-vacio">Sin resultados</td></tr>'}
+        <td class="n" style="white-space:nowrap">${ed ? `<button class="frm-b chico" title="Volver a dejarlo disponible (si se cargó por error)" onclick="FRM.liberar(${u.id})">↩</button>${u.estado === 'usado' && u.uso_tipo !== 'venta' ? `<button class="frm-b chico" title="Pasarlo a otro trámite" onclick="FRM.pasar(${u.id})">➡️</button>` : ''}${u.estado === 'usado' ? `<button class="frm-b chico" title="Anular (roto, mal llenado…)" onclick="FRM.anular(${u.id})">❌</button>` : ''}` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="frm-vacio">Sin resultados</td></tr>'}
       </tbody></table></div>
       <div class="frm-pie">${total > 300 ? `<span class="frm-gr">Se muestran 300 de ${nF(total)}: usá los filtros.</span>` : `<span class="frm-gr">${nF(total)} número${total === 1 ? '' : 's'}</span>`}<button data-dl="1" class="frm-b" onclick="FRM.excel(this.closest('.frm-card').querySelector('table'),'Uso')">📊 Excel</button></div></div>`;
   }
@@ -615,6 +615,32 @@
     toast(`Usado${hechos.length > 1 ? 's' : ''}: ${u.prod} N° ${hechos.map(x => Number(x.numero)).sort((a, b) => a - b).map(nF).join(', ')} ✓`, 'ok');
     const vo = u.volverOp; FRM.modal = null; FRM.u = null; await FRM.cargar(true); if (vo) FRM.abrirOp(vo.tipo, vo.ref, vo.desc);
   };
+  // v3.9.355: ➡️ pasar formularios usados a otro trámite
+  FRM.pasar = function (ids, vo, solo) {   // solo = el que viene tildado
+    if (!FRM.puedeEditar()) return;
+    const us = FRM.uni.filter(u => [].concat(ids).includes(u.id) && u.estado === 'usado' && u.uso_tipo !== 'venta'); if (!us.length) return;
+    FRM._pas = { us, vo: vo || null };
+    FRM.modal = `<div class="frm-mt">➡️ Pasar a otro trámite</div>
+      <div class="frm-sub">Hoy está en: ${tipoIc(us[0].uso_tipo)} ${esc(tipoNom(us[0].uso_tipo))} · <b>${esc(us[0].uso_desc || '')}</b></div>
+      <div style="margin:8px 0">${us.map(u => `<label style="display:flex;flex-direction:row;gap:8px;align-items:center;font-size:13px;margin-top:4px;color:var(--ink)"><input type="checkbox" class="fep-u" value="${u.id}"${!solo || solo === u.id ? ' checked' : ''} style="width:auto"${us.length === 1 ? ' disabled' : ''}> <b>${esc(u.producto)}</b> N° ${nF(u.numero)}</label>`).join('')}</div>
+      <div class="frm-ct" style="margin-top:10px">¿A qué trámite?</div><div id="frm-pas"></div>
+      <div class="frm-gr" style="margin-top:8px">El gasto pasa al trámite nuevo. La fecha de uso y quién lo cargó no cambian.</div>
+      <div class="frm-pie"><button class="frm-b" onclick="${vo ? 'FRM.abrirOp(FRM._pas.vo.tipo,FRM._pas.vo.ref,FRM._pas.vo.desc)' : 'FRM.cerrar()'}">Volver</button><button class="frm-b pri" id="frm-pas-ok" onclick="FRM.pasarOk()">Pasar</button></div>`;
+    FRM.renderModal();
+    FEP.pick(document.getElementById('frm-pas'), { tipo: us[0].uso_tipo, us });
+  };
+  FRM.pasarOk = async function () {
+    const P = FRM._pas, d = FEP.st && FEP.st.dest, b = document.getElementById('frm-pas-ok'); if (!P || (b && b.disabled)) return;
+    const sel = [...document.querySelectorAll('.fep-u:checked')].map(c => Number(c.value)), us = P.us.filter(u => sel.includes(Number(u.id)));
+    if (!us.length) { toast('Tildá al menos un formulario', 'warn'); return; }
+    if (!d) { toast('Elegí a qué trámite pasan', 'warn'); return; }
+    if (b) b.disabled = true;
+    try {
+      const n = await FEP.pasar(us, d);
+      if (n < us.length) toast('Alguno ya había cambiado: revisá la lista', 'warn'); if (n) toast(`${n === 1 ? 'Formulario pasado' : n + ' formularios pasados'} a ${d.txt.split(' · ')[0]} ✓`, 'ok');
+    } catch (e) { toast('Error: ' + (e.message || e), 'er'); if (b) b.disabled = false; return; }
+    FRM.modal = null; await FRM.cargar(true); if (P.vo) FRM.abrirOp(P.vo.tipo, P.vo.ref, P.vo.desc);
+  };
   FRM.liberar = async function (id) {
     const x = FRM.uni.find(u => u.id === id); if (!x) return;
     if (x.uso_tipo === 'venta' && x.estado === 'usado') return FRM.deshacerVenta(x);
@@ -756,7 +782,7 @@
     FRM._vo = vo;
     FRM.modal = `<div class="frm-mt">📄 Formularios y escribanía</div><div class="frm-sub">${tipoIc(tipo)} ${esc(tipoNom(tipo))} · <b>${esc(desc || '')}</b></div>
       <div class="frm-ct" style="margin-top:10px">Formularios usados</div>
-      ${us.length ? `<table class="frm-t"><tbody>${us.map(u => `<tr><td><b>${esc(u.producto)}</b></td><td class="n">N° ${nF(u.numero)}</td><td>${fD(u.uso_fecha)}</td><td>${u.estado === 'anulado' ? '<span class="frm-chip rojo">Anulado</span>' : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="frm-gr">Ninguno todavía.</div>'}
+      ${us.length ? `<table class="frm-t"><tbody>${us.map(u => `<tr><td><b>${esc(u.producto)}</b></td><td class="n">N° ${nF(u.numero)}</td><td>${fD(u.uso_fecha)}</td><td>${u.estado === 'anulado' ? '<span class="frm-chip rojo">Anulado</span>' : ed && u.uso_tipo !== 'venta' ? `<button class="frm-b chico" title="Pasarlo a otro trámite" onclick="FRM.pasar(FRM.uni.filter(x=>x.uso_tipo===FRM._vo.tipo&&String(x.uso_ref)===FRM._vo.ref&&x.estado==='usado').map(x=>x.id),FRM._vo,${u.id})">➡️ Pasar</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="frm-gr">Ninguno todavía.</div>'}
       ${ed ? '<div style="margin-top:8px"><button class="frm-b chico" style="margin:0" onclick="FRM.abrirUsar(null,{tipo:FRM._vo.tipo,ref:FRM._vo.ref,desc:FRM._vo.desc,volver:FRM._vo})">✍️ Usar formularios</button></div>' : ''}
       <div class="frm-ct" style="margin-top:16px">Envíos a escribanía</div>
       ${E.err ? `<div class="frm-gr">${esc(E.err)}</div>` : en.length ? `<table class="frm-t"><tbody>${en.map(x => { const a = actoDe(x.acto_id) || {}; return `<tr><td><b>${esc(a.escribania || '')}</b></td><td>${esc(a.acto || '')}${x.cantidad > 1 ? ' × ' + x.cantidad : ''}</td><td>${fD(x.fecha)}</td><td>${esc(x.obs || '')}</td><td class="n">${edE ? `<button class="frm-b chico" onclick="FRM.envioBorrar(${x.id},FRM._vo)">✕</button>` : ''}</td></tr>`; }).join('')}</tbody></table>` : '<div class="frm-gr">Ninguno todavía.</div>'}
