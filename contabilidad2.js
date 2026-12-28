@@ -2527,7 +2527,7 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
     if (C2.cop.ok && C2.caja.ok) C2.cop.fac.filter(f => !f.anulada).forEach(f => {
       const t = facTipo(f), sec = COP_SEC[t]; if (!C2.puedeSeccion(sec)) return;
       const x = copFacCalc(f);
-      add({ key: 'copfac:' + f.id, origen: 'banco', area: f.tipo === 'varios' ? 'Banco · varios' : COP_NOM[t] || 'Banco', numero: f.numero, fecha: String(f.fecha).slice(0, 10), cliente: f.banco ? bancoDisplay(f.banco) : 'Banco', det: nOp(x.copias.length + x.ventas.length), neto: r2(x.total - x.P.iva), iva: x.P.iva, total: x.total, cobrado: x.cobrado, movs: x.movs, ganBase: x.copias.reduce((a, c) => a + (C2.copCalc(c).ganancia || 0), 0) + x.ventas.reduce((a, v) => a + fvTotal(v) - fvCosto(v.id), 0),
+      add({ key: 'copfac:' + f.id, origen: 'banco', area: f.tipo === 'varios' ? 'Banco · varios' : COP_NOM[t] || 'Banco', numero: f.numero, fecha: String(f.fecha).slice(0, 10), cliente: f.banco ? bancoDisplay(f.banco) : 'Banco', cuit: f.cuit || '', det: nOp(x.copias.length + x.ventas.length), neto: r2(x.total - x.P.iva), iva: x.P.iva, total: x.total, cobrado: x.cobrado, movs: x.movs, ganBase: x.copias.reduce((a, c) => a + (C2.copCalc(c).ganancia || 0), 0) + x.ventas.reduce((a, v) => a + fvTotal(v) - fvCosto(v.id), 0),
         ir: `C2.ir('${sec}');C2.copTab='facturas';C2.copFacId='${q(f.id)}';C2.render()`, cobrar: `C2.copCobrar('${q(f.id)}')` });
     });
     const socMulti = new Set(socGrupos('sociedad').filter(g => g.ops.length > 1).map(g => String(g.numero).trim().toLowerCase()));   // v3.9.212
@@ -2768,11 +2768,13 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
     const ids = new Set(xs.map(x => String(x.s.id)));
     if (Object.values(C2.soc.liq).some(l => l.fac_numero && !ids.has(String(l.sociedad_id)) && String(l.fac_numero).trim().toLowerCase() === numero.toLowerCase())) return mErr('Ya hay otra factura con ese número');
     bloquear(true); mErr('');
+    let cta = null; if (!jd) try { cta = await socCuenta(xs); } catch (e) { bloquear(false); return mErr(errTxt(e)); }   // v3.9.354
     const rows = xs.map(x => Object.assign({ sociedad_id: String(x.s.id), honorario: x.honorario, iva: x.iva, form_cobro: x.formCobro || null, fac_numero: numero, fac_fecha: fecha, actualizado_por: quien(), updated_at: new Date().toISOString() }, jd ? { reint_cobro: x.reint || null } : {}));
     const res = await SB.from('c2_soc_liq').upsert(rows, { onConflict: 'sociedad_id' });
     if (res.error) { bloquear(false); return mErr('Error: ' + errTxt(res.error)); }
     if (typeof registrarHistorial === 'function') xs.forEach(x => registrarHistorial('sociedades', x.s.id, [{ campo: 'contabilidad · factura', ant: null, nuevo: numero + ' · ' + x.total }]));
     C2.socSel = {}; C2.cerrarModal(); toast('Factura ' + numero + ' cargada (' + xs.length + ' operaci' + (xs.length !== 1 ? 'ones' : 'ón') + ') ✓', 'ok');
+    if (cta) await cuentaOk(cta.c.id, cta.refs);
     await cargarSociedades(); C2.render();
   };
 
@@ -2791,11 +2793,13 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
     xs.filter(x => copParaOtro(x.c)).forEach(x => gr(cvPara(x), x.cobro)); vs.forEach(y => gr(fvCli(y.v), y.total));
     const dest = [...new Set(xs.filter(x => pre[x.c.id]).map(cvPara).concat(vs.filter(y => preV[y.v.id]).map(y => fvCli(y.v))))], ini = dest.length === 1 && dest[0] !== 'Santander' ? dest[0].toUpperCase() : '';
     C2.modal('🧾 Factura · al banco o a un cliente', `
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
-        <label class="c2m-l">Banco o cliente<input type="text" id="c2cv-b" list="c2cv-bl" value="${esc(ini)}" placeholder="Ej.: COLUMBIA"><datalist id="c2cv-bl">${bancos.map(b => `<option value="${esc(b)}">`).join('')}</datalist></label>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 12px">
+        <label class="c2m-l">CUIT<input type="text" inputmode="numeric" id="c2cv-cu" value="" placeholder="30-12345678-9" autocomplete="off" oninput="C2.cuitEv('cuit')"></label>
+        <label class="c2m-l">Banco o cliente<input type="text" id="c2cv-b" list="c2cv-bl" value="${esc(ini)}" placeholder="Ej.: COLUMBIA" autocomplete="off" oninput="C2.cuitEv('nom')"><datalist id="c2cv-bl">${[...new Set(bancos.concat(C2.cli.L.filter(c => c.activo !== false).map(c => String(c.nombre).toUpperCase())))].map(b => `<option value="${esc(b)}">`).join('')}</datalist></label>
+        <div id="c2cv-ci" style="grid-column:1/-1;font-size:var(--c2-fs-sm);margin-top:-4px"></div>
         <label class="c2m-l">N° de factura<input type="text" id="c2cv-n" placeholder="Ej.: 0001-00001234"></label>
         <label class="c2m-l">Fecha de la factura<input type="date" id="c2cv-f" value="${hoy()}" max="${hoy()}"></label>
-        <label class="c2m-l">Observaciones<input type="text" id="c2cv-o"></label>
+        <label class="c2m-l" style="grid-column:1/-1">Observaciones<input type="text" id="c2cv-o"></label>
       </div>
       ${Object.keys(G).length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px"><span class="c2-f">Todo lo de un cliente:</span>${Object.entries(G).map(([k, g]) => `<button type="button" class="c2-btn" onclick="C2.cvDe('${esc(k)}','${esc(g.n.toUpperCase().replace(/['\\]/g, ''))}')">☑ ${esc(g.n)} (${g.c}) · ${$c(g.t)}</button>`).join('')}</div>` : ''}
       <div style="overflow-x:auto"><table class="c2-t" style="margin-top:12px"><thead><tr><th></th><th>Tipo</th><th>Operación</th><th>Finalizada</th><th class="n">IVA</th><th class="n">Total</th></tr></thead><tbody>
@@ -2806,11 +2810,36 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
       ${enTr.length ? `<div class="c2-note" style="margin-top:10px;background:var(--c2-pend-bg)">⏳ Todavía no se pueden facturar porque falta finalizarlos («Mandado por mail» en Informes): ${enTr.map(x => `<b>${esc(x.c.dominio || '—')}</b> (${esc(copPara(x.c))})`).join(', ')}.</div>` : ''}
       <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Tildá lo que va en esta factura. Al facturar quedan fijos honorario, IVA, envío, formularios, legalización y gastos de cada una. La ganancia cuenta en el mes en que pagan.</div>`,
       `<button class="c2-btn pri" onclick="C2.copConfirmarVarios()">Guardar factura</button>`);
+    C2._cu = { cu: 'c2cv-cu', nom: 'c2cv-b', out: 'c2cv-ci', may: true }; C2.cuitEv('nom');
     C2.cvTot();
   };
   const cvChk = () => [...document.querySelectorAll('#c2-modal input[data-para]')];
   C2.cvTot = function () { const L = cvChk().filter(e => e.checked), el = document.getElementById('c2cv-t'); if (el) el.innerHTML = L.length ? L.length + ' tildado' + (L.length !== 1 ? 's' : '') + ' · <b>' + $c(r2(L.reduce((a, e) => a + (num(e.dataset.m) || 0), 0))) + '</b>' : ''; };
-  C2.cvDe = function (k, nom) { cvChk().forEach(e => { e.checked = e.dataset.para === k; }); const b = document.getElementById('c2cv-b'); if (b) b.value = nom; C2.cvTot(); };
+  C2.cvDe = function (k, nom) { cvChk().forEach(e => { e.checked = e.dataset.para === k; }); const b = document.getElementById('c2cv-b'); if (b) b.value = nom; const cu = document.getElementById('c2cv-cu'); if (cu) cu.value = ''; C2.cuitEv('nom'); C2.cvTot(); };
+  // ── v3.9.354: CUIT al facturar → busca la cuenta del cliente (o la crea). Los bancos y John Deere no lo necesitan ──
+  const facSinCuit = n => { const k = CLIC.norm(n); return !!k && (k.startsWith('banco ') || ['santander', 'columbia', 'john deere'].concat(rfBancos().map(CLIC.norm), C2.coefBanco.map(c => CLIC.norm(c.banco))).includes(k)); };
+  C2.cuitEv = function (src) {
+    const o = C2._cu, cu = o && document.getElementById(o.cu), no = o && document.getElementById(o.nom), el = o && document.getElementById(o.out); if (!cu || !no || !el) return;
+    const L = C2.cli.L, M = t => o.may ? String(t).toUpperCase() : t;
+    if (src === 'cuit' && CLIC.ok(cu.value)) { const r = CLIC.buscar(L, cu.value, no.value); if (r.c && !r.completar) no.value = M(r.c.nombre); }
+    if (src === 'nom') { const c = L.find(x => x.activo !== false && CLIC.norm(x.nombre) === CLIC.norm(no.value)); if (c && CLIC.ok(c.cuit)) cu.value = CLIC.fmt(c.cuit); }
+    const d = CLIC.dig(cu.value), n = no.value.trim(); let t = '', k = 'c2-f';
+    if (!d && facSinCuit(n)) t = 'Para un banco o John Deere no hace falta CUIT.';
+    else if (!d) t = n ? 'Poné el CUIT: así va a la cuenta de ese cliente.' : 'Poné el CUIT y, si ya tiene cuenta, el nombre se completa solo.';
+    else if (!CLIC.ok(d)) { t = d.length < 11 ? 'Faltan números del CUIT.' : 'Ese CUIT no es válido: revisá los números.'; k = 'neg'; }
+    else { const r = CLIC.buscar(L, d, n); k = r.rep || r.choca ? 'neg' : 'pos';
+      t = r.rep ? 'Hay ' + r.rep.length + ' cuentas con ese CUIT: elegí el nombre (' + r.rep.map(c => c.nombre).join(' / ') + ').' : r.choca ? '«' + r.choca.nombre + '» ya tiene cuenta con otro CUIT.' : r.c ? '✓ Va a la cuenta de ' + r.c.nombre + (() => { const X = cliCalc(r.c.id); return X.neto >= 0.5 ? ' · hoy debe ' + $c(X.neto) : X.neto <= -0.5 ? ' · tiene a favor ' + $c(-X.neto) : ''; })() + '.' : n ? '➕ Cliente nuevo: se crea la cuenta «' + n + '».' : 'Ese CUIT no tiene cuenta: poné el nombre y se crea.'; }
+    el.className = k; el.textContent = t;
+  };
+  const cuitFalta = (cu, n) => !CLIC.dig(cu) && facSinCuit(n) ? '' : !CLIC.dig(cu) ? 'Poné el CUIT del cliente' : CLIC.ok(cu) ? '' : 'El CUIT no es válido: revisá los números';
+  // Sociedades: el cliente es la sociedad del trámite; si todavía no está en una cuenta, se asocia sola por su CUIT
+  async function socCuenta(xs) {
+    const V = await CLIC.vinculos(xs.map(x => 'soc:' + x.s.id)), ya = new Set(V.map(v => v.ref)), f = xs.filter(x => !ya.has('soc:' + x.s.id));
+    if (!f.length) return null;
+    const m = f.find(x => !CLIC.ok(x.s.cuit)); if (m) throw new Error('El CUIT de ' + (m.s.nombre_sociedad || 'la sociedad') + (m.s.cuit ? ' (' + m.s.cuit + ') no es válido' : ' no está cargado') + ': corregilo en Sociedades y volvé a facturar');
+    return { c: await CLIC.asegurar(f[0].s.cuit, f[0].s.nombre_sociedad), refs: f.map(x => 'soc:' + x.s.id) };
+  }
+  const cuentaOk = async (id, refs, mover) => { try { await CLIC.vincular(id, refs, mover); } catch (e) { toast('La factura se guardó, pero no se pudo asociar a la cuenta: ' + errTxt(e) + '. Hacelo desde Cuentas de clientes', 'warn'); } await cargarClientes(); };
   // v3.9.324: 🏦 Todos los del banco (Operaciones): lo terminado sin facturar de los 5 tipos, para facturar junto
   C2.bcoSel = C2.bcoSel || {};
   function vistaBanco() {
@@ -2847,6 +2876,7 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
     const vs = (C2.cop.vta || []).filter(v => selV.has(String(v.id))).map(fvCalc).filter(y => y.estado === 'sin');
     if (!xs.length && !vs.length) return mErr('Tildá al menos una operación');
     if (!banco) return mErr('Poné a qué banco o cliente va la factura');
+    const cuit = val('c2cv-cu'), cf = cuitFalta(cuit, banco); if (cf) return mErr(cf);   // v3.9.354
     if (!numero) return mErr('Poné el número de factura');
     if (!fecha) return mErr('Poné la fecha');
     if (fecha > hoy()) return mErr('La fecha no puede ser futura');
@@ -2856,7 +2886,15 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
     if (sinP.length) return mErr('Falta el precio de ' + sinP.join(', ') + ' en Contabilidad → Formularios');
     const tipos = [...new Set(xs.map(x => copTipo(x.c)))], tipo = !tipos.length ? 'informe' : tipos.length === 1 ? tipos[0] : 'varios';   // solo formularios: se ve en Informes Banco → Facturas
     bloquear(true); mErr('');
-    const rf = await SB.from('c2_copias_facturas').insert({ numero, fecha, obs, banco, creado_por: quien(), tipo }).select().single();
+    let cta = null;
+    if (CLIC.dig(cuit)) try {   // v3.9.354
+      const esp = CLIC.buscar(C2.cli.L, cuit, banco).c, eid = esp ? String(esp.id) : '';   // primero se revisa y recién después se crea la cuenta
+      const otros = (xs.length ? await CLIC.vinculos(xs.map(x => 'cop:' + x.c.id)) : []).filter(v => String(v.cliente_id) !== eid).map(v => ({ n: ((xs.find(x => 'cop:' + x.c.id === v.ref) || {}).c || {}).dominio, id: v.cliente_id }))
+        .concat(vs.filter(y => String(y.v.cliente_id) !== eid).map(y => ({ n: fvTxt(y.v), id: y.v.cliente_id })));
+      if (otros.length) throw new Error('«' + (otros[0].n || '—') + '» está en la cuenta de ' + ((cliDe(otros[0].id) || {}).nombre || 'otro cliente') + ', no en la de ' + banco + '. Destildalo o cambialo en Cuentas de clientes');
+      cta = await CLIC.asegurar(cuit, banco);
+    } catch (e) { bloquear(false); return mErr(errTxt(e)); }
+    const rf = await SB.from('c2_copias_facturas').insert(Object.assign({ numero, fecha, obs, banco, creado_por: quien(), tipo }, cta ? { banco: String(cta.nombre).toUpperCase(), cuit: CLIC.fmt(cuit), cliente_id: Number(cta.id) } : {})).select().single();
     if (rf.error) { bloquear(false); return mErr('Error: ' + errTxt(rf.error)); }
     const ahora = new Date().toISOString();
     const rows = xs.map(x => ({ copia_id: String(x.c.id), factura_id: rf.data.id, cobro: x.P.honorario, iva: x.P.iva, envio_cobro: x.P.envio, form_cobro: x.P.form, legal_cobro: x.P.legal, reint_cobro: x.P.reint || null, actualizado_por: quien(), updated_at: ahora }));
@@ -2872,6 +2910,7 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
     if (rl.error) { bloquear(false); await cargarCopias(); return mErr('La factura se creó pero no se pudieron asignar las operaciones: ' + rl.error.message); }
     if (typeof registrarHistorial === 'function') xs.forEach(x => registrarHistorial('copas_registrales', x.c.id, [{ campo: 'contabilidad · factura', ant: null, nuevo: numero + ' · ' + banco + ' · ' + x.cobro }]));
     C2.cerrarModal(); C2.copSel = {}; C2.bcoSel = {}; toast('Factura ' + numero + ' cargada (' + (xs.length + vs.length) + ' ítem' + (xs.length + vs.length !== 1 ? 's' : '') + ') ✓', 'ok');
+    if (cta) await cuentaOk(cta.id, xs.map(x => 'cop:' + x.c.id));
     await cargarCopias(); C2.render();
   };
 
@@ -2906,11 +2945,12 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
     if (f && C2.mesCerrado(f.fecha)) { toast(msgCerrado(f.fecha), 'warn'); return; }
     const pct = f ? String(num(f.iva_pct)) : '21', en30 = (() => { const d = new Date(); d.setDate(d.getDate() + 30); return d.toISOString().slice(0, 10); })();
     C2.modal(f ? '✏️ Editar factura ' + esc(f.numero) : '🧾 Nueva factura', `
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 12px">
         <label class="c2m-l">N° de factura<input type="text" id="c2fa-n" value="${esc(f ? f.numero : '')}" placeholder="Ej.: 0001-00001234"></label>
         <label class="c2m-l">Fecha<input type="date" id="c2fa-f" value="${f ? String(f.fecha).slice(0, 10) : hoy()}" max="${hoy()}"></label>
-        <label class="c2m-l">Cliente<input type="text" id="c2fa-cl" value="${esc(f ? f.cliente : pre.cliente || '')}" placeholder="Nombre o razón social"></label>
-        <label class="c2m-l">CUIT (opcional)<input type="text" id="c2fa-cu" value="${esc(f ? f.cuit || '' : '')}"></label>
+        <label class="c2m-l">CUIT<input type="text" inputmode="numeric" id="c2fa-cu" value="${esc(f ? f.cuit || '' : '')}" placeholder="30-12345678-9" autocomplete="off" oninput="C2.cuitEv('cuit')"></label>
+        <label class="c2m-l">Cliente<input type="text" id="c2fa-cl" list="c2fa-dl" value="${esc(f ? f.cliente : pre.cliente || '')}" placeholder="Nombre o razón social" autocomplete="off" oninput="C2.cuitEv('nom')"><datalist id="c2fa-dl">${C2.cli.L.filter(c => c.activo !== false).map(c => `<option value="${esc(c.nombre)}">`).join('')}</datalist></label>
+        <div id="c2fa-ci" style="grid-column:1/-1;font-size:var(--c2-fs-sm);margin-top:-4px"></div>
         <label class="c2m-l" style="grid-column:1/-1">Concepto<input type="text" id="c2fa-co" value="${esc(f ? f.concepto || '' : pre.concepto || '')}" placeholder="Qué se facturó"></label>
         <label class="c2m-l">Monto sin IVA<input type="text" inputmode="decimal" id="c2fa-ne" value="${f ? fmtIn(num(f.neto)) : ''}" placeholder="$ 0" oninput="C2.facPrev()"></label>
         <label class="c2m-l">IVA<select id="c2fa-ip" onchange="C2.facPrev()">${['21', '10.5', '27', '0'].map(v => `<option value="${v}"${String(num(pct)) === String(num(v)) ? ' selected' : ''}>${v === '0' ? 'Sin IVA' : v.replace('.', ',') + ' %'}</option>`).join('')}</select></label>
@@ -2920,6 +2960,7 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
       <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Cuando la cobres (💰 Registrar cobro), el ingreso queda en Caja y lo cobrado sin IVA suma a la ganancia del mes en que se cobra. El IVA aparece en IVA del mes.</div>
       ${!f && pre.area === 'cordoba' ? `<div class="c2-note" style="margin-top:8px;background:var(--c2-pend-bg)">Córdoba · ${pre.refs.length} trámite${pre.refs.length !== 1 ? 's' : ''} vinculado${pre.refs.length !== 1 ? 's' : ''}. Si lo cobrás con esta factura, no cargues el mismo cobro también en el trámite: se contaría dos veces.</div>` : ''}`,
       `<button class="c2-btn pri" onclick="C2.facGuardar(${f ? `'${f.id}'` : 'null'})">${f ? 'Guardar cambios' : 'Crear factura'}</button>`);
+    C2._cu = { cu: 'c2fa-cu', nom: 'c2fa-cl', out: 'c2fa-ci' }; C2.cuitEv(f && f.cuit ? '' : 'nom');
     C2.facPrev();
   };
   const facCalcIn = () => { const ne = r2(numIn(String(val('c2fa-ne') || '').trim()) || 0), p = Number(val('c2fa-ip') || 0) || 0, iv = r2(ne * p / 100); return { neto: ne, pct: p, iva: iv, total: r2(ne + iv) }; };
@@ -2932,14 +2973,17 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
     if (fecha > hoy()) return mErr('La fecha no puede ser futura');
     if (C2.mesCerrado(fecha)) return mErr(msgCerrado(fecha));
     if (!cliente) return mErr('Poné el cliente');
+    const cuit = val('c2fa-cu'), cf = cuitFalta(cuit, cliente); if (cf) return mErr(cf);   // v3.9.354
     if (!(x.neto > 0)) return mErr('El monto tiene que ser mayor a cero');
     if (facTodas().some(o => !o.anulada && o.key !== 'man:' + id && String(o.numero).trim().toLowerCase() === numero.toLowerCase())) return mErr('Ya hay una factura con ese número');
-    const row = { numero, fecha, cliente, cuit: String(val('c2fa-cu') || '').trim() || null, concepto: String(val('c2fa-co') || '').trim() || null, neto: x.neto, iva_pct: x.pct, iva: x.iva, total: x.total, vence: val('c2fa-v') || null };
+    const row = { numero, fecha, cliente, cuit: CLIC.fmt(cuit) || null, concepto: String(val('c2fa-co') || '').trim() || null, neto: x.neto, iva_pct: x.pct, iva: x.iva, total: x.total, vence: val('c2fa-v') || null };
     bloquear(true); mErr('');
+    let cta = null; if (CLIC.dig(cuit)) try { cta = await CLIC.asegurar(cuit, cliente); row.cliente = cta.nombre; } catch (e) { bloquear(false); return mErr(errTxt(e)); }
     const r = id ? await SB.from('c2_facturas').update(Object.assign(row, { actualizado_por: quien(), updated_at: new Date().toISOString() })).eq('id', Number(id))
-      : await SB.from('c2_facturas').insert(Object.assign(row, { creado_por: quien() }, C2._facPre && C2._facPre.area ? { area: C2._facPre.area, refs: C2._facPre.refs } : {}));
+      : await SB.from('c2_facturas').insert(Object.assign(row, { creado_por: quien() }, C2._facPre && C2._facPre.area ? { area: C2._facPre.area, refs: C2._facPre.refs } : {})).select('id').single();
     if (r.error) { bloquear(false); return mErr('Error: ' + errTxt(r.error)); }
     C2._facPre = null; C2.cerrarModal(); toast(id ? 'Factura actualizada ✓' : 'Factura ' + numero + ' creada ✓', 'ok');
+    if (cta) await cuentaOk(cta.id, ['man:' + (id || r.data.id)], true);
     await cargarFacturas(); C2.render();
   };
   // v3.9.273: volver a sin facturar una factura que ya tiene cobros. Solo tolcese y admin, con la contraseña de su usuario.
@@ -7805,10 +7849,12 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     if (Object.values(C2.soc.liq).some(l => l.fac_numero && String(l.sociedad_id) !== String(s.id) && String(l.fac_numero).trim().toLowerCase() === numero.toLowerCase())) return mErr('Ya hay otra operación con ese número de factura');
     if (x.facturada) return mErr('Ya está facturada');
     bloquear(true); mErr('');
+    let cta = null; if (socTipo(s) !== 'johndeere') try { cta = await socCuenta([x]); } catch (e) { bloquear(false); return mErr(errTxt(e)); }   // v3.9.354
     const res = await SB.from('c2_soc_liq').upsert({ sociedad_id: String(s.id), honorario: x.honorario, iva: x.iva, form_cobro: x.formCobro || null, reint_cobro: x.reint || null, fac_numero: numero, fac_fecha: fecha, actualizado_por: quien(), updated_at: new Date().toISOString() }, { onConflict: 'sociedad_id' });
     if (res.error) { bloquear(false); return mErr('Error: ' + errTxt(res.error)); }
     if (typeof registrarHistorial === 'function') registrarHistorial('sociedades', s.id, [{ campo: 'contabilidad · factura', ant: null, nuevo: numero + ' · ' + x.total }]);
     C2.cerrarModal(); toast('Factura ' + numero + ' cargada ✓', 'ok');
+    if (cta) await cuentaOk(cta.c.id, cta.refs);
     await cargarSociedades(); C2.render();
   };
 
@@ -9348,15 +9394,17 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   const cliDeRef = ref => { const v = C2.cli.V.find(x => x.ref === ref); return v ? cliDe(v.cliente_id) : null; };
   const copParaOtro = c => !!c && copTipo(c) === 'informe' && copPara(c) !== 'Santander';
   // un trámite visto desde la cuenta del cliente
+  const cbaFacCli = id => (C2.fac.items || []).find(f => { if (f.anulada || f.area !== 'cordoba' || !cliDeRef('man:' + f.id)) return false; let r = f.refs; try { if (typeof r === 'string') r = JSON.parse(r); } catch (e) { r = []; } return Array.isArray(r) && r.some(z => String(z) === String(id)); });
   function cliItem(ref) {
     const [tp, id] = String(ref).split(':'); const sm = L => r2(L.reduce((a, m) => a + (num(m.monto) || 0), 0));
     if (tp === 'cba') {
       const t = cbaT(id); if (!t) return null; const y = C2.cbaCalc(t);
       const cobros = y.ms.filter(m => m.tipo === 'ingreso'), dv = y.G.find(g => g.dev);
       const devPagos = dv ? y.ms.filter(m => m.tipo === 'egreso' && String(m.cba_concepto_id) === String(dv.cid)) : [];
-      const devM = dv ? dv.m : 0, devPag = dv ? dv.pag : 0, cargo = y.liq ? y.total : 0;
-      return { ref, tp, id, area: 'Córdoba', nom: (t.dominio || '—').toUpperCase(), sub: [t.comprador, t.agencia].filter(Boolean).join(' · '), fecha: String(t.ingreso_oficina || t.created_at || '').slice(0, 10), fLiq: y.LQ && y.LQ.f || '',
-        cargo, cobros, ef: y.efSin || 0, devM, devPag, devPagos, devCid: dv ? dv.cid : null, sinDatos: !y.liq,
+      const devM = dv ? dv.m : 0, devPag = dv ? dv.pag : 0, fcb = cbaFacCli(id);
+      const cargo = fcb ? r2(sm(cobros) + (y.efSin || 0)) : y.liq ? y.total : 0;   // v3.9.354: si va en una factura a mano, lo que falta se debe en la factura (no dos veces)
+      return { ref, tp, id, area: 'Córdoba', nom: (t.dominio || '—').toUpperCase(), sub: [t.comprador, t.agencia, fcb ? 'va en la factura ' + fcb.numero : ''].filter(Boolean).join(' · '), fecha: String(t.ingreso_oficina || t.created_at || '').slice(0, 10), fLiq: y.LQ && y.LQ.f || '',
+        cargo, cobros, ef: y.efSin || 0, devM, devPag, devPagos, devCid: dv ? dv.cid : null, sinDatos: !y.liq && !fcb,
         net: r2(cargo - sm(cobros) - (y.efSin || 0) - devM + devPag), ir: `C2.verTramite(${t.id})` };
     }
     if (tp === 'soc') {
@@ -9376,6 +9424,11 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       return { ref, tp, id, area: COP_NOM[copTipo(c)], nom: (c.dominio || '—').toUpperCase(), sub: [c.nombre, copTipo(c) === 'informe' ? 'para ' + copPara(c) : ''].filter(Boolean).join(' · '), fecha: String(c.fecha_pedido || '').slice(0, 10), fLiq: '',
         cargo, cobros, ef: 0, devM: 0, devPag: 0, devPagos: [], devCid: null, sinDatos: !cargo,
         net: cargo - cobros.reduce((a, m) => a + (num(m.monto) || 0), 0), ir: `C2.verCopiaContab('${esc(String(c.id))}')` };
+    }
+    if (tp === 'man') {   // v3.9.354: factura hecha a mano
+      const f = facM(id); if (!f || f.anulada) return null; const cobros = facMCobros(f.id), tot = num(f.total) || 0;
+      return { ref, tp, id, area: 'Factura', nom: 'N° ' + f.numero, sub: f.concepto || 'hecha a mano', fecha: String(f.fecha).slice(0, 10), fLiq: '', cargo: tot, cobros, ef: 0, devM: 0, devPag: 0, devPagos: [], devCid: null, sinDatos: false, fact: true,
+        net: tot - cobros.reduce((a, m) => a + (num(m.monto) || 0), 0), ir: `C2.facVer('man:${f.id}')` };
     }
     if (tp === 'vf') {   // v3.9.347: venta de formularios
       const v = fvDe(id); if (!v) return null; const y = fvCalc(v);
@@ -9409,7 +9462,8 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const usados = new Set(C2.cli.V.map(v => v.ref)), out = [];
     (C2.caja.cba && C2.caja.cba.tram || []).filter(cbaEnContab).forEach(t => { const r = 'cba:' + t.id; if (!usados.has(r)) out.push({ ref: r, area: 'Córdoba', nom: (t.dominio || '—').toUpperCase(), sub: [t.comprador, t.agencia].filter(Boolean).join(' · '), q: [t.dominio, t.comprador, t.agencia, t.dni].join(' '), k: String(t.agencia || '').trim() || String(t.comprador || '').trim(), kc: String(t.agencia || '').trim() ? '' : String(t.dni || '').trim() }); });
     (C2.soc.socs || []).filter(s => socTipo(s) !== 'johndeere').forEach(s => { const r = 'soc:' + s.id; if (!usados.has(r)) out.push({ ref: r, area: 'Sociedades', nom: s.nombre_sociedad || '—', sub: s.cuit ? 'CUIT ' + s.cuit : '', q: [s.nombre_sociedad, s.cuit].join(' '), k: String(s.nombre_sociedad || '').trim(), kc: String(s.cuit || '').trim() }); });
-    (C2.cop.copias || []).filter(copParaOtro).forEach(c => { const r = 'cop:' + c.id; if (!usados.has(r)) out.push({ ref: r, area: 'Informes Banco', nom: (c.dominio || '—').toUpperCase(), sub: [c.nombre, 'para ' + copPara(c)].join(' · '), q: [c.dominio, c.nombre, copPara(c), c.dni].join(' '), k: copPara(c), kc: '' }); });
+    (C2.cop.copias || []).filter(copParaOtro).forEach(c => { const r = 'cop:' + c.id; if (!usados.has(r)) out.push({ ref: r, area: 'Informes Banco', nom: (c.dominio || '—').toUpperCase(), sub: [c.nombre, 'para ' + copPara(c)].join(' · '), q: [c.dominio, c.nombre, copPara(c), c.dni].join(' '), k: copPara(c), kc: String(c.pasos && c.pasos._para_cuit || '') }); });
+    (C2.fac.items || []).filter(f => !f.anulada).forEach(f => { const r = 'man:' + f.id; if (!usados.has(r)) out.push({ ref: r, area: 'Factura', nom: 'N° ' + f.numero, sub: [f.cliente, f.concepto].filter(Boolean).join(' · '), q: [f.numero, f.cliente, f.cuit].join(' '), k: String(f.cliente || '').trim(), kc: String(f.cuit || '') }); });   // v3.9.354
     return out;
   }
   const cliNorm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -9417,7 +9471,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
 
   function vistaClientes() {
     const k = C2.cli, w = cliW();
-    const head = `${kicker()}<div class="c2-h1">👥 Cuentas de clientes</div><div class="c2-sub">Lo que debe cada cliente y la plata que tiene a favor, sumando sus trámites de Córdoba, Sociedades, Informes Banco (para otro) y las ventas de formularios.</div>`;
+    const head = `${kicker()}<div class="c2-h1">👥 Cuentas de clientes</div><div class="c2-sub">Lo que debe cada cliente y la plata que tiene a favor, sumando sus trámites de Córdoba, Sociedades, Informes Banco (para otro), las ventas de formularios y las facturas hechas a mano.</div>`;
     if (!k.ok) return head + (k.err === 'faltaSQL' ? avisoSQL('las cuentas de clientes', 'sql/clientes_cuentas.sql') : avisoCarga('las cuentas de clientes', k.err));
     if (C2.cliSin) return vistaSinCliente(w);   // v3.9.321
     if (C2.cliId && cliDe(C2.cliId)) return head.replace('<div class="c2-h1">👥 Cuentas de clientes</div>', '') + vistaCliente(C2.cliId, w);
@@ -9483,7 +9537,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   C2.cliAuto = function () {
     if (!cliW()) return;
     const G = {}; cliCandidatos().filter(x => x.k).forEach(x => { const k = cliNorm(x.k); (G[k] = G[k] || { nom: x.k, cuit: x.kc || '', refs: [], areas: new Set() }).refs.push(x.ref); G[k].areas.add(x.area); if (!G[k].cuit && x.kc) G[k].cuit = x.kc; });
-    const P = Object.entries(G).map(([k, g]) => Object.assign(g, { k, ex: C2.cli.L.find(c => c.activo !== false && cliNorm(c.nombre) === k) })).sort((a, b) => b.refs.length - a.refs.length || a.nom.localeCompare(b.nom));
+    const P = Object.entries(G).map(([k, g]) => Object.assign(g, { k, ex: C2.cli.L.find(c => c.activo !== false && cliNorm(c.nombre) === k) || (CLIC.ok(g.cuit) && CLIC.buscar(C2.cli.L, g.cuit, g.nom).c) || undefined })).sort((a, b) => b.refs.length - a.refs.length || a.nom.localeCompare(b.nom));
     const sinK = cliCandidatos().filter(x => !x.k).length;
     if (!P.length) { toast('No hay trámites con agencia, comprador, sociedad o «Para» para agrupar', 'warn'); return; }
     C2._cliAuto = P; C2._cliAutoSel = Object.fromEntries(P.map(g => [g.k, true]));
@@ -9556,6 +9610,9 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const nombre = String(val('c2cl-n') || '').trim(); if (!nombre) return mErr('Poné el nombre del cliente');
     const otro = C2.cli.L.find(c => c.activo !== false && cliNorm(c.nombre) === cliNorm(nombre) && String(c.id) !== String(id));
     if (otro) return mErr('Ya hay un cliente con ese nombre');
+    const cuN = CLIC.dig(val('c2cl-c')), cuA = CLIC.dig((id && cliDe(id) || {}).cuit);   // v3.9.354
+    if (cuN !== cuA && cuN.length > 8 && !CLIC.ok(cuN)) return mErr('El CUIT no es válido: revisá los números');
+    const mis = cuN && cuN !== cuA && C2.cli.L.find(c => c.activo !== false && CLIC.dig(c.cuit) === cuN && String(c.id) !== String(id)); if (mis) return mErr('Ese CUIT ya es de ' + mis.nombre);
     const row = { nombre, cuit: String(val('c2cl-c') || '').trim() || null, telefono: String(val('c2cl-t') || '').trim() || null, notas: String(val('c2cl-o') || '').trim() || null };
     bloquear(true); mErr('');
     const r = id ? await SB.from('c2_clientes').update(Object.assign(row, { actualizado_por: quien(), updated_at: new Date().toISOString() })).eq('id', id).select().single()

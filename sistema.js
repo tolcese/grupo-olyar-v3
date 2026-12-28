@@ -5801,6 +5801,44 @@ async function copaReactivar(id) {
   toast(_copaTxt('Copia reactivada ✓'), 'ok'); COPAS_TAB = 'curso'; closeCopaForm();
 }
 
+// v3.9.354: cuentas de clientes por CUIT (la usan Informes Banco y Contabilidad al facturar)
+const CLIC = {
+  dig: v => String(v || '').replace(/\D/g, ''),
+  norm: s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(),
+  ok(v) { const d = CLIC.dig(v); if (d.length !== 11) return false; let s = 0; [5, 4, 3, 2, 7, 6, 5, 4, 3, 2].forEach((m, i) => { s += m * Number(d[i]); }); let z = 11 - (s % 11); if (z === 11) z = 0; if (z === 10) z = 9; return z === Number(d[10]); },
+  fmt(v) { const d = CLIC.dig(v); return d.length === 11 ? d.slice(0, 2) + '-' + d.slice(2, 10) + '-' + d.slice(10) : String(v || '').trim(); },
+  // busca la cuenta: por CUIT; si no está, por nombre (y le completa el CUIT si le faltaba o estaba mal)
+  buscar(L, cuit, nombre) {
+    const A = (L || []).filter(c => c.activo !== false), d = CLIC.dig(cuit), n = CLIC.norm(nombre);
+    const P = d.length === 11 ? A.filter(c => CLIC.dig(c.cuit) === d) : [], N = n ? A.find(c => CLIC.norm(c.nombre) === n) : null;
+    if (P.length === 1) return { c: P[0] };
+    if (P.length > 1) { const x = P.find(c => CLIC.norm(c.nombre) === n); return x ? { c: x } : { rep: P }; }
+    if (N) return CLIC.ok(N.cuit) && d.length === 11 ? { choca: N } : { c: N, completar: true };
+    return { nuevo: true };
+  },
+  async asegurar(cuit, nombre) {   // devuelve la cuenta (la crea si no existe); tira error con el motivo
+    if (!CLIC.ok(cuit)) throw new Error('El CUIT no es válido: revisá los números');
+    const l = await SB.from('c2_clientes').select('*').eq('activo', true); if (l.error) throw l.error;
+    const r = CLIC.buscar(l.data, cuit, nombre), q = ME?.nom || ME?.usr || null;
+    if (r.rep) throw new Error('Ese CUIT está en ' + r.rep.map(c => '«' + c.nombre + '»').join(' y ') + '. Poné el nombre tal cual de la que corresponde o corregilo en Cuentas de clientes');
+    if (r.choca) throw new Error('«' + r.choca.nombre + '» ya tiene cuenta con otro CUIT (' + CLIC.fmt(r.choca.cuit) + '). Revisá el CUIT o el nombre');
+    if (r.c && !r.completar) return r.c;
+    if (r.c) { const u = await SB.from('c2_clientes').update({ cuit: CLIC.fmt(cuit), actualizado_por: q, updated_at: new Date().toISOString() }).eq('id', r.c.id); if (u.error) throw u.error; return Object.assign({}, r.c, { cuit: CLIC.fmt(cuit) }); }
+    if (!String(nombre || '').trim()) throw new Error('Poné el nombre del cliente');
+    const i = await SB.from('c2_clientes').insert({ nombre: String(nombre).trim(), cuit: CLIC.fmt(cuit), creado_por: q }).select().single(); if (i.error) throw i.error;
+    return Object.assign({ nuevo: true }, i.data);
+  },
+  async vinculos(refs) { const r = await SB.from('c2_cliente_vinc').select('id,cliente_id,ref').in('ref', refs).eq('anulado', false); if (r.error) throw r.error; return r.data || []; },
+  async vincular(id, refs, mover) {   // asocia los trámites a la cuenta; los que ya están en otra solo se cambian con mover
+    if (!refs.length) return;
+    const V = await CLIC.vinculos(refs), q = ME?.nom || ME?.usr || null, otros = V.filter(v => String(v.cliente_id) !== String(id));
+    if (mover && otros.length) { const u = await SB.from('c2_cliente_vinc').update({ anulado: true, anulado_por: q, anulado_at: new Date().toISOString() }).in('id', otros.map(v => v.id)); if (u.error) throw u.error; }
+    const ya = new Set((mover ? V.filter(v => !otros.includes(v)) : V).map(v => v.ref)), nue = refs.filter(r => !ya.has(r));
+    if (nue.length) { const i = await SB.from('c2_cliente_vinc').insert(nue.map(ref => ({ cliente_id: Number(id), ref, creado_por: q }))); if (i.error) throw i.error; }
+  }
+};
+window.CLIC = CLIC;
+
 // v3.9.319: Informes Banco · «Para: Santander / Otro» (se guarda en pasos._para; vacío = Santander)
 function copaPara(c) { const v = c && c.pasos && c.pasos._para; return v && String(v).trim() ? String(v).trim() : 'Santander'; }
 function copaParaPintar(c) {
@@ -5810,9 +5848,30 @@ function copaParaPintar(c) {
   document.getElementById('copa-para').value = otro ? 'otro' : 'Santander';
   document.getElementById('copa-para-otro').value = otro ? v : '';
   { const m = c && c.pasos && Number(c.pasos._monto); document.getElementById('copa-para-monto').value = otro && m ? Math.round(m).toLocaleString('es-AR') : ''; }   // v3.9.320: lo que se le cobra (cuenta del cliente)
+  document.getElementById('copa-para-cuit').value = otro ? CLIC.fmt(c.pasos._para_cuit || '') : '';   // v3.9.354
   copaParaCambio();
+  if (COPAS_MODO === 'informe') copaParaClientes();
 }
-function copaParaCambio() { const v = document.getElementById('copa-para').value === 'otro' ? '' : 'none'; ['copa-para-otro', 'copa-para-monto'].forEach(id => { const o = document.getElementById(id); if (o) o.style.display = v; }); }
+let _copaCli = [];
+async function copaParaClientes() {   // v3.9.354: cuentas que ya existen, para completar el CUIT o el nombre solo
+  try { const r = await SB.from('c2_clientes').select('id,nombre,cuit,activo').eq('activo', true).order('nombre'); if (r.error) throw r.error; _copaCli = r.data || []; } catch (e) { _copaCli = []; }
+  const dl = document.getElementById('copa-para-dl'); if (dl) dl.innerHTML = _copaCli.map(c => '<option value="' + String(c.nombre).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + '">').join('');
+  copaParaCuit('nom');
+}
+function copaParaCuit(src) {
+  const cu = document.getElementById('copa-para-cuit'), no = document.getElementById('copa-para-otro'), el = document.getElementById('copa-para-info'); if (!cu || !no || !el) return;
+  if (src === 'cuit' && CLIC.ok(cu.value)) { const r = CLIC.buscar(_copaCli, cu.value, no.value); if (r.c && !r.completar) no.value = r.c.nombre; }
+  if (src === 'nom') { const c = _copaCli.find(x => CLIC.norm(x.nombre) === CLIC.norm(no.value)); if (c && CLIC.ok(c.cuit)) cu.value = CLIC.fmt(c.cuit); }
+  const d = CLIC.dig(cu.value), n = no.value.trim(); let t = '', col = 'var(--muted)';
+  if (document.getElementById('copa-para').value === 'otro') {
+    if (!d) t = 'Poné el CUIT: así va a la cuenta de ese cliente.';
+    else if (!CLIC.ok(d)) { t = d.length < 11 ? 'Faltan números del CUIT.' : 'Ese CUIT no es válido: revisá los números.'; col = '#b45309'; }
+    else { const r = CLIC.buscar(_copaCli, d, n); col = r.rep || r.choca ? '#b45309' : '#047857';
+      t = r.rep ? 'Hay ' + r.rep.length + ' cuentas con ese CUIT: elegí el nombre (' + r.rep.map(c => c.nombre).join(' / ') + ').' : r.choca ? '«' + r.choca.nombre + '» ya tiene cuenta con otro CUIT.' : r.c ? '✓ Va a la cuenta de ' + r.c.nombre + '.' : n ? '➕ Cliente nuevo: se crea la cuenta «' + n + '».' : 'Ese CUIT no tiene cuenta: poné el nombre y se crea.'; }
+  }
+  el.textContent = t; el.style.color = col;
+}
+function copaParaCambio() { const v = document.getElementById('copa-para').value === 'otro' ? '' : 'none'; ['copa-para-cuit', 'copa-para-otro', 'copa-para-monto', 'copa-para-info'].forEach(id => { const o = document.getElementById(id); if (o) o.style.display = v; }); copaParaCuit(); }
 
 function closeCopaForm() {
   showV('copas');
@@ -5841,6 +5900,11 @@ async function saveCopa() {
     const pv = document.getElementById('copa-para').value, po = document.getElementById('copa-para-otro').value.trim();
     if (pv === 'otro' && !po) { toast('Poné para quién es el informe','er'); return; }
     pasos._para = pv === 'otro' ? po : 'Santander';
+    if (pv === 'otro') {   // v3.9.354: CUIT obligatorio
+      const pc = document.getElementById('copa-para-cuit').value;
+      if (!CLIC.ok(pc)) { toast(CLIC.dig(pc) ? 'El CUIT no es válido: revisá los números' : 'Poné el CUIT de para quién es el informe','er'); return; }
+      pasos._para_cuit = CLIC.dig(pc);
+    }
     const pm = Number(String(document.getElementById('copa-para-monto').value || '').replace(/\./g, '').replace(',', '.'));   // v3.9.320
     if (pv === 'otro' && pm > 0) pasos._monto = Math.round(pm * 100) / 100;
   }
@@ -5865,10 +5929,22 @@ async function saveCopa() {
   };
   const loc = { nombre, dni, dominio, sucursal: upd.sucursal, fechaPedido: fPedido, fechaEntregada: upd.fecha_entregada, pedidoPor: upd.pedido_por, estado, obs: upd.observaciones, pasos, gestor, ...(cambiaEstado ? { estadoAt: ahora, estadoPor: quien } : {}) };
   const btn = document.getElementById('copa-guardar'); if (btn) btn.disabled = true;
+  let cta = null;   // v3.9.354: la cuenta del cliente (se crea si el CUIT es nuevo)
+  if (COPAS_MODO === 'informe' && pasos._para_cuit) {
+    try { cta = await CLIC.asegurar(pasos._para_cuit, pasos._para); pasos._para = cta.nombre; } catch (e) { if (btn) btn.disabled = false; toast(e.message || 'No se pudo buscar la cuenta del cliente', 'er'); return; }
+  }
+  const asociar = async cid => {
+    const cuA = ant && ant.pasos && ant.pasos._para_cuit;
+    try {
+      if (cta) { await CLIC.vincular(cta.id, ['cop:' + cid], !!cuA && cuA !== pasos._para_cuit); if (cta.nuevo) toast('Cuenta nueva: ' + cta.nombre + ' ✓', 'ok'); }
+      else if (cuA && COPAS_MODO === 'informe') { const { error } = await SB.from('c2_cliente_vinc').update({ anulado: true, anulado_por: quien, anulado_at: ahora }).eq('ref', 'cop:' + cid).eq('anulado', false); if (error) throw error; }   // pasó a Santander
+    } catch (e) { toast('Se guardó, pero no se pudo asociar a la cuenta del cliente: ' + (e.message || e), 'warn'); }
+  };
   try {
     if (id) {
       const { error } = await SB.from('copas_registrales').update(upd).eq('id', id);
       if (error) throw error;
+      await asociar(id);
       if (ant) Object.assign(ant, loc);
       if (cambiaEstado && typeof registrarHistorial === 'function') registrarHistorial('copas_registrales', id, [{ campo: 'estado', ant: ant ? copaEstadoDe(ant) : null, nuevo: estado }]);
       toast(_copaTxt('Copia registral actualizada ✓'),'ok');
@@ -5883,6 +5959,7 @@ async function saveCopa() {
       const row = { id: newId, nro_tramite: nro, ...upd, ...(COPAS_MODO !== 'copia' ? { tipo: COPAS_MODO } : {}) };
       const { error } = await SB.from('copas_registrales').insert(row);
       if (error) throw error;
+      await asociar(newId);
       COPAS_CACHE.unshift({ id: newId, nroTramite: nro, ...loc, tipo: COPAS_MODO });
       if (typeof registrarHistorial === 'function') registrarHistorial('copas_registrales', newId, [{ campo: 'creado', ant: null, nuevo: nro || loc.nombre || null }]);   // v3.9.350: el alta también queda en el historial
       toast(_copaTxt('Copia registral creada ✓'),'ok');
