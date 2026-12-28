@@ -409,11 +409,12 @@ body.vin-bg{--c2-acc:#7b1e3a;--c2-acc-bg:#f9e8ec;--c2-acc-line:#dba6b4;--c2-acc-
 #v-contabilidad2 .vin input[type=search],#v-contabilidad2 .vin input[type=text],#v-contabilidad2 .vin select{border:1.5px solid #e6d9d3;border-radius:9px;padding:8px 11px;font:500 13.5px Inter,sans-serif;background-color:#fff;color:var(--ink);box-sizing:border-box}#v-contabilidad2 .vin select{appearance:none;-webkit-appearance:none;padding-right:28px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%237b1e3a' stroke-width='1.6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}#v-contabilidad2 .vin input[type=search]{flex:1 1 220px;max-width:380px}#v-contabilidad2 .vin input:focus,#v-contabilidad2 .vin select:focus{outline:2px solid var(--c2-acc-line);border-color:var(--c2-acc)}
 #v-contabilidad2 .vin-ay{overflow:visible;border:none;background:none;padding:0;margin:0;box-shadow:none;border-radius:0}#v-contabilidad2 .vin a{color:var(--c2-acc)}#v-contabilidad2 .vin .c2-kpi .c2-f{font-size:12px !important}#v-contabilidad2 .vin td .vin-ac.fin{min-width:214px}.vin-ay{position:relative;font-size:14px;font-weight:500}#v-contabilidad2 .vin-ay summary{display:block;padding:0;margin:0;box-sizing:border-box;list-style:none;cursor:pointer;width:28px;height:28px;font-size:15px;line-height:25px;text-align:center;border-radius:13px;border:1.5px solid var(--c2-acc-line);color:var(--c2-acc);font-weight:800;background:#fff}.vin-ay summary::-webkit-details-marker{display:none}.vin-ay>div{position:absolute;z-index:20;top:34px;left:-60px;width:min(360px,74vw);background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:0 12px 30px rgba(74,16,34,.18);color:var(--ink);line-height:1.5}
 .vin-av{background:#fff5f5;border:1.5px solid #f3b4b4;border-radius:14px;padding:12px 16px;margin-bottom:14px;font-size:14px;line-height:1.5}.vin-av>div{display:flex;gap:8px;padding:3px 0}.vin-ks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 16px}.vin-k{text-align:left;background:#fff;border:1.5px solid #eadfd9;border-radius:16px;padding:16px;cursor:pointer;font-family:Inter,sans-serif;color:var(--ink);min-width:0}.vin-k span{display:block;font-size:13px;font-weight:700;color:#6b5a55}.vin-k b{display:block;font-size:clamp(18px,2vw,25px);font-weight:900;margin:6px 0 3px;font-variant-numeric:tabular-nums;white-space:nowrap}.vin-k small{font-size:12.5px;color:#7a6a65}.vin-k.re b{color:#b91c1c}.vin-k.am b{color:#92400e}.vin-k.gr b{color:#15803d}
-.vin-g{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin:0 0 18px}.vin-c{display:flex;flex-direction:column;align-items:center;text-align:center;background:#fff;border:1.5px solid #eadfd9;border-radius:18px;padding:18px 8px 16px;cursor:pointer;font-family:Inter,sans-serif;color:var(--ink);transition:all .15s;box-shadow:0 2px 8px rgba(74,16,34,.06);min-width:0}.vin-c i{font-style:normal;width:76px;height:76px;line-height:76px;font-size:42px;border-radius:22px;margin-bottom:10px}.vin-c b{font-size:16px;font-weight:800}.vin-c small{font-size:12.5px;color:#7a6a65;margin-top:4px;line-height:1.35}.vin-c:hover,.vin-k:hover{border-color:var(--c2-acc);box-shadow:0 10px 24px rgba(74,16,34,.14);transform:translateY(-2px)}.vin-c:focus-visible,.vin-k:focus-visible{outline:3px solid var(--c2-acc-line);outline-offset:2px}
+.vin-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;margin:0 0 18px}.vin-c{display:flex;flex-direction:column;align-items:center;text-align:center;background:#fff;border:1.5px solid #eadfd9;border-radius:18px;padding:18px 8px 16px;cursor:pointer;font-family:Inter,sans-serif;color:var(--ink);transition:all .15s;box-shadow:0 2px 8px rgba(74,16,34,.06);min-width:0}.vin-c i{font-style:normal;width:76px;height:76px;line-height:76px;font-size:42px;border-radius:22px;margin-bottom:10px}.vin-c b{font-size:16px;font-weight:800}.vin-c small{font-size:12.5px;color:#7a6a65;margin-top:4px;line-height:1.35}.vin-c:hover,.vin-k:hover{border-color:var(--c2-acc);box-shadow:0 10px 24px rgba(74,16,34,.14);transform:translateY(-2px)}.vin-c:focus-visible,.vin-k:focus-visible{outline:3px solid var(--c2-acc-line);outline-offset:2px}
 .vin-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:14px;align-items:start}.vin-ch{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}#v-contabilidad2 .vin-ch .c2-btn{padding:5px 10px;font-size:12.5px}.vin-li{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:10px 2px;border-top:1px solid #f3ece8;font-size:14px}.vin-li.ir{cursor:pointer}.vin-li.ir:hover{background:var(--c2-acc-soft)}.vin-li>div{min-width:0}.vin-li small{display:block;font-size:12.5px;color:#7a6a65;margin-top:3px;line-height:1.45}.vin-li .d{text-align:right;flex:none}.vin-li .m{font-weight:800;font-variant-numeric:tabular-nums}
 .vin-vs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:14px}.vin-tp{grid-column:1/-1;font-size:16px;font-weight:800;color:#4a1022;margin:6px 0 -4px}.vin-v{background:#fff;border:1.5px solid #eadfd9;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:12px;font-size:13.5px;min-width:0}.vin-v .vh{display:flex;gap:12px;align-items:center}.vin-v .vh>div{min-width:0}.vin-v i{font-style:normal;flex:none;width:52px;height:52px;line-height:52px;text-align:center;font-size:28px;border-radius:14px}.vin-v .vh b{display:block;font-size:16px;font-weight:800;line-height:1.25}.vin-v small{display:block;font-size:12.5px;color:#7a6a65}.vin-v .vp{display:flex;gap:16px;flex-wrap:wrap}.vin-v .vp b{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}.vin-v .vp b.c{font-weight:600;color:#6b5a55}.vin-v .vs{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#e9f8ee;color:#14632f;border-radius:10px;padding:9px 12px}.vin-v .vs b{font-size:16px;font-weight:900}.vin-v.no .vs{background:#f3f1ef;color:#6b5a55}.vin-v .vd{color:#6b5a55;line-height:1.6}.vin-v .va{margin-top:auto;border-top:1px solid #f3ece8;padding-top:12px;display:flex;flex-direction:column;gap:10px}.vin-v .va label{display:flex;align-items:center;gap:8px;font-weight:700}#v-contabilidad2 .vin-v .va input{width:70px;text-align:right}.vin-v .va .vin-ac{gap:6px}
 .vin-pie{position:sticky;bottom:10px;z-index:5;margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border:1.5px solid var(--c2-acc-line);border-radius:14px;padding:10px 14px;box-shadow:0 8px 24px rgba(74,16,34,.18);font-size:14px}#v-contabilidad2 .vin .c2-kpi .l{text-transform:none;letter-spacing:0;font-size:13px}#v-contabilidad2 .vin .c2-kpi .v{font-size:20px}
 @media(max-width:1000px){.vin-g{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:800px){.vin-ks{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.vin-ay>div{position:fixed;left:12px;right:12px;top:130px;width:auto}.vin-g{grid-template-columns:repeat(2,minmax(0,1fr))}.vin-k{padding:12px}.vin-tt{font-size:22px}#v-contabilidad2 .vin .c2-card{padding:14px}#v-contabilidad2 .vin .c2-kpis{grid-template-columns:repeat(2,minmax(0,1fr)) !important}#v-contabilidad2 .vin input[type=search]{max-width:none;flex-basis:100%}}
+.vin-bo{margin-bottom:12px;padding:0!important;overflow:hidden}.vin-bo .bh{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;padding:12px 16px}.vin-bo .bh>button{flex:1 1 220px;text-align:left;background:none;border:0;padding:4px 0;cursor:pointer;font-family:inherit;color:inherit;min-width:0}.vin-bo .bh>button b{font-size:17px;font-weight:800}.vin-bo .bh>button small{display:block;font-size:12.5px;color:#7a6a65;margin-top:2px}.vin-bo .bh label{display:flex;align-items:center;gap:8px;font-weight:700}#v-contabilidad2 .vin-bo input{text-align:right;font-variant-numeric:tabular-nums}#v-contabilidad2 .vin-bo .bh input{width:74px}.vin-bo .bt{overflow-x:auto;border-top:1px solid #f3ece8;padding:0 8px 8px}#v-contabilidad2 .vin-bo td input{width:88px;padding:7px 8px}#v-contabilidad2 .vin-bo td input.p{width:64px}#v-contabilidad2 .vin-bo table{min-width:1000px}#v-contabilidad2 .vin-bo th{white-space:normal;vertical-align:bottom;text-transform:none;letter-spacing:0;font-size:12.5px;color:#6b5a55;padding:8px 6px}#v-contabilidad2 .vin-bo td{padding:8px 6px;white-space:normal}#v-contabilidad2 .vin-bo td:first-child{min-width:190px}#v-contabilidad2 .vin-bo td .c2-btn{white-space:nowrap}.vin-bo td .q{font-weight:800}.vin-bo tr.cam td{background:#fff8e6}
 body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-soft:#f4f8ff}body.con-bg .main{background:linear-gradient(170deg,#e9f2fd 0%,#f4f9ff 45%,#fbfdff 100%);min-height:calc(100dvh - 56px);max-width:none}body.con-bg #v-contabilidad2{max-width:1500px;margin-left:auto;margin-right:auto}#v-contabilidad2 .c2.con{grid-template-columns:minmax(0,1fr)}
 .con-h{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.con-tt{font-size:26px;font-weight:900;color:#12275c}.con-st{font-size:13.5px;color:#52627d;margin-top:2px}.con-ac{display:flex;gap:8px;flex-wrap:wrap}.con-b{display:flex;gap:10px;align-items:flex-start;margin:0 0 18px;padding-bottom:14px;border-bottom:1.5px solid #cfdff5}.con-b>.c2-btn{flex:none}.con-chs{display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:0}.con-ch{display:inline-flex;align-items:center;gap:6px;border:1.5px solid #d3e0f3;background:#fff;border-radius:999px;padding:7px 13px;font:600 13px Inter,sans-serif;color:#334763;cursor:pointer}.con-ch:hover{border-color:var(--c2-acc)}.con-ch.on{background:var(--c2-acc-bg);border-color:var(--c2-acc);color:var(--c2-acc);font-weight:800}#v-contabilidad2 .con-sel{display:none}
 .con-ks{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:14px 0 16px}#v-contabilidad2 .con-ks .c2-kpi{border:1.5px solid #d3e0f3;border-radius:16px;padding:16px}#v-contabilidad2 .con-ks .c2-kpi:hover{border-color:var(--c2-acc)}#v-contabilidad2 .con-ks .l{text-transform:none;letter-spacing:0;font-size:13.5px;color:#52627d}#v-contabilidad2 .con-ks .v{font-size:clamp(20px,2.1vw,27px);margin:5px 0 2px;white-space:nowrap}#v-contabilidad2 .con-ks .c2-f{font-size:12.5px !important}
@@ -9976,11 +9977,14 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     } catch (e) { C2.vin.ok = false; C2.vin.err = /c2_vino|does not exist|schema cache/i.test(errTxt(e)) ? 'faltaSQL' : e; Object.keys(VIN_T).forEach(k => { C2.vin[k] = []; }); }
     C2.vin._X = null;
     await cargarIG();   // v3.9.303
+    try { const r = await SB.from('c2_vino_bodegas').select('*').order('id'); if (r.error) throw r.error; C2.vin.bodegas = r.data || []; C2.vin.bodOk = true; } catch (e) { C2.vin.bodegas = []; C2.vin.bodOk = false; }   // aparte: si falta el SQL, Vinos sigue andando
   }
   C2.cargarVinos = cargarVinos;
   const vById = (arr, id) => (C2.vin[arr] || []).find(x => String(x.id) === String(id));
   function vinLote(id) { return vById('lotes', id); }
-  const vinoNom = v => v ? (v.bodega ? v.bodega + ' · ' : '') + v.varietal + (v.anada ? ' ' + v.anada : '') : '—';
+  // el varietal va en el nombre si no está ya escrito (hay varios «Las Perdices» que solo se distinguen por la uva)
+  const vinoCep = v => { const c = String(v.cepa || '').trim(), n = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return c.length > 1 && !n(v.varietal).includes(n(c)) ? c : ''; };
+  const vinoNom = v => v ? (v.bodega ? v.bodega + ' · ' : '') + String(v.varietal).trim() + (vinoCep(v) ? ' · ' + vinoCep(v) : '') + (v.anada ? ' ' + v.anada : '') : '—';
   const bpc = v => Math.max(1, parseInt(v && v.bot_caja, 10) || 6);
   const fmtNum = n => Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 });
   // botellas → «4 cajas + 3 bot.»
@@ -10765,6 +10769,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     pedidos: ['🧾', 'Pedidos', '#fbe4e9', 'Cada pedido con lo que lleva, lo que falta cobrar y lo que falta entregar. Cada pago del cliente salda primero el pedido más viejo.'],
     clientes: ['👥', 'Clientes', '#e6ecfb', 'Tocá el nombre para ver la ficha con sus pedidos y pagos. «A favor» es plata que pagó de más y se usa sola en el próximo pedido.'],
     stock: ['📦', 'Stock y precios', '#fdf0d5', '«Para vender» es lo que queda sin comprometer en pedidos. «En depósito» es lo que está físicamente, incluido lo vendido que falta entregar. Poné cajas en «Pedir» y tocá Armar pedido.'],
+    bodegas: ['🏷️', 'Precios por bodega', '#e3f3f1', 'Poné el descuento de cada bodega. El sistema toma el sugerido por botella × las botellas de la caja, le saca el descuento y te dice cuánto te queda la caja. Después escribís a cuánto la vendés (o el % que querés ganar) y con eso el vino pasa a Stock y precios y podés bajar su flyer, sin precio.'],
     lotes: ['🍇', 'Lotes y e-cheq', '#efe3f8', 'Un lote es una compra a la bodega. El costo es lo que suman sus e-cheq. La ganancia es solo de los socios y cuenta cuando cobraste todo, entregaste todo, se debitó el e-cheq y cerrás el lote.'],
     plata: ['💵', 'Plata', '#dff5e6', 'La plata de Vinos entra y sale de las cuentas de la empresa. En Contabilidad → Caja se ve como «🍷 Vinos» y no suma a la ganancia de la empresa. Plata de Vinos = cobrado − e-cheq debitados − gastos − retiros. 🔒 No se puede tocar = los cobros que marcaste 🔒, menos lo que ya se pagó. Libre o falta juntar = después de lo 🔒 y de los e-cheq sin debitar.'],
     instagram: ['📸', 'Instagram', '#fde3f1', 'Los posts de la semana para aprobar, las consultas y los resultados.'] };
@@ -10779,7 +10784,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     if (K.err) return head + avisoCarga('Vinos', K.err);
     if (!K.ok) return head + '<div class="c2-card c2-empty" style="margin-top:16px">⏳ Cargando…</div>';
     const X = C2.vinX(), w = vinW();
-    return head + (K.tab === 'pedidos' ? vinTabPedidos(X, w) : K.tab === 'clientes' ? vinTabClientes(X, w) : K.tab === 'stock' ? vinTabStock(X, w) : K.tab === 'lotes' ? vinTabLotes(X, w) : K.tab === 'plata' ? vinTabPlata(X, w) : K.tab === 'instagram' ? vinTabInstagram(X, w) : vinPortada(X, w));
+    return head + (K.tab === 'pedidos' ? vinTabPedidos(X, w) : K.tab === 'clientes' ? vinTabClientes(X, w) : K.tab === 'stock' ? vinTabStock(X, w) : K.tab === 'bodegas' ? vinTabBodegas(X, w) : K.tab === 'lotes' ? vinTabLotes(X, w) : K.tab === 'plata' ? vinTabPlata(X, w) : K.tab === 'instagram' ? vinTabInstagram(X, w) : vinPortada(X, w));
   }
   function vinKpis(X) {
     const deud = Object.values(X.CL).filter(c => c.deuda >= 0.5), k = (l, v, cl, s, t) => `<button type="button" class="vin-k ${cl}" onclick="C2.vinTab('${t}')"><span>${l}</span><b>${v}</b><small>${s}</small></button>`;
@@ -10796,6 +10801,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       pedidos: sinEnt.length || sinCob ? [sinEnt.length ? sinEnt.length + ' sin entregar' : '', sinCob ? sinCob + ' sin cobrar' : ''].filter(Boolean).join(' · ') : 'Todo entregado y cobrado',
       clientes: deudores.length ? pl(deudores.length, 'te debe', 'te deben') : pl(Object.values(X.CL).filter(c => c.c.activo !== false).length, 'cliente', 'clientes'),
       stock: conSt.length ? pl(conSt.length, 'vino', 'vinos') + ' · ' + pl(cajas, 'caja', 'cajas') + ' para vender' : 'Sin stock para vender',
+      bodegas: C2.vin.bodOk ? pl(vinosAct().filter(v => !vinConPrecio(v, X)).length, 'vino sin precio de venta', 'vinos sin precio de venta') : 'Descuentos y precio de venta',
       lotes: X.echCob.length ? 'Próximo e-cheq: ' + fD(X.echCob[0].e.fecha_pago) : ab.length ? pl(ab.length, 'lote abierto', 'lotes abiertos') : 'Compras a las bodegas',
       plata: 'Movimientos, socios y retiros',
       instagram: igP ? igP + ' para aprobar' : 'Posts y consultas' };
@@ -10848,7 +10854,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   }
   const VIN_COL = { tinto: '#f6dbe2', blanco: '#fdf3cf', rosado: '#fde1ea', espumante: '#fbeccb', otros: '#e6ecfb' };
   function vinTabStock(X, w) {
-    const todos = vinosAct(), f = C2.vin.fs = C2.vin.fs || {};
+    const act = vinosAct(), todos = act.filter(v => !C2.vin.bodOk || vinConPrecio(v, X)), sinP = act.length - todos.length, f = C2.vin.fs = C2.vin.fs || {};
     const vs = vinFiltrar(todos, X, f).sort((a, b) => (VTIPOS.findIndex(t => t[0] === a.tipo) + 99) % 99 - (VTIPOS.findIndex(t => t[0] === b.tipo) + 99) % 99 || vinoNom(a).localeCompare(vinoNom(b), 'es'));
     const rows = vs.map((v, i) => {
       const ss = Object.values(X.ST).filter(s => String(s.vino_id) === String(v.id) && (s.comprado || s.vendido));
@@ -10857,18 +10863,139 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       const lts = ss.filter(s => s.disp > 0);
       return `${!f.t && (i === 0 || vTipo(vs[i - 1])[0] !== tp[0]) ? `<div class="vin-tp">${tp[1]} ${tp[2]}</div>` : ''}<div class="vin-v${disp > 0 ? '' : ' no'}">
         <div class="vh"><i style="background:${VIN_COL[tp[0]] || '#f1f5f9'}">${tp[1]}</i><div>${v.bodega ? `<small>${vEsc(v.bodega)}</small>` : ''}<b>${vEsc(v.varietal)}${v.anada ? ' ' + vEsc(v.anada) : ''}</b><small>${[v.cepa ? vEsc(v.cepa) : '', un ? 'por unidad' : 'caja de ' + bpc(v)].filter(Boolean).join(' · ')}</small></div></div>
-        <div class="vp"><div><small>${un ? 'Precio' : 'Caja'}</small><b>${v.precio_caja ? $c(num(v.precio_caja)) : '—'}</b></div>${un ? '' : `<div><small>Botella</small><b>${v.precio_botella ? $c(num(v.precio_botella)) : '—'}</b></div>`}<div><small>Costo</small><b class="c">${v.costo_caja ? $c(num(v.costo_caja)) : '—'}</b></div></div>
+        <div class="vp"><div><small>${un ? 'Precio' : 'Caja'}</small><b>${v.precio_caja ? $c(num(v.precio_caja)) : '—'}</b></div>${un ? '' : `<div><small>Botella</small><b>${v.precio_botella ? $c(num(v.precio_botella)) : '—'}</b></div>`}<div><small>Costo</small><b class="c">${vinCosto(v).costo ? $c(vinCosto(v).costo) : '—'}</b></div></div>
         <div class="vs"><span>Para vender</span><b>${disp > 0 ? cjBt(disp, v) : 'Sin stock'}</b></div>
         <div class="vd"><div>En depósito: <b>${cjBt(fis, v)}</b></div>${cam ? `<div>🚚 En camino: <b>${cjBt(cam, v)}</b></div>` : ''}${lts.length ? `<div>${lts.map(s => vEsc(s.l ? s.l.nombre : '—') + (lts.length > 1 ? ': <b>' + cjBt(s.disp, v) + '</b>' : '')).join(' · ')}</div>` : ''}${baj ? `<div>Bajas: ${cjBt(baj, v)}</div>` : ''}${v.notas ? `<div>${vEsc(v.notas)}</div>` : ''}</div>
         ${w ? `<div class="va">${maxCj > 0 ? `<label>Pedir <input type="text" inputmode="numeric" value="${vEsc(q)}" placeholder="0" title="Hay ${maxCj} para vender" oninput="(C2.vin.stPed=C2.vin.stPed||{})[${v.id}]=this.value;C2.vinStPedTot()"> ${un ? 'unidades' : 'cajas'}</label>` : ''}<div class="vin-ac">${bBtn('✏️ Editar', `C2.vinVino(${v.id})`, 'Editar vino y precios')}${bBtn('📉 Baja', `C2.vinBaja(${v.id})`, 'Rotura, regalo o consumo')}${bBtn('✂️ Corregir cajas', `C2.vinCorregir(${v.id})`, 'Se cargaron cajas de más (error de carga, no es pérdida)')}</div></div>` : ''}</div>`;
     }).join('');
     const bajas = X.aj.filter(a => a.tipo !== 'devolucion').sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
     return `${w ? `<div class="vin-ac" style="margin-bottom:12px"><button class="c2-btn pri" onclick="C2.vinVino()">＋ Vino</button><button class="c2-btn" onclick="C2.vin.tab='lotes';C2.vinLoteEditar(null)">🚚 Pedido a la bodega</button><button class="c2-btn" onclick="C2.vinListaPDF()">📄 Lista de precios</button><button class="c2-btn" onclick="C2.vinImportar()">📥 Importar Excel</button></div>` : ''}
+      ${sinP ? `<div class="c2-note" style="margin:0 0 12px">${sinP} vino${sinP !== 1 ? 's' : ''} sin precio de venta ${sinP !== 1 ? 'están' : 'está'} en <a href="#" onclick="C2.vinTab('bodegas');return false"><b>🏷️ Precios por bodega</b></a>. Cuando les ponés precio aparecen acá.</div>` : ''}
       <div class="c2-card" style="padding:14px 16px 6px">${vinFiltrosHtml(todos, X, f, 'C2.vin.fs')}</div>
       ${vs.length ? `<div class="vin-vs">${rows}</div>` : `<div class="c2-card c2-empty" style="padding:20px">${todos.length ? 'Ningún vino coincide con los filtros.' : 'Todavía no hay vinos. Tocá ＋ Vino o 📥 Importar Excel.'}</div>`}
       ${w && vs.length ? `<div class="vin-pie"><span id="c2vst-tot">Poné cajas en «Pedir»</span><button class="c2-btn pri" onclick="C2.vinStPedido()">🧾 Armar pedido</button></div>` : ''}
       ${bajas.length ? `<div class="c2-card" style="margin-top:14px"><h3 style="margin:0 0 8px">📉 Roturas, regalos y consumo</h3><div style="overflow-x:auto"><table class="c2-t ancha"><thead><tr><th>Fecha</th><th>Tipo</th><th>Vino</th><th>Lote</th><th class="n">Cantidad</th><th>Notas</th><th></th></tr></thead><tbody>${bajas.map(a => { const v = vById('vinos', a.vino_id), l = vinLote(a.lote_id); return `<tr><td>${fD(a.fecha)}</td><td>${TIPO_AJ[a.tipo] || a.tipo}</td><td>${vEsc(vinoNom(v))}</td><td>${vEsc(l ? l.nombre : '—')}</td><td class="n">${cjBt(a.botellas, v)}</td><td>${vEsc(a.notas || '')}</td><td class="n">${w && !(l && l.cerrado_fecha) ? bBtn('🚫 Anular', `C2.vinAjAnular(${a.id})`) : ''}</td></tr>`; }).join('')}</tbody></table></div></div>` : ''}`;
   }
+  // ══ v3.9.359: 🏷️ PRECIOS POR BODEGA (entrevista con el dueño 28/12): descuento % por bodega con excepción por vino.
+  // Me queda la caja = sugerido por botella × botellas × (1 − descuento). Venta: escribe el precio de la caja o el % de ganancia
+  // sobre el costo. Sin redondear. Los descuentos arrancan vacíos. El vino pasa a Stock y precios cuando tiene precio de venta.
+  const vinPctOk = d => d != null && !isNaN(d) && d >= 0 && d < 100;
+  const bodKey = n => String(n || '').trim().toLowerCase();
+  const vinBod = n => (C2.vin.bodegas || []).find(b => bodKey(b.nombre) === bodKey(n));
+  const vinConPrecio = (v, X) => !!(num(v.precio_caja) || num(v.precio_botella)) || Object.values(X.ST).some(s => String(s.vino_id) === String(v.id) && (s.comprado || s.vendido));
+  // calc = costo calculado (null si falta el sugerido o el descuento); costo = calc o, si no, el cargado a mano
+  function vinCosto(v, dBod) {
+    const b = vinBod(v.bodega), propio = v.descuento != null && v.descuento !== '', d = propio ? num(v.descuento) : dBod !== undefined ? dBod : b && b.descuento != null ? num(b.descuento) : null;
+    const sg = num(v.sugerido_botella) || 0, caja = sg ? r2(sg * bpc(v)) : null, calc = caja != null && vinPctOk(d) ? r2(caja * (100 - d) / 100) : null;
+    return { d, propio, caja, calc, costo: calc != null ? calc : num(v.costo_caja) || null };
+  }
+  const vinPbD = () => C2.vin.pbD = C2.vin.pbD || { b: {}, v: {} };   // cambios sin guardar: b = bodega → %, v = vino → campos
+  const vinPbVal = (v, k) => { const e = vinPbD().v[v.id]; return e && k in e ? e[k] : v[k]; };
+  const vinPbDB = nom => { const D = vinPbD().b, k = bodKey(nom); if (k in D) return D[k]; const b = vinBod(nom); return b && b.descuento != null ? num(b.descuento) : null; };
+  const vinPbFila = v => { const x = Object.assign({}, v, vinPbD().v[v.id] || {}), c = vinCosto(x, vinPbDB(v.bodega)), pv = num(x.precio_caja) || null; return Object.assign(c, { x, pv, gan: pv && c.costo ? r2(pv - c.costo) : null, pct: pv && c.costo ? (pv - c.costo) / c.costo * 100 : null }); };
+  const vinPbN = () => Object.keys(vinPbD().b).length + Object.keys(vinPbD().v).length;
+  const vinPct = p => p == null ? '' : fmtNum(Math.round(p * 100) / 100);
+  function vinTabBodegas(X, w) {
+    const K = C2.vin; if (!K.bodOk) return avisoSQL('Precios por bodega', 'vinos_descuentos.sql');
+    const f = K.pbF = K.pbF || { q: '', st: '' }, ab = K.pbAb = K.pbAb || {}, q = vNorm(f.q), G = {}, todos = vinosAct();
+    const pasa = v => (!q || vNorm([v.bodega, v.varietal, v.cepa, v.anada, v.notas].join(' ')).includes(q)) && (!f.st || (f.st === 'sin' ? !num(v.precio_caja) : f.st === 'con' ? !!num(v.precio_caja) : !num(v.sugerido_botella)));
+    todos.forEach(v => { const k = bodKey(v.bodega), g = G[k] || (G[k] = { k, nom: String(v.bodega || '').trim(), vs: [], n: 0, p: 0 }); g.n++; if (num(v.precio_caja)) g.p++; if (pasa(v)) g.vs.push(v); });
+    const gs = Object.values(G).filter(g => g.vs.length).sort((a, b) => !a.nom - !b.nom || a.nom.localeCompare(b.nom, 'es')), dis = w ? '' : ' disabled';
+    const fil = [['', 'Todos'], ['sin', 'Sin precio de venta'], ['con', 'Con precio de venta'], ['sug', 'Sin sugerido']].map(([k, n]) => `<button class="c2-btn${f.st === k ? ' pri' : ''}" onclick="C2.vin.pbF.st='${k}';C2.render()">${n}</button>`).join('');
+    const fila = v => {
+      const r = vinPbFila(v), un = bpc(v) === 1, inp = (k, cl, vl, ph, lab) => `<input type="text" inputmode="decimal" class="${cl}" id="c2pb-${k}-${v.id}" aria-label="${lab}" value="${vl}" placeholder="${ph}" oninput="C2.vinPbCambio(${v.id},'${k}')"${dis}>`;
+      const sg = num(vinPbVal(v, 'sugerido_botella')), ds = vinPbVal(v, 'descuento');
+      return `<tr id="c2pb-tr-${v.id}"${vinPbD().v[v.id] ? ' class="cam"' : ''}><td><b>${vEsc(v.varietal)}${v.anada ? ' ' + vEsc(v.anada) : ''}</b>${mini([v.cepa ? vEsc(v.cepa) : '', un ? 'por unidad' : 'caja de ' + bpc(v), v.notas ? vEsc(v.notas) : ''].filter(Boolean).join(' · '))}</td>
+        <td class="n">${inp('sg', '', sg ? fmtNum(sg) : '', '$ 0', 'Sugerido por botella')}<div class="c2-f" style="font-size:12px;margin-top:3px" id="c2pb-cs-${v.id}">${vinPbCs(r)}</div></td>
+        <td class="n">${inp('ds', 'p', ds != null && ds !== '' ? fmtNum(num(ds)) : '', vinPbDB(v.bodega) != null ? fmtNum(vinPbDB(v.bodega)) : '%', 'Descuento de este vino')}</td>
+        <td class="n q" id="c2pb-co-${v.id}">${vinPbCo(r)}</td>
+        <td class="n">${inp('pv', '', r.pv ? fmtNum(r.pv) : '', '$ 0', 'Precio de venta de la caja')}</td>
+        <td class="n">${inp('pg', 'p', vinPct(r.pct), '%', 'Porcentaje de ganancia')}</td>
+        <td class="n" id="c2pb-ga-${v.id}">${vinPbGa(r)}</td>
+        <td class="n"><div class="vin-ac fin" style="flex-wrap:nowrap;min-width:0">${num(v.precio_caja) ? bBtn('🖼️ Flyer', `C2.vinFlyer(${v.id})`, 'Flyer sin precio para WhatsApp o Instagram') : ''}${w ? bBtn('✏️', `C2.vinVino(${v.id})`, 'Editar vino') : ''}</div></td></tr>`; };
+    const bod = g => {
+      const d = vinPbDB(g.nom), abre = ab[g.k] != null ? ab[g.k] : !!q, kj = vEsc(JSON.stringify(g.k));
+      return `<div class="c2-card vin-bo"><div class="bh"><button type="button" aria-expanded="${abre}" onclick="C2.vin.pbAb[${kj}]=${!abre};C2.render()"><b>${abre ? '▾' : '▸'} ${g.nom ? vEsc(g.nom) : 'Sin bodega'}</b><small>${g.n} vino${g.n !== 1 ? 's' : ''} · ${g.p ? g.p + ' con precio de venta' : 'ninguno con precio de venta'}</small></button>
+        ${g.nom ? `<label>Descuento <input type="text" inputmode="decimal" value="${d != null ? fmtNum(d) : ''}" placeholder="—" oninput="C2.vinPbBod(${kj},this)"${dis}> %</label>` : '<span class="c2-f">Poneles la bodega con ✏️ o un descuento a cada vino</span>'}</div>
+        ${abre ? `<div class="bt"><table class="c2-t ancha"><thead><tr><th>Vino</th><th class="n">Sugerido botella</th><th class="n">Desc. %</th><th class="n">Me queda la caja</th><th class="n">Vendo la caja a</th><th class="n">Gano %</th><th class="n">Gano por caja</th><th></th></tr></thead><tbody>${g.vs.map(fila).join('')}</tbody></table></div>` : ''}</div>`; };
+    return `<div class="vin-ac" style="margin-bottom:12px"><input type="search" placeholder="🔍 Buscar vino o bodega" value="${vEsc(f.q)}" oninput="C2.vin.pbF.q=this.value;clearTimeout(C2._vq);C2._vq=setTimeout(()=>{C2.render();const i=document.querySelector('#v-contabilidad2 input[type=search]');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},350)">${w ? '<button class="c2-btn" onclick="C2.vinImportar()">📥 Importar Excel</button>' : ''}</div>
+      <div class="vin-ac vin-fil" style="margin-bottom:12px">${fil}</div>
+      ${gs.length ? gs.map(bod).join('') : '<div class="c2-card c2-empty" style="padding:20px">Ningún vino coincide.</div>'}
+      ${w ? `<div class="vin-pie" id="c2pb-pie" style="${vinPbN() ? '' : 'display:none'}"><span id="c2pb-n">${vinPbTxt()}</span><div class="vin-ac"><button class="c2-btn" onclick="C2.vinPbDescartar()">Descartar</button><button class="c2-btn pri" id="c2pb-ok" onclick="C2.vinPbGuardar()">Guardar</button></div></div>` : ''}`;
+  }
+  const vinPbTxt = () => { const n = vinPbN(); return n + (n === 1 ? ' cambio' : ' cambios') + ' sin guardar'; };
+  const vinPbCs = r => r.caja != null && bpc(r.x) > 1 ? 'caja ' + $c(r.caja) : '';
+  const vinPbCo = r => r.costo ? $c(r.costo) + (r.calc == null ? mini('cargado a mano') : r.x && bpc(r.x) > 1 ? mini($c(r2(r.costo / bpc(r.x))) + ' la botella') : '') : `<span class="c2-f" style="font-weight:400">${r.caja == null ? 'falta el sugerido' : 'falta el descuento'}</span>`;
+  const vinPbGa = r => r.gan == null ? '—' : `<b class="${r.gan < 0 ? 'neg' : 'pos'}">${$c(r.gan)}</b>` + (r.caja && r.pv ? mini(Math.abs(r.pv - r.caja) < 0.5 ? 'igual al sugerido' : Math.abs(Math.round((r.pv - r.caja) / r.caja * 100)) + ' % ' + (r.pv < r.caja ? 'bajo' : 'sobre') + ' sugerido') : '');
+  function vinPbPie() { const p = document.getElementById('c2pb-pie'), n = document.getElementById('c2pb-n'); if (p) p.style.display = vinPbN() ? '' : 'none'; if (n) n.textContent = vinPbTxt(); }
+  function vinPbPinta(v, salvo) {   // actualiza los números de la fila sin perder el foco
+    const r = vinPbFila(v), e = k => document.getElementById('c2pb-' + k + '-' + v.id); if (!e('co')) return;
+    e('cs').textContent = vinPbCs(r); e('co').innerHTML = vinPbCo(r); e('ga').innerHTML = vinPbGa(r);
+    if (salvo !== 'pg') e('pg').value = vinPct(r.pct); if (salvo !== 'pv') e('pv').value = r.pv ? fmtNum(r.pv) : '';
+    e('ds').placeholder = vinPbDB(v.bodega) != null ? fmtNum(vinPbDB(v.bodega)) : '%';
+    e('tr').className = vinPbD().v[v.id] ? 'cam' : ''; vinPbPie();
+  }
+  C2.vinPbCambio = function (id, k) {
+    const v = vById('vinos', id), el = document.getElementById('c2pb-' + k + '-' + id); if (!v || !el) return;
+    const D = vinPbD().v, t = el.value.trim(), n = t === '' ? null : numIn(t), mal = t !== '' && (n == null || (k === 'ds' && !vinPctOk(n)) || (k !== 'pg' && n < 0));
+    el.style.borderColor = mal ? '#b91c1c' : ''; if (mal) return;
+    const e = D[id] = D[id] || {};
+    if (k === 'sg') e.sugerido_botella = n || null; else if (k === 'ds') e.descuento = n; else if (k === 'pv') e.precio_caja = n || null;
+    else { const c = vinPbFila(v).costo; if (!c) { if (!Object.keys(e).length) delete D[id]; el.value = ''; toast('Primero hace falta el costo: cargá el descuento de la bodega', 'warn'); return; } e.precio_caja = n == null ? null : r2(c * (100 + n) / 100); }
+    Object.keys(e).forEach(c => { if ((e[c] == null ? null : Number(e[c])) === (v[c] == null || v[c] === '' ? null : num(v[c]))) delete e[c]; }); if (!Object.keys(e).length) delete D[id];
+    vinPbPinta(v, k);
+  };
+  C2.vinPbBod = function (k, el) {
+    const D = vinPbD().b, t = el.value.trim(), n = t === '' ? null : numIn(t), mal = t !== '' && !vinPctOk(n); el.style.borderColor = mal ? '#b91c1c' : ''; if (mal) return;
+    const b = vinBod(k), ant = b && b.descuento != null ? num(b.descuento) : null; if (n === ant) delete D[k]; else D[k] = n;
+    vinosAct().filter(v => bodKey(v.bodega) === k).forEach(v => vinPbPinta(v)); vinPbPie();
+  };
+  C2.vinPbDescartar = function () { if (!confirm('¿Descartar los cambios sin guardar?')) return; C2.vin.pbD = null; C2.render(); };
+  C2.vinPbGuardar = async function () {
+    if (!vinW() || !vinPbN()) return;
+    const D = vinPbD(), bt = document.getElementById('c2pb-ok'), act = vinosAct(), pierde = Object.keys(D.v).map(id => vById('vinos', id)).filter(v => v && 'precio_caja' in D.v[v.id]).filter(v => { const r = vinPbFila(v); return r.gan != null && r.gan < 0; });
+    if (pierde.length && !confirm('Vendés por debajo del costo:\n' + pierde.slice(0, 8).map(vinoNom).join('\n') + '\n\n¿Guardar igual?')) return;
+    if (bt) { bt.disabled = true; bt.textContent = 'Guardando…'; }
+    // primero se arma todo con los descuentos nuevos; cada cosa se saca de los pendientes recién cuando quedó guardada
+    const filas = act.map(v => { const r = vinPbFila(v), row = Object.assign({}, D.v[v.id] || {}); if (r.calc != null && r.calc !== (num(v.costo_caja) || null)) row.costo_caja = r.calc; if ('precio_caja' in row) row.precio_botella = row.precio_caja ? r2(row.precio_caja / bpc(v)) : null; return { v, row }; }).filter(x => Object.keys(x.row).length);
+    let err = null;
+    for (let i = 0; i < filas.length && !err; i += 10) {
+      const L = filas.slice(i, i + 10), rs = await Promise.all(L.map(x => vinUpd('vinos', x.v.id, Object.assign({}, x.row))));
+      rs.forEach((r, j) => { const { v, row } = L[j]; if (r.error) { err = r.error; return; } delete D.v[v.id]; if ('precio_caja' in row) vinHist('vinos', v.id, 'vino · precio de venta caja', v.precio_caja, row.precio_caja); });
+    }
+    for (const k of Object.keys(D.b)) {
+      if (err) break;   // la bodega se guarda al final: si falla un vino, el descuento sigue pendiente y se reintenta
+      const b = vinBod(k), nom = (act.find(v => bodKey(v.bodega) === k) || {}).bodega || k, ant = b ? b.descuento : null;
+      const r = b ? await SB.from('c2_vino_bodegas').update({ descuento: D.b[k], actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('id', b.id) : await SB.from('c2_vino_bodegas').insert({ nombre: String(nom).trim(), descuento: D.b[k], creado_por: quien() }).select().single();
+      if (r.error) { err = r.error; break; }
+      vinHist('c2_vino_bodegas', b ? b.id : r.data.id, 'bodega · descuento ' + String(nom).trim(), ant, D.b[k]);
+      if (b) b.descuento = D.b[k]; else C2.vin.bodegas.push(r.data); delete D.b[k];
+    }
+    await vinRefresh();
+    if (err) toast('No se guardó todo: ' + errTxt(err) + '. Lo que falta sigue marcado, tocá Guardar otra vez.', 'er'); else toast('Precios guardados ✓', 'ok');
+  };
+  // ── flyer de un vino (sin precio, decisión del dueño): mismo dibujo que las placas de Instagram ──
+  const vinFlyId = 'flyer';
+  C2.vinFlyer = function (id) {
+    const v = vById('vinos', id); if (!v) return;
+    delete C2.vin.igFotos[vinFlyId];
+    C2.vin._fly = { v, p: { id: vinFlyId, formato: 'post', titulo: v.varietal, placa: { fondo: 'bordo', arriba: v.bodega || 'Cava 45', grande: String(v.varietal).trim() + (v.anada ? ' ' + v.anada : ''), chico: [vinoCep(v), bpc(v) > 1 ? 'Caja de ' + bpc(v) + ' botellas' : ''].filter(Boolean).join(' · '), abajo: 'Pedidos: 351 665-9121' } } };
+    const pl = C2.vin._fly.p.placa, tx = (k, l) => `<label class="c2m-l">${l}<input type="text" value="${vEsc(pl[k])}" oninput="C2.vinFlySet('${k}',this.value)"></label>`;
+    C2.modal('🖼️ Flyer · ' + vEsc(vinoNom(v)), `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:16px;align-items:start"><canvas id="c2fly" style="width:100%;border-radius:10px;display:block;background:#eee"></canvas><div style="display:grid;gap:10px">
+      <label class="c2m-l">Formato<select onchange="C2.vinFlySet('formato',this.value)"><option value="post">Publicación (vertical)</option><option value="historia">Historia o estado de WhatsApp</option></select></label>
+      <label class="c2m-l">Color<select onchange="C2.vinFlySet('fondo',this.value)"><option value="bordo">Bordó</option><option value="claro">Claro</option><option value="naranja">Naranja</option><option value="verde">Verde</option></select></label>
+      ${tx('arriba', 'Bodega')}${tx('grande', 'Vino')}${tx('chico', 'Detalle')}${tx('abajo', 'Contacto')}
+      <label class="c2-btn" style="cursor:pointer;text-align:center">📷 Poner foto<input type="file" accept="image/*" hidden onchange="C2.vinFlyFoto(this)"></label></div></div>`, `<button class="c2-btn pri" onclick="C2.vinFlyBajar()">⬇️ Descargar flyer</button>`);
+    vinFlyPinta();
+  };
+  const vinFlyPinta = () => igCargarFuentes().then(() => { const c = document.getElementById('c2fly'); if (c && C2.vin._fly) igDibujar(c, C2.vin._fly.p); });
+  C2.vinFlySet = function (k, x) { const p = C2.vin._fly.p; if (k === 'formato') p.formato = x; else p.placa[k] = x; vinFlyPinta(); };
+  C2.vinFlyFoto = function (inp) { const f = inp.files && inp.files[0]; if (!f) return; const u = URL.createObjectURL(f), img = new Image(); img.onload = () => { C2.vin.igFotos[vinFlyId] = img; vinFlyPinta(); URL.revokeObjectURL(u); }; img.onerror = () => { URL.revokeObjectURL(u); toast('No se pudo abrir esa foto. Probá con JPG o PNG.', 'warn'); }; img.src = u; };
+  C2.vinFlyBajar = function () {
+    const c = document.getElementById('c2fly'), p = C2.vin._fly.p; if (!c) return;
+    if (Object.values(p.placa).some(t => igPrecio.test(String(t)))) return mErr('El flyer va sin precio: sacá el importe del texto');
+    const a = document.createElement('a'); a.download = 'flyer-' + vNorm(vinoNom(C2.vin._fly.v)).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.png'; a.href = c.toDataURL('image/png'); a.click();
+  };
   function vinTabLotes(X, w) {
     const xs = Object.values(X.LT).sort((a, b) => (!!a.l.cerrado_fecha - !!b.l.cerrado_fecha) || String(b.l.fecha).localeCompare(String(a.l.fecha)));
     const lote = x => {
@@ -10926,6 +11053,8 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         <label class="c2m-l">Precio de venta por caja<input type="text" inputmode="decimal" id="c2vn-pc" value="${v && v.precio_caja ? fmt2(num(v.precio_caja)) : ''}" placeholder="$ 0"></label>
         <label class="c2m-l">Precio por botella suelta<input type="text" inputmode="decimal" id="c2vn-pb" value="${v && v.precio_botella ? fmt2(num(v.precio_botella)) : ''}" placeholder="$ 0"></label>
         <label class="c2m-l">Costo por caja (referencia)<input type="text" inputmode="decimal" id="c2vn-c" value="${v && v.costo_caja ? fmt2(num(v.costo_caja)) : ''}" placeholder="$ 0"></label>
+ ${C2.vin.bodOk ? `<label class="c2m-l">Sugerido por botella (bodega)<input type="text" inputmode="decimal" id="c2vn-sg" value="${v && v.sugerido_botella ? fmt2(num(v.sugerido_botella)) : ''}" placeholder="$ 0"></label>
+        <label class="c2m-l">Descuento de este vino % <span class="c2-f" style="font-weight:400">(vacío = el de la bodega)</span><input type="text" inputmode="decimal" id="c2vn-ds" value="${v && v.descuento != null ? fmtNum(num(v.descuento)) : ''}"></label>` : ''}
         <label class="c2m-l">Notas<input type="text" id="c2vn-o" value="${vEsc(v ? v.notas : '')}"></label>
       </div>`, `${v ? `<button class="c2-btn" onclick="C2.vinVinoBaja(${v.id})">🗑️ Dejar de usar</button>` : ''}<button class="c2-btn pri" onclick="C2.vinVinoGuardar(${v ? v.id : 'null'})">Guardar</button>`);
   };
@@ -10934,6 +11063,11 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const row = { bodega: String(val('c2vn-b') || '').trim() || null, varietal: String(val('c2vn-v') || '').trim(), anada: intIn(val('c2vn-a')) || null, bot_caja: intIn(val('c2vn-n')),
       precio_caja: numIn(val('c2vn-pc')) || null, precio_botella: numIn(val('c2vn-pb')) || null, costo_caja: numIn(val('c2vn-c')) || null, notas: String(val('c2vn-o') || '').trim() || null };
     if (document.getElementById('c2vn-t')) { row.tipo = val('c2vn-t') || null; row.cepa = String(val('c2vn-ce') || '').trim() || null; }   // v3.9.335
+    if (document.getElementById('c2vn-sg')) {
+      const ds = String(val('c2vn-ds') || '').trim(); row.sugerido_botella = numIn(val('c2vn-sg')) || null; row.descuento = ds === '' ? null : numIn(ds);
+      if (ds !== '' && !vinPctOk(row.descuento)) return mErr('El descuento tiene que ser entre 0 y 99,99');
+      const cc = vinCosto(row).calc; if (cc != null) row.costo_caja = cc;   // con sugerido y descuento, el costo se calcula solo
+    }
     if (!row.varietal) return mErr('Poné el nombre del vino');
     if (!row.bot_caja || row.bot_caja < 1) return mErr('Poné cuántas botellas trae la caja');
     if (id && row.bot_caja !== bpc(vById('vinos', id)) && C2.vin.items.some(i => !i.anulado && String(i.vino_id) === String(id))) return mErr('Ese vino ya está en un lote: no se pueden cambiar las botellas por caja');
@@ -11007,7 +11141,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   // opciones de vino+lote con lo disponible (en botellas); «extra» suma lo que ya tiene este pedido (al corregir)
   // v3.9.335: 📄 lista de precios (con los filtros de Stock y precios), para mandar a clientes
   C2.vinListaPDF = function () {
-    const X = C2.vinX(), f = C2.vin.fs || {}, vs = vinFiltrar(vinosAct(), X, f);
+    const X = C2.vinX(), f = C2.vin.fs || {}, vs = vinFiltrar(vinosAct().filter(v => !C2.vin.bodOk || vinConPrecio(v, X)), X, f);
     if (!vs.length) return toast('No hay vinos con esos filtros', 'warn');
     const filt = [f.t ? vTipo({ tipo: f.t === 'sin' ? null : f.t })[2] : '', f.cepa, f.bod, f.st === 'con' ? 'con stock' : f.st === 'sin' ? 'sin stock' : ''].filter(Boolean).join(' · ');
     const grupos = VTIPOS.concat([['', '❔', 'Otros vinos']]).map(t => [t, vs.filter(v => (v.tipo || '') === t[0])]).filter(g => g[1].length);
@@ -11020,7 +11154,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     w.document.write(html); w.document.close();
   };
   // v3.9.335: 📥 importar la lista de vinos desde un Excel: agrega los nuevos y actualiza los que ya están (muestra antes qué cambia)
-  const VIMP = { bodega: ['bodega', 'marca', 'productor'], varietal: ['nombre', 'vino', 'producto', 'descripcion', 'descripción', 'articulo', 'artículo', 'detalle', 'linea', 'línea'], cepa: ['varietal', 'cepa', 'uva'],
+  const VIMP = { sugerido_botella: ['precio sugerido por botella (ars)', 'precio sugerido por botella', 'precio sugerido botella', 'precio sugerido', 'sugerido por botella', 'sugerido botella', 'sugerido'], bodega: ['bodega', 'marca', 'productor'], varietal: ['nombre', 'vino', 'vino / producto', 'vino / estuche', 'producto', 'descripcion', 'descripción', 'articulo', 'artículo', 'detalle', 'linea', 'línea'], cepa: ['varietal', 'cepa', 'uva'],
     tipo: ['tipo', 'categoria', 'categoría', 'color', 'rubro'], anada: ['añada', 'anada', 'año', 'ano', 'cosecha'], bot_caja: ['botellas por caja', 'bot x caja', 'botellas', 'unidades por caja', 'u x caja', 'x caja', 'presentacion', 'presentación', 'bultos'],
     precio_caja: ['precio caja', 'precio de venta caja', 'precio venta', 'precio', 'pvp', 'lista'], precio_botella: ['precio botella', 'precio unidad', 'precio unitario', 'precio x botella', 'unitario'], costo_caja: ['costo caja', 'costo', 'precio costo', 'compra'], notas: ['notas', 'observaciones', 'obs'] };
   const vNorm = x => String(x == null ? '' : x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
@@ -11039,37 +11173,47 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     };
     inp.click();
   };
-  function vinImpPreparar(rowsA, nombre) {
+  C2.vinImpSug = on => { const r = C2.vin._impRaw; if (r) vinImpPreparar(r[0], r[1], on); };
+  function vinImpPreparar(rowsA, nombre, esSug) {
+    C2.vin._impRaw = [rowsA, nombre];
     // la fila de títulos = la primera que tenga una columna de nombre/vino
     let hi = rowsA.findIndex(r => r.some(c => VIMP.varietal.includes(vNorm(c)) || VIMP.cepa.includes(vNorm(c))));
     if (hi < 0) return toast('No encontré la fila de títulos (tiene que haber una columna «Vino», «Nombre» o «Varietal»). Pasame el Excel y lo adapto.', 'warn');
     const H = rowsA[hi].map(vNorm), col = {};
     Object.keys(VIMP).forEach(k => { const i = H.findIndex((h, j) => VIMP[k].includes(h) && !Object.values(col).includes(j)); if (i >= 0) col[k] = i; });
     if (col.varietal == null && col.cepa != null) { col.varietal = col.cepa; }
-    const L = [], X = C2.vinX();
+    const L = [], usados = new Set();
+    // sin «Precio caja» ni columna de sugerido, lo que viene en «Precio botella» es el sugerido de la bodega (y «Costo caja» el sugerido × botellas)
+    const hayPB = col.precio_botella != null && col.sugerido_botella == null && C2.vin.bodOk;
+    if (esSug == null) esSug = hayPB && !rowsA.slice(hi + 1).some(r => col.precio_caja != null && String(r[col.precio_caja] == null ? '' : r[col.precio_caja]).trim() !== '');
+    esSug = hayPB && esSug;
     rowsA.slice(hi + 1).forEach(r => {
       const g = k => col[k] == null ? '' : String(r[col[k]] == null ? '' : r[col[k]]).trim();
       const nom = g('varietal'); if (!nom) return;
       const o = { bodega: g('bodega') || null, varietal: nom, cepa: g('cepa') || null, tipo: vTipoDe(g('tipo')) || vTipoDe(nom), anada: intIn(g('anada')) || null, notas: g('notas') || null };
-      const bc = intIn(String(g('bot_caja')).replace(/\D+/g, ' ').trim().split(' ')[0]); o.bot_caja = o.tipo === 'otros' ? 1 : bc || null;
+      const bc = intIn(String(g('bot_caja')).replace(/\D+/g, ' ').trim().split(' ')[0]); o.bot_caja = bc || (o.tipo === 'otros' ? 1 : null);
       ['precio_caja', 'precio_botella', 'costo_caja'].forEach(k => { const v = g(k); o[k] = v === '' ? null : numIn(String(v).replace(/[$\s]/g, '')) || null; });
-      if (o.cepa === o.varietal) o.cepa = null;
-      const ya = C2.vin.vinos.find(v => v.activo !== false && vNorm(vinoNom(v)) === vNorm(vinoNom(o)));
-      const ch = ya ? ['tipo', 'cepa', 'precio_caja', 'precio_botella', 'costo_caja', 'bot_caja', 'notas'].filter(k => o[k] != null && o[k] !== '' && String(o[k]) !== String(ya[k] == null ? '' : (['precio_caja', 'precio_botella', 'costo_caja'].includes(k) ? num(ya[k]) : ya[k])))
+      if (C2.vin.bodOk) { const v = g('sugerido_botella'); o.sugerido_botella = v === '' ? null : numIn(String(v).replace(/[$\s]/g, '')) || null; }
+      if (esSug) { o.sugerido_botella = o.precio_botella; o.precio_botella = null; o.costo_caja = null; }
+      if (o.cepa === o.varietal || vNorm(o.cepa) === 'no indicado') o.cepa = null;
+      const ya = C2.vin.vinos.find(v => v.activo !== false && !usados.has(v.id) && vNorm(vinoNom(v)) === vNorm(vinoNom(o)));   // cada renglón va con un vino distinto aunque el nombre se repita
+      if (ya) usados.add(ya.id);
+      const ch = ya ? ['sugerido_botella', 'tipo', 'cepa', 'precio_caja', 'precio_botella', 'costo_caja', 'bot_caja', 'notas'].filter(k => o[k] != null && o[k] !== '' && String(o[k]) !== String(ya[k] == null ? '' : (['sugerido_botella', 'precio_caja', 'precio_botella', 'costo_caja'].includes(k) ? num(ya[k]) : ya[k])))
         .filter(k => k !== 'bot_caja' || !C2.vin.items.some(i => !i.anulado && String(i.vino_id) === String(ya.id))) : [];
       L.push({ o, ya, ch });
     });
     if (!L.length) return toast('El Excel no tiene vinos debajo de los títulos', 'warn');
     C2.vin._imp = L;
     const nuevos = L.filter(x => !x.ya), cambian = L.filter(x => x.ya && x.ch.length), igual = L.filter(x => x.ya && !x.ch.length);
-    const nomC = { tipo: 'tipo', cepa: 'varietal', precio_caja: '$ caja', precio_botella: '$ unidad', costo_caja: 'costo', bot_caja: 'bot./caja', notas: 'notas' };
-    const fmtV = (k, v) => v == null || v === '' ? '—' : ['precio_caja', 'precio_botella', 'costo_caja'].includes(k) ? $c(num(v)) : k === 'tipo' ? vTipo({ tipo: v })[2] : vEsc(v);
-    const sinCol = ['tipo', 'precio_caja'].filter(k => col[k] == null).map(k => nomC[k]);
+    const nomC = { sugerido_botella: 'sugerido botella', tipo: 'tipo', cepa: 'varietal', precio_caja: '$ caja', precio_botella: '$ unidad', costo_caja: 'costo', bot_caja: 'bot./caja', notas: 'notas' };
+    const fmtV = (k, v) => v == null || v === '' ? '—' : ['sugerido_botella', 'precio_caja', 'precio_botella', 'costo_caja'].includes(k) ? $c(num(v)) : k === 'tipo' ? vTipo({ tipo: v })[2] : vEsc(v);
+    const sinCol = ['tipo', 'precio_caja'].filter(k => col[k] == null && !(k === 'precio_caja' && (esSug || col.sugerido_botella != null))).map(k => nomC[k]);
     C2.modal('📥 Importar vinos · ' + vEsc(nombre), `<div class="c2-vinw">
       <div class="c2-note" style="background:var(--c2-info-bg);margin:0 0 10px">${L.length} renglones: <b>${nuevos.length}</b> vinos nuevos · <b>${cambian.length}</b> con cambios · ${igual.length} sin cambios.${sinCol.length ? ' <br>⚠️ No encontré columna de ' + sinCol.join(' ni ') + ': esos datos los completás después con ✏️.' : ''}<br>Columnas que tomé: ${Object.keys(col).map(k => '<b>' + (nomC[k] || (k === 'varietal' ? 'nombre' : k)) + '</b> = «' + vEsc(rowsA[hi][col[k]]) + '»').join(' · ')}</div>
+      ${hayPB ? `<label style="display:flex;gap:8px;align-items:center;margin:0 0 10px;font-weight:700"><input type="checkbox" ${esSug ? 'checked' : ''} onchange="C2.vinImpSug(this.checked)"> «Precio botella» es el sugerido de la bodega, no mi precio de venta</label>` : ''}
       <div style="max-height:52vh;overflow:auto"><table class="c2-t"><thead><tr><th><input type="checkbox" checked onchange="document.querySelectorAll('.c2vimp').forEach(c=>c.checked=this.checked)"></th><th>Vino</th><th>Qué pasa</th></tr></thead><tbody>
       ${L.map((x, i) => !x.ya || x.ch.length ? `<tr><td><input type="checkbox" class="c2vimp" data-i="${i}" checked></td><td><b>${vEsc(vinoNom(x.o))}</b>${mini(vTipo(x.o)[1] + ' ' + vTipo(x.o)[2] + (x.o.cepa ? ' · ' + vEsc(x.o.cepa) : ''))}</td>
-        <td>${!x.ya ? `<span class="c2-b gr">➕ nuevo</span> ${x.o.precio_caja ? $c(x.o.precio_caja) + ' la caja' : 'sin precio'}${x.o.bot_caja ? '' : ' · caja de 6 (no vino en el Excel)'}` : x.ch.map(k => `${nomC[k]}: ${fmtV(k, x.ya[k])} → <b>${fmtV(k, x.o[k])}</b>`).join('<br>')}</td></tr>` : '').join('')}
+        <td>${!x.ya ? `<span class="c2-b gr">➕ nuevo</span> ${x.o.precio_caja ? $c(x.o.precio_caja) + ' la caja' : x.o.sugerido_botella ? 'sugerido ' + $c(x.o.sugerido_botella) + ' la botella' : 'sin precio'}${x.o.bot_caja ? '' : ' · caja de 6 (no vino en el Excel)'}` : x.ch.map(k => `${nomC[k]}: ${fmtV(k, x.ya[k])} → <b>${fmtV(k, x.o[k])}</b>`).join('<br>')}</td></tr>` : '').join('')}
       </tbody></table></div></div>`, `<button class="c2-btn pri" onclick="C2.vinImpOk()">Importar lo tildado</button>`);
   }
   C2.vinImpOk = async function () {
@@ -11079,12 +11223,12 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     bloquear(true); mErr(''); let n = 0, u = 0;
     for (const x of sel) {
       let r;
-      if (!x.ya) { const row = Object.assign({}, x.o); row.bot_caja = row.bot_caja || 6; if (row.precio_caja && !row.precio_botella) row.precio_botella = r2(row.precio_caja / row.bot_caja); r = await vinIns('vinos', row); if (!r.error) n++; }
-      else { const row = {}; x.ch.forEach(k => row[k] = x.o[k]); r = await vinUpd('vinos', x.ya.id, row); if (!r.error) u++; }
+      if (!x.ya) { const row = Object.assign({}, x.o); row.bot_caja = row.bot_caja || 6; if (row.precio_caja && !row.precio_botella) row.precio_botella = r2(row.precio_caja / row.bot_caja); { const cc = vinCosto(row).calc; if (cc != null) row.costo_caja = cc; } r = await vinIns('vinos', row); if (!r.error) n++; }
+      else { const row = {}; x.ch.forEach(k => row[k] = x.o[k]); { const cc = vinCosto(Object.assign({}, x.ya, row)).calc; if (cc != null) row.costo_caja = cc; } r = await vinUpd('vinos', x.ya.id, row); if (!r.error) u++; }
       if (r.error) { bloquear(false); await vinRefresh(); return mErr((/\b(tipo|cepa)\b/.test(errTxt(r.error)) ? 'Falta correr vinos_tipos.sql en Supabase' : vinErr(r.error)) + (n || u ? ` (ya se importaron ${n} nuevos y ${u} cambios)` : '')); }
     }
     vinHist('vinos', null, 'vinos · importados de Excel', null, n + ' nuevos · ' + u + ' actualizados');
-    C2.cerrarModal(); toast(`📥 Listo: ${n} vino${n !== 1 ? 's' : ''} nuevo${n !== 1 ? 's' : ''} y ${u} actualizado${u !== 1 ? 's' : ''} ✓`, 'ok'); C2.vin.tab = 'stock'; await vinRefresh();
+    C2.cerrarModal(); toast(`📥 Listo: ${n} vino${n !== 1 ? 's' : ''} nuevo${n !== 1 ? 's' : ''} y ${u} actualizado${u !== 1 ? 's' : ''} ✓`, 'ok'); C2.vin.tab = C2.vin.bodOk && sel.some(x => x.o.sugerido_botella) ? 'bodegas' : 'stock'; await vinRefresh();
   };
   function vinOpcStock(extra) {
     const X = C2.vinX();
@@ -11437,7 +11581,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const e = document.getElementById('c2vl-tot'); if (e) e.textContent = $c(co);
     const g = document.getElementById('c2vl-gan'); if (g) g.innerHTML = ve ? `Si vendés todo: <b>${$c(ve)}</b> · ganancia esperada <b style="color:${ve - co < 0 ? 'var(--c2-neg)' : 'var(--c2-pos)'}">${$c(r2(ve - co))}</b>${co ? ' (' + Math.round((ve - co) / co * 100) + ' %)' : ''}` : '<span class="c2-f">Poné a cuánto vendés cada caja para ver la ganancia esperada</span>';
   }
-  C2.vinLoteCambio = function (n, vino) { if (vino) { vinLoteLeer(); const it = C2.vin._loteIts[n], v = vById('vinos', it.vino); if (v && !it.co && v.costo_caja) it.co = num(v.costo_caja); if (v && !it.pv && v.precio_caja) it.pv = num(v.precio_caja); vinLotePintar(); return; } vinLoteTot(); };
+  C2.vinLoteCambio = function (n, vino) { if (vino) { vinLoteLeer(); const it = C2.vin._loteIts[n], v = vById('vinos', it.vino); { const cc = v && vinCosto(v).costo; if (cc && !it.co) it.co = cc; } if (v && !it.pv && v.precio_caja) it.pv = num(v.precio_caja); vinLotePintar(); return; } vinLoteTot(); };
   C2.vinLoteFila = function () { vinLoteLeer(); C2.vin._loteIts.push({}); vinLotePintar(); };
   C2.vinLoteQuitar = function (n) { vinLoteLeer(); const it = C2.vin._loteIts[n]; if (it.id) it.borrar = true; else C2.vin._loteIts.splice(n, 1); if (!C2.vin._loteIts.some(x => !x.borrar)) C2.vin._loteIts.push({}); vinLotePintar(); };
   C2.vinLoteNuevoVino = function (id) {
