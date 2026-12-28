@@ -9966,6 +9966,8 @@ function _pcEstadoCreditoBadge(est) {
 function _pcEtUlt(r) {
   var et = {}; try { et = (r && r.etPasos) ? JSON.parse(r.etPasos) : {}; } catch (e) { et = {}; }
   var ult = null;
+  // v3.9.357: si la gestora no tiene la prenda y se tildó "Prenda enviada", cuenta como primer paso del trámite
+  if (r && r.gestoraTienePrenda === false && r.gestoraPrendaEnviada && r.gestoraPrendaEnvioFecha) ult = ['gestora_enviada', 'Prenda enviada', r.gestoraPrendaEnvioFecha];
   (typeof ET_PASOS !== 'undefined' ? ET_PASOS : []).forEach(function (p) { var x = et[p[0]]; if (x && x.tilde && x.fecha) ult = [p[0], p[1], x.fecha]; });
   return ult;
 }
