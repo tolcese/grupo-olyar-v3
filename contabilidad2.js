@@ -1641,18 +1641,47 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
     catch (e) { C2.ret.ok = false; C2.ret.items = []; C2.ret.err = e; }
   }
   // bloque de retenciones dentro de la ventana de cobro (montoId: el campo "Monto cobrado" se recalcula solo)
-  const retBloque = (pre, saldo, montoId, soloRet) => `<div style="margin-top:12px;border:1.5px dashed #cbd5e1;border-radius:10px;padding:10px 12px">
+  const retBloque = (pre, saldo, montoId, soloRet) => (C2._rb = montoId ? { pre, saldo: r2(saldo), montoId, man: false, que: null } : null, `${montoId ? `<div id="${pre}-dif"></div>` : ''}<div style="margin-top:12px;border:1.5px dashed #cbd5e1;border-radius:10px;padding:10px 12px">
       <div style="font-weight:800;font-size:var(--c2-fs-sm)">🧾 Retenciones que te hicieron <span class="c2-f" style="font-weight:400">(si hubo)</span></div>
-      <div class="c2-f" style="font-size:var(--c2-fs-xs);margin:2px 0 8px">Lo retenido cuenta como cobrado en la factura pero no entra a Caja${montoId ? ': el monto cobrado se calcula solo' : ''}.</div>
-      <div style="display:grid;grid-template-columns:minmax(90px,auto) 1fr 1fr;gap:6px 8px;align-items:center">
-      ${Object.entries(RET_N).map(([k, n]) => `<span style="font-size:var(--c2-fs-sm);font-weight:700">${n}</span><input type="text" inputmode="decimal" id="${pre}-r${k}" placeholder="$ retenido" oninput="C2.retRecalc('${pre}',${r2(saldo)},'${montoId || ''}',${soloRet ? 1 : 0})"><input type="text" id="${pre}-c${k}" placeholder="N° certificado (opcional)">`).join('')}
-      </div>${montoId ? '' : `<div id="${pre}-neto" style="font-size:var(--c2-fs-sm);margin-top:8px"></div>`}</div>`;
+      <div class="c2-f" style="font-size:var(--c2-fs-xs);margin:2px 0 8px">Lo retenido cuenta como cobrado en la factura pero no entra a Caja${montoId ? '. Poné arriba lo que entró al banco, o acá lo retenido, y el resto se calcula solo' : ''}.</div>
+      <div style="display:grid;grid-template-columns:minmax(70px,auto) minmax(0,1fr) minmax(0,1fr);gap:6px 8px;align-items:center">
+      ${Object.entries(RET_N).map(([k, n]) => `<span style="font-size:var(--c2-fs-sm);font-weight:700">${n}</span><input type="text" inputmode="decimal" id="${pre}-r${k}" placeholder="$ retenido" style="min-width:0;width:100%;box-sizing:border-box" oninput="C2.retRecalc('${pre}',${r2(saldo)},'${montoId || ''}',${soloRet ? 1 : 0})"><input type="text" id="${pre}-c${k}" style="min-width:0;width:100%;box-sizing:border-box" placeholder="N° certificado (opcional)">`).join('')}
+      </div>${montoId ? '' : `<div id="${pre}-neto" style="font-size:var(--c2-fs-sm);margin-top:8px"></div>`}</div>`);
+  // v3.9.353: si entra menos que el saldo, pregunta por la diferencia: «me lo retuvieron» (queda abonada) o «todavía me lo deben»
+  const retFalta = b => r2(b.saldo - (numIn(val(b.montoId)) || 0) - retLeer(b.pre).tot);
+  function retDif() {
+    const b = C2._rb, d = b && document.getElementById(b.pre + '-dif'); if (!d) return; mErr('');
+    const R = retLeer(b.pre), f = retFalta(b), caja = (col, h) => `<div style="margin-top:12px;border-radius:10px;padding:10px 12px;font-size:var(--c2-fs-sm);${col}">${h}</div>`;
+    const bt = (on, t, k) => `<button type="button" class="c2-btn${k ? ' pri' : ''}" style="padding:6px 12px" onclick="${on}">${t}</button>`;
+    if (R.err || f < -0.5) { d.innerHTML = ''; return; }
+    if (f <= 0.5) { d.innerHTML = R.tot ? caja('background:#ecfdf5;color:#065f46', '✓ Con esto la factura queda <b>abonada</b>: entra ' + $c(numIn(val(b.montoId)) || 0) + ' y te retuvieron ' + $c(R.tot) + '.') : ''; return; }
+    if (b.que === 'deben') { d.innerHTML = caja('background:#fffbeb;color:#92400e', `Quedan <b>${$c(f)}</b> que todavía te deben. ${bt("C2.retQue('ret')", 'No, me los retuvieron')}`); return; }
+    d.innerHTML = caja('background:#eff6ff;color:#1e3a8a', b.que === 'ret'
+      ? `Falta indicar <b>${$c(f)}</b> de retención. ¿Qué impuesto fue?<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${Object.entries(RET_N).map(([k, n]) => bt(`C2.retTodo('${k}')`, n)).join('')}</div><div style="margin-top:6px">Si fueron varios, poné abajo cuánto de cada uno.</div>`
+      : `Entró menos que el saldo: faltan <b>${$c(f)}</b>. ¿Qué pasó con esa plata?<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${bt("C2.retQue('ret')", '🧾 Me la retuvieron', 1)}${bt("C2.retQue('deben')", '⏳ Todavía me la deben')}</div>`);
+  }
+  const retTxt = v => (Math.round(v * 100) / 100).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+  C2.retQue = function (q) { if (C2._rb) { C2._rb.que = q; retDif(); } };
+  C2.retTodo = function (k) {   // toda la diferencia a un impuesto (se suma a lo que ya tenga)
+    const b = C2._rb, i = b && document.getElementById(b.pre + '-r' + k); if (!i) return;
+    const f = retFalta(b); if (f > 0) i.value = retTxt(r2(f + (numIn(i.value) || 0))); retDif();
+  };
+  document.addEventListener('input', e => { const b = C2._rb; if (b && e.target && e.target.id === b.montoId) { b.man = true; retDif(); } });
+  const retCierre = () => { const b = C2._rb; if (!b || b.que === 'deben') return ''; const f = retFalta(b);
+    return f <= 0.5 ? '' : b.que === 'ret' ? 'Falta indicar qué impuesto fue por ' + $c(f) : 'Entró menos que el saldo: elegí si los ' + $c(f) + ' que faltan te los retuvieron o todavía te los deben'; };
+  // v3.9.353: con la pantalla vieja se podía cobrar una factura que otro acababa de anular (Augusti, 23/12)
+  async function facAnuladaYa(tabla, id) {
+    const r = await SB.from(tabla).select('id,anulada').eq('id', Number(id));
+    if (r.error) return 'Error: ' + errTxt(r.error);
+    const f = (r.data || [])[0];
+    return f && !f.anulada ? '' : 'Esta factura fue anulada recién desde otra computadora. Cerrá esta ventana, tocá 🔄 Actualizar y cobrá la nueva.';
+  }
   const retLeer = pre => { const rows = []; let err = '';
     Object.keys(RET_N).forEach(k => { const t = String(val(pre + '-r' + k) || '').trim(); if (!t) return; const v = numIn(t); if (v === null || v === undefined || !(v > 0)) { err = 'Revisá la retención de ' + RET_N[k]; return; } rows.push({ tipo: k, monto: r2(v), certificado: String(val(pre + '-c' + k) || '').trim() || null }); });
     return { rows, tot: r2(rows.reduce((a, x) => a + x.monto, 0)), err }; };
   C2.retRecalc = function (pre, saldo, montoId, soloRet) {
     const R = retLeer(pre), neto = r2(saldo - R.tot);
-    if (montoId) { const i = document.getElementById(montoId); if (i) i.value = fmtIn(Math.max(0, neto)); return; }
+    if (montoId) { const i = document.getElementById(montoId); if (i && !(C2._rb && C2._rb.man)) i.value = R.tot ? retTxt(Math.max(0, neto)) : fmtIn(Math.max(0, neto)); retDif(); return; }
     const d = document.getElementById(pre + '-neto'); if (!d) return;
     d.innerHTML = !R.tot ? '' : soloRet ? `Retenciones ${$c(R.tot)} · después de esto falta cobrar <b>${$c(Math.max(0, neto))}</b>` : `Entra al banco: <b>${$c(Math.max(0, neto))}</b> (saldo ${$c(saldo)} − retenciones ${$c(R.tot)})`;
   };
@@ -2977,7 +3006,7 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
     const o = facTodas().find(x => x.key === 'man:' + id); if (!o || o.anulada) return;
     C2.modal('💰 Cobro factura ' + esc(o.numero), `
       <div style="font-size:var(--c2-fs);margin-bottom:10px">${esc(o.cliente)} · total ${$c(o.total)} · falta <b>${$c(o.saldo)}</b></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 12px">
         <label class="c2m-l">Monto cobrado<input type="text" inputmode="decimal" id="c2fc-m" value="${fmtIn(o.saldo)}"></label>
         <label class="c2m-l">Fecha<input type="date" id="c2fc-f" value="${hoy()}" max="${hoy()}"></label>
         <label class="c2m-l">Cuenta donde entró<select id="c2fc-c">${optCuentas('')}</select></label>
@@ -2993,7 +3022,9 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
     if (monto < 0 || (!(monto > 0) && !R.tot)) return mErr('El monto tiene que ser mayor a cero');
     if (monto + R.tot > o.saldo + 0.5) return mErr('Lo cobrado más las retenciones supera lo que falta cobrar (' + $c(o.saldo) + ')');
     const ef = validarFechaCuenta(fecha, cta); if (ef) return mErr(ef);
+    const cr = retCierre(); if (cr) return mErr(cr);   // v3.9.353
     bloquear(true); mErr('');
+    const av = await facAnuladaYa('c2_facturas', id); if (av) { bloquear(false); return mErr(av); }
     const er = await retGuardar(R.rows, fecha, { factura_manual_id: Number(id) }, 'Retención · factura ' + o.numero + ' · ' + o.cliente);
     if (er) { bloquear(false); return mErr('Error: ' + errTxt(er)); }
     if (monto > 0) { const r = await SB.from('c2_movimientos').insert({ fecha, tipo: 'ingreso', cuenta_id: Number(cta), monto, detalle: String(val('c2fc-d') || '').trim() || null, creado_por: quien(), factura_manual_id: Number(id) });
@@ -3179,7 +3210,7 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
     const x = rfCalc(f);
     C2.modal('💰 Cobro factura ' + esc(f.numero), `
       <div style="font-size:var(--c2-fs);margin-bottom:10px">Retribución ${esc(bancoDisplay(f.banco))} · ${esc(nomMes(f.mes))} · ${x.ops.length} operaci${x.ops.length !== 1 ? 'ones' : 'ón'} · total ${$c(x.total)} · saldo <b>${$c(x.saldo)}</b></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 12px">
         <label class="c2m-l">Monto cobrado<input type="text" inputmode="decimal" id="c2rc-m" value="${fmtIn(x.saldo)}"></label>
         <label class="c2m-l">Fecha<input type="date" id="c2rc-f" value="${hoy()}" max="${hoy()}"></label>
         <label class="c2m-l">Cuenta<select id="c2rc-c">${optCuentas('')}</select></label>
@@ -3197,7 +3228,9 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
     if (monto < 0 || (!(monto > 0) && !R.tot)) return mErr('El monto tiene que ser mayor a cero');
     if (monto + R.tot > x.saldo + 0.5) return mErr('Lo cobrado más las retenciones supera el saldo de la factura (' + $c(x.saldo) + ')');
     const ef = validarFechaCuenta(fecha, cta); if (ef) return mErr(ef);
+    const cr = retCierre(); if (cr) return mErr(cr);   // v3.9.353
     bloquear(true); mErr('');
+    const av = await facAnuladaYa('c2_retrib_facturas', f.id); if (av) { bloquear(false); return mErr(av); }
     const er = await retGuardar(R.rows, fecha, { retrib_factura_id: f.id }, 'Retención · factura ' + f.numero + ' · retribución ' + bancoDisplay(f.banco));
     if (er) { bloquear(false); return mErr('Error: ' + errTxt(er)); }
     if (monto > 0) { const res = await SB.from('c2_movimientos').insert({ fecha, tipo: 'ingreso', cuenta_id: Number(cta), monto, detalle: String(val('c2rc-d') || '').trim() || null, creado_por: quien(), retrib_factura_id: f.id });
@@ -6881,7 +6914,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const x = copFacCalc(f);
     C2.modal('💰 Cobro factura ' + esc(f.numero), `
       <div style="font-size:var(--c2-fs);margin-bottom:10px">${x.copias.length + x.ventas.length} ítem${x.copias.length + x.ventas.length !== 1 ? 's' : ''}${x.f.banco ? ' · ' + esc(bancoDisplay(x.f.banco)) : ''} · total ${$c(x.total)} · saldo <b>${$c(x.saldo)}</b></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 12px">
         <label class="c2m-l">Monto cobrado<input type="text" inputmode="decimal" id="c2cc-m" value="${fmtIn(x.saldo)}"></label>
         <label class="c2m-l">Fecha<input type="date" id="c2cc-f" value="${hoy()}" max="${hoy()}"></label>
         <label class="c2m-l">Cuenta<select id="c2cc-c">${optCuentas('')}</select></label>
@@ -6898,7 +6931,9 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     if (monto < 0 || (!(monto > 0) && !R.tot)) return mErr('El monto tiene que ser mayor a cero');
     if (monto + R.tot > x.saldo + 0.5) return mErr('Lo cobrado más las retenciones supera el saldo de la factura (' + $c(x.saldo) + ')');
     const ef = validarFechaCuenta(fecha, cta); if (ef) return mErr(ef);
+    const cr = retCierre(); if (cr) return mErr(cr);   // v3.9.353
     bloquear(true); mErr('');
+    const av = await facAnuladaYa('c2_copias_facturas', f.id); if (av) { bloquear(false); return mErr(av); }
     const er = await retGuardar(R.rows, fecha, { copia_factura_id: f.id }, 'Retención · factura ' + f.numero + ' · Banco');
     if (er) { bloquear(false); return mErr('Error: ' + errTxt(er)); }
     if (monto > 0) { const res = await SB.from('c2_movimientos').insert({ fecha, tipo: 'ingreso', cuenta_id: Number(cta), monto, detalle: String(val('c2cc-d') || '').trim() || null, creado_por: quien(), copia_factura_id: f.id });
@@ -7995,7 +8030,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const x = C2.socCalc(s);
     C2.modal('💰 Cobro factura ' + esc(x.fac.numero), `
       <div style="font-size:var(--c2-fs);margin-bottom:10px">${esc(s.nombre_sociedad || '')} · total ${$c(x.total)} · saldo <b>${$c(x.saldo)}</b></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px">
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 12px">
         <label class="c2m-l">Monto cobrado<input type="text" inputmode="decimal" id="c2sc-m" value="${fmtIn(x.saldo)}"></label>
         <label class="c2m-l">Fecha<input type="date" id="c2sc-f" value="${hoy()}" max="${hoy()}"></label>
         <label class="c2m-l">Cuenta<select id="c2sc-c">${optCuentas('')}</select></label>
@@ -8012,6 +8047,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     if (monto < 0 || (!(monto > 0) && !R.tot)) return mErr('El monto tiene que ser mayor a cero');
     if (monto + R.tot > x.saldo + 0.5) return mErr('Lo cobrado más las retenciones supera el saldo de la factura (' + $c(x.saldo) + ')');
     const ef = validarFechaCuenta(fecha, cta); if (ef) return mErr(ef);
+    const cr = retCierre(); if (cr) return mErr(cr);   // v3.9.353
     bloquear(true); mErr('');
     const er = await retGuardar(R.rows, fecha, { soc_id: String(s.id) }, 'Retención · factura ' + x.fac.numero + ' · ' + (s.nombre_sociedad || ''));
     if (er) { bloquear(false); return mErr('Error: ' + errTxt(er)); }
