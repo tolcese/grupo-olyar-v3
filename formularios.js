@@ -20,7 +20,7 @@
   const quien = () => ME?.nom || ME?.usr || '—';
   const TIPOS = [
     ['solicitud', '🚗', 'Solicitud'], ['sociedad', '🏢', 'Sociedad'], ['johndeere', '🚜', 'John Deere'], ['copia', '📄', 'Copia registral'],
-    ['empleado', '🏦', 'Empleado de banco'], ['informe', '🧾', 'Informe banco'], ['cancelacion', '🔓', 'Cancelación de prenda'], ['restopais', '🗺️', 'Resto del País'], ['cordoba', '📍', 'Trámite Córdoba'], ['otro', '✏️', 'Otro']
+    ['empleado', '🏦', 'Empleado de banco'], ['informe', '🧾', 'Informe banco'], ['cancelacion', '🔓', 'Cancelación de prenda'], ['restopais', '🗺️', 'Resto del País'], ['cordoba', '📍', 'Trámite Córdoba'], ['otro', '✏️', 'Otro'], ['venta', '🛒', 'Venta a un cliente']
   ];
   const tipoNom = t => (TIPOS.find(x => x[0] === t) || [, '', t || '—'])[2];
   const tipoMin = t => t === 'johndeere' ? 'John Deere' : tipoNom(t).toLowerCase();   // v3.9.180
@@ -462,7 +462,7 @@
       <div class="frm-prev">${disp.length ? `Se usan: <b>${disp.slice().sort((a, b) => a - b).map(nF).join(', ')}</b>` : '<span style="color:#b91c1c">Elegí al menos un número</span>'}</div>
       <div class="frm-ct" style="margin-top:12px">¿Para qué?</div>
       ${u.fijo ? `<div class="frm-elegido">${tipoIc(u.tipo)} <b>${esc(u.desc)}</b></div>` : `<div class="frm-tipos">${TIPOS.map(t => `<button class="${u.tipo === t[0] ? 'on' : ''}" onclick="FRM.u.tipo='${t[0]}';FRM.u.ref=null;FRM.u.desc='';FRM.u.res=[];FRM.u.q='';FRM.opsQ='';FRM.uRender()">${t[1]} ${t[2]}</button>`).join('')}</div>`}
-      ${u.fijo ? '' : u.tipo === 'otro' ? `<label class="frm-full">Detalle<input id="fu-desc" value="${esc(u.desc)}" placeholder="Ej: dominio y nombre, o para qué se usó" oninput="FRM.u.desc=this.value"></label>`
+      ${u.fijo ? '' : u.tipo === 'venta' ? ventaSel(u) : u.tipo === 'otro' ? `<label class="frm-full">Detalle<input id="fu-desc" value="${esc(u.desc)}" placeholder="Ej: dominio y nombre, o para qué se usó" oninput="FRM.u.desc=this.value"></label>`
         : u.ref ? `<div class="frm-elegido">${tipoIc(u.tipo)} <b>${esc(u.desc)}</b> <button class="frm-b chico" onclick="FRM.u.ref=null;FRM.u.desc='';FRM.uRender()">Cambiar</button></div>`
         : OPS_NRO.includes(u.tipo) ? opsSel(u)
         : `<label class="frm-full">Buscar ${esc(tipoMin(u.tipo))}<input id="fu-q" value="${esc(u.q)}" placeholder="Dominio, nombre${u.tipo === 'sociedad' ? ', CUIT' : ''}${['copia', 'empleado', 'informe', 'cancelacion', 'restopais'].includes(u.tipo) ? ', N° de trámite' : ''}…" oninput="FRM.u.q=this.value;clearTimeout(FRM._t);FRM._t=setTimeout(FRM.buscar,300)"></label>
@@ -471,6 +471,36 @@
       <div class="frm-pie"><button class="frm-b" onclick="FRM.cerrar()">Cancelar</button><button class="frm-b pri" onclick="FRM.guardarUso()">Guardar</button></div>`;
     FRM.render();
   }
+  // v3.9.347: 🛒 venta a un cliente (c2_form_ventas): va a su cuenta en Contabilidad
+  const vNorm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  FRM.cargarVenta = async function () {
+    const V = FRM.vd = { cargando: true, cli: [], pre: [] };
+    try {
+      const [c, p] = await Promise.all([SB.from('c2_clientes').select('id,nombre').eq('activo', true).order('nombre'), _sbAll(() => SB.from('form_precios').select('producto,uso_tipo,desde,cobro'))]);
+      if (c.error) throw c.error; V.cli = c.data || []; V.pre = p.error ? [] : (p.data || []);
+    } catch (e) { V.err = e.message || String(e); }
+    V.cargando = false; if (FRM.u && FRM.u.tipo === 'venta') FRM.uRender();
+  };
+  // precio de lista: columna Venta; si no hay, el que más se repite en los demás trámites
+  function vPrecio(prod) {
+    const L = (FRM.vd.pre || []).filter(r => r.producto === prod && String(r.desde) <= hoy() && Number(r.cobro) > 0), vig = {};
+    L.forEach(r => { if (!vig[r.uso_tipo] || String(r.desde) > String(vig[r.uso_tipo].desde)) vig[r.uso_tipo] = r; });
+    if (vig.venta) return Number(vig.venta.cobro);
+    const n = {}; Object.values(vig).forEach(r => { n[Number(r.cobro)] = (n[Number(r.cobro)] || 0) + 1; }); const o = Object.entries(n).sort((a, b) => b[1] - a[1])[0]; return o ? Number(o[0]) : null;
+  }
+  const vNum = t => { t = String(t || '').replace(/[$\s]/g, ''); if (!t) return null; t = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t; const n = Number(t); return isFinite(n) ? n : NaN; };
+  function ventaSel(u) {
+    if (!FRM.vd || FRM.vd.err) { const er = FRM.vd && FRM.vd.err; if (!er) setTimeout(FRM.cargarVenta, 0); return `<div class="frm-gr" style="margin-top:8px">${er ? 'No se pudieron traer los clientes: ' + esc(er) + ' <button class="frm-b chico" onclick="FRM.vd=null;FRM.uRender()">Reintentar</button>' : '⏳ Cargando clientes…'}</div>`; }
+    if (FRM.vd.cargando) return '<div class="frm-gr" style="margin-top:8px">⏳ Cargando clientes…</div>';
+    if (u.vProd !== u.prod) { u.vProd = u.prod; const p = vPrecio(u.prod); u.precio = p ? p.toLocaleString('es-AR') : ''; }
+    return `<div class="frm-grid" style="margin-top:8px">
+        <label>Cliente *<input id="fu-cli" list="fu-cl" value="${esc(u.cli || '')}" placeholder="Ej: Camioneros" autocomplete="off" oninput="FRM.u.cli=this.value;FRM.vTot()"><datalist id="fu-cl">${FRM.vd.cli.map(c => `<option value="${esc(c.nombre)}">`).join('')}</datalist></label>
+        <label>Precio de cada uno (sin IVA)<input id="fu-pre" inputmode="decimal" value="${esc(u.precio || '')}" placeholder="$ 0" oninput="FRM.u.precio=this.value;FRM.vTot()"></label>
+      </div><div class="frm-prev" id="fu-tot">${vTxt(u)}</div>`;
+  }
+  const vCli = u => FRM.vd.cli.find(c => vNorm(c.nombre) === vNorm(u.cli));
+  const vTxt = u => { const p = vNum(u.precio), n = (u.sel || []).length; return `${p > 0 ? `${n} × $${nF(p)} = <b>$${nF(p * n)}</b>` : 'Sin precio: lo completa Contabilidad'}${vNorm(u.cli) ? vCli(u) ? ` · a la cuenta de <b>${esc(vCli(u).nombre)}</b>` : ` · <b>cliente nuevo</b>: se crea «${esc(u.cli.trim())}»` : ''}`; };
+  FRM.vTot = function () { const e = document.getElementById('fu-tot'); if (e && FRM.u) e.innerHTML = vTxt(FRM.u); };
   FRM.uRender = function () { const o = document.getElementById('fu-obs')?.value; if (FRM.u && FRM.u.modo === 'esc') envioModal(); else usarModal(); if (o) { const e = document.getElementById('fu-obs'); if (e) e.value = o; } const q = document.getElementById('fu-q'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } };
   const libresDe = prod => FRM.uni.filter(x => x.producto === prod && x.estado === 'disponible').map(x => Number(x.numero)).sort((a, b) => a - b);
   FRM.uSet = function (i, v) { const u = FRM.u; if (!u) return; u.sel[i] = Number(v); FRM.uRender(); };
@@ -552,16 +582,34 @@
   FRM.guardarUso = async function () {
     const u = FRM.u; if (!u) return;
     if (u.tipo === 'otro') u.desc = (document.getElementById('fu-desc')?.value || '').trim();
-    if (u.tipo === 'otro' ? !u.desc : !u.ref) { toast(u.tipo === 'otro' ? 'Escribí para qué se usó' : 'Elegí a qué corresponde', 'warn'); return; }
+    let venta = null;
+    if (u.tipo === 'venta') {
+      if (!FRM.vd || FRM.vd.cargando || FRM.vd.err) { toast('Esperá a que carguen los clientes', 'warn'); return; }
+      if (!vNorm(u.cli)) { toast('Poné a qué cliente se le vende', 'warn'); return; }
+      const p = vNum(u.precio); if (Number.isNaN(p) || p < 0) { toast('El precio no es válido', 'warn'); return; }
+      venta = { precio: p > 0 ? p : null }; if (!u.sel || !u.sel.length) { toast('Elegí al menos un número', 'warn'); return; }
+    }
+    if (!venta && (u.tipo === 'otro' ? !u.desc : !u.ref)) { toast(u.tipo === 'otro' ? 'Escribí para qué se usó' : 'Elegí a qué corresponde', 'warn'); return; }
     const obs = (document.getElementById('fu-obs')?.value || '').trim();
     if (!u.sel || !u.sel.length) { toast('Elegí al menos un número', 'warn'); return; }
     const ids = FRM.uni.filter(x => x.producto === u.prod && x.estado === 'disponible' && u.sel.includes(Number(x.numero))).map(x => x.id);
+    if (venta) {   // v3.9.347
+      if (FRM.guardando) return; FRM.guardando = true;
+      try {
+        let c = vCli(u);
+        if (!c) { const n = await SB.from('c2_clientes').insert({ nombre: u.cli.trim(), creado_por: quien() }).select('id,nombre').single(); if (n.error) throw n.error; c = n.data; FRM.vd.cli.push(c); }
+        const v = await SB.from('c2_form_ventas').insert({ cliente_id: c.id, fecha: hoy(), producto: u.prod, cantidad: ids.length, precio_unit: venta.precio, obs: obs || null, creado_por: quien() }).select('id').single();
+        if (v.error) throw v.error; venta.id = v.data.id; u.ref = String(v.data.id); u.desc = c.nombre;
+      } catch (e) { toast(/c2_form_ventas/.test(e.message || '') ? 'Falta correr form_ventas.sql en la base' : 'No se guardó: ' + (e.message || e), 'er'); return; } finally { FRM.guardando = false; }
+    }
+    const vAtras = async () => { if (venta) { u.ref = null; await SB.from('c2_form_ventas').update({ anulada: true, anulada_por: quien(), anulada_at: new Date().toISOString() }).eq('id', venta.id); } };
     const r = await SB.from('form_unidades').update({ estado: 'usado', uso_tipo: u.tipo, uso_ref: u.ref, uso_desc: u.desc, uso_fecha: hoy(), uso_por: quien(), obs: obs || null, updated_at: new Date().toISOString() })
       .in('id', ids).eq('estado', 'disponible').select('id,numero');
-    if (r.error) { toast(r.error.message, 'er'); return; }
+    if (r.error) { await vAtras(); toast(r.error.message, 'er'); return; }
     const hechos = r.data || [];
     if (hechos.length < u.sel.length) {   // alguien usó alguno recién: se devuelven los que sí se marcaron y se avisa
       if (hechos.length) await SB.from('form_unidades').update({ estado: 'disponible', uso_tipo: null, uso_ref: null, uso_desc: null, uso_fecha: null, uso_por: null, obs: null }).in('id', hechos.map(x => x.id));
+      await vAtras();
       toast('Alguno de esos números ya se usó recién. Elegí de nuevo.', 'warn'); await FRM.cargar(true); FRM.u.sel = null; usarModal(); return;
     }
     toast(`Usado${hechos.length > 1 ? 's' : ''}: ${u.prod} N° ${hechos.map(x => Number(x.numero)).sort((a, b) => a - b).map(nF).join(', ')} ✓`, 'ok');
@@ -569,13 +617,28 @@
   };
   FRM.liberar = async function (id) {
     const x = FRM.uni.find(u => u.id === id); if (!x) return;
+    if (x.uso_tipo === 'venta' && x.estado === 'usado') return FRM.deshacerVenta(x);
     if (!confirm(`¿Volver a dejar disponible el ${x.producto} N° ${nF(x.numero)}? Se borra para qué se había usado.`)) return;
     const { error } = await SB.from('form_unidades').update({ estado: 'disponible', uso_tipo: null, uso_ref: null, uso_desc: null, uso_fecha: null, uso_por: null, obs: null, updated_at: new Date().toISOString() }).eq('id', id);
     if (error) { toast('Error: ' + error.message, 'er'); return; }
     await FRM.cargar(true);
   };
+  // v3.9.347: una venta se deshace entera (si no está facturada ni cobrada)
+  FRM.deshacerVenta = async function (x) {
+    const L = FRM.uni.filter(u => u.uso_tipo === 'venta' && String(u.uso_ref) === String(x.uso_ref) && u.estado === 'usado');
+    const m = await SB.from('c2_movimientos').select('id').eq('form_venta_id', Number(x.uso_ref)).eq('anulado', false).limit(1);
+    if (m.error) { toast('No se pudo revisar si está cobrada: hacelo desde Contabilidad → Formularios', 'warn'); return; }
+    if ((m.data || []).length) { toast('Esa venta ya está cobrada: primero hay que anular el cobro en Contabilidad', 'warn'); return; }
+    if (!confirm(`Es parte de la venta de ${L.length} × ${x.producto} a ${x.uso_desc}. ¿Deshacer la venta entera? Los ${L.length} vuelven al stock.`)) return;
+    const r = await SB.from('c2_form_ventas').update({ anulada: true, anulada_por: quien(), anulada_at: new Date().toISOString() }).eq('id', Number(x.uso_ref)).is('factura_id', null).select('id');
+    if (r.error || !(r.data || []).length) { toast(r.error ? 'Error: ' + r.error.message : 'Esa venta ya está facturada: primero hay que anular la factura en Contabilidad', 'er'); return; }
+    const u = await SB.from('form_unidades').update({ estado: 'disponible', uso_tipo: null, uso_ref: null, uso_desc: null, uso_fecha: null, uso_por: null, obs: null, updated_at: new Date().toISOString() }).in('id', L.map(o => o.id));
+    if (u.error) toast('Error: ' + u.error.message, 'er'); else toast('Venta deshecha ✓', 'ok');
+    await FRM.cargar(true);
+  };
   FRM.anular = async function (id) {
     const x = FRM.uni.find(u => u.id === id); if (!x) return;
+    if (x.uso_tipo === 'venta' && x.estado === 'usado') { toast('Es parte de una venta: primero deshacela con ↩ y después anulalo', 'warn'); return; }
     const m = prompt(`Anular el ${x.producto} N° ${nF(x.numero)}. ¿Motivo? (roto, mal llenado…)`); if (m === null) return;
     const { error } = await SB.from('form_unidades').update({ estado: 'anulado', obs: (m.trim() || 'Anulado') + (x.uso_desc ? ' · era: ' + x.uso_desc : ''), uso_fecha: hoy(), uso_por: quien(), updated_at: new Date().toISOString() }).eq('id', id);
     if (error) { toast('Error: ' + error.message, 'er'); return; }
@@ -665,7 +728,7 @@
         <label>Fecha<input type="date" value="${u.fecha}" onchange="FRM.u.fecha=this.value"></label>
       </div>
       <div class="frm-ct" style="margin-top:12px">¿Para qué operación?</div>
-      ${u.fijo ? `<div class="frm-elegido">${tipoIc(u.tipo)} <b>${esc(u.desc)}</b></div>` : `<div class="frm-tipos">${TIPOS.map(t => `<button class="${u.tipo === t[0] ? 'on' : ''}" onclick="FRM.u.tipo='${t[0]}';FRM.u.ref=null;FRM.u.desc='';FRM.u.res=[];FRM.u.q='';FRM.opsQ='';FRM.uRender()">${t[1]} ${t[2]}</button>`).join('')}</div>`}
+      ${u.fijo ? `<div class="frm-elegido">${tipoIc(u.tipo)} <b>${esc(u.desc)}</b></div>` : `<div class="frm-tipos">${TIPOS.filter(t => t[0] !== 'venta').map(t => `<button class="${u.tipo === t[0] ? 'on' : ''}" onclick="FRM.u.tipo='${t[0]}';FRM.u.ref=null;FRM.u.desc='';FRM.u.res=[];FRM.u.q='';FRM.opsQ='';FRM.uRender()">${t[1]} ${t[2]}</button>`).join('')}</div>`}
       ${u.fijo ? '' : u.tipo === 'otro' ? `<label class="frm-full">Detalle<input id="fu-desc" value="${esc(u.desc)}" placeholder="Para qué fue" oninput="FRM.u.desc=this.value"></label>`
         : u.ref ? `<div class="frm-elegido">${tipoIc(u.tipo)} <b>${esc(u.desc)}</b> <button class="frm-b chico" onclick="FRM.u.ref=null;FRM.u.desc='';FRM.uRender()">Cambiar</button></div>`
         : OPS_NRO.includes(u.tipo) ? opsSel(u)
