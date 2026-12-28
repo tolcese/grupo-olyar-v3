@@ -9913,7 +9913,7 @@ function poblarFiltrosPC() {
   const credVals=[...new Set(base.map(r=>r.creditoEstado||''))];
   fillOrd('pc-f-cred','Estado crédito',[...ordCred.filter(v=>credVals.includes(v)),...credVals.filter(v=>v&&!ordCred.includes(v)).sort()].map(v=>[v,v]).concat(credVals.includes('')?[['__sin','(sin estado)']]:[]));
   const etKeys=new Set(base.map(r=>{const u=_pcEtUlt(r);return u?u[0]:'__sin';}));
-  fillOrd('pc-f-et','Estado trámite',(typeof ET_PASOS!=='undefined'?ET_PASOS:[]).filter(p=>etKeys.has(p[0])).map(p=>[p[0],p[1]]).concat(etKeys.has('__sin')?[['__sin','Sin pasos']]:[]));
+  fillOrd('pc-f-et','Estado trámite',(etKeys.has('gestora_enviada')?[['gestora_enviada','Prenda enviada']]:[]).concat((typeof ET_PASOS!=='undefined'?ET_PASOS:[]).filter(p=>etKeys.has(p[0])).map(p=>[p[0],p[1]])).concat(etKeys.has('__sin')?[['__sin','Sin pasos']]:[]));   // v3.9.358: Prenda enviada como opción
 }
 function limpiarFiltrosPC() {
   ['prendas-srch','pc-f-banco','pc-f-gestor','pc-f-prov','pc-f-conce','pc-f-anio','pc-f-cred','pc-f-et','pc-f-desde','pc-f-hasta'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
