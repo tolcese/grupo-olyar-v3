@@ -1,4 +1,5 @@
-// ── v3.9.348: 🏢 LA OFICINA EN VIVO (solo la ven tolcese y admin). Una oficina pixel art con una sala por sección del Panel principal.
+// ── v3.9.348: 🏢 LA OFICINA EN VIVO (solo la ven tolcese y admin). v3.9.350: + cargas nuevas, Contabilidad/Vinos/Empleados,
+//    trámites trabados (carpeta roja, más de 15 días), tocar y abrir el caso, y cierre del día. Una oficina pixel art con una sala por sección del Panel principal.
 //    Cada usuario es un muñequito: cuando cambia algo en el sistema, entra a la sala de esa sección, busca la carpeta en el
 //    archivo, se sienta en la compu y la carga. Los datos salen de lo que el sistema ya guarda:
 //      · historial_cambios (quién, qué sección, a qué estado y a qué hora) y las solicitudes nuevas de hoy (RECORDS: usuario + id S<hora>)
@@ -15,7 +16,7 @@
   const GN = { com: 'Comercial', ban: 'Banco Santander', ope: 'Operaciones', adm: 'Administración', caf: 'Café' };
   const FL = { com: ['#f3c98f', '#ebba7a'], ban: ['#f5bdb4', '#eeaba1'], ope: ['#b0cdf0', '#9fc0e9'], adm: ['#cdbdee', '#bfabe8'], caf: ['#e9dcc4', '#dfd0b4'] };
   const ROOMS = [['comer', 'Comercializadora', 'com'], ['insta', 'Instagram', 'com'], ['cafe', 'Café', 'caf'], ['copias', 'Copias Registrales', 'ban'], ['empbanco', 'Empleado de Banco', 'ban'], ['informes', 'Informes Banco', 'ban'], ['cancel', 'Cancelación de Prendas', 'ban'], ['resto', 'Resto del País', 'ban'], ['presup', 'Presupuestos', 'ope'], ['soc', 'Sociedades', 'ope'], ['cba', 'Córdoba', 'ope'], ['conta', 'Contabilidad', 'adm'], ['vinos', 'Vinos', 'adm'], ['emple', 'Empleados', 'adm']]
-    .map(([k, n, g]) => ({ k, n, g, c: GR[g], count: 0 }));
+    .map(([k, n, g]) => ({ k, n, g, c: GR[g], count: 0, trab: [] }));
   const RK = {}; ROOMS.forEach(r => RK[r.k] = r);
   const NSEAT = 3, NSTAND = 4;
   let C = 2, ROWS = 7, W = 0, H = 0;
@@ -91,14 +92,19 @@
 
   // ── de los datos del sistema a "movimientos": qué sala, qué carpeta, qué quedó
   const COPA_TIPO = {}, COPA_REF = {};
-  function salaDe(e, id) {
+  const EMPLE = ['c2_empleados', 'c2_vacaciones', 'c2_ausencias', 'c2_sueldo_liq', 'emp_pedidos'];
+  function salaDe(e, id, campo) {
+    e = String(e || '');
+    if (/^contabilidad/i.test(String(campo || ''))) return 'conta';   // lo que se hace en Contabilidad sobre una copia o sociedad
+    if (e.startsWith('c2_vino') || e === 'c2_echeqs') return 'vinos';   // v3.9.350: Vinos (pedidos, entregas, cobros, lotes, e-cheq)
+    if (EMPLE.includes(e)) return 'emple';
+    if (e.startsWith('c2_')) return 'conta';
     if (e === 'solicitud' || e === 'prenda' || e === 'concesionaria' || e === 'gestor') return 'comer';
     if (e === 'copas_registrales') return ({ empleado: 'empbanco', informe: 'informes', cancelacion: 'cancel', restopais: 'resto' })[COPA_TIPO[id]] || 'copias';
     if (e === 'presupuestos' || e === 'presup_precios') return 'presup';
     if (e === 'sociedades') return 'soc';
     if (e === 'cba_tramites' || e === 'cba_conceptos') return 'cba';
     if (e === 'contabilidad' || e === 'liquidacion') return 'conta';
-    if (e === 'emp_pedidos') return 'emple';
     return null;
   }
   function refDe(e, id) {
@@ -112,15 +118,17 @@
   const PRENDA = { enProceso: 'en proceso', presentada: 'presentada', finalizada: 'finalizada', entregada: 'entregada' };
   function armar(grupo) {
     const x = grupo.find(g => g.campo === 'estado') || grupo.find(g => PRENDA[g.campo]) || grupo[0];
-    const rk = salaDe(x.entidad, x.entidad_id); if (!rk) return null;
+    const rk = salaDe(x.entidad, x.entidad_id, x.campo); if (!rk) return null;
     const ref = refDe(x.entidad, x.entidad_id), val = corto(x.valor_nuevo, 40);
     let txt, res;
     if (x.campo === 'estado' && val) { txt = 'pasó ' + ref + ' a ' + val; res = val; }
     else if (PRENDA[x.campo] && x.valor_nuevo && x.valor_nuevo !== 'false') { txt = 'marcó la prenda de ' + ref + ' como ' + PRENDA[x.campo]; res = 'Prenda ' + PRENDA[x.campo]; }
-    else if (x.campo === 'creado') { txt = 'cargó ' + ref; res = 'Nuevo'; }
+    else if (x.campo === 'creado') { txt = x.entidad === 'solicitud' ? 'cargó la solicitud de ' + (val || ref) : x.entidad === 'copas_registrales' ? 'cargó ' + (val || ref) + ' en ' + RK[rk].n : 'cargó ' + ref; res = 'Nueva'; }
+    else if (x.campo === 'alta') { txt = 'dio de alta ' + (val || ref); res = 'Alta'; }
     else { txt = 'cambió ' + corto(x.campo, 30) + ' en ' + ref + (grupo.length > 1 ? ' y ' + (grupo.length - 1) + ' dato' + (grupo.length > 2 ? 's' : '') + ' más' : ''); res = 'Guardado'; }
     const d = new Date(x.created_at);
-    return { t: minDe(d), ts: d.getTime(), quien: x.usuario, rk, code: corto(ref, 14), txt, res: corto(res, 14) };
+    const key = x.campo === 'creado' ? 'nueva:' + x.entidad + ':' + x.entidad_id : null;
+    return { t: minDe(d), ts: d.getTime(), quien: x.usuario, rk, code: corto(x.campo === 'creado' && val ? val : ref, 14), txt, res: corto(res, 14), ent: x.entidad, id: x.entidad_id, key };
   }
   function agrupar(filas) {
     const out = []; let g = [];
@@ -151,7 +159,7 @@
         const ms = /^S\d{12,}$/.test(String(r.id)) ? Number(String(r.id).slice(1)) : 0;
         if (!ms || ms <= desde || r.fechaReg !== hoy) return;
         const d = new Date(ms); const ref = r.nombrecliente || ('#' + String(r.id).slice(-6));
-        out.push({ t: minDe(d), ts: ms, quien: r.usuario, rk: 'comer', code: corto(ref, 14), txt: 'cargó la solicitud de ' + ref + (r.banco ? ' (' + r.banco + ')' : ''), res: 'Nueva' });
+        out.push({ t: minDe(d), ts: ms, quien: r.usuario, rk: 'comer', code: corto(ref, 14), txt: 'cargó la solicitud de ' + ref + (r.banco ? ' (' + r.banco + ')' : ''), res: 'Nueva', ent: 'solicitud', id: r.id, key: 'nueva:solicitud:' + r.id });
       });
     } catch (e) {}
     return out;
@@ -177,6 +185,69 @@
       const bq = B[String(u.usr).toLowerCase()]; p.bloq = bq && bq.motivo && !bq.pase_hasta ? (/vacaciones/i.test(bq.motivo) ? 'De vacaciones' : /día de trabajo/i.test(bq.motivo) ? 'Hoy no trabaja' : 'Fuera de horario') : '';
     });
     lastTeam = '';
+  }
+
+  // ── v3.9.350: trámites trabados (más de 15 días quietos), de lo mismo que arma el Reporte por área (reportes.js)
+  const TRAB_DIAS = 15;
+  const EA_SALA = { comercial: 'comer', sociedades: 'soc', johndeere: 'soc', cordoba: 'cba', copia: 'copias', empleado: 'empbanco', informe: 'informes', cancelacion: 'cancel', restopais: 'resto', empleados: 'emple' };
+  let trabAt = 0, trabCargando = false;
+  async function traerTrabados(forzar) {
+    if (trabCargando || typeof _eaCargar !== 'function' || typeof _EA === 'undefined') return;
+    if (!forzar && Date.now() - trabAt < 15 * 60000) return;
+    trabCargando = true; trabAt = Date.now();
+    try {
+      if (!_EA.cargando && (!_EA.datos || !_EA.at || Date.now() - _EA.at.getTime() > 15 * 60000)) await _eaCargar();
+      else if (_EA.cargando) await new Promise(r => { const t0 = Date.now(); const f = () => (!_EA.cargando || Date.now() - t0 > 60000) ? r() : setTimeout(f, 500); f(); });
+      ROOMS.forEach(r => r.trab = []);
+      const A = _EA.datos || {};
+      Object.keys(EA_SALA).forEach(a => {
+        const d = A[a]; if (!d || !d.secs) return; const r = RK[EA_SALA[a]];
+        d.secs.forEach(sc => (sc.L || []).forEach(x => { if ((x.dias || 0) > TRAB_DIAS) r.trab.push({ txt: x.txt, sub: x.sub || '', dias: x.dias, area: a, k: String(x.k || ''), id: x.id }); }));
+      });
+      ROOMS.forEach(r => r.trab.sort((a, b) => b.dias - a.dias));
+      lastTeam = '';
+    } catch (e) { console.warn('oficina · trabados:', e); }
+    trabCargando = false;
+  }
+
+  // ── v3.9.350: tocar y abrir: lleva a la solicitud, copia, sociedad o trámite (si no, a la sección)
+  function espera(cond, fn) { const t0 = Date.now(); const tick = () => { let ok = false; try { ok = cond(); } catch (e) {} if (ok) { try { fn(); } catch (e) { console.warn('oficina · abrir:', e); } } else if (Date.now() - t0 < 12000) setTimeout(tick, 250); }; tick(); }
+  const mismoId = id => x => String(x.id) === String(id);
+  function abrirSala(rk) {
+    const ir = (a, s) => { if (typeof _eaIr === 'function') _eaIr(a, s); };
+    switch (rk) {
+      case 'comer': if (typeof irAModoPrincipal === 'function') irAModoPrincipal('comercializadora'); break;
+      case 'insta': if (typeof abrirIgCreditos === 'function') abrirIgCreditos(); break;
+      case 'presup': if (typeof irAModoPrincipal === 'function') irAModoPrincipal('presupuestos'); break;
+      case 'soc': ir('sociedades'); break; case 'cba': ir('cordoba'); break;
+      case 'copias': ir('copia'); break; case 'empbanco': ir('empleado'); break; case 'informes': ir('informe'); break; case 'cancel': ir('cancelacion'); break; case 'resto': ir('restopais'); break;
+      case 'conta': ir('contab'); break; case 'emple': ir('empleados'); break;
+      case 'vinos': if (typeof abrirVinos === 'function') abrirVinos(); break;
+    }
+  }
+  function abrirCaso(o) {
+    cerrarFicha(); cerrarCierre();
+    let ent = o.ent, id = o.id;
+    if (!ent && o.k) { const m = o.k.match(/^(so|cb|p|c|e)(.+)$/); if (m) { ent = { so: 'sociedades', cb: 'cba_tramites', p: 'prenda', c: 'copas_registrales', e: 'emp_pedidos' }[m[1]]; id = o.id || m[2]; } }
+    try {
+      if ((ent === 'solicitud' || ent === 'prenda') && id != null && typeof openPanel === 'function' && typeof RECORDS !== 'undefined' && RECORDS.some(mismoId(id))) {
+        if (typeof _eaCom === 'function') _eaCom(); showV('sol'); openPanel(RECORDS.find(mismoId(id)).id); return;
+      }
+      if (ent === 'copas_registrales' && id != null && typeof abrirCopas === 'function') {
+        const t = (o.area && EA_SALA[o.area] && o.area !== 'empleados' ? o.area : '') || COPA_TIPO[String(id)] || 'copia';
+        abrirCopas('curso', ['copia', 'empleado', 'informe', 'cancelacion', 'restopais'].includes(t) ? t : 'copia');
+        espera(() => typeof COPAS_CACHE !== 'undefined' && COPAS_CACHE.some(mismoId(id)), () => editCopa(COPAS_CACHE.find(mismoId(id)).id)); return;
+      }
+      if (ent === 'sociedades' && id != null && typeof irAModoPrincipal === 'function') {
+        irAModoPrincipal('sociedades');
+        espera(() => typeof SOC_TODAS !== 'undefined' && SOC_TODAS.some(mismoId(id)), () => openSociedadPanel(SOC_TODAS.find(mismoId(id)).id)); return;
+      }
+      if (ent === 'cba_tramites' && id != null && typeof abrirCordoba === 'function') {
+        abrirCordoba();
+        espera(() => window.CBA && CBA.ok && Array.isArray(CBA.rows) && CBA.rows.some(mismoId(id)), () => CBA.abrir(CBA.rows.find(mismoId(id)).id)); return;
+      }
+    } catch (e) { console.warn('oficina · abrir:', e); }
+    abrirSala(o.rk || (o.area && EA_SALA[o.area]) || (ent ? salaDe(ent, id) : null));
   }
 
   // ── movimientos de los muñecos
@@ -212,7 +283,7 @@
   function sumar(lista, animar) {
     lista.sort((a, b) => a.ts - b.ts).forEach(e => {
       const p = quien(e.quien); if (!p) return; e.p = p.i;
-      if (EV.some(x => x.ts === e.ts && x.p === e.p && x.txt === e.txt)) return;
+      if (EV.some(x => (e.key && x.key === e.key) || (x.ts === e.ts && x.p === e.p && x.txt === e.txt))) return;   // una solicitud nueva llega por las dos vías: va una sola vez
       EV.push(e); FEED.unshift(e); p.log.unshift(e); dirty = true; newest = e;
       if (animar) { p.q.push(e); if (modo === 'vivo') p.sem = 'verde'; }   // si acaba de cargar algo, está conectado else { RK[e.rk].count++; p.last = e; p.lastT = Math.max(p.lastT, e.t); }
     });
@@ -244,6 +315,13 @@
     const n = Math.min(r.count, 8); for (let k = 0; k < n; k++) { rect(x + 3, y - 2 - k * 2, 10, 2, k % 2 ? shade(r.c, 1.15) : r.c); rect(x + 3, y - 2 - k * 2, 10, 1, shade(r.c, 1.35)); }
     if (r.count) { ctx.font = '700 7px "Pixelify Sans", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const t = String(r.count), w = ctx.measureText(t).width + 5; rect(x + 8 - w / 2, y + 25, w, 9, '#1b1822'); ctx.fillStyle = '#ffcf4a'; ctx.fillText(t, x + 8, y + 29.5); }
   }
+  function trabado(r) {
+    if (!r.trab || !r.trab.length) return; const x = r.cab[0] - 15, y = r.cab[1] + 12;
+    if (!RM && Math.floor(now / 500) % 2) rect(x - 2, y - 4, 16, 15, 'rgba(255,207,74,.45)');
+    rect(x - 1, y - 1, 14, 11, '#1b1822'); rect(x, y, 12, 9, '#e8473f'); rect(x, y - 2, 5, 2, '#e8473f'); rect(x + 5, y + 1, 2, 4, '#fff'); rect(x + 5, y + 6, 2, 2, '#fff');
+    ctx.font = '700 7px "Pixelify Sans", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const t = String(r.trab.length), w = ctx.measureText(t).width + 4;
+    rect(x + 8, y + 7, w, 8, '#1b1822'); ctx.fillStyle = '#ffcf4a'; ctx.fillText(t, x + 8 + w / 2, y + 11.5);
+  }
   function sala(r) {
     const f = FL[r.g]; piso(r.x, r.y + 12, RW, RH - 12, f[0], f[1]); rect(r.x, r.y, RW, 12, '#3a3550'); rect(r.x, r.y + 10, RW, 2, r.c);
     rect(r.x - 3, r.y, 3, RH, '#3a3550'); rect(r.x + RW, r.y, 3, RH, '#3a3550'); rect(r.x - 3, r.y + RH - 3, RW / 2 - 6, 3, '#3a3550'); rect(r.x + RW / 2 + 9, r.y + RH - 3, RW / 2 - 6, 3, '#3a3550');
@@ -267,7 +345,7 @@
     if (!ctx) return; ctx.setTransform(S * DPR, 0, 0, S * DPR, 0, 0); ctx.imageSmoothingEnabled = false;
     piso(0, 0, W, H, '#e3dccf', '#d6cebf'); ROOMS.forEach(sala);
     for (let i = ROOMS.length; i < C * ROWS; i++) { const x = G + (i % C) * (RW + G), y = Math.floor(i / C) * (RH + G); piso(x, y, RW, RH, '#8fc77a', '#84bd6e'); planta(x + 20, y + 20); planta(x + 70, y + 34); planta(x + 44, y + 50); }
-    const L = []; ROOMS.forEach(r => { if (r.k !== 'cafe') { L.push({ y: r.cab[1] + 26, f: () => archivo(r) }); [0, 1, 2].forEach(i => L.push({ y: r.desks[i][1] + 8, f: () => escritorio(r, i) })); } });
+    const L = []; ROOMS.forEach(r => { if (r.k !== 'cafe') { L.push({ y: r.cab[1] + 26, f: () => { archivo(r); trabado(r); } }); [0, 1, 2].forEach(i => L.push({ y: r.desks[i][1] + 8, f: () => escritorio(r, i) })); } });
     P.forEach(p => L.push({ y: p.y || 0, f: () => muneco(p) })); L.sort((a, b) => a.y - b.y).forEach(o => o.f()); P.forEach(arriba);
   }
   function medir() {
@@ -316,6 +394,19 @@
 #ofi-sheet ol{list-style:none;margin:0;padding:0}
 #ofi-sheet li{padding:6px 0;border-top:1px solid #d8cfbd;font-size:14px}
 #ofi-sheet time{font-family:"Pixelify Sans",monospace;color:#9b6a00;margin-right:6px}
+#ofi-root .o-ab,#ofi-sheet .o-ab,#ofi-cierre .o-ab{font:600 12px Inter,sans-serif;min-height:30px;padding:0 10px;margin-left:6px;background:#1b1822;color:#f4efe4;border:0;border-radius:8px;cursor:pointer}
+#ofi-root .o-feed .o-ab{background:var(--o-pan);border:1.5px solid var(--o-line)}
+#ofi-sheet .dias{font-family:"Pixelify Sans",monospace;color:#c0392b;margin-right:6px}
+#ofi-root #ofi-ci.listo{background:var(--o-acc);color:#1b1822;border-color:var(--o-acc)}
+#ofi-cierre{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;place-items:center;z-index:9200;padding:12px}
+#ofi-cierre.on{display:grid}
+#ofi-cierre .cb{background:#f4efe4;color:#1b1822;border-radius:16px;padding:16px 18px;width:min(660px,100%);max-height:86vh;overflow:auto}
+#ofi-cierre .ct{display:flex;align-items:center}#ofi-cierre h4{margin:0;font:700 24px "Pixelify Sans",monospace}
+#ofi-cierre .x{margin-left:auto;background:#1b1822;color:#f4efe4;border:0;border-radius:10px;min-height:40px;padding:0 14px;font-weight:600;cursor:pointer}
+#ofi-cierre p{margin:4px 0 12px;color:#4a4458;font-size:14px}
+#ofi-cierre .cr{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.4fr) minmax(0,1.7fr);gap:4px 10px;padding:9px 0;border-top:1px solid #d8cfbd;align-items:center;font-size:14px}
+#ofi-cierre .cr b{font:700 20px "Pixelify Sans",monospace}#ofi-cierre .nm{display:flex;gap:8px;align-items:center;font-weight:700}
+#ofi-cierre canvas{width:21px;height:27px;image-rendering:pixelated}#ofi-cierre small{display:block;color:#6b6478;font-size:12px}
 @media(prefers-reduced-motion:reduce){#ofi-sheet{transition:none}}`;
   function montar() {
     if (!$('ofi-font')) { const l = document.createElement('link'); l.id = 'ofi-font'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&display=swap'; document.head.appendChild(l); }
@@ -324,13 +415,15 @@
     root.innerHTML = `<div class="o-grid"><div><div class="o-stage"><canvas id="ofi-cv" aria-label="Oficina con los muñecos del equipo"></canvas></div>
       <div class="o-hud"><div class="o-clock" id="ofi-clock">--:--</div>
       <button id="ofi-vivo" aria-pressed="true">En vivo</button><button id="ofi-rep">Ver el día de nuevo</button>
-      <span id="ofi-repc" style="display:none;gap:6px;flex-wrap:wrap"><button id="ofi-pp">❚❚ Pausa</button><button data-s="5">x5</button><button data-s="15">x15</button><button data-s="40">x40</button></span></div>
+      <span id="ofi-repc" style="display:none;gap:6px;flex-wrap:wrap"><button id="ofi-pp">❚❚ Pausa</button><button data-s="5">x5</button><button data-s="15">x15</button><button data-s="40">x40</button></span><button id="ofi-ci">Cierre del día</button></div>
       <div class="o-team" id="ofi-team"></div>
-      <p class="o-ley">Tocá un muñeco para ver qué hizo hoy. 🟢🟡 conectado según el semáforo · 🔴 no está en la oficina · más de ${CAFE_MIN} min sin movimientos: al café.</p></div>
+      <p class="o-ley">Tocá un muñeco para ver qué hizo hoy, o una sala para ver sus trámites trabados (🔴 carpeta roja: más de ${TRAB_DIAS} días quietos). 🟢🟡 conectado según el semáforo · 🔴 no está en la oficina · más de ${CAFE_MIN} min sin movimientos: al café.</p></div>
       <aside class="o-side"><h3>Lo último que pasó</h3><ol class="o-feed" id="ofi-feed"></ol></aside></div>`;
-    if (!$('ofi-sheet')) { const sh = document.createElement('div'); sh.id = 'ofi-sheet'; sh.setAttribute('role', 'dialog'); sh.innerHTML = '<div class="t"><canvas id="ofi-av" width="14" height="18"></canvas><div><h4 id="ofi-shn"></h4><span id="ofi-sha"></span></div><button class="x" id="ofi-shx">Cerrar</button></div><div class="st"><div>Movimientos hoy<b id="ofi-shc">0</b></div><div>Ahora<b id="ofi-shnow"></b></div></div><ol id="ofi-shlog"></ol>'; document.body.appendChild(sh); $('ofi-shx').onclick = cerrarFicha; }
+    if (!$('ofi-sheet')) { const sh = document.createElement('div'); sh.id = 'ofi-sheet'; sh.setAttribute('role', 'dialog'); sh.innerHTML = '<div class="t"><canvas id="ofi-av" width="14" height="18"></canvas><div><h4 id="ofi-shn"></h4><span id="ofi-sha"></span></div><button class="x" id="ofi-shx">Cerrar</button></div><div class="st"><div><span id="ofi-shl1">Movimientos hoy</span><b id="ofi-shc">0</b></div><div><span id="ofi-shl2">Ahora</span><b id="ofi-shnow"></b></div></div><ol id="ofi-shlog"></ol>'; document.body.appendChild(sh); $('ofi-shx').onclick = cerrarFicha; sh.addEventListener('click', clicAbrir); }
+    if (!$('ofi-cierre')) { const c = document.createElement('div'); c.id = 'ofi-cierre'; c.setAttribute('role', 'dialog'); c.innerHTML = '<div class="cb"><div class="ct"><h4>Cierre del día</h4><button class="x" id="ofi-cix">Cerrar</button></div><p id="ofi-cisub"></p><div id="ofi-cibody"></div></div>'; document.body.appendChild(c); $('ofi-cix').onclick = cerrarCierre; c.addEventListener('click', e => { if (e.target === c) cerrarCierre(); }); }
     cv = $('ofi-cv'); ctx = cv.getContext('2d');
-    cv.addEventListener('click', e => { const b = tocar(e); if (b >= 0) ficha(b); else if (sel >= 0) cerrarFicha(); });
+    cv.addEventListener('click', e => { const b = tocar(e); if (b >= 0) { ficha(b); return; } const r = tocarSala(e); if (r) fichaSala(r); else if (sel >= 0 || selR) cerrarFicha(); });
+    $('ofi-feed').addEventListener('click', clicAbrir); $('ofi-ci').onclick = cierre;
     cv.addEventListener('pointermove', e => { cv.style.cursor = tocar(e) >= 0 ? 'pointer' : 'default'; });
     $('ofi-team').addEventListener('click', e => { const b = e.target.closest('button[data-p]'); if (b) ficha(+b.dataset.p); });
     $('ofi-vivo').onclick = () => vivo();
@@ -339,6 +432,14 @@
     $('ofi-repc').querySelectorAll('button[data-s]').forEach(b => b.onclick = () => { speed = +b.dataset.s; botones(); });
     new ResizeObserver(() => { medir(); dibujar(); }).observe(cv.parentElement);
   }
+  function tocarSala(e) { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H; return ROOMS.find(q => q.k !== 'cafe' && x >= q.x && x <= q.x + RW && y >= q.y && y <= q.y + RH) || null; }
+  // botones «Abrir»: data-ev = índice del movimiento en EV · data-tr = sala|índice del trabado
+  function clicAbrir(e) {
+    const b = e.target.closest('button[data-ev],button[data-tr]'); if (!b) return; e.stopPropagation();
+    if (b.dataset.ev != null) { const ev = EV[+b.dataset.ev]; if (ev) abrirCaso(ev); return; }
+    const [rk, i] = b.dataset.tr.split('|'); const t = RK[rk] && RK[rk].trab[+i]; if (t) abrirCaso(Object.assign({ rk }, t));
+  }
+  const btnEv = e => '<button class="o-ab" data-ev="' + EV.indexOf(e) + '">Abrir</button>';
   function tocar(e) { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H; let best = -1, bd = 1e9; P.forEach((p, i) => { if (p.ph === 'off') return; const d = Math.hypot(x - p.x, (y - p.y + 8) * .8); if (d < 13 && d < bd) { bd = d; best = i; } }); return best; }
   function botones() {
     $('ofi-vivo').setAttribute('aria-pressed', String(modo === 'vivo')); $('ofi-rep').setAttribute('aria-pressed', String(modo !== 'vivo'));
@@ -360,7 +461,7 @@
     $('ofi-team').innerHTML = L.map(({ p, i }) => '<button data-p="' + i + '"' + (p.ph === 'off' ? ' class="off"' : '') + ' aria-label="' + esc(p.nom) + '"><canvas width="14" height="18"></canvas>' + (modo === 'vivo' ? '<span class="o-dot ' + esc(p.sem) + '"></span>' : '') + esc(first(p.nom)) + ' <span class="n">' + p.log.length + '</span></button>').join('');
     $('ofi-team').querySelectorAll('canvas').forEach((c, k) => avatar(c, L[k].p));
   }
-  function li(e) { const r = RK[e.rk]; return '<li><time>' + hm(e.t) + '</time><b>' + esc(first(P[e.p].nom)) + '</b> ' + esc(e.txt) + ' <span class="o-tag" style="--c:' + r.c + '">' + esc(r.n) + '</span></li>'; }
+  function li(e) { const r = RK[e.rk]; return '<li><time>' + hm(e.t) + '</time><b>' + esc(first(P[e.p].nom)) + '</b> ' + esc(e.txt) + ' <span class="o-tag" style="--c:' + r.c + '">' + esc(r.n) + '</span>' + btnEv(e) + '</li>'; }
   function ui() {
     $('ofi-clock').innerHTML = hm(tNow()) + '<small>' + (modo === 'vivo' ? 'en vivo' : 'repaso de hoy') + '</small>';
     if (dirty) {
@@ -371,12 +472,40 @@
     if (sel >= 0 && P[sel]) {
       const p = P[sel]; const log = modo === 'vivo' ? p.log : p.log.filter(e => e.t <= sim);
       $('ofi-shc').textContent = log.length; $('ofi-shnow').textContent = ahoraTxt(p);
-      const html = log.slice(0, 10).map(e => '<li><time>' + hm(e.t) + '</time>' + esc(e.txt) + ' <span class="o-tag" style="--c:' + RK[e.rk].c + '">' + esc(RK[e.rk].n) + '</span></li>').join('') || '<li>Todavía no movió nada hoy.</li>';
+      const html = log.slice(0, 10).map(e => '<li><time>' + hm(e.t) + '</time>' + esc(e.txt) + ' <span class="o-tag" style="--c:' + RK[e.rk].c + '">' + esc(RK[e.rk].n) + '</span>' + btnEv(e) + '</li>').join('') || '<li>Todavía no movió nada hoy.</li>';
       if ($('ofi-shlog').innerHTML !== html) $('ofi-shlog').innerHTML = html;
     }
+    if (selR) {
+      const r = selR, hoy = (modo === 'vivo' ? EV : EV.filter(e => e.t <= sim)).filter(e => e.rk === r.k).slice().reverse();
+      $('ofi-shc').textContent = r.trab.length; $('ofi-shnow').textContent = hoy.length;
+      const html = (r.trab.slice(0, 25).map((t, i) => '<li><span class="dias">' + t.dias + ' días</span>' + esc(t.txt) + (t.sub ? ' · ' + esc(t.sub) : '') + '<button class="o-ab" data-tr="' + r.k + '|' + i + '">Abrir</button></li>').join('') || '<li>Nada trabado en esta sala.</li>')
+        + (r.trab.length > 25 ? '<li>Y ' + (r.trab.length - 25) + ' más: están en Reporte por área.</li>' : '')
+        + hoy.slice(0, 8).map(e => '<li><time>' + hm(e.t) + '</time>' + esc(first(P[e.p].nom)) + ' ' + esc(e.txt) + btnEv(e) + '</li>').join('');
+      if ($('ofi-shlog').innerHTML !== html) $('ofi-shlog').innerHTML = html;
+    }
+    const tarde = ahoraMin() >= 17 * 60 + 30, ci = $('ofi-ci'); if (ci && ci.classList.contains('listo') !== tarde) { ci.classList.toggle('listo', tarde); ci.textContent = tarde ? 'Cierre del día listo' : 'Cierre del día'; }
   }
-  function ficha(i) { sel = i; const p = P[i]; $('ofi-shn').textContent = p.nom; $('ofi-sha').textContent = modo === 'vivo' ? ({ verde: '🟢 Activo', amarillo: '🟡 Hace un rato', rojo: '🔴 Sin conexión' })[p.sem] + (p.bloq ? ' · ' + p.bloq : '') : 'Repaso de hoy'; avatar($('ofi-av'), p); $('ofi-sheet').classList.add('open'); ui(); }
-  function cerrarFicha() { sel = -1; const s = $('ofi-sheet'); if (s) s.classList.remove('open'); }
+  // ── v3.9.350: cierre del día: qué movió cada uno, en qué salas y de qué hora a qué hora
+  function cierre() {
+    cerrarFicha();
+    const L = P.map(p => { const log = EV.filter(e => e.p === p.i), salas = {}; log.forEach(e => { const n = RK[e.rk].n; salas[n] = (salas[n] || 0) + 1; }); return { p, n: log.length, salas, ini: log[0], fin: log[log.length - 1] }; })
+      .filter(x => x.n || !x.p.sinUsuario).sort((a, b) => b.n - a.n || String(a.p.nom).localeCompare(String(b.p.nom), 'es'));
+    const tot = L.reduce((a, x) => a + x.n, 0);
+    $('ofi-cisub').textContent = tot + ' movimientos hoy hasta las ' + hm(ahoraMin()) + '.';
+    $('ofi-cibody').innerHTML = L.map(x => '<div class="cr"><div class="nm"><canvas width="14" height="18"></canvas>' + esc(x.p.nom) + '</div><b>' + x.n + '</b><div>' + (Object.entries(x.salas).sort((a, b) => b[1] - a[1]).map(([k, v]) => esc(k) + ' ' + v).join(' · ') || 'Sin movimientos') + (x.ini ? '<small>De ' + hm(x.ini.t) + ' a ' + hm(x.fin.t) + '</small>' : '') + '</div></div>').join('');
+    $('ofi-cibody').querySelectorAll('canvas').forEach((c, k) => avatar(c, L[k].p));
+    $('ofi-cierre').classList.add('on');
+  }
+  function cerrarCierre() { const c = $('ofi-cierre'); if (c) c.classList.remove('on'); }
+  let selR = null;
+  function fichaSala(r) {
+    sel = -1; selR = r; $('ofi-shn').textContent = r.n; $('ofi-sha').textContent = GN[r.g];
+    const x = $('ofi-av').getContext('2d'); x.clearRect(0, 0, 14, 18); x.fillStyle = r.c; x.fillRect(1, 6, 12, 9); x.fillRect(1, 4, 5, 2);
+    $('ofi-shl1').textContent = 'Trabados más de ' + TRAB_DIAS + ' días'; $('ofi-shl2').textContent = 'Movimientos hoy';
+    $('ofi-sheet').classList.add('open'); ui();
+  }
+  function ficha(i) { selR = null; $('ofi-shl1').textContent = 'Movimientos hoy'; $('ofi-shl2').textContent = 'Ahora'; sel = i; const p = P[i]; $('ofi-shn').textContent = p.nom; $('ofi-sha').textContent = modo === 'vivo' ? ({ verde: '🟢 Activo', amarillo: '🟡 Hace un rato', rojo: '🔴 Sin conexión' })[p.sem] + (p.bloq ? ' · ' + p.bloq : '') : 'Repaso de hoy'; avatar($('ofi-av'), p); $('ofi-sheet').classList.add('open'); ui(); }
+  function cerrarFicha() { sel = -1; selR = null; const s = $('ofi-sheet'); if (s) s.classList.remove('open'); }
 
   // ── modos: en vivo (lee cada 30 s) y "ver el día de nuevo" (repasa lo de hoy, más rápido)
   function vivo() {
@@ -408,7 +537,7 @@
     const dt = Math.min(.1, (ts - last) / 1000 || 0); last = ts; now = ts;
     if (modo === 'vivo') {
       if (ts - tPoll > 30000) { tPoll = ts; cargar(); }
-      if (ts - tUsr > 60000) { tUsr = ts; traerUsuarios(); }
+      if (ts - tUsr > 60000) { tUsr = ts; traerUsuarios(); traerTrabados(false); }
     } else if (!paused) {
       const fin = Math.max(ahoraMin(), sim);
       if (sim < fin) { sim = Math.min(fin, sim + dt * speed); EV.forEach(e => { if (!e.f && e.t <= sim) { e.f = true; P[e.p].log.unshift(e); P[e.p].q.push(e); dirty = true; } }); }
@@ -423,10 +552,10 @@
     $('ofi-clock').innerHTML = '⏳<small>cargando la oficina…</small>';
     const d = hoyIso(); if (d !== dia) { dia = d; EV = []; FEED = []; ultimoTs = null; ultSol = 0; P.forEach(p => { p.log = []; p.last = null; p.lastT = 0; }); }
     await traerUsuarios(); await cargar();
-    tPoll = tUsr = performance.now(); W = 0; medir(); vivo();
+    tPoll = tUsr = performance.now(); W = 0; medir(); vivo(); traerTrabados(true);
     last = performance.now(); raf = requestAnimationFrame(loop);
   }
-  function cerrar() { abierto = false; cancelAnimationFrame(raf); cerrarFicha(); }
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && sel >= 0) cerrarFicha(); });
+  function cerrar() { abierto = false; cancelAnimationFrame(raf); cerrarFicha(); cerrarCierre(); }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (sel >= 0 || selR) cerrarFicha(); cerrarCierre(); } });
   window.OFI = { abrir, cerrar };
 })();

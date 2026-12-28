@@ -5884,6 +5884,7 @@ async function saveCopa() {
       const { error } = await SB.from('copas_registrales').insert(row);
       if (error) throw error;
       COPAS_CACHE.unshift({ id: newId, nroTramite: nro, ...loc, tipo: COPAS_MODO });
+      if (typeof registrarHistorial === 'function') registrarHistorial('copas_registrales', newId, [{ campo: 'creado', ant: null, nuevo: nro || loc.nombre || null }]);   // v3.9.350: el alta también queda en el historial
       toast(_copaTxt('Copia registral creada ✓'),'ok');
     }
     COPAS_TAB = fEntrega ? 'fin' : (ant && ant.cancelado ? 'canc' : 'curso');   // v3.9.136
@@ -10511,7 +10512,7 @@ function abrirReporteAreas() {
   if (typeof _eaVeAlguna !== 'function' || !_eaVeAlguna()) { toast('No tenés permiso en ninguna de las áreas de este reporte', 'warn'); return; }
   showV('areas'); renderEstadoAreas();
 }
-// v3.9.348: 🏢 La oficina en vivo: solo la ven tolcese y admin (decisión del dueño 27/12). Todo está en oficina.js, que se baja la primera vez que se abre
+// v3.9.348: 🏢 La oficina en vivo: solo la ven tolcese y admin (decisión del dueño 27/12). v3.9.350: + trabados, abrir casos y cierre del día. Todo está en oficina.js, que se baja la primera vez que se abre
 function _ofiPuede() { return !!ME && ['tolcese', 'admin'].includes(ME.usr); }
 function abrirOficina() {
   if (!_ofiPuede()) { toast('No tenés permisos para acceder a esta sección', 'warn'); return; }
@@ -12047,6 +12048,7 @@ async function saveRecord() {
       RECORDS.push(rec);
       const { error } = await SB.from('solicitudes').insert({ ...toDb(rec), relevamiento: _autoRel });
       if (error) throw error;
+      registrarHistorial('solicitud', rec.id, [{ campo: 'creado', ant: null, nuevo: rec.nombrecliente || null }]);   // v3.9.350: el alta también queda en el historial (La oficina en vivo)
     }
     syncUI('ok');
     toast(editId?'Solicitud actualizada ✓':'Solicitud guardada ✓','ok');
