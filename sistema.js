@@ -10097,7 +10097,7 @@ function togglePrendaAcc(sec){
   if(chev){ chev.style.transform=open?'':'rotate(180deg)'; var b=chev.closest('.pe-acc-btn'); if(b)b.classList.toggle('pe-acc-open',!open); }
 }
 function resetPrendaAcc(){
-  ['cliente','vehiculo','credito','documentacion','gestora','estado'].forEach(function(sec){
+  ['cliente','vehiculo','credito','documentacion','estado'].forEach(function(sec){
     var body=document.getElementById('pe-body-'+sec);
     var chev=document.getElementById('pe-chev-'+sec);
     if(body) body.style.display='none';
