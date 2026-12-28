@@ -9908,12 +9908,18 @@ function togglePrendaAcc(sec){
   if(chev){ chev.style.transform=open?'':'rotate(180deg)'; var b=chev.closest('.pe-acc-btn'); if(b)b.classList.toggle('pe-acc-open',!open); }
 }
 function resetPrendaAcc(){
-  ['cliente','vehiculo','credito','documentacion','estado'].forEach(function(sec){
+  ['cliente','vehiculo','credito','documentacion','gestora','estado'].forEach(function(sec){
     var body=document.getElementById('pe-body-'+sec);
     var chev=document.getElementById('pe-chev-'+sec);
     if(body) body.style.display='none';
     if(chev){ chev.style.transform=''; var b=chev.closest('.pe-acc-btn'); if(b)b.classList.remove('pe-acc-open'); }
   });
+}
+// v3.9.351: muestra la fecha de envío, el tilde y las observaciones solo si la gestora NO tiene la prenda
+function gestPrendaToggle(){
+  var sel=document.getElementById('pe-gest-tiene');
+  var box=document.getElementById('pe-gest-no');
+  if(box) box.style.display=(sel && sel.value==='no')?'block':'none';
 }
 function editPrenda(id) {
   if (!requireEdit()) return;
@@ -10000,6 +10006,12 @@ function editPrenda(id) {
   });
   document.getElementById('pe-et-registro').value      = r.etRegistro || '';
   document.getElementById('pe-et-observaciones').value = r.etObservaciones || '';
+  // v3.9.351: prenda de la gestora (Sí por defecto; false explícito = No)
+  document.getElementById('pe-gest-tiene').value       = (r.gestoraTienePrenda === false) ? 'no' : 'si';
+  document.getElementById('pe-gest-envio-fecha').value = r.gestoraPrendaEnvioFecha || '';
+  document.getElementById('pe-gest-enviada').checked   = !!r.gestoraPrendaEnviada;
+  document.getElementById('pe-gest-obs').value         = r.gestoraPrendaObs || '';
+  gestPrendaToggle();
   etRecompute();
   document.getElementById('prendas-panel-overlay')?.classList.remove('open');
   document.getElementById('prendas-side-panel')?.classList.remove('open');
@@ -10071,6 +10083,11 @@ async function savePrenda() {
   const etRegistro = document.getElementById('pe-et-registro').value.trim();
   const etObs      = document.getElementById('pe-et-observaciones').value.trim();
   const etPasosJSON= JSON.stringify(_etPasos);
+  // v3.9.351: prenda de la gestora
+  const gestTiene    = document.getElementById('pe-gest-tiene').value !== 'no';
+  const gestEnvFecha = document.getElementById('pe-gest-envio-fecha').value;
+  const gestEnviada  = document.getElementById('pe-gest-enviada').checked;
+  const gestObs      = document.getElementById('pe-gest-obs').value.trim();
   {   // v3.9.205: control de fechas — ningún paso antes de la fecha de la solicitud; futuras o desordenadas: avisa
     const _rSol = RECORDS.find(x => String(x.id) === String(id));
     const _cfe = etFechasRevisar(_rSol && _rSol.fecha, _etPasos);
@@ -10120,6 +10137,10 @@ async function savePrenda() {
       doc_verif_fecha: docVerifFecha || null, doc_informe: docInforme, doc_informe_fecha: docInformeFecha || null,
       doc_dni: docDni,
       et_registro: etRegistro || null, et_observaciones: etObs || null, et_pasos: etPasosJSON,
+      gestora_tiene_prenda: gestTiene,
+      gestora_prenda_envio_fecha: gestTiene ? null : (gestEnvFecha || null),
+      gestora_prenda_enviada: gestTiene ? false : gestEnviada,
+      gestora_prenda_obs: gestTiene ? null : (gestObs || null),
       ...(_admSave ? { pre_prenda: preprenda, prenda_inscripta: inscripta } : {}) }).eq('id', id);
     if (error) throw error;
     if (r) { r.enProceso = enProceso; r.presentada = presentada; r.finalizada = finalizada; r.entregada = entregada;
@@ -10133,6 +10154,10 @@ async function savePrenda() {
       r.docTitulo = docTitulo; r.docCedula = docCedula; r.doc08 = doc08; r.docVerif = docVerif; r.docVerifFecha = docVerifFecha;
       r.docInforme = docInforme; r.docInformeFecha = docInformeFecha; r.docDni = docDni;
       r.etRegistro = etRegistro; r.etObservaciones = etObs; r.etPasos = etPasosJSON;
+      r.gestoraTienePrenda = gestTiene;
+      r.gestoraPrendaEnvioFecha = gestTiene ? '' : (gestEnvFecha || '');
+      r.gestoraPrendaEnviada = gestTiene ? false : gestEnviada;
+      r.gestoraPrendaObs = gestTiene ? '' : gestObs;
       if(_admSave){ r.prePrenda = preprenda; r.prendaInscripta = inscripta; } }
     // Sincronizar contacto/domicilio con la ficha de Clientes (match por DNI, merge sin pisar con vacío)
     if (r && r.dni) {
@@ -10223,6 +10248,12 @@ function openPrendasPanel(id, from) {
       <div class="prow"><span class="pl">Gestor asignado</span><span class="pv bold" style="color:var(--blue)">${val(r.gestorAsignado)}</span></div>
       <div class="prow"><span class="pl">Usuario</span><span class="pv">${val(r.usuario)}</span></div>
     </div>
+    ${r.gestoraTienePrenda === false ? `
+    <div class="panel-section">
+      <div class="panel-section-t" style="color:var(--red)">⚠️ La gestora NO tiene la prenda</div>
+      <div class="prow"><span class="pl">Prenda enviada</span><span class="pv">${r.gestoraPrendaEnviada ? '✓ Sí' : '— No'}${r.gestoraPrendaEnvioFecha ? ' · '+fmtD(r.gestoraPrendaEnvioFecha) : ''}</span></div>
+      ${r.gestoraPrendaObs ? `<div class="prow"><span class="pl">Observaciones</span><span class="pv" style="white-space:pre-wrap;line-height:1.5">${val(r.gestoraPrendaObs)}</span></div>` : ''}
+    </div>` : ''}
     <div class="panel-section">
       <div class="panel-section-t">Cliente</div>
       <div class="prow"><span class="pl">Nombre</span><span class="pv bold">${val(r.nombrecliente)}</span></div>
@@ -11376,6 +11407,8 @@ function _mapSolicitud(r) {
     docTitulo: r.doc_titulo, docCedula: r.doc_cedula, doc08: r.doc_08, docVerif: r.doc_verif, docVerifFecha: r.doc_verif_fecha,
     docInforme: r.doc_informe, docInformeFecha: r.doc_informe_fecha, docDni: r.doc_dni,
     etRegistro: r.et_registro, etObservaciones: r.et_observaciones, etPasos: r.et_pasos,
+    gestoraTienePrenda: r.gestora_tiene_prenda, gestoraPrendaEnvioFecha: r.gestora_prenda_envio_fecha,
+    gestoraPrendaEnviada: r.gestora_prenda_enviada || false, gestoraPrendaObs: r.gestora_prenda_obs,
     bancos: Array.isArray(r.bancos) ? r.bancos : [],
     tasa: r.tasa, obs: r.obs, comision: r.comision, usuario: r.usuario,
     fechaReg: r.fecha_reg, nroControl: r.nro_control, gestorAsignado: r.gestor_asignado, gestorId: r.gestor_id,

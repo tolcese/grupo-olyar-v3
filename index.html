@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.350</title>
+<title>Grupo Olyar — Solicitudes v3.9.351</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.350';
+    var APP_VER='v3.9.351';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -2928,6 +2928,20 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
               <div class="pe-doc-row pe-doc-rowfecha"><label><input type="checkbox" id="pe-doc-verif"> Verificación</label><input class="pe-in pe-doc-date" type="date" id="pe-doc-verif-fecha"></div>
               <div class="pe-doc-row pe-doc-rowfecha"><label><input type="checkbox" id="pe-doc-informe"> Informe</label><input class="pe-in pe-doc-date" type="date" id="pe-doc-informe-fecha"></div>
               <label class="pe-doc-row"><input type="checkbox" id="pe-doc-dni"> DNI</label>
+            </div>
+          </div>
+        </div>
+        <div class="pe-acc"><!-- v3.9.351: prenda de la gestora -->
+          <button type="button" class="pe-acc-btn" onclick="togglePrendaAcc('gestora')"><span>Prenda de la gestora</span><span class="pe-acc-chevron" id="pe-chev-gestora">▾</span></button>
+          <div class="pe-acc-body" id="pe-body-gestora" style="display:none">
+            <div class="pe-fields">
+              <div class="pe-f"><label>¿La gestora tiene la prenda?</label><select class="pe-in" id="pe-gest-tiene" onchange="gestPrendaToggle()"><option value="si">Sí</option><option value="no">No</option></select></div>
+            </div>
+            <div id="pe-gest-no" style="display:none;margin-top:6px">
+              <div class="pe-et-steps">
+                <div class="pe-et-row"><span class="pe-et-label">Prenda enviada</span><input class="pe-in pe-et-date" type="date" id="pe-gest-envio-fecha"><input type="checkbox" id="pe-gest-enviada" title="Tildar cuando se envió la prenda"></div>
+              </div>
+              <div class="pe-f" style="margin-top:8px"><label>Observaciones</label><textarea class="pe-in" id="pe-gest-obs" rows="4" style="resize:vertical"></textarea></div>
             </div>
           </div>
         </div>
