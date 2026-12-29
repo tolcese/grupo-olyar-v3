@@ -433,6 +433,8 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
 #v-contabilidad2 #c2-empq{flex:1 1 260px;max-width:420px}@media(max-width:700px){#v-contabilidad2 .con table.mini,#v-contabilidad2 .con table.mini>tbody{display:block}#v-contabilidad2 .con table.mini>tbody>tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:8px 6px;border-bottom:1px solid #e9eff8}#v-contabilidad2 .con table.mini>tbody>tr>td{border:none !important;padding:2px !important}#v-contabilidad2 .con table.mini>tbody>tr>td:nth-child(2){flex:1 1 60%}#v-contabilidad2 .con .c2-calc{padding:2px 1px;text-align:center;text-overflow:clip}.c2-calc .cn{display:inline-block;width:1.1ch;overflow:hidden;vertical-align:bottom}#v-contabilidad2 .con .c2-cald{min-height:74px;padding:4px 3px}}@media(max-width:560px){#v-contabilidad2 .con .c2-kpis{grid-template-columns:repeat(2,minmax(0,1fr)) !important}#v-contabilidad2 #c2-empq{max-width:none;flex-basis:100%}.emp-ac{width:100%}.emp-ac .c2-btn{flex:1 1 auto}.emp-g{grid-template-columns:minmax(0,1fr)}}
 .con-gt{font-size:12.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#1e3a75;margin:24px 0 10px 4px;display:flex;align-items:center;gap:10px}.con-gt::after{content:'';flex:1;height:1px;background:#bfd3ef}.con-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:12px}.con-c{position:relative;display:flex;align-items:center;gap:13px;text-align:left;background:#fff;border:1.5px solid #d3e0f3;border-radius:16px;padding:13px 14px;min-height:82px;cursor:pointer;font-family:Inter,sans-serif;color:var(--ink);transition:all .15s;box-shadow:0 2px 8px rgba(18,39,92,.05);min-width:0}.con-c:hover{border-color:var(--c2-acc);box-shadow:0 10px 24px rgba(18,39,92,.14);transform:translateY(-2px)}.con-c:focus-visible,.con-ch:focus-visible{outline:3px solid #93b4f5;outline-offset:2px}.con-c>i:not(.c2-cnt){font-style:normal;flex:none;width:54px;height:54px;line-height:54px;text-align:center;font-size:29px;border-radius:15px}.con-c span{min-width:0}.con-c b{display:block;font-size:15px;font-weight:800;line-height:1.25}.con-c small{display:block;font-size:12.5px;color:#5b6b85;margin-top:3px;line-height:1.3}#v-contabilidad2 .con-c .c2-cnt{position:absolute;top:-8px;right:-6px;height:24px;min-width:24px;border-radius:12px;border:2px solid #fff;font-size:12px}
 .con-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:16px;align-items:start}.con-li{display:flex;align-items:center;gap:12px;padding:10px 2px;border-top:1px solid #edf2fa;cursor:pointer}.con-li:hover{background:var(--c2-acc-soft)}.con-li>div{flex:1;min-width:0}.con-li b{display:block;font-size:14px}.con-li small{font-size:12.5px;color:#5b6b85}.con-li em{font-style:normal;font-size:20px;color:var(--c2-acc)}#v-contabilidad2 .con-li .c2-b{min-width:38px;text-align:center}.con-mas summary{cursor:pointer;color:var(--c2-acc);font-weight:700;padding:10px 2px;font-size:13.5px}
+.con-cw{position:relative;min-width:0;display:flex}.con-cw>.con-c{flex:1;padding-right:42px}.con-fv{position:absolute;right:6px;bottom:6px;width:36px;height:36px;border:0;background:none;font-size:21px;line-height:1;color:#9aa9c2;cursor:pointer;border-radius:10px}.con-fv.on{color:#d97706}.con-fv:hover{background:#eef3fb;color:#d97706}.con-fv:focus-visible{outline:3px solid #93b4f5;outline-offset:1px}.con-fav0{font-size:13px;color:#5b6b85;margin:14px 4px 0}.con-masg>summary{font-size:15px;margin-top:18px;padding:12px 4px;border-top:1.5px solid #cfdff5}#v-contabilidad2 .con-jt{margin:-6px 0 16px}/* v3.9.365 */
+#v-contabilidad2 .cli-r{background:#fff;border:1.5px solid var(--line);border-radius:12px;margin-bottom:8px;overflow:hidden}#v-contabilidad2 .cli-h{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;width:100%;text-align:left;border:0;background:none;padding:11px 14px;min-height:56px;cursor:pointer;font:inherit;color:inherit}#v-contabilidad2 .cli-h:hover{background:var(--c2-acc-soft)}#v-contabilidad2 .cli-n b{display:block}#v-contabilidad2 .cli-n .c2-l2{display:block}#v-contabilidad2 .cli-m{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}#v-contabilidad2 .cli-s{white-space:nowrap;text-align:right}#v-contabilidad2 .cli-s i{font-style:normal;color:var(--c2-gris);display:inline-block;transition:transform .15s;margin-left:4px}#v-contabilidad2 .cli-r.ab .cli-s i{transform:rotate(90deg)}#v-contabilidad2 .cli-x{border-top:1px solid var(--line);background:#fcfcfb;padding:4px 14px 12px}#v-contabilidad2 .cli-t{display:grid;grid-template-columns:110px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}#v-contabilidad2 .cli-ar{font-size:var(--c2-fs-sm);color:var(--c2-gris)}#v-contabilidad2 .cli-ts{text-align:right;white-space:nowrap}#v-contabilidad2 .cli-hd>summary{cursor:pointer;color:var(--c2-gris);font-weight:700;padding:9px 0;font-size:var(--c2-fs)}#v-contabilidad2 .cli-ac{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}#v-contabilidad2 .cli-tot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 4px 0;font-weight:700}#v-contabilidad2 .cli-fil{display:flex;gap:6px;flex-wrap:wrap}#v-contabilidad2 details.cli-cc>summary{cursor:pointer;font-weight:800;font-size:var(--c2-fs-lg);padding:4px 0}@media(max-width:640px){#v-contabilidad2 .cli-h{grid-template-columns:minmax(0,1fr) auto}#v-contabilidad2 .cli-m{grid-column:1/-1;order:3;justify-content:flex-start}#v-contabilidad2 .cli-t{grid-template-columns:minmax(0,1fr) auto}#v-contabilidad2 .cli-ar{grid-column:1/-1}}@media(prefers-reduced-motion:reduce){#v-contabilidad2 .cli-s i{transition:none}}
 #v-contabilidad2 .con .c2-h1.con-hay,#v-contabilidad2 .con h3.con-hay{display:flex;align-items:center;gap:10px;flex-wrap:wrap}#v-contabilidad2 .con .c2-h1{color:#12275c;margin-bottom:12px}#v-contabilidad2 .con .vin-ay{overflow:visible;border:none;background:none;padding:0;margin:0;box-shadow:none;text-transform:none;letter-spacing:0}.con .vin-ay>div{font-weight:500;font-size:14px}#v-contabilidad2 .con button[data-n]::after{content:' ' attr(data-n);font-size:12.5px;font-weight:600}#v-contabilidad2 .con button[data-n]{white-space:nowrap;width:auto}
 #v-contabilidad2 .con .c2-card{border-color:#d9e4f4}#v-contabilidad2 .con .c2-card.c2-ini-urg{border-left-color:var(--c2-neg)}#v-contabilidad2 .con .c2-kick:has(+.c2-h1){display:none}#v-contabilidad2 .con table.c2-t th{background:#f3f7fd;color:#40547a;padding:11px 10px;border-bottom-color:#d3e0f3}#v-contabilidad2 .con table.c2-t td{padding:12px 10px;border-bottom-color:#e9eff8}#v-contabilidad2 .con table.c2-t>tbody>tr:hover>td{background:#f8fbff}#v-contabilidad2 .con table.c2-t tr.tot td,#v-contabilidad2 .con table.c2-t tr.tot td:first-child{background:#e6eeff;color:#12275c;font-weight:800;font-size:14px;border-top:2px solid #a9c2f7}
 #v-contabilidad2 .con .c2-tabs{flex-wrap:wrap}@media(max-width:700px){#v-contabilidad2 .con div[style*="display:flex"]{flex-wrap:wrap}#v-contabilidad2 .con div[style*="display:grid"]>*{min-width:0}#v-contabilidad2 .con div[style*="display:grid"]:has(>* table.c2-t){grid-template-columns:minmax(0,1fr) !important}#v-contabilidad2 .con table.c2-t:not(.ancha):not(.cel) td{white-space:normal !important;padding:10px 6px;overflow-wrap:break-word}#v-contabilidad2 .con table.c2-t:not(.ancha):not(.cel) td.n{white-space:nowrap !important}#v-contabilidad2 .con table.c2-t:not(.ancha):not(.cel) td:has(>button){white-space:normal !important}}@media(max-width:800px){.con-b{flex-wrap:wrap}.con-chs{display:none}#v-contabilidad2 .con-sel{display:block;order:3;flex:1 1 100%;min-width:0;border:1.5px solid #a9c2f7;border-radius:9px;padding:9px 10px;font:700 14px Inter,sans-serif;background:#fff;color:#12275c}#v-contabilidad2 .c2-ini{grid-template-columns:minmax(0,1fr)}}@media(max-width:560px){.con-ks{grid-template-columns:repeat(2,minmax(0,1fr))}#v-contabilidad2 .con-ks .c2-kpi{padding:12px}.con-g{grid-template-columns:repeat(2,minmax(0,1fr))}.con-c{flex-direction:column;text-align:center;gap:8px;padding:14px 8px}.con-tt{font-size:22px}#v-contabilidad2 .con .c2-card{padding:14px}}
@@ -714,15 +716,51 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
   const conCnt = x => x ? `<i class="c2-cnt ${x.c}" title="${x.n} ${esc(x.t)}">${x.n > 99 ? '99+' : x.n}</i>` : '';
   const conAct = '<button class="c2-btn" onclick="C2.cargar(true)" title="Volver a traer los datos">🔄 Actualizar</button>';
   const conHead = txt => `<div class="con-h"><div><div class="con-tt">💼 Contabilidad</div>${txt ? `<div class="con-st">${txt}</div>` : ''}</div><div class="con-ac">${conAct}<button class="c2-btn" onclick="volverAlPanelPrincipal()">← Panel</button></div></div>`;
+  // v3.9.365: secciones juntas (una sola tarjeta y pestañas adentro) y ⭐ Mis secciones (se guardan en este navegador, por usuario)
+  const CON_JUNTAS = [['pagos', 'Pagos y calendario', 'Lo de hoy y los vencimientos', ['pagos', 'calendario']], ['banco', 'Todos los del banco', 'Copias, empleado, informes, cancelación y resto del país', ['banco', 'copias', 'empbanco', 'infbanco', 'cancel', 'restopais']]];
+  const CON_PEST = { pagos: '💳 Pagos del día', calendario: '📅 Calendario', banco: '🧾 Para facturar al banco' };
+  const conJunta = k => CON_JUNTAS.find(j => j[3].includes(k));
+  const conJVis = k => { const j = conJunta(k); return j ? j[3].filter(x => C2.puedeSeccion(x)) : [k]; };
+  const conCab = k => conJunta(k) ? (conJVis(k)[0] || k) : k;
+  const conVis = ks => { const out = []; ks.filter(k => C2.puedeSeccion(k)).forEach(k => { const c = conCab(k); if (!out.includes(c)) out.push(c); }); return out; };
+  const conNom = k => conJunta(k) && conJVis(k).length > 1 ? conJunta(k)[1] : conTit(k);
+  const conSub = k => conJunta(k) && conJVis(k).length > 1 ? conJunta(k)[2] : (CON_SEC[k] || [])[2] || '';
+  const conCntJ = (P, k) => {
+    const j = conJunta(k); if (!j) return P[k];
+    if (j[0] === 'pagos') return P.pagos || P.calendario || null;   // los vencidos ya están contados en Pagos del día
+    const xs = conJVis(k).filter(x => P[x]); if (!xs.length) return null;
+    return { n: xs.reduce((a, x) => a + P[x].n, 0), t: xs.map(x => P[x].n + ' ' + P[x].t).join(' · '), c: xs.some(x => P[x].c === 'rj') ? 'rj' : P[xs[0]].c };
+  };
+  function conPestJ() {
+    const vs = conJunta(C2.seccion) ? conJVis(C2.seccion) : []; if (vs.length < 2) return '';
+    const P = C2.cargado ? pendientesNav() : {};
+    return `<div class="c2-tabs con-jt">${vs.map(k => `<button class="${k === C2.seccion ? 'on' : ''}" onclick="C2.ir('${k}')">${CON_PEST[k] || ((CON_SEC[k] ? CON_SEC[k][0] + ' ' : '') + esc(conTit(k)))}${k !== 'calendario' || !P.pagos ? conCnt(P[k]) : ''}</button>`).join('')}</div>`;
+  }
+  const FAV_K = () => 'c2Favs:' + String((typeof ME !== 'undefined' && ME && ME.usr) || '');
+  const favLeer = () => { try { const a = JSON.parse(localStorage.getItem(FAV_K()) || '[]'); return Array.isArray(a) ? a.filter(k => typeof k === 'string') : []; } catch (e) { return []; } };
+  const favs = () => { const out = []; favLeer().filter(k => SECCIONES.some(x => x[0] === k) && C2.puedeSeccion(k)).map(conCab).forEach(k => { if (!out.includes(k)) out.push(k); }); return out; };
+  C2.favToggle = function (k, ev) {
+    if (ev) ev.stopPropagation();
+    const a = favLeer().map(conCab).filter((x, i, A) => A.indexOf(x) === i), i = a.indexOf(k);
+    if (i >= 0) a.splice(i, 1); else a.push(k);
+    try { localStorage.setItem(FAV_K(), JSON.stringify(a)); } catch (e) { toast('No se pudo guardar en este navegador', 'warn'); }
+    C2.render();
+  };
   function conBarra() {
-    const g = GRUPOS.find(x => x[1].includes(C2.seccion)) || ['', []], ks = g[1].filter(k => C2.puedeSeccion(k)), P = C2.cargado ? pendientesNav() : {};
+    const g = GRUPOS.find(x => x[1].includes(C2.seccion)) || ['', []], ks = conVis(g[1]), P = C2.cargado ? pendientesNav() : {}, cab = conCab(C2.seccion);
     return `<div class="con-b"><button class="c2-btn pri" onclick="C2.ir('inicio')">← Contabilidad</button>
-      ${ks.length > 1 ? `<div class="con-chs">${ks.map(k => `<button class="con-ch${k === C2.seccion ? ' on' : ''}" onclick="C2.ir('${k}')">${CON_SEC[k] ? CON_SEC[k][0] : ''} ${esc(conTit(k))}${conCnt(P[k])}</button>`).join('')}</div>
-      <select class="con-sel" aria-label="Ir a otra sección" onchange="C2.ir(this.value)">${ks.map(k => `<option value="${k}"${k === C2.seccion ? ' selected' : ''}>${esc(conTit(k))}${P[k] ? ' (' + P[k].n + ')' : ''}</option>`).join('')}</select>` : '<div class="con-chs"></div>'}${conAct}</div>`;
+      ${ks.length > 1 ? `<div class="con-chs">${ks.map(k => `<button class="con-ch${k === cab ? ' on' : ''}" onclick="C2.ir('${k}')">${CON_SEC[k] ? CON_SEC[k][0] : ''} ${esc(conNom(k))}${conCnt(conCntJ(P, k))}</button>`).join('')}</div>
+      <select class="con-sel" aria-label="Ir a otra sección" onchange="C2.ir(this.value)">${ks.map(k => { const x = conCntJ(P, k); return `<option value="${k}"${k === cab ? ' selected' : ''}>${esc(conNom(k))}${x ? ' (' + x.n + ')' : ''}</option>`; }).join('')}</select>` : '<div class="con-chs"></div>'}${conAct}</div>${conPestJ()}`;
   }
   function conTarjetas() {
-    const P = pendientesNav();
-    return GRUPOS.filter(([g]) => g).map(([g, ks]) => { const vis = ks.filter(k => C2.puedeSeccion(k)); return vis.length ? `<div class="con-gt">${g}</div><div class="con-g">${vis.map(k => { const s = CON_SEC[k] || ['📁', '#f1f5f9', '']; return `<button type="button" class="con-c" onclick="C2.ir('${k}')">${conCnt(P[k])}<i style="background:${s[1]}">${s[0]}</i><span><b>${esc(conTit(k))}</b><small>${s[2]}</small></span></button>`; }).join('')}</div>` : ''; }).join('');
+    const P = pendientesNav(), F = favs();
+    const card = k => { const s = CON_SEC[k] || ['📁', '#f1f5f9', ''], fv = F.includes(k), tt = fv ? 'Sacar de Mis secciones' : 'Dejar arriba, en Mis secciones';
+      return `<div class="con-cw"><button type="button" class="con-c" onclick="C2.ir('${k}')">${conCnt(conCntJ(P, k))}<i style="background:${s[1]}">${s[0]}</i><span><b>${esc(conNom(k))}</b><small>${esc(conSub(k))}</small></span></button><button type="button" class="con-fv${fv ? ' on' : ''}" title="${tt}" aria-label="${tt}" aria-pressed="${fv}" onclick="C2.favToggle('${k}',event)">${fv ? '★' : '☆'}</button></div>`; };
+    const G = GRUPOS.filter(([g]) => g).map(([g, ks]) => [g, conVis(ks).filter(k => !F.includes(k))]).filter(x => x[1].length);
+    const html = G.map(([g, ks]) => `<div class="con-gt">${g}</div><div class="con-g">${ks.map(card).join('')}</div>`).join('');
+    if (!F.length) return html + '<div class="con-fav0">Tocá ☆ en una tarjeta para dejarla arriba, en Mis secciones. Las demás quedan guardadas en «Más secciones».</div>';
+    const n = G.reduce((a, x) => a + x[1].length, 0);
+    return `<div class="con-gt">⭐ Mis secciones</div><div class="con-g">${F.map(card).join('')}</div>${n ? `<details class="con-mas con-masg"${C2._conMas ? ' open' : ''} ontoggle="C2._conMas=this.open"><summary>Más secciones (${n})</summary>${html}</details>` : ''}`;
   }
   // Después de dibujar: explicaciones largas detrás de un «?» y nombre en los botones que eran solo un dibujo.
   // El nombre va por CSS (data-n): así no se mete en el Excel de las listas.
@@ -9449,10 +9487,20 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     }
     return null;
   }
+  // v3.9.365: estado de cada trámite visto desde la cuenta (cu = en curso · te = terminado · ca = cancelado)
+  function cliEst(x) {
+    if (x.tp === 'cba') { const t = cbaT(x.id); return !t ? 'cu' : t.cancelado ? 'ca' : cbaFin(t) ? 'te' : 'cu'; }
+    if (x.tp === 'soc') { const s = socDe(x.id); return !s ? 'cu' : s.cancelado ? 'ca' : socFin(s) ? 'te' : 'cu'; }
+    if (x.tp === 'cop') { const c = copDe(x.id); return !c ? 'cu' : c.cancelado ? 'ca' : c.fecha_entregada ? 'te' : 'cu'; }
+    return Math.abs(x.net) < 0.5 ? 'te' : 'cu';   // factura a mano y venta de formularios: terminan cuando se cobran
+  }
+  const cliEstB = x => { const cob = x.tp === 'man' || x.tp === 'vf', n = x.est === 'ca' ? ['gy', 'Cancelado'] : x.est === 'te' ? ['gr', cob ? 'Cobrado' : 'Terminado'] : ['bl', cob ? 'Por cobrar' : 'En curso']; return `<span class="c2-b ${n[0]}">${n[1]}</span>`; };
   function cliCalc(id) {
     const it = cliRefs(id).concat((C2.cop.vta || []).filter(v => String(v.cliente_id) === String(id)).map(v => 'vf:' + v.id)).map(cliItem).filter(Boolean);
     const debe = r2(it.reduce((a, x) => a + Math.max(x.net, 0), 0)), favor = r2(it.reduce((a, x) => a + Math.max(-x.net, 0), 0));
-    return { it, debe, favor, neto: r2(debe - favor) };
+    // v3.9.365: un cliente está finalizado cuando todos sus trámites terminaron (o se cancelaron) y no queda nada por cobrar, a favor ni por devolver
+    it.forEach(x => { x.est = cliEst(x); x.pend = x.est === 'cu' || Math.abs(x.net) >= 0.5 || x.devM - x.devPag >= 0.5; });
+    return { it, debe, favor, neto: r2(debe - favor), curso: it.filter(x => x.est === 'cu').length, fin: it.length > 0 && !it.some(x => x.pend) };
   }
   // cuenta corriente: movimientos por fecha con saldo corrido (+ = debe)
   function cliCC(it) {
@@ -9483,30 +9531,46 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
 
   function vistaClientes() {
     const k = C2.cli, w = cliW();
-    const head = `${kicker()}<div class="c2-h1">👥 Cuentas de clientes</div><div class="c2-sub">Lo que debe cada cliente y la plata que tiene a favor, sumando sus trámites de Córdoba, Sociedades, Informes Banco (para otro), las ventas de formularios y las facturas hechas a mano.</div>`;
+    const head = `${kicker()}<div class="c2-h1">👥 Cuentas de clientes</div><div class="c2-sub">Arriba están los clientes con algo pendiente: tocá uno para ver sus trámites. Los que terminaron todos sus trámites y tienen la cuenta en cero pasan solos a Finalizados. Suma Córdoba, Sociedades, Informes Banco (para otro), ventas de formularios y facturas hechas a mano.</div>`;
     if (!k.ok) return head + (k.err === 'faltaSQL' ? avisoSQL('las cuentas de clientes', 'sql/clientes_cuentas.sql') : avisoCarga('las cuentas de clientes', k.err));
     if (C2.cliSin) return vistaSinCliente(w);   // v3.9.321
     if (C2.cliId && cliDe(C2.cliId)) return head.replace('<div class="c2-h1">👥 Cuentas de clientes</div>', '') + vistaCliente(C2.cliId, w);
-    const filas = k.L.filter(c => c.activo !== false).map(c => Object.assign({ c }, cliCalc(c.id)))
-      .filter(x => !C2.cliQ || cliNorm([x.c.nombre, x.c.cuit].join(' ')).includes(cliNorm(C2.cliQ)))
-      .sort((a, b) => b.neto - a.neto || String(a.c.nombre).localeCompare(String(b.c.nombre)));
-    const T = filas.reduce((a, x) => { a.d += x.debe; a.f += x.favor; if (x.neto >= 0.5) a.nd++; if (x.neto <= -0.5) a.nf++; return a; }, { d: 0, f: 0, nd: 0, nf: 0 });
+    // v3.9.365: Vigentes / Finalizados / Todos, y los trámites de cada cliente se abren en la misma fila
+    const tab = ['vig', 'fin', 'todos'].includes(C2.cliTab) ? C2.cliTab : 'vig', fil = tab === 'fin' ? '' : C2.cliFil || '', qn = cliNorm(C2.cliQ), AB = C2.cliAb || (C2.cliAb = {});
+    const todas = k.L.filter(c => c.activo !== false).map(c => Object.assign({ c }, cliCalc(c.id))), nF = todas.filter(x => x.fin).length;
+    const filas = todas.filter(x => tab === 'todos' || (tab === 'fin') === x.fin)
+      .filter(x => !fil || (fil === 'debe' ? x.debe >= 0.5 : fil === 'favor' ? x.favor >= 0.5 : x.curso > 0))
+      .filter(x => !qn || cliNorm([x.c.nombre, x.c.cuit].concat(x.it.map(i => i.nom + ' ' + i.sub)).join(' ')).includes(qn))
+      .map(x => Object.assign(x, { ult: x.fin ? (cliCC(x.it).slice(-1)[0] || {}).f || '' : '' }))
+      .sort((a, b) => tab === 'fin' ? String(b.ult).localeCompare(String(a.ult)) || String(a.c.nombre).localeCompare(String(b.c.nombre)) : b.neto - a.neto || (b.it.length ? 1 : 0) - (a.it.length ? 1 : 0) || String(a.c.nombre).localeCompare(String(b.c.nombre)));
+    const T = todas.reduce((a, x) => { a.d += x.debe; a.f += x.favor; if (x.neto >= 0.5) a.nd++; if (x.neto <= -0.5) a.nf++; return a; }, { d: 0, f: 0, nd: 0, nf: 0 });
+    const TF = filas.reduce((a, x) => { a.d += x.debe; a.f += x.favor; return a; }, { d: 0, f: 0 });
     const sinCli = cliCandidatos().length;
+    const trF = x => `<div class="cli-t"><span class="cli-ar">${esc(x.area)}</span><div><a href="#" onclick="${x.ir};return false"><b>${esc(x.nom)}</b></a>${x.sub ? `<div class="c2-l2">${esc(x.sub)}</div>` : ''}${x.sinDatos ? '<div class="c2-f" style="font-size:var(--c2-fs-xs)">sin montos cargados todavía</div>' : ''}</div>${cliEstB(x)}<div class="cli-ts">${cliSaldoTxt(x.net)}${x.devM - x.devPag >= 0.5 ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">falta devolver ${$c(r2(x.devM - x.devPag))}</div>` : ''}</div></div>`;
+    const fila = x => {
+      const id = esc(String(x.c.id)), ab = !!AB[String(x.c.id)], P = x.it.filter(i => i.pend), H = x.it.filter(i => !i.pend);
+      const marcas = x.fin ? '<span class="c2-b gr">todo pagado</span>' : [x.curso ? `<span class="c2-b bl">${x.curso} en curso</span>` : '', x.debe >= 0.5 ? '<span class="c2-b re">debe</span>' : '', x.favor >= 0.5 ? '<span class="c2-b gr">a favor</span>' : '', !x.it.length ? '<span class="c2-b gy">sin trámites</span>' : ''].join('');
+      const l2 = [x.it.length + ' trámite' + (x.it.length !== 1 ? 's' : ''), x.fin && x.ult ? 'último movimiento ' + fD(x.ult) : x.c.cuit ? 'CUIT ' + esc(x.c.cuit) : ''].filter(Boolean).join(' · ');
+      return `<div class="cli-r${ab ? ' ab' : ''}"><button type="button" class="cli-h" aria-expanded="${ab}" onclick="C2.cliAbrir('${id}')"><span class="cli-n"><b>${esc(x.c.nombre)}</b><span class="c2-l2">${l2}</span></span><span class="cli-m">${marcas}</span><span class="cli-s">${cliSaldoTxt(x.neto)}<i>›</i></span></button>
+        ${ab ? `<div class="cli-x">${!x.it.length ? '<div class="c2-f" style="padding:8px 0">Todavía no tiene trámites vinculados.</div>' : (x.fin ? x.it : P).map(trF).join('') + (!x.fin && H.length ? `<details class="cli-hd"><summary>${H.length} terminado${H.length !== 1 ? 's' : ''} y pagado${H.length !== 1 ? 's' : ''}</summary>${H.map(trF).join('')}</details>` : '')}
+          <div class="cli-ac"><button class="c2-btn pri" onclick="C2.cliId='${id}';C2.render()">Ver cuenta completa</button>${w ? `<button class="c2-btn" onclick="C2.cliVincular('${id}')">🔗 Vincular trámites</button>` : ''}</div></div>` : ''}</div>`;
+    };
     return head + `
       <div class="c2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
         <div class="c2-kpi"><div class="l">Clientes que deben</div><div class="v neg">${$c(T.d)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${T.nd} cliente${T.nd !== 1 ? 's' : ''}</div></div>
         <div class="c2-kpi"><div class="l">Plata a favor de clientes</div><div class="v pos">${$c(T.f)}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">${T.nf} cliente${T.nf !== 1 ? 's' : ''} · se usa en otro trámite o se devuelve</div></div>
         <div class="c2-kpi c2-kpi-click" onclick="C2.cliSin=true;C2.render()" title="Ver y asignar"><div class="l">Trámites sin cliente</div><div class="v">${sinCli}</div><div class="c2-f" style="font-size:var(--c2-fs-xs)">tocá para asignarlos ›</div></div>
       </div>
+      <div class="c2-tabs">${[['vig', 'Vigentes', todas.length - nF], ['fin', 'Finalizados', nF], ['todos', 'Todos', todas.length]].map(([t, n, c]) => `<button class="${tab === t ? 'on' : ''}" onclick="C2.cliTab='${t}';C2.cliAb={};C2.render()">${n} (${c})</button>`).join('')}</div>
       <div class="c2-card">
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
-          <input type="search" placeholder="Buscar cliente o CUIT…" value="${esc(C2.cliQ)}" oninput="C2.cliQ=this.value;clearTimeout(C2._cliT);C2._cliT=setTimeout(()=>{C2.render();const i=document.querySelector('.c2 input[type=search]');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},300)" style="flex:1;min-width:200px">
+          <input type="search" placeholder="Buscar cliente, CUIT o dominio…" value="${esc(C2.cliQ)}" oninput="C2.cliQ=this.value;clearTimeout(C2._cliT);C2._cliT=setTimeout(()=>{C2.render();const i=document.querySelector('.c2 input[type=search]');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},300)" style="flex:1;min-width:200px">
+          ${tab !== 'fin' ? `<div class="cli-fil">${[['debe', 'Deben'], ['favor', 'A favor'], ['curso', 'Con trámites en curso']].map(([f, n]) => `<button class="c2-btn${fil === f ? ' pri' : ''}" aria-pressed="${fil === f}" onclick="C2.cliFil=C2.cliFil==='${f}'?'':'${f}';C2.render()">${n}</button>`).join('')}</div>` : ''}
           ${w ? '<button class="c2-btn pri" onclick="C2.cliEditar()">＋ Nuevo cliente</button>' : ''}
         </div>
-        ${filas.length ? `<div style="overflow-x:auto"><table class="c2-t ancha"><thead><tr><th>Cliente</th><th class="n">Trámites</th><th class="n">Debe</th><th class="n">A favor</th><th>Saldo</th><th></th></tr></thead><tbody>
-          ${filas.map(x => `<tr class="click" onclick="C2.cliId='${esc(String(x.c.id))}';C2.render()"><td><b>${esc(x.c.nombre)}</b>${x.c.cuit ? `<div class="c2-l2">CUIT ${esc(x.c.cuit)}</div>` : ''}</td><td class="n">${x.it.length}</td><td class="n ${x.debe ? 'neg' : ''}">${x.debe ? $c(x.debe) : ''}</td><td class="n ${x.favor ? 'pos' : ''}">${x.favor ? $c(x.favor) : ''}</td><td>${cliSaldoTxt(x.neto)}</td><td style="text-align:right;color:var(--c2-info)">ver ›</td></tr>`).join('')}
-          <tr class="tot"><td>Total (${filas.length})</td><td></td><td class="n">${$c(T.d)}</td><td class="n">${$c(T.f)}</td><td>${cliSaldoTxt(r2(T.d - T.f))}</td><td></td></tr></tbody></table></div>`
-        : `<div class="c2-empty">${k.L.length ? 'No hay clientes con esa búsqueda.' : 'Todavía no hay clientes.' + (w ? '<br><small>Tocá ＋ Nuevo cliente y después vinculale sus trámites.</small>' : '')}</div>`}
+        ${filas.length ? filas.map(fila).join('') + `<div class="cli-tot"><span>${filas.length} cliente${filas.length !== 1 ? 's' : ''}</span><span>${TF.d >= 0.5 ? `<span class="neg">deben ${$c(TF.d)}</span>` : ''}${TF.d >= 0.5 && TF.f >= 0.5 ? ' · ' : ''}${TF.f >= 0.5 ? `<span class="pos">a favor ${$c(TF.f)}</span>` : ''}</span></div>`
+        : `<div class="c2-empty">${!k.L.length ? 'Todavía no hay clientes.' + (w ? '<br><small>Tocá ＋ Nuevo cliente y después vinculale sus trámites.</small>' : '') : qn || fil ? 'No hay clientes con ese filtro.' : tab === 'fin' ? 'Todavía no hay clientes finalizados.<br><small>Pasan acá solos cuando terminan todos sus trámites y la cuenta queda en cero.</small>' : 'No hay clientes vigentes.'}</div>`}
+        ${tab === 'fin' && filas.length ? '<div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">Si a alguno le vinculás un trámite nuevo o le queda algo pendiente, vuelve solo a Vigentes.</div>' : ''}
       </div>`;
   }
   // v3.9.321: trámites sin cliente → asignar uno por uno (desplegable) o crear los clientes automáticos
@@ -9529,6 +9593,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         : `<div class="c2-empty">${C2.cliQ ? 'No hay trámites sin cliente con esa búsqueda.' : '✓ Todos los trámites tienen cliente.'}</div>`}
       </div>`;
   }
+  C2.cliAbrir = function (id) { const A = C2.cliAb || (C2.cliAb = {}); A[id] = !A[id]; C2.render(); };   // v3.9.365
   C2.cliAsignar = async function (ref, v, sel) {
     if (!cliW() || !v) return;
     const x = cliCandidatos().find(c => c.ref === ref); if (!x) { toast('Ese trámite ya tiene cliente', 'warn'); C2.render(); return; }
@@ -9580,7 +9645,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const conFavor = X.it.some(x => x.devM - x.devPag >= 0.5), conDeuda = X.it.some(x => x.net >= 0.5);
     return `<div class="c2-kick"><a href="#" onclick="C2.cliId=null;C2.render();return false" style="color:inherit">← Cuentas de clientes</a></div>
       <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start">
-        <div><div class="c2-h1">${esc(cl.nombre)}</div><div class="c2-sub">${[cl.cuit ? 'CUIT ' + esc(cl.cuit) : '', cl.telefono ? '📞 ' + esc(cl.telefono) : '', cl.notas ? esc(cl.notas) : ''].filter(Boolean).join(' · ') || '&nbsp;'}</div></div>
+        <div><div class="c2-h1">${esc(cl.nombre)} ${X.fin ? '<span class="c2-b gr">Finalizado</span>' : X.it.length ? '<span class="c2-b bl">Vigente</span>' : ''}</div><div class="c2-sub">${[cl.cuit ? 'CUIT ' + esc(cl.cuit) : '', cl.telefono ? '📞 ' + esc(cl.telefono) : '', cl.notas ? esc(cl.notas) : ''].filter(Boolean).join(' · ') || '&nbsp;'}</div></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           ${w ? `<button class="c2-btn" onclick="C2.cliEditar('${esc(String(id))}')">✏️ Editar</button><button class="c2-btn" onclick="C2.cliVincular('${esc(String(id))}')">🔗 Vincular trámites</button>` : ''}
           ${w && conFavor && conDeuda && C2.caja.ok ? `<button class="c2-btn pri" onclick="C2.cliUsar('${esc(String(id))}')">💸 Usar saldo a favor</button>` : ''}
@@ -9592,16 +9657,20 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         <div><div class="l">A favor</div><div class="v" style="color:var(--c2-pos)">${$c(X.favor)}</div></div>
         <div><div class="l">Saldo hoy</div><div style="margin-top:6px">${cliSaldoTxt(X.neto)}</div></div>
       </div>
-      <div class="c2-card" style="margin-top:16px"><h3>Trámites del cliente</h3>
-        ${X.it.length ? `<table class="c2-t" style="margin-top:8px"><thead><tr><th>Área</th><th>Trámite</th><th class="n">Se le cobra</th><th class="n">Pagó</th><th>Saldo</th><th></th></tr></thead><tbody>
-          ${X.it.map(x => { const pag = r2(x.cobros.reduce((a, m) => a + (num(m.monto) || 0), 0) + x.ef); return `<tr><td>${esc(x.area)}</td><td><a href="#" onclick="${x.ir};return false"><b>${esc(x.nom)}</b></a>${x.sub ? `<div class="c2-l2">${esc(x.sub)}</div>` : ''}${x.sinDatos ? '<div class="c2-f" style="font-size:var(--c2-fs-xs)">sin montos cargados todavía</div>' : ''}</td><td class="n">${x.cargo ? $c(x.cargo) : ''}</td><td class="n">${pag ? $c(pag) : ''}</td><td>${cliSaldoTxt(x.net)}${x.devM - x.devPag >= 0.5 ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">falta devolver ${$c(r2(x.devM - x.devPag))}</div>` : ''}</td><td style="text-align:right">${w && x.tp !== 'vf' ? `<button class="c2-ed" title="Sacar este trámite de la cuenta" onclick="C2.cliDesvincular('${esc(String(id))}','${esc(x.ref)}')">✕</button>` : ''}</td></tr>`; }).join('')}
-          </tbody></table>` : `<div class="c2-empty">Todavía no tiene trámites vinculados.${w ? '<br><small>Tocá 🔗 Vincular trámites.</small>' : ''}</div>`}
-      </div>
-      <div class="c2-card"><h3>Cuenta corriente</h3><div class="c2-sub">Cada movimiento con su fecha y cómo queda el saldo (+ debe · − a favor)</div>
+      ${(() => {   // v3.9.365: arriba lo pendiente; lo terminado y la cuenta corriente se abren si hacen falta
+        const tabla = L => `<table class="c2-t" style="margin-top:8px"><thead><tr><th>Área</th><th>Trámite</th><th>Estado</th><th class="n">Se le cobra</th><th class="n">Pagó</th><th>Saldo</th><th></th></tr></thead><tbody>
+          ${L.map(x => { const pag = r2(x.cobros.reduce((a, m) => a + (num(m.monto) || 0), 0) + x.ef); return `<tr><td>${esc(x.area)}</td><td><a href="#" onclick="${x.ir};return false"><b>${esc(x.nom)}</b></a>${x.sub ? `<div class="c2-l2">${esc(x.sub)}</div>` : ''}${x.sinDatos ? '<div class="c2-f" style="font-size:var(--c2-fs-xs)">sin montos cargados todavía</div>' : ''}</td><td>${cliEstB(x)}</td><td class="n">${x.cargo ? $c(x.cargo) : ''}</td><td class="n">${pag ? $c(pag) : ''}</td><td>${cliSaldoTxt(x.net)}${x.devM - x.devPag >= 0.5 ? `<div class="c2-f" style="font-size:var(--c2-fs-xs)">falta devolver ${$c(r2(x.devM - x.devPag))}</div>` : ''}</td><td style="text-align:right">${w && x.tp !== 'vf' ? `<button class="c2-ed" title="Sacar este trámite de la cuenta" onclick="C2.cliDesvincular('${esc(String(id))}','${esc(x.ref)}')">✕</button>` : ''}</td></tr>`; }).join('')}
+          </tbody></table>`;
+        const P = X.it.filter(x => x.pend), H = X.it.filter(x => !x.pend);
+        if (!X.it.length) return `<div class="c2-card" style="margin-top:16px"><h3>Trámites del cliente</h3><div class="c2-empty">Todavía no tiene trámites vinculados.${w ? '<br><small>Tocá 🔗 Vincular trámites.</small>' : ''}</div></div>`;
+        return `<div class="c2-card" style="margin-top:16px"><h3>En curso o con saldo (${P.length})</h3>${P.length ? tabla(P) : `<div class="c2-f" style="margin-top:6px">${X.fin ? '✓ Todo terminado y pagado: este cliente está en Finalizados.' : 'Nada pendiente.'}</div>`}</div>
+          ${H.length ? `<div class="c2-card"><details class="cli-cc"${X.fin ? ' open' : ''}><summary>Terminados y pagados (${H.length})</summary>${tabla(H)}</details></div>` : ''}`;
+      })()}
+      <div class="c2-card"><details class="cli-cc"${C2._cliCC ? ' open' : ''} ontoggle="C2._cliCC=this.open"><summary>Cuenta corriente (${cc.length} movimiento${cc.length !== 1 ? 's' : ''})</summary><div class="c2-f" style="font-size:var(--c2-fs-sm)">Cada movimiento con su fecha y cómo queda el saldo (+ debe · − a favor)</div>
         ${cc.length ? `<table class="c2-t" style="margin-top:8px"><thead><tr><th>Fecha</th><th>Detalle</th><th class="n">Debe</th><th class="n">Pagó / a favor</th><th class="n">Saldo</th></tr></thead><tbody>
           ${cc.map(l => `<tr><td style="white-space:nowrap">${fD(l.f)}</td><td>${esc(l.t)}</td><td class="n">${l.d ? $c(l.d) : ''}</td><td class="n pos">${l.h ? $c(l.h) : ''}</td><td class="n ${l.s >= 0.5 ? 'neg' : l.s <= -0.5 ? 'pos' : ''}">${l.s < 0 ? '−' : ''}${$c(Math.abs(l.s))}</td></tr>`).join('')}
           <tr class="tot"><td colspan="4">Saldo hoy</td><td class="n">${cliSaldoTxt(X.neto)}</td></tr></tbody></table>` : '<div class="c2-empty">Sin movimientos.</div>'}
-      </div>`;
+      </details></div>`;
   }
   // ── alta / edición de cliente ──
   C2.cliEditar = function (id) {
