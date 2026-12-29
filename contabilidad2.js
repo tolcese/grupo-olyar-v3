@@ -414,6 +414,7 @@ body.vin-bg{--c2-acc:#7b1e3a;--c2-acc-bg:#f9e8ec;--c2-acc-line:#dba6b4;--c2-acc-
 .vin-vs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:14px}.vin-tp{grid-column:1/-1;font-size:16px;font-weight:800;color:#4a1022;margin:6px 0 -4px}.vin-v{background:#fff;border:1.5px solid #eadfd9;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:12px;font-size:13.5px;min-width:0}.vin-v .vh{display:flex;gap:12px;align-items:center}.vin-v .vh>div{min-width:0}.vin-v i{font-style:normal;flex:none;width:52px;height:52px;line-height:52px;text-align:center;font-size:28px;border-radius:14px}.vin-v .vh b{display:block;font-size:16px;font-weight:800;line-height:1.25}.vin-v small{display:block;font-size:12.5px;color:#7a6a65}.vin-v .vp{display:flex;gap:16px;flex-wrap:wrap}.vin-v .vp b{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}.vin-v .vp b.c{font-weight:600;color:#6b5a55}.vin-v .vs{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#e9f8ee;color:#14632f;border-radius:10px;padding:9px 12px}.vin-v .vs b{font-size:16px;font-weight:900}.vin-v.no .vs{background:#f3f1ef;color:#6b5a55}.vin-v .vd{color:#6b5a55;line-height:1.6}.vin-v .va{margin-top:auto;border-top:1px solid #f3ece8;padding-top:12px;display:flex;flex-direction:column;gap:10px}.vin-v .va label{display:flex;align-items:center;gap:8px;font-weight:700}#v-contabilidad2 .vin-v .va input{width:70px;text-align:right}.vin-v .va .vin-ac{gap:6px}
 .vin-pie{position:sticky;bottom:10px;z-index:5;margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border:1.5px solid var(--c2-acc-line);border-radius:14px;padding:10px 14px;box-shadow:0 8px 24px rgba(74,16,34,.18);font-size:14px}#v-contabilidad2 .vin .c2-kpi .l{text-transform:none;letter-spacing:0;font-size:13px}#v-contabilidad2 .vin .c2-kpi .v{font-size:20px}
 @media(max-width:1000px){.vin-g{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:800px){.vin-ks{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.vin-ay>div{position:fixed;left:12px;right:12px;top:130px;width:auto}.vin-g{grid-template-columns:repeat(2,minmax(0,1fr))}.vin-k{padding:12px}.vin-tt{font-size:22px}#v-contabilidad2 .vin .c2-card{padding:14px}#v-contabilidad2 .vin .c2-kpis{grid-template-columns:repeat(2,minmax(0,1fr)) !important}#v-contabilidad2 .vin input[type=search]{max-width:none;flex-basis:100%}}
+.vpb{border:1.5px solid #eadfd9;border-radius:14px;padding:12px;margin-top:14px;background:#fdf9f5}#c2-modal .vpb input[type=search]{width:100%;border:1.5px solid #e6d9d3;border-radius:10px;padding:11px 12px;font:500 15px Inter,sans-serif;background:#fff;box-sizing:border-box}.vpl{display:flex;gap:10px;margin-top:10px;align-items:flex-start}.vpl>span{flex:0 0 52px;font-size:12.5px;font-weight:700;color:#6b5a55;padding-top:8px}.vpl>div{display:flex;flex-wrap:wrap;gap:6px;min-width:0}.vpc{border:1.5px solid #e6d9d3;background:#fff;border-radius:999px;padding:6px 12px;font:600 13px Inter,sans-serif;color:var(--ink);cursor:pointer}.vpc:hover{border-color:#7b1e3a}.vpc.on{background:#7b1e3a;border-color:#7b1e3a;color:#fff}.vpc.mas{border-style:dashed;color:#7b1e3a}.vpr{max-height:300px;overflow:auto;margin-top:10px;background:#fff;border-radius:10px;border:1px solid #f0e6e0}.vpt{position:sticky;top:0;background:#f9efe9;font-size:12.5px;font-weight:800;color:#4a1022;padding:6px 12px;z-index:1}.vpv{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border-top:1px solid #f3ece8}.vpv.on{background:#fdf2f5}.vpv>div:first-child{min-width:0}.vpv b{font-size:14px;overflow-wrap:break-word}.vpv small{display:block;font-size:12.5px;color:#6b5a55;margin-top:2px}.vpq{display:flex;flex:none;align-items:center;gap:4px}.vpq button{width:36px;height:36px;border-radius:10px;border:1.5px solid #dba6b4;background:#fff;color:#7b1e3a;font-size:20px;font-weight:700;line-height:1;cursor:pointer}.vpq button[disabled]{opacity:.35;cursor:default}#c2-modal .vpq input{width:44px;height:36px;text-align:center;padding:0;font-weight:800;font-size:15px}.vpn{padding:10px 12px;font-size:13px;color:#6b5a55}.vpi{display:grid;grid-template-columns:minmax(180px,1fr) 64px 84px 112px 104px 34px;gap:8px;align-items:end;padding:10px 0;border-top:1px solid #f3ece8}.vpi .n{align-self:center;min-width:0}.vpi .n small{display:block;font-size:12px;color:#6b5a55;margin-top:2px}#c2-modal .vpi .n select{padding:4px 8px;font-size:12.5px;margin-top:4px;max-width:100%}#c2-modal .vpi label{min-width:0}#c2-modal .vpi label input{width:100%;box-sizing:border-box}#c2-modal .vpi input.falta{border-color:#d97706;background:#fffbeb}#c2-modal .vpi .c2-btn{padding:8px 0}.vps{padding:10px 4px 0;font-size:14px;text-align:right}@media(max-width:640px){.vpl{flex-direction:column;gap:4px}.vpl>span{flex:none;padding:0}.vpl>div{flex-wrap:nowrap;overflow-x:auto;max-width:100%;padding-bottom:4px}.vpc{flex:none;padding:8px 13px}.vpi{grid-template-columns:1fr 1fr 34px}.vpi .n{grid-column:1/-1}.vpi label:nth-of-type(2){grid-column:2/4}.vpr{max-height:44vh}}
 .vin-bo{margin-bottom:12px;padding:0!important;overflow:hidden}.vin-bo .bh{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;padding:12px 16px}.vin-bo .bh>button{flex:1 1 220px;text-align:left;background:none;border:0;padding:4px 0;cursor:pointer;font-family:inherit;color:inherit;min-width:0}.vin-bo .bh>button b{font-size:17px;font-weight:800}.vin-bo .bh>button small{display:block;font-size:12.5px;color:#7a6a65;margin-top:2px}.vin-bo .bh label{display:flex;align-items:center;gap:8px;font-weight:700}#v-contabilidad2 .vin-bo input{text-align:right;font-variant-numeric:tabular-nums}#v-contabilidad2 .vin-bo .bh input{width:74px}.vin-bo .bt{overflow-x:auto;border-top:1px solid #f3ece8;padding:0 8px 8px}#v-contabilidad2 .vin-bo td input{width:88px;padding:7px 8px}#v-contabilidad2 .vin-bo td input.p{width:64px}#v-contabilidad2 .vin-bo table{min-width:1000px}#v-contabilidad2 .vin-bo th{white-space:normal;vertical-align:bottom;text-transform:none;letter-spacing:0;font-size:12.5px;color:#6b5a55;padding:8px 6px}#v-contabilidad2 .vin-bo td{padding:8px 6px;white-space:normal}#v-contabilidad2 .vin-bo td:first-child{min-width:190px}#v-contabilidad2 .vin-bo td .c2-btn{white-space:nowrap}.vin-bo td .q{font-weight:800}.vin-bo tr.cam td{background:#fff8e6}
 body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-soft:#f4f8ff}body.con-bg .main{background:linear-gradient(170deg,#e9f2fd 0%,#f4f9ff 45%,#fbfdff 100%);min-height:calc(100dvh - 56px);max-width:none}body.con-bg #v-contabilidad2{max-width:1500px;margin-left:auto;margin-right:auto}#v-contabilidad2 .c2.con{grid-template-columns:minmax(0,1fr)}
 .con-h{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.con-tt{font-size:26px;font-weight:900;color:#12275c}.con-st{font-size:13.5px;color:#52627d;margin-top:2px}.con-ac{display:flex;gap:8px;flex-wrap:wrap}.con-b{display:flex;gap:10px;align-items:flex-start;margin:0 0 18px;padding-bottom:14px;border-bottom:1.5px solid #cfdff5}.con-b>.c2-btn{flex:none}.con-chs{display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:0}.con-ch{display:inline-flex;align-items:center;gap:6px;border:1.5px solid #d3e0f3;background:#fff;border-radius:999px;padding:7px 13px;font:600 13px Inter,sans-serif;color:#334763;cursor:pointer}.con-ch:hover{border-color:var(--c2-acc)}.con-ch.on{background:var(--c2-acc-bg);border-color:var(--c2-acc);color:var(--c2-acc);font-weight:800}#v-contabilidad2 .con-sel{display:none}
@@ -11484,7 +11485,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const opc = vinOpcStock(extra).concat(vinOpcPedir(d));
     if (!opc.length && !d) { toast('No hay stock para vender: cargá un lote con vinos primero', 'warn'); return; }
     C2.vin._pedOpc = opc;
-    const its = d ? d.its.map(x => ({ id: x.i.id, k: x.i.vino_id + '|' + (x.i.lote_id || ''), cj: parseInt(x.i.cajas, 10) || 0, bt: parseInt(x.i.botellas, 10) || 0, pc: num(x.i.precio_caja) || 0, pb: num(x.i.precio_botella) || 0, pbMan: Math.abs((num(x.i.precio_botella) || 0) - r2((num(x.i.precio_caja) || 0) / bpc(x.v))) > 0.5, ent: x.ent, dev: x.dev })) : pre && pre.length ? pre.map(x => ({ k: x.k, cj: x.cj, bt: 0 })) : [{}];
+    const its = d ? d.its.map(x => ({ id: x.i.id, k: x.i.vino_id + '|' + (x.i.lote_id || ''), cj: parseInt(x.i.cajas, 10) || 0, bt: parseInt(x.i.botellas, 10) || 0, pc: num(x.i.precio_caja) || 0, pb: num(x.i.precio_botella) || 0, pbMan: Math.abs((num(x.i.precio_botella) || 0) - r2((num(x.i.precio_caja) || 0) / bpc(x.v))) > 0.5, ent: x.ent, dev: x.dev })) : pre && pre.length ? pre.map(x => ({ k: x.k, cj: x.cj, bt: 0 })) : [];
     C2.vin._pedIts = its; C2.vin._pedF = {};   // v3.9.335: filtro de vinos del pedido
     C2.modal(p ? '✏️ Pedido N° ' + p.id : '➕ Pedido nuevo', `<div class="c2-vinw">
       <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px 12px">
@@ -11492,11 +11493,10 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
         <label class="c2m-l">Vendió<select id="c2vp-v">${optSel(vendsAct(), p ? p.vendedor_id : '', v => v.nombre, '—')}</select></label>
         <label class="c2m-l">Fecha<input type="date" id="c2vp-f" value="${vEsc(p ? String(p.fecha).slice(0, 10) : hoy())}" max="${hoy()}"></label>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0 4px"><div class="c2-kick" style="margin:0">Qué lleva</div><span style="flex:1"></span>
-        <select id="c2vp-ft" onchange="C2.vinPedFiltro()"><option value="">Todos los tipos</option>${VTIPOS.map(t => `<option value="${t[0]}">${t[1]} ${t[2]}</option>`).join('')}</select>
-        <input type="text" id="c2vp-fq" placeholder="🔍 Varietal o bodega" style="width:170px" oninput="C2.vinPedFiltro()"></div>
+      <div class="vpb"><input type="search" id="c2vp-fq" placeholder="🔍 Buscar: malbec, perdices…" aria-label="Buscar vino" autocomplete="off" oninput="C2.vinPedBusca('q',this.value)">
+        <div id="c2vp-chips"></div><div id="c2vp-res" class="vpr"></div><div id="c2vp-tot2" class="vps" aria-live="polite"></div></div>
+      <div class="c2-kick" style="margin:14px 0 6px">En el pedido</div>
       <div id="c2vp-its"></div>
-      <button class="c2-btn" style="margin-top:6px" onclick="C2.vinPedFila()">➕ Otro vino</button>
       <label class="c2m-l" style="margin-top:10px">Notas<input type="text" id="c2vp-o" value="${vEsc(p ? p.notas : '')}"></label>${igCamposPedido(p)}
       <div style="text-align:right;font-size:var(--c2-fs-lg);margin-top:8px">Total: <b id="c2vp-tot">$0</b></div></div>`,
       `${d && !d.its.some(x => x.ent) ? `<button class="c2-btn" onclick="C2.vinPedAnular(${p.id})">🚫 Anular pedido</button>` : ''}<button class="c2-btn pri" onclick="C2.vinPedGuardar(${p ? p.id : 'null'})">Guardar</button>`);
@@ -11510,25 +11510,84 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       it.k = val('c2vp-k' + n); it.cj = intIn(val('c2vp-cj' + n)); it.bt = intIn(val('c2vp-bt' + n)); it.pc = numIn(val('c2vp-pc' + n)) || 0; it.pb = numIn(val('c2vp-pb' + n)) || 0;
     });
   }
-  C2.vinPedFiltro = function () { vinPedLeer(); C2.vin._pedF = { t: val('c2vp-ft') || '', q: String(val('c2vp-fq') || '').toLowerCase().trim() }; vinPedPintar(); };
+  // ══ v3.9.362: buscador del pedido (entrevista con el dueño 28/12): botones de bodega y cepa + texto; las cajas se suman con − y + sin
+  // elegir lote: salen del lote más viejo con stock y lo que no alcanza queda «a pedir». Con stock primero.
+  const vpKB = v => bodKey(v.bodega), vpCep = v => String(v.cepa || '').trim(), vpKC = v => vNorm(vpCep(v));
+  function vpVinos() {   // un renglón por vino con todo lo que hay disponible
+    const G = {}; (C2.vin._pedOpc || []).forEach(o => { const g = G[o.s.vino_id] || (G[o.s.vino_id] = { v: o.s.v, d: 0, cam: false }); if (!o.pedir) { g.d += o.d; if (o.s.camino) g.cam = true; } });
+    return Object.values(G).sort((a, b) => (b.d > 0) - (a.d > 0) || vinoNom(a.v).localeCompare(vinoNom(b.v), 'es'));
+  }
+  const vpFilas = vid => (C2.vin._pedIts || []).filter(it => !it.borrar && String(it.k || '').split('|')[0] === String(vid));
+  C2.vinPedBusca = function (k, x) {
+    const f = C2.vin._pedF = C2.vin._pedF || {};
+    if (k === 'q') f.q = x; else if (k === 'mas') f.mas = !f.mas; else if (k === 'no') { C2.vin._pedF = {}; const e = document.getElementById('c2vp-fq'); if (e) e.value = ''; }
+    else { const L = k === 'b' ? C2.vin._pedBs : C2.vin._pedCs, z = L[x]; f[k] = f[k] === z ? null : z; if (k === 'b') f.c = null; }
+    const r = document.getElementById('c2vp-res'); if (r) r.scrollTop = 0; vinPedBuscador();
+  };
+  function vinPedBuscador() {
+    const ch = document.getElementById('c2vp-chips'), box = document.getElementById('c2vp-res'); if (!ch || !box) return;
+    const f = C2.vin._pedF = C2.vin._pedF || {}, L = vpVinos(), ps = vNorm(f.q).split(' ').filter(Boolean), txt = v => vNorm([v.bodega, v.varietal, v.cepa, v.anada, vTipo(v)[2]].join(' '));
+    const deQ = L.filter(g => ps.every(p => txt(g.v).includes(p))), deB = f.b == null ? deQ : deQ.filter(g => vpKB(g.v) === f.b), R = f.c == null ? deB : deB.filter(g => vpKC(g.v) === f.c);
+    const cuenta = (A, kf, nf) => { const m = {}; A.forEach(g => { const k = kf(g.v), n = nf(g.v); (m[k] = m[k] || { k, n, c: 0 }).c++; }); return Object.values(m); };
+    const bs = cuenta(L, vpKB, v => String(v.bodega || '').trim() || 'Sin bodega').sort((a, b) => !a.k - !b.k || a.n.localeCompare(b.n, 'es'));
+    let cs = cuenta(deB, vpKC, vpCep).filter(c => c.k).sort((a, b) => b.c - a.c || a.n.localeCompare(b.n, 'es')); const todas = cs.length; if (!f.mas) cs = cs.filter((c, i) => i < 8 || c.k === f.c);
+    C2.vin._pedBs = bs.map(b => b.k); C2.vin._pedCs = cs.map(c => c.k);
+    const chip = (k, i, on, t) => `<button type="button" class="vpc${on ? ' on' : ''}" aria-pressed="${on}" onclick="C2.vinPedBusca('${k}',${i})">${vEsc(t)}</button>`;
+    const sl = [...ch.querySelectorAll('.vpl>div')].map(d => d.scrollLeft);
+    ch.innerHTML = `<div class="vpl"><span>Bodega</span><div>${bs.map((b, i) => chip('b', i, f.b === b.k, b.n)).join('')}</div></div>${cs.length ? `<div class="vpl"><span>Cepa</span><div>${cs.map((c, i) => chip('c', i, f.c === c.k, c.n)).join('')}${todas > 8 ? `<button type="button" class="vpc mas" onclick="C2.vinPedBusca('mas')">${f.mas ? 'Menos ▴' : 'Más cepas ▾'}</button>` : ''}</div></div>` : ''}`;
+    ch.querySelectorAll('.vpl>div').forEach((d, i) => { if (sl[i]) d.scrollLeft = sl[i]; const o = d.querySelector('.on'); if (o) { const r = o.getBoundingClientRect(), c = d.getBoundingClientRect(); if (r.left < c.left || r.right > c.right) d.scrollLeft += r.left - c.left - 12; } });
+    const filtra = !!(ps.length || f.b != null || f.c != null), con = R.filter(g => g.d > 0), sin = R.filter(g => !(g.d > 0)), top = box.scrollTop, MAX = 40;
+    const fila = g => {
+      const v = g.v, n = bpc(v), fs = vpFilas(v.id), cj = fs.reduce((a, i) => a + (i.cj || 0), 0), ped = fs.filter(i => !String(i.k).split('|')[1]).reduce((a, i) => a + (i.cj || 0) * n + (i.bt || 0), 0), p = num(v.precio_caja);
+      return `<div class="vpv${cj ? ' on' : ''}"><div><b>${vEsc(f.b ? vinoNom(Object.assign({}, v, { bodega: null })) : vinoNom(v))}</b><small>${p ? $c(p) + (n > 1 ? ' la caja de ' + n : ' por unidad') : '<span style="color:#92400e;font-weight:700">sin precio</span>'} · ${g.d > 0 ? '<span class="pos" style="font-weight:700">hay ' + cjBt(g.d, v) + '</span>' + (g.cam ? ' 🚚' : '') : '🛒 a pedir'}${ped && g.d > 0 ? ' · 🛒 ' + cjBt(ped, v) + ' a pedir' : ''}</small></div>
+        <div class="vpq"><button type="button" aria-label="Sacar una" onclick="C2.vinPedCj(${v.id},-1,1)"${cj ? '' : ' disabled'}>−</button><input type="text" inputmode="numeric" aria-label="Cajas de ${vEsc(vinoNom(v))}" value="${cj}" onfocus="this.select()" onchange="C2.vinPedCj(${v.id},this.value)"><button type="button" aria-label="Sumar una" onclick="C2.vinPedCj(${v.id},1,1)">+</button></div></div>`; };
+    const muestra = filtra ? con.concat(sin) : con, V = muestra.slice(0, MAX), nc = V.filter(g => g.d > 0).length;
+    box.innerHTML = (nc ? `<div class="vpt">Con stock</div>${V.slice(0, nc).map(fila).join('')}` : '') + (V.length > nc ? `<div class="vpt">🛒 No tenés: se piden al proveedor</div>${V.slice(nc).map(fila).join('')}` : '')
+      + (muestra.length > MAX ? `<div class="vpn">Hay ${muestra.length - MAX} más: elegí bodega o cepa para achicar.</div>` : '')
+      + (filtra ? (R.length ? '' : '<div class="vpn">Ningún vino coincide.</div>') + '<div class="vpn"><a href="#" onclick="C2.vinPedBusca(\'no\');return false">Limpiar búsqueda</a></div>' : sin.length ? `<div class="vpn">Tocá una bodega o escribí para ver los otros ${sin.length} vinos.</div>` : '');
+    box.scrollTop = top;
+  }
+  const vpPrecio = o => { const li = o.pedir ? null : C2.vin.items.find(i => !i.anulado && String(i.lote_id) === String(o.s.lote_id) && String(i.vino_id) === String(o.s.v.id)), pc = num(li && li.precio_venta) || num(o.s.v.precio_caja) || 0; return { pc, pb: pc ? r2(pc / bpc(o.s.v)) : num(o.s.v.precio_botella) || 0, pbMan: false }; };
+  // deja el vino en «n» cajas (o suma/resta si dif): reparte entre los lotes con stock y, al final, «a pedir»
+  C2.vinPedCj = function (vid, n, dif) {
+    vinPedLeer(); const its = C2.vin._pedIts, os = C2.vin._pedOpc.filter(o => String(o.s.vino_id) === String(vid)); if (!os.length) return;
+    const v = os[0].s.v, b = bpc(v), hay = () => vpFilas(vid).reduce((a, i) => a + (i.cj || 0), 0); let q = dif ? hay() + Number(n) : intIn(n); q = Math.max(0, Math.min(999, q));
+    while (hay() < q) {
+      const o = os.find(z => z.pedir || z.d - its.filter(i => !i.borrar && i.k === z.k).reduce((a, i) => a + (i.cj || 0) * b + (i.bt || 0) - (i.dev || 0), 0) >= b);
+      if (!o) { toast(vinoNom(v) + ': no hay más stock', 'warn'); break; }
+      let it = its.find(i => i.k === o.k && !i.borrar);
+      if (!it) { it = its.find(i => i.k === o.k && i.borrar); if (it) { it.borrar = false; it.cj = 0; it.bt = 0; } }
+      if (!it) { const otra = vpFilas(vid)[0]; it = Object.assign({ k: o.k, cj: 0, bt: 0 }, otra && otra.pc ? { pc: otra.pc, pb: otra.pb, pbMan: otra.pbMan } : vpPrecio(o)); its.push(it); }
+      it.cj = (it.cj || 0) + 1;
+    }
+    while (hay() > q) {   // primero saca lo «a pedir», después el último lote; nunca lo ya entregado
+      const it = vpFilas(vid).filter(i => i.cj > 0 && (i.cj - 1) * b + (i.bt || 0) - (i.dev || 0) >= (i.ent || 0)).sort((x, y) => !!String(x.k).split('|')[1] - !!String(y.k).split('|')[1] || its.indexOf(y) - its.indexOf(x))[0];
+      if (!it) { toast('Ya se entregó: no se puede sacar', 'warn'); break; }
+      it.cj--; if (!it.cj && !it.bt && !it.ent) { if (it.id) it.borrar = true; else its.splice(its.indexOf(it), 1); }
+    }
+    vinPedPintar();
+  };
   function vinPedPintar() {
     const box = document.getElementById('c2vp-its'); if (!box) return;
-    const pf = C2.vin._pedF || {}, opc0 = C2.vin._pedOpc || [];
-    const opc = opc0, pasa = o => (!pf.t || o.s.v.tipo === pf.t) && (!pf.q || [o.s.v.bodega, o.s.v.varietal, o.s.v.cepa].join(' ').toLowerCase().includes(pf.q));
-    box.innerHTML = (C2.vin._pedIts || []).map((it, n) => it.borrar ? '' : `<div style="display:grid;grid-template-columns:minmax(200px,3fr) 70px 70px 110px 110px 30px;gap:6px;align-items:end;margin-bottom:6px">
-        <label class="c2m-l">${n === 0 ? 'Vino · lote (queda)' : ''}<select id="c2vp-k${n}" onchange="C2.vinPedCambio(${n},true)"${it.ent ? ' disabled' : ''}><option value="">— elegí —</option>${(() => { const L = opc0.filter(o => pasa(o) || o.k === it.k), a = L.filter(o => !o.pedir), b = L.filter(o => o.pedir), op = o => `<option value="${o.k}"${o.k === it.k ? ' selected' : ''}>${vEsc(vinoNom(o.s.v))}${o.pedir ? ' · 🛒 a pedir' : ` · ${vEsc(o.s.l.nombre)} (${cjBt(o.d, o.s.v)})${o.s.camino ? ' · 🚚 en camino' : ''}`}</option>`; return b.length ? (a.length ? `<optgroup label="Con stock">${a.map(op).join('')}</optgroup>` : '') + `<optgroup label="Sin stock: a pedir al proveedor">${b.map(op).join('')}</optgroup>` : a.map(op).join(''); })()}</select></label>
-        <label class="c2m-l">${n === 0 ? 'Cajas' : ''}<input type="text" inputmode="numeric" id="c2vp-cj${n}" value="${it.cj || ''}" oninput="C2.vinPedCambio(${n})"></label>
-        <label class="c2m-l">${n === 0 ? 'Bot. sueltas' : ''}<input type="text" inputmode="numeric" id="c2vp-bt${n}" value="${it.bt || ''}" oninput="C2.vinPedCambio(${n})"></label>
-        <label class="c2m-l">${n === 0 ? '$ caja' : ''}<input type="text" inputmode="decimal" id="c2vp-pc${n}" value="${it.pc ? fmt2(it.pc) : ''}" oninput="C2.vinPedCambio(${n},false,'pc')"></label>
-        <label class="c2m-l">${n === 0 ? '$ botella' : ''}<input type="text" inputmode="decimal" id="c2vp-pb${n}" value="${it.pb ? fmt2(it.pb) : ''}" oninput="C2.vinPedCambio(${n},false,'pb')"></label>
-        <div>${it.ent ? '<span title="Ya se entregó algo: no se puede quitar">🚚</span>' : `<button class="c2-btn" style="padding:4px 8px" title="Quitar" onclick="C2.vinPedQuitar(${n})">✕</button>`}</div>
-      </div>${(() => { const o = opc.find(z => z.k === it.k); return o ? (o.pedir ? mini(vinPedirTxt(o.s.v)) : '') + mini('📦 Caja de ' + bpc(o.s.v) + ' botellas · «Cajas» = cajas cerradas · «Bot. sueltas» = botellas aparte, además de las cajas' + (it.ent ? ' · ya entregado ' + cjBt(it.ent, o.s.v) : '')) : it.ent ? mini('ya entregado ' + cjBt(it.ent, null)) : ''; })()}`).join('');
+    const opc = C2.vin._pedOpc || [], its = C2.vin._pedIts || [], viv = its.filter(i => !i.borrar);
+    box.innerHTML = viv.length ? its.map((it, n) => {
+      if (it.borrar) return '';
+      const o = opc.find(z => z.k === it.k), v = o ? o.s.v : vById('vinos', String(it.k || '').split('|')[0]), mis = opc.filter(z => v && String(z.s.vino_id) === String(v.id)), un = v && bpc(v) === 1;
+      const de = z => z.pedir ? '🛒 A pedir al proveedor' : `${vEsc(z.s.l.nombre)} (hay ${cjBt(z.d, z.s.v)})${z.s.camino ? ' · 🚚 en camino' : ''}`;
+      return `<div class="vpi"><div class="n"><b>${vEsc(vinoNom(v))}</b>${mis.length > 1 && !it.ent ? `<select id="c2vp-k${n}" aria-label="De dónde sale" onchange="C2.vinPedCambio(${n},true)">${mis.map(z => `<option value="${z.k}"${z.k === it.k ? ' selected' : ''}>${de(z)}</option>`).join('')}</select>` : `<input type="hidden" id="c2vp-k${n}" value="${vEsc(it.k)}">${o && !o.pedir ? `<small>${de(o)}</small>` : ''}`}${o && o.pedir ? `<small>${vinPedirTxt(o.s.v)}</small>` : ''}${it.ent ? `<small>🚚 ya entregado ${cjBt(it.ent, v)}</small>` : ''}</div>
+        <label>${un ? 'Unidades' : 'Cajas'}<input type="text" inputmode="numeric" id="c2vp-cj${n}" value="${it.cj || ''}" oninput="C2.vinPedCambio(${n})" onchange="C2.vinPedSinc()"></label>
+        <label${un ? ' style="display:none"' : ''}>Bot. sueltas<input type="text" inputmode="numeric" id="c2vp-bt${n}" value="${it.bt || ''}" oninput="C2.vinPedCambio(${n})" onchange="C2.vinPedSinc()"></label>
+        <label>${un ? '$ unidad' : '$ caja'}<input type="text" inputmode="decimal" id="c2vp-pc${n}" class="${it.pc ? '' : 'falta'}" value="${it.pc ? fmt2(it.pc) : ''}" placeholder="Poné el precio" oninput="this.classList.toggle('falta',!this.value.trim());C2.vinPedCambio(${n},false,'pc')"></label>
+        <label${un ? ' style="display:none"' : ''}>$ botella<input type="text" inputmode="decimal" id="c2vp-pb${n}" value="${it.pb ? fmt2(it.pb) : ''}" oninput="C2.vinPedCambio(${n},false,'pb')"></label>
+        ${it.ent ? '<span title="Ya se entregó algo: no se puede quitar">🚚</span>' : `<button type="button" class="c2-btn" title="Quitar" aria-label="Quitar" onclick="C2.vinPedQuitar(${n})">✕</button>`}</div>`; }).join('') : '<div class="c2-f" style="padding:10px 2px">Todavía no agregaste vinos: buscalos arriba y tocá +.</div>';
+    vinPedBuscador();
     vinPedTotal();
   }
   function vinPedTotal() {
     vinPedLeer();
     const t = (C2.vin._pedIts || []).filter(it => !it.borrar).reduce((a, it) => a + it.cj * it.pc + it.bt * it.pb, 0);
     const e = document.getElementById('c2vp-tot'); if (e) e.textContent = $c(t);
+    const e2 = document.getElementById('c2vp-tot2'), vv = (C2.vin._pedIts || []).filter(it => !it.borrar && (it.cj || it.bt)), nv = new Set(vv.map(it => String(it.k).split('|')[0])).size, nc = vv.reduce((a, it) => a + (it.cj || 0), 0); if (e2) e2.innerHTML = nv ? `En el pedido: ${nv} vino${nv !== 1 ? 's' : ''} · ${nc} caja${nc !== 1 ? 's' : ''} · <b>${$c(t)}</b>` : '';
   }
   // v3.9.313: $ botella = $ caja ÷ botellas por caja (se recalcula al cambiar el $ caja, salvo que lo hayas cambiado a mano)
   C2.vinPedCambio = function (n, vino, campo) {
@@ -11541,8 +11600,8 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     }
     vinPedTotal();
   };
-  C2.vinPedFila = function () { vinPedLeer(); C2.vin._pedIts.push({}); vinPedPintar(); };
-  C2.vinPedQuitar = function (n) { vinPedLeer(); const it = C2.vin._pedIts[n]; if (it.id) it.borrar = true; else C2.vin._pedIts.splice(n, 1); if (!C2.vin._pedIts.some(x => !x.borrar)) C2.vin._pedIts.push({}); vinPedPintar(); };
+  C2.vinPedSinc = function () { vinPedLeer(); vinPedBuscador(); };   // si cambia las cajas abajo, el buscador muestra lo mismo
+  C2.vinPedQuitar = function (n) { vinPedLeer(); const it = C2.vin._pedIts[n]; if (it.id) it.borrar = true; else C2.vin._pedIts.splice(n, 1); vinPedPintar(); };
   C2.vinPedNuevoCli = function () {
     vinPedLeer();
     const draft = { its: C2.vin._pedIts, opc: C2.vin._pedOpc, v: val('c2vp-v'), f: val('c2vp-f'), o: val('c2vp-o') };
@@ -11562,7 +11621,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     for (const it of its) {
       if (!it.k) return mErr('Elegí el vino de cada renglón');
       if (!it.cj && !it.bt) return mErr('Poné cajas o botellas en cada renglón');
-      if (it.cj && !it.pc) return mErr('Falta el precio por caja');
+      if (it.cj && !it.pc) return mErr('Falta el precio de ' + vinoNom(vById('vinos', String(it.k).split('|')[0])));
       if (it.bt && !it.pb) return mErr('Falta el precio por botella');
       const o = (C2.vin._pedOpc || []).find(x => x.k === it.k); if (!o) return mErr('Ese vino ya no tiene stock');
       const bot = it.cj * bpc(o.s.v) + it.bt;
