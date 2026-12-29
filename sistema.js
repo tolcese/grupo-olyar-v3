@@ -1419,6 +1419,24 @@ async function confirmarAsignacion(gestorId, gestorNombre) {
   if (!ASIGNAR_ID) return;
   try {
     const r = RECORDS.find(x => x.id === ASIGNAR_ID);
+
+    // v3.9.372: no permitir asignar si el gestor no tiene stock de prenda de ese banco
+    // (solo bancos que llevan stock por gestor: Columbia, Galicia, Santander, ICBC)
+    if (r?.banco) {
+      let bN = r.banco.charAt(0).toUpperCase() + r.banco.slice(1).toLowerCase();
+      if (bN.toUpperCase() === 'ICBC') bN = 'ICBC';
+      const BANCOS_STOCK_GESTOR = ['Columbia','Galicia','Santander','ICBC'];
+      if (BANCOS_STOCK_GESTOR.includes(bN)) {
+        const gName = (gestorNombre||'').trim().toLowerCase();
+        const { data: filas } = await SB.from('stock_prendas_gestor').select('*').eq('banco', bN);
+        const row = (filas||[]).find(f => (f.gestor||'').trim().toLowerCase() === gName);
+        if (!row || (row.cantidad||0) <= 0) {
+          toast(`⚠️ ${gestorNombre} no tiene stock de ${bN} — cargá un envío antes de asignar`, 'warn');
+          return;
+        }
+      }
+    }
+
     const upd = { gestor_asignado: gestorNombre, gestor_id: gestorId };
     // Nro de control: se genera solo la primera vez; permanece al reasignar
     if (r && !r.nroControl) {
@@ -13730,15 +13748,17 @@ async function descontarStockPrenda(banco, tipo, solicitudId, nota, gestor) {
 
   try {
     if (tipo === 'salida_avanza' && gestor) {
-      const { data: sg } = await SB.from('stock_prendas_gestor')
-        .select('*').eq('gestor', gestor).eq('banco', bancoNorm).maybeSingle();
+      // v3.9.372: match de gestor a prueba de mayúsculas/espacios
+      const gName = (gestor||'').trim().toLowerCase();
+      const { data: filas } = await SB.from('stock_prendas_gestor').select('*').eq('banco', bancoNorm);
+      const sg = (filas||[]).find(f => (f.gestor||'').trim().toLowerCase() === gName);
       console.log('🔵 descontarStock gestor:', gestor, '| banco:', bancoNorm, '| stock gestor:', sg?.cantidad);
       if (sg && sg.cantidad > 0) {
         const nueva = Math.max(0, (sg.cantidad || 0) - 1);
         await SB.from('stock_prendas_gestor')
           .update({ cantidad: nueva, updated_at: new Date().toISOString() })
-          .eq('gestor', gestor).eq('banco', bancoNorm);
-        console.log('✅ Descontado del stock gestor:', gestor, bancoNorm, '→', nueva);
+          .eq('gestor', sg.gestor).eq('banco', sg.banco);
+        console.log('✅ Descontado del stock gestor:', sg.gestor, sg.banco, '→', nueva);
       } else {
         console.warn('⚠️ Gestor sin stock propio — primero registrá el envío al gestor');
         return; // No descontar si no tiene stock propio
