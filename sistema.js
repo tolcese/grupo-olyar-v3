@@ -2370,13 +2370,14 @@ async function presupAsociarFicha(tramId, p, antPid) {
     const G = JSON.parse(JSON.stringify((l && l.gastos) || {})), cn = id => con.find(c => String(c.id) === String(id)), esDev = id => /^devolucion al cliente/.test(nomN((cn(id) || {}).nombre));
     const cAnt = {}; Object.keys(G).forEach(id => { cAnt[id] = G[id].c !== undefined && G[id].c !== null ? N(G[id].c) : N(G[id].m); if (!esDev(id)) G[id].c = 0; });
     Object.keys(pag).forEach(id => { if (!G[id] && pag[id] > 0 && cn(id)) G[id] = { m: pag[id], c: 0, f: '' }; });
-    let suma = N(p.honorarios);
+    let suma = N(p.honorarios), cliS = 0;   // cliS: renglones que el cliente pagó directo (v3.9.371): no se cobran
     for (const [k, re, nom] of _PRESUP_GASTOS) {
       const v = R(N(p[k])), ks = Object.keys(G);
       let c = con.find(x => ks.includes(String(x.id)) && re.test(nomN(x.nombre))) || con.find(x => x.activo !== false && re.test(nomN(x.nombre)));
       // se cambia un presupuesto por otro: lo que venía del anterior y no se pagó, pasa a ser lo del nuevo
       if (antP && c && G[c.id] && cAnt[c.id] !== undefined && !(pag[c.id] > 0) && !(Array.isArray(G[c.id].fm) && G[c.id].fm.length) && N(antP[k]) > 0 && Math.abs(N(G[c.id].m) - N(antP[k])) < 0.5) { if (v < 0.5) { delete G[c.id]; continue; } G[c.id].m = v; }
       if (v < 0.005) continue;
+      if (c && G[c.id] && G[c.id].cli) { G[c.id].c = 0; G[c.id].m = 0; G[c.id].cli.c = v; G[c.id].cli.m = v; cliS += v; continue; }
       suma += v;
       if (!c) { c = con.find(x => nomN(x.nombre) === nomN(nom));
         if (c) { const u = await SB.from('cba_conceptos').update({ activo: true }).eq('id', c.id); if (u.error) throw u.error; c.activo = true; }
@@ -2384,9 +2385,10 @@ async function presupAsociarFicha(tramId, p, antPid) {
       // Formularios sin cargar: salen del stock, el costo se completa al guardar la ficha
       if (!G[c.id]) G[c.id] = { m: k === 'formularios' ? 0 : v, c: v, f: '' }; else G[c.id].c = R(N(G[c.id].c) + v);
     }
-    const row = { tramite_id: Number(tramId), honorario: N(p.honorarios) || null, cobrar: out.total && Math.abs(out.total - suma) >= 1 ? out.total : null, gastos: G, actualizado_por: ME?.nom || ME?.usr || null, updated_at: new Date().toISOString() };
+    const row = { tramite_id: Number(tramId), honorario: N(p.honorarios) || null, cobrar: out.total && Math.abs(out.total - cliS - suma) >= 1 ? Math.max(R(out.total - cliS), 0) : null, gastos: G, actualizado_por: ME?.nom || ME?.usr || null, updated_at: new Date().toISOString() };
     const u = await SB.from('c2_cba_liq').upsert(row, { onConflict: 'tramite_id' }); if (u.error) throw u.error;
     if (typeof registrarHistorial === 'function') registrarHistorial('cba_tramites', tramId, [{ campo: 'Ficha en Contabilidad: tomó el presupuesto asociado', ant: l ? JSON.stringify({ h: l.honorario, c: l.cobrar, g: l.gastos }) : null, nuevo: JSON.stringify({ h: row.honorario, c: row.cobrar, g: row.gastos }) }]);
+    out.falta = Math.max(R(out.total - cliS - out.cobrado - out.ef), 0); out.cli = R(cliS);
     out.ok = true;
   } catch (e) { out.aviso = 'El presupuesto quedó asociado, pero no se pudo actualizar la ficha de Contabilidad: ' + (e.message || e) + '. Avisá.'; }
   return out;
@@ -2409,9 +2411,9 @@ async function presupTrasAsociar(r, pid, antPid, op) {
   const fila = (a, b, st) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:5px 0;${st || ''}"><span>${a}</span><b style="white-space:nowrap">${b}</b></div>`;
   ov.innerHTML = `<div style="background:#fff;border-radius:14px;width:100%;max-width:460px;max-height:90vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.25)">
     <div style="padding:16px 20px;border-bottom:1px solid var(--line)"><div style="font-size:16px;font-weight:800">📄 Presupuesto asociado a ${_pcEsc(String(r.dominio || '').toUpperCase())}</div><div style="font-size:12.5px;color:var(--muted);margin-top:2px">${_pcEsc(p.cliente || r.comprador || '')}</div></div>
-    <div style="padding:14px 20px;font-size:14px">${fila('Total del presupuesto', mon(x.total))}${x.gastado ? fila('Ya pagaste en gastos', mon(x.gastado)) : ''}${x.cobrado ? fila('Ya cobraste', mon(x.cobrado)) : ''}${x.ef ? fila('EF entregado (falta ingresarlo a Caja)', mon(x.ef)) : ''}${fila('Falta cobrar', mon(x.falta), 'border-top:1px solid var(--line);margin-top:4px;padding-top:9px;font-size:15px')}
+    <div style="padding:14px 20px;font-size:14px">${fila('Total del presupuesto', mon(x.total))}${x.gastado ? fila('Ya pagaste en gastos', mon(x.gastado)) : ''}${x.cli ? fila('Lo pagó el cliente directo', mon(x.cli)) : ''}${x.cobrado ? fila('Ya cobraste', mon(x.cobrado)) : ''}${x.ef ? fila('EF entregado (falta ingresarlo a Caja)', mon(x.ef)) : ''}${fila('Falta cobrar', mon(x.falta), 'border-top:1px solid var(--line);margin-top:4px;padding-top:9px;font-size:15px')}
       <div style="font-weight:800;font-size:15px;margin-top:14px">¿El cliente ya te pagó?</div>
-      <div style="font-size:12.5px;color:var(--muted);margin-top:4px">Si ya pagó, elegís cuenta y fecha y entra a Caja en este trámite. Si no, queda a cobrar.</div></div>
+      <div style="font-size:12.5px;color:var(--muted);margin-top:4px">Si ya pagó todo, elegís cuenta y fecha y entra a Caja en este trámite. Si no pagó, o pagó solo una parte, queda a cobrar: la parte se carga en la ficha de Contabilidad con «💰 Cobrar una parte».</div></div>
     <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;padding:12px 20px;border-top:1px solid var(--line)"><button class="btn btn-s" id="ppg-no">Todavía no</button><button class="btn btn-p" id="ppg-si">💰 Sí, ya pagó</button></div></div>`;
   document.body.appendChild(ov);
   document.getElementById('ppg-no').onclick = () => { ov.remove(); toast('Queda a cobrar ' + mon(x.falta) + ' ✓', 'ok'); fin(); };
@@ -3262,6 +3264,7 @@ async function presupSyncFichas(pid, ant, nuevo) {
     for (const [k, re, nom] of cambiaG) {
       const o = N(ant[k]), n = N(nuevo[k]); let c = conDe(G, re), e = c ? G[c.id] : null;
       if (!e) { if (o >= 0.5 || n < 0.5) continue; if (!c) c = await crearCon(nom); G[c.id] = { m: n, c: n, f: '' }; dC += n; continue; }
+      if (e.cli) { e.cli.c = adj(e.cli.c, o, n); e.cli.m = adj(e.cli.m, o, n); continue; }   // v3.9.371: lo pagó el cliente directo
       const cAnt = e.c !== undefined && e.c !== null ? N(e.c) : N(e.m); const cNue = adj(cAnt, o, n); dC += cNue - cAnt; e.c = cNue;
       if (!(Array.isArray(e.fm) && e.fm.length)) e.m = adj(e.m, o, n);   // formularios del stock: el costo sale del stock
     }
