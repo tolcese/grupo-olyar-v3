@@ -89,7 +89,7 @@
 .fe-eq ol{margin:0;padding:0;list-style:none}.fe-eq li{display:flex;gap:4px;padding:2px 0}.fe-eq li b{margin-inline-start:auto;font-variant-numeric:tabular-nums}
 .fe-eq p{margin:0;color:#64748b}
 .fe-eq .nota{margin-top:6px;font-size:11px;color:#64748b;line-height:1.3}
-#fe-hoy-bt{display:none}
+#fe-hoy-bt{display:none} #fe-col-bg{display:none}
 #fe-dia-ab{position:fixed;inset:0;z-index:9995;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px}
 #fe-dia-ab .fe-ab{background:#fff;color:#0f172a;border-radius:16px;padding:16px 18px;width:min(420px,100%);max-height:86vh;overflow:auto;box-shadow:0 14px 40px rgba(0,0,0,.35)}
 #fe-dia-ab .hd{display:flex;align-items:center;font-weight:800;font-size:16px}
@@ -99,9 +99,10 @@
 #fe-dia-ab li .e{font-size:20px;flex:none}#fe-dia-ab li b{display:block}
 @media (max-width:1199px){
 #v-panel-principal.fe-con-col > div:first-child{margin-left:auto !important}
-#fe-col{position:fixed;top:0;bottom:0;left:0;width:280px;max-width:86vw;overflow:auto;padding:18px 14px;background:linear-gradient(160deg,#0f172a,#1e3a8a);box-shadow:4px 0 24px rgba(0,0,0,.35);transform:translateX(-105%);transition:transform .25s;z-index:9990}
+#fe-col{position:fixed;top:0;bottom:0;left:0;width:280px;max-width:86vw;overflow:auto;padding:calc(18px + env(safe-area-inset-top,0px)) 14px calc(18px + env(safe-area-inset-bottom,0px));background:linear-gradient(160deg,#0f172a,#1e3a8a);box-shadow:4px 0 24px rgba(0,0,0,.35);transform:translateX(-105%);transition:transform .25s;z-index:9990}
 #fe-col.open{transform:none}
-.fe-colt .fe-cerrar{display:block}
+#fe-col-bg.on{display:block;position:fixed;inset:0;z-index:9988;background:rgba(15,23,42,.35)}
+.fe-colt .fe-cerrar{display:block;padding:6px 10px;margin-top:-6px;margin-inline-end:-8px;font-size:20px}
 #fe-hoy-bt{display:block;position:fixed;left:0;top:42%;z-index:9989;border:0;border-radius:0 12px 12px 0;padding:12px 7px;background:#fde68a;color:#1e1b4b;font-weight:800;font-size:13px;writing-mode:vertical-rl;cursor:pointer;box-shadow:2px 2px 10px rgba(0,0,0,.25)}
 }
 @media (prefers-reduced-motion:reduce){.fe-rot .cu,#fe-col{transition:none}}
@@ -197,7 +198,13 @@
     let col = document.getElementById('fe-col');
     if (!col) { col = document.createElement('aside'); col.id = 'fe-col'; col.setAttribute('aria-label', 'El día'); pp.appendChild(col); }
     let bt = document.getElementById('fe-hoy-bt');
-    if (!bt) { bt = document.createElement('button'); bt.type = 'button'; bt.id = 'fe-hoy-bt'; bt.textContent = '☀️ Hoy'; bt.onclick = () => col.classList.toggle('open'); pp.appendChild(bt); }
+    // v3.9.374: en el celular la columna se cierra con la ✕ o tocando afuera (fondo oscuro); antes solo con la ✕, que en modo app quedaba bajo la hora
+    let bg = document.getElementById('fe-col-bg');
+    if (!bg) { bg = document.createElement('div'); bg.id = 'fe-col-bg'; pp.appendChild(bg); }
+    const abrirCol = on => { col.classList.toggle('open', on); bg.classList.toggle('on', on); };
+    bg.onclick = () => abrirCol(false);
+    if (!bt) { bt = document.createElement('button'); bt.type = 'button'; bt.id = 'fe-hoy-bt'; bt.textContent = '☀️ Hoy'; pp.appendChild(bt); }
+    bt.onclick = () => abrirCol(!col.classList.contains('open'));
     (FE._rot || []).forEach(clearInterval); FE._rot = [];
     const dia = hoy();
     const L = FR.filter(f => !visto('olyar_fe_x_' + f.k + '_' + dia)).sort((a, b) => (a.orden || 9) - (b.orden || 9));
@@ -205,11 +212,11 @@
     SETS.forEach(([k, t]) => { if (SET[k].length) partes.push(`<div class="fe-rot" role="button" tabindex="0" data-set="${k}" data-t="${h(t)}"></div>`); });
     if (EQ) partes.push(EQ);
     L.forEach((f, i) => partes.push(`<div class="fe-fr ${f.tono || ''}" data-i="${i}"><span class="e">${f.e}</span><div class="t"><b>${f.t}</b>${f.s || ''}</div>${f.bt ? `<button type="button" data-a="bt">${h(f.bt)}</button>` : ''}<button type="button" class="x" data-a="x" title="Ocultar por hoy" aria-label="Ocultar por hoy">✕</button></div>`));
-    if (!partes.length) { col.innerHTML = ''; pp.classList.remove('fe-con-col'); bt.style.display = 'none'; return; }
+    if (!partes.length) { col.innerHTML = ''; abrirCol(false); pp.classList.remove('fe-con-col'); bt.style.display = 'none'; return; }
     pp.classList.add('fe-con-col'); bt.style.display = '';
     const d = diaD(dia);
     col.innerHTML = `<div class="fe-colt">☀️ ${DIAS[d.getDay()]} ${d.getDate()}<button type="button" class="fe-cerrar" aria-label="Cerrar">✕</button></div>` + partes.join('');
-    col.querySelector('.fe-cerrar').onclick = () => col.classList.remove('open');
+    col.querySelector('.fe-cerrar').onclick = () => abrirCol(false);
     col.querySelectorAll('.fe-fr').forEach(el => {
       const f = L[Number(el.dataset.i)];
       el.querySelector('[data-a="x"]').onclick = () => { try { localStorage.setItem('olyar_fe_x_' + f.k + '_' + dia, '1'); } catch (e) {} el.remove(); };

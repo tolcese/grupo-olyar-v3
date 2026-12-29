@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.373</title>
+<title>Grupo Olyar — Solicitudes v3.9.374</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.373';
+    var APP_VER='v3.9.374';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -691,6 +691,31 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
 .btn-asignar:hover{background:var(--blue);color:#fff;}
 /* v3.9.217: Usuarios y permisos se entra desde Empleados (no desde el menú) */
 #sb-usuarios{display:none!important}
+
+/* v3.9.374: iPhone con el sistema agregado a la pantalla de inicio (modo app).
+   La barra de estado (hora, batería) es transparente y la página sigue por debajo:
+   lo que estaba pegado arriba (barra con ☰, ✕ de Alertas, columna Hoy, paneles) quedaba tapado y no se podía tocar.
+   env(...) vale 0 en la compu y en el navegador normal, así que ahí no cambia nada. */
+:root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
+#app::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--sat);background:#fff;z-index:101;pointer-events:none}
+.topbar{top:var(--sat)}
+#login-wrap{padding-top:calc(40px + var(--sat))}
+.panel,#lt-side-panel{border-top:var(--sat) solid #fff}
+.sidebar{padding-top:var(--sat);padding-bottom:var(--sab)}
+.conc-panel-overlay,.conc-hist-overlay,#cont-soc-panel-overlay,#datero-panel-overlay,#soc-panel-overlay,#cred-panel-overlay,#alr-ov{padding-top:var(--sat) !important;padding-bottom:var(--sab) !important}
+.overlay,.conc-overlay,.cont-overlay,.gestoria-overlay,.sel-gestor-overlay,.prendas-overlay,.clientes-overlay,.pe-overlay,.prendas-edit-overlay,
+#soc-aldia,#soc-pv-modal,#soc-wa-modal,#canc-modal,#popup-cuotas,
+#presup-av-modal,#presup-cba-modal,#presup-pago-modal,#presup-precios-modal,#presup-clave-modal,#clv-ov,#c2-modal,#cba-modal,
+#fe-dia-ab,#fe-aniv,#fe-ov,#cumple-ov,#wr-ov,#ofi-cierre{padding-top:calc(14px + var(--sat)) !important;padding-bottom:calc(14px + var(--sab)) !important}
+.frmS .frm-ov{padding-top:calc(6vh + var(--sat)) !important}
+#mant-overlay{padding-top:calc(32px + var(--sat)) !important}
+#acc-aviso{top:calc(14px + var(--sat)) !important}
+#mails-cartel,#ped-cartel{top:calc(70px + var(--sat)) !important}
+#rbs-cartel{top:calc(140px + var(--sat)) !important}
+#pav-cartel{top:calc(220px + var(--sat)) !important}
+.toaster{bottom:calc(22px + var(--sab))}
+#scroll-mirror-wrap{padding-bottom:calc(2px + var(--sab))}
+#v-presupuesto-form .pf-mbar{padding-bottom:calc(10px + var(--sab)) !important}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script><!-- v3.9.207: versión fija (antes @2 = la última que saliera) -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
