@@ -28,13 +28,13 @@ document.documentElement.scrollTop = 0;
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Grupo Olyar — Solicitudes v3.9.365</title>
+<title>Grupo Olyar — Solicitudes v3.9.366</title>
   <script>
   /* Auto-recuperación de versión (rompe la trampa de service worker con versión vieja cacheada).
      Nota: usa localStorage SOLO como marcador de versión de despliegue (plumbing), no estado de negocio.
      Guard con sessionStorage para no entrar en loop de recargas. */
   (function(){
-    var APP_VER='v3.9.365';
+    var APP_VER='v3.9.366';
     try{ window.OLYAR_VER = APP_VER; }catch(e){}
     try{
       if(sessionStorage.getItem('olyar_boot_ver')===APP_VER) return;
@@ -526,6 +526,8 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
 #sb-soc-presupuestos,#soc-presup-inline-btn,#v-soc-presupuestos,#v-soc-presupuesto-form{display:none !important;}
 /* v3.9.65/66: Calculadores sin Santander ni Bancor (para volver a mostrar uno, sacarlo de esta línea) */
 #calc-santander,#calc-bancor{display:none !important;}
+/* v3.9.366: 🏦 Bancos sin Supervielle, Santander ni Bancor (para volver a mostrar uno, sacarlo de esta línea) */
+#bank-supervielle,#bank-santander,#bank-bancor{display:none !important;}
 .panel-overlay{position:fixed;inset:0;background:rgba(15,23,42,.4);z-index:400;opacity:0;pointer-events:none;transition:opacity .25s;}
 .panel-overlay.open{opacity:1;pointer-events:all;}
 .panel{position:fixed;top:0;right:0;bottom:0;width:420px;max-width:100vw;background:#fff;z-index:401;transform:translateX(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);overflow-y:auto;display:flex;flex-direction:column;}
@@ -3606,7 +3608,7 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
             </div>
           </div>
         </a>
-        <a href="https://carapp.iudu.com.ar" target="_blank" style="text-decoration:none">
+        <a id="bank-supervielle" href="https://carapp.iudu.com.ar" target="_blank" style="text-decoration:none">
           <div class="card" style="display:flex;align-items:center;gap:12px;padding:16px 20px;cursor:pointer;transition:all .12s" onmouseenter="this.style.borderColor='var(--blue)';this.style.background='var(--blue-soft)'" onmouseleave="this.style.borderColor='var(--line)';this.style.background='#fff'">
             <div style="font-size:28px">🏦</div>
             <div>
@@ -3615,7 +3617,7 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
             </div>
           </div>
         </a>
-        <a href="https://login-prendarios.santanderconsumer.com.ar/ingresar" target="_blank" style="text-decoration:none">
+        <a id="bank-santander" href="https://login-prendarios.santanderconsumer.com.ar/ingresar" target="_blank" style="text-decoration:none">
           <div class="card" style="display:flex;align-items:center;gap:12px;padding:16px 20px;cursor:pointer;transition:all .12s" onmouseenter="this.style.borderColor='var(--blue)';this.style.background='var(--blue-soft)'" onmouseleave="this.style.borderColor='var(--line)';this.style.background='#fff'">
             <div style="font-size:28px">🏦</div>
             <div>
@@ -3624,7 +3626,7 @@ body.navidad #v-panel-principal::after{content:"";position:absolute;top:0;right:
             </div>
           </div>
         </a>
-        <a href="https://aplicaciones.bancor.com.ar/563_PrestamosWebExpress/PWE_Login.aspx?cod=sessiontimeout" target="_blank" style="text-decoration:none">
+        <a id="bank-bancor" href="https://aplicaciones.bancor.com.ar/563_PrestamosWebExpress/PWE_Login.aspx?cod=sessiontimeout" target="_blank" style="text-decoration:none">
           <div class="card" style="display:flex;align-items:center;gap:12px;padding:16px 20px;cursor:pointer;transition:all .12s" onmouseenter="this.style.borderColor='var(--blue)';this.style.background='var(--blue-soft)'" onmouseleave="this.style.borderColor='var(--line)';this.style.background='#fff'">
             <div style="font-size:28px">🏦</div>
             <div>
