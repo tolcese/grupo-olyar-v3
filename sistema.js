@@ -2109,7 +2109,7 @@ async function presupReingresar(id) {
   if (p.avance_mov_id) { const r = await SB.from('c2_movimientos').select('id,anulado').eq('id', p.avance_mov_id).maybeSingle(); if (r.data && !r.data.anulado) { toast('La transferencia de este presupuesto ya está en Caja (no está anulada)', 'warn'); return; } }
   presupAvanzar(p.id, true);
 }
-async function presupAvanzar(id, reing) {
+async function presupAvanzar(id, reing, op) {   // v3.9.367: op = { dest, monto, fin } cuando se viene de asociar un presupuesto a un trámite de Córdoba
   const p = PRESUP_CACHE.find(x => String(x.id) === String(id)); if (!p) return;
   if (p.avance_a && !reing) { presupIrAvance(id); return; }
   if (!p.avance_a) reing = false;
@@ -2134,7 +2134,7 @@ async function presupAvanzar(id, reing) {
   if (!cuentas.length) { toast('No hay cuentas activas en Caja y bancos', 'warn'); return; }
   const ctaDef = (cuentas.find(c => c.tipo === 'banco') || cuentas[0]).id;
   presupAvCerrar();
-  window._presupAv = { id: p.id, dest: reing ? p.avance_a : pc && !ps ? 'cba' : ps && !pc ? 'soc' : '', cuentas, tramVinc, tramsDom, reing: !!reing };
+  window._presupAv = { fin: op && op.fin || null, id: p.id, dest: op && op.dest ? op.dest : reing ? p.avance_a : pc && !ps ? 'cba' : ps && !pc ? 'soc' : '', cuentas, tramVinc, tramsDom, reing: !!reing };
   const lab = 'display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--muted)';
   const inS = 'padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:13.5px;font-family:inherit;min-width:0';
   const opc = (k, ico, tit, sub, ok) => `<label style="flex:1;min-width:200px;display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:2px solid var(--line);border-radius:12px;cursor:${ok ? 'pointer' : 'not-allowed'};opacity:${ok ? 1 : .45}" id="pav-op-${k}">
@@ -2153,11 +2153,11 @@ async function presupAvanzar(id, reing) {
       <button onclick="presupAvCerrar()" style="border:none;background:none;font-size:18px;cursor:pointer;color:var(--muted)">✕</button></div>
     <div style="padding:16px 20px;display:flex;flex-direction:column;gap:14px">
       <div style="font-size:13px;font-weight:800">¿A dónde avanza la operación?</div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap">${opc('cba', '📍', 'Córdoba', cbaSub, pc && (!reing || p.avance_a === 'cba'))}${opc('soc', '🏛️', 'Sociedades', reing && p.avance_a === 'soc' ? 'Usa la operación de Sociedades de este presupuesto' : ps ? 'Crea la operación en Sociedades con los datos del presupuesto' : 'No tenés permiso para cargar en Sociedades', ps && (!reing || p.avance_a === 'soc'))}</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">${opc('cba', '📍', 'Córdoba', cbaSub, pc && (!reing || p.avance_a === 'cba'))}${opc('soc', '🏛️', 'Sociedades', reing && p.avance_a === 'soc' ? 'Usa la operación de Sociedades de este presupuesto' : ps ? 'Crea la operación en Sociedades con los datos del presupuesto' : 'No tenés permiso para cargar en Sociedades', ps && !(op && op.dest === 'cba') && (!reing || p.avance_a === 'soc'))}</div>
       <div id="pav-cba-extra" style="display:none;flex-direction:column;gap:10px">${elegirTram}${pedirDom ? `<label style="${lab}">Dominio (el presupuesto no tiene)<input id="pav-dom" style="${inS}" placeholder="AA000AA"></label>` : ''}</div>
       <div style="font-size:13px;font-weight:800;margin-top:4px">La transferencia del cliente</div>
       <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
-        <label style="${lab}">Monto transferido<input id="pav-monto" inputmode="decimal" style="${inS};text-align:right" value="${Math.round(Number(p.total) || 0).toLocaleString('es-AR')}"></label>
+        <label style="${lab}">Monto transferido<input id="pav-monto" inputmode="decimal" style="${inS};text-align:right" value="${Math.round(op && op.monto ? op.monto : Number(p.total) || 0).toLocaleString('es-AR')}"></label>
         <label style="${lab}">Fecha<input id="pav-fecha" type="date" style="${inS}" value="${hoyLocal()}" max="${hoyLocal()}"></label>
         <label style="${lab}">Entró a la cuenta<select id="pav-cta" style="${inS}">${cuentas.map(c => `<option value="${c.id}"${c.id === ctaDef ? ' selected' : ''}>${_pvEsc(c.nombre)}</option>`).join('')}</select></label>
       </div>
@@ -2210,7 +2210,7 @@ async function presupAvanzarOk() {
       if (rc.error || !(rc.data || []).length) throw new Error('Falta correr presup_avance.sql en Supabase');
       if (a.tramVinc) destId = a.tramVinc.id;
       else if (tramSel) {
-        destId = Number(tramSel);
+        destId = Number(tramSel); a.asociar = destId;
         const u = await SB.from('cba_tramites').update({ presupuesto_id: String(p.id), actualizado_por: quien, updated_at: new Date().toISOString() }).eq('id', destId);
         if (u.error) throw u.error;
         vinculado = destId;
@@ -2251,10 +2251,11 @@ async function presupAvanzarOk() {
     Object.assign(p, upd);
     if (typeof registrarHistorial === 'function') registrarHistorial('presupuestos', p.id, [{ campo: 'estado', ant: estAnt, nuevo: (a.reing ? 'Reingreso en Caja → ' : 'Avanzó → ') + _presupDestNom(a.dest) + ' · ' + monto + ' · ' + cta.nombre }]);
     try { _olyarNotify(a.dest === 'cba' ? 'cba' : 'soc'); _olyarNotify('presup'); } catch (e) {}
+    if (a.asociar) { const rf = await presupAsociarFicha(a.asociar, p, null); if (rf.aviso) toast(rf.aviso, 'warn'); }   // v3.9.367: el trámite ya existía → su ficha toma lo del presupuesto
     presupAvCerrar();
     toast(a.reing ? `💰 Volvió a entrar a Caja: ${_pvMon(monto)} en ${cta.nombre}` : `✅ Avanzó a ${_presupDestNom(a.dest)} · ingreso de ${_pvMon(monto)} en ${cta.nombre}`, 'ok');
     renderPresupuestos(); if (PRESUP_EDIT_ID && String(PRESUP_EDIT_ID) === String(p.id)) presupEstadoSet(p);
-    presupIrAvance(p.id);
+    if (a.fin) { try { await a.fin(); } catch (e) { console.warn('fin avance', e); } } else presupIrAvance(p.id);
   } catch (e) {
     try { await deshacer(); } catch (e2) {}
     if (btn) btn.disabled = false;
@@ -2263,7 +2264,9 @@ async function presupAvanzarOk() {
   }
 }
 
-async function abrirPresupDesdeCba(r, elegir) {
+// v3.9.367: desde Contabilidad → ficha del trámite de Córdoba. fin: qué hacer al terminar (volver a la ficha)
+function presupDesdeContab(t, fin) { return abrirPresupDesdeCba(t, true, fin); }
+async function abrirPresupDesdeCba(r, elegir, fin) {
   if (elegir && r && r.presupuesto_id && !(await presupClave('cambiar el presupuesto vinculado'))) return;   // v3.9.306
   const nv = typeof permNivel === 'function' ? permNivel('presup.presupuestos') : null;
   const niv = nv === null ? (typeof permLegacy === 'function' && ME ? permLegacy(ME, 'presup.presupuestos') : 'editar') : nv;
@@ -2273,7 +2276,7 @@ async function abrirPresupDesdeCba(r, elegir) {
     if (error) throw error;
     PRESUP_CACHE = data || [];
   } catch (e) { toast('No se pudieron cargar los presupuestos: ' + (e.message || e), 'er'); return; }
-  window._presupCbaTram = r;
+  window._presupCbaTram = r; window._presupCbaFin = fin || null;
   const vinc = r.presupuesto_id ? PRESUP_CACHE.find(p => String(p.id) === String(r.presupuesto_id)) : null;
   if (vinc && !elegir) { _presupCbaIr(vinc.id); return; }
   const dni = _dniNorm(r.dni), dom = _domSin0km(r.dominio);
@@ -2337,10 +2340,84 @@ function _presupCbaBuscar(q) {
 // vincula (si puede editar trámites de Córdoba) y abre el presupuesto
 async function _presupCbaElegir(id) {
   const r = window._presupCbaTram; if (!r) return;
-  if (String(r.presupuesto_id || '') !== String(id)) await _presupCbaGuardarVinculo(r, id);
+  if (String(r.presupuesto_id || '') !== String(id)) {
+    if (window._presupCbaGuardando) return; window._presupCbaGuardando = true;
+    let ok = false; try { ok = await _presupCbaGuardarVinculo(r, id); } finally { window._presupCbaGuardando = false; }
+    if (ok) return;   // v3.9.367: asociado → pregunta si ya pagó y queda en el trámite
+  }
   _presupCbaIr(PRESUP_CACHE.find(p => String(p.id) === String(id)) ? PRESUP_CACHE.find(p => String(p.id) === String(id)).id : id);
 }
-async function _presupCbaGuardarVinculo(r, id) {
+// ══ v3.9.367: ASOCIAR EL PRESUPUESTO A UN TRÁMITE DE CÓRDOBA QUE YA ESTÁ CARGADO (con o sin gastos hechos) ══
+// La ficha de Contabilidad (c2_cba_liq) toma del presupuesto los honorarios y «Le cobro». Lo que ya se pagó y el «Pago yo» cargado no se tocan.
+async function presupAsociarFicha(tramId, p, antPid) {
+  const N = v => { const x = Number(v); return isFinite(x) ? x : 0; }, R = v => Math.round(v * 100) / 100;
+  const nomN = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  const out = { ok: false, total: N(p && p.total), gastado: 0, cobrado: 0, ef: 0, falta: 0, aviso: '' };
+  try {
+    const [rt, rl, rm, rc, ra] = await Promise.all([SB.from('cba_tramites').select('*').eq('id', Number(tramId)).maybeSingle(), SB.from('c2_cba_liq').select('*').eq('tramite_id', Number(tramId)).maybeSingle(),
+      SB.from('c2_movimientos').select('id,tipo,monto,anulado,cba_concepto_id').eq('cba_tramite_id', Number(tramId)), SB.from('cba_conceptos').select('*'),
+      antPid && String(antPid) !== String(p.id) ? SB.from('presupuestos').select('*').eq('id', antPid).maybeSingle() : Promise.resolve({ data: null })]);
+    const e = rt.error || rl.error || rm.error || rc.error; if (e) throw e;
+    const t = rt.data, l = rl.data, antP = ra.data || null, con = (rc.data || []).filter(c => c.tipo === 'egreso'), ms = (rm.data || []).filter(m => !m.anulado);
+    if (!t) throw new Error('no se encontró el trámite');
+    const pag = {}; ms.filter(m => m.tipo === 'egreso').forEach(m => { pag[m.cba_concepto_id] = R((pag[m.cba_concepto_id] || 0) + N(m.monto)); });
+    out.gastado = R(Object.values(pag).reduce((a, x) => a + x, 0)); out.cobrado = R(ms.filter(m => m.tipo === 'ingreso').reduce((a, m) => a + N(m.monto), 0));
+    const efC = (rc.data || []).find(c => c.tipo === 'ingreso' && nomN(c.nombre) === 'efectivo entregado');
+    out.ef = !t.ef_no && !t.ef_cerrado && N(t.ef_monto) > 0 && !(efC && ms.some(m => m.tipo === 'ingreso' && String(m.cba_concepto_id) === String(efC.id))) ? N(t.ef_monto) : 0;
+    out.falta = Math.max(R(out.total - out.cobrado - out.ef), 0);
+    if (t.cancelado) { out.aviso = 'El trámite está cancelado: el presupuesto quedó asociado, pero no se cambiaron los montos.'; return out; }
+    if (l && l.liquidacion) { out.aviso = 'El trámite ya está liquidado con el cliente: el presupuesto quedó asociado, pero no se cambiaron los montos de la ficha.'; return out; }
+    const G = JSON.parse(JSON.stringify((l && l.gastos) || {})), cn = id => con.find(c => String(c.id) === String(id)), esDev = id => /^devolucion al cliente/.test(nomN((cn(id) || {}).nombre));
+    const cAnt = {}; Object.keys(G).forEach(id => { cAnt[id] = G[id].c !== undefined && G[id].c !== null ? N(G[id].c) : N(G[id].m); if (!esDev(id)) G[id].c = 0; });
+    Object.keys(pag).forEach(id => { if (!G[id] && pag[id] > 0 && cn(id)) G[id] = { m: pag[id], c: 0, f: '' }; });
+    let suma = N(p.honorarios);
+    for (const [k, re, nom] of _PRESUP_GASTOS) {
+      const v = R(N(p[k])), ks = Object.keys(G);
+      let c = con.find(x => ks.includes(String(x.id)) && re.test(nomN(x.nombre))) || con.find(x => x.activo !== false && re.test(nomN(x.nombre)));
+      // se cambia un presupuesto por otro: lo que venía del anterior y no se pagó, pasa a ser lo del nuevo
+      if (antP && c && G[c.id] && cAnt[c.id] !== undefined && !(pag[c.id] > 0) && !(Array.isArray(G[c.id].fm) && G[c.id].fm.length) && N(antP[k]) > 0 && Math.abs(N(G[c.id].m) - N(antP[k])) < 0.5) { if (v < 0.5) { delete G[c.id]; continue; } G[c.id].m = v; }
+      if (v < 0.005) continue;
+      suma += v;
+      if (!c) { c = con.find(x => nomN(x.nombre) === nomN(nom));
+        if (c) { const u = await SB.from('cba_conceptos').update({ activo: true }).eq('id', c.id); if (u.error) throw u.error; c.activo = true; }
+        else { const r = await SB.from('cba_conceptos').insert({ tipo: 'egreso', nombre: nom, orden: con.reduce((a, x) => Math.max(a, x.orden || 0), 0) + 1, creado_por: ME?.usr || null }).select().single(); if (r.error) throw r.error; c = r.data; con.push(c); } }
+      // Formularios sin cargar: salen del stock, el costo se completa al guardar la ficha
+      if (!G[c.id]) G[c.id] = { m: k === 'formularios' ? 0 : v, c: v, f: '' }; else G[c.id].c = R(N(G[c.id].c) + v);
+    }
+    const row = { tramite_id: Number(tramId), honorario: N(p.honorarios) || null, cobrar: out.total && Math.abs(out.total - suma) >= 1 ? out.total : null, gastos: G, actualizado_por: ME?.nom || ME?.usr || null, updated_at: new Date().toISOString() };
+    const u = await SB.from('c2_cba_liq').upsert(row, { onConflict: 'tramite_id' }); if (u.error) throw u.error;
+    if (typeof registrarHistorial === 'function') registrarHistorial('cba_tramites', tramId, [{ campo: 'Ficha en Contabilidad: tomó el presupuesto asociado', ant: l ? JSON.stringify({ h: l.honorario, c: l.cobrar, g: l.gastos }) : null, nuevo: JSON.stringify({ h: row.honorario, c: row.cobrar, g: row.gastos }) }]);
+    out.ok = true;
+  } catch (e) { out.aviso = 'El presupuesto quedó asociado, pero no se pudo actualizar la ficha de Contabilidad: ' + (e.message || e) + '. Avisá.'; }
+  return out;
+}
+// después de asociar: pasa los montos a la ficha y pregunta si el cliente ya pagó
+async function presupTrasAsociar(r, pid, antPid, op) {
+  op = op || {};
+  let p = null; try { const q = await SB.from('presupuestos').select('*').eq('id', pid).maybeSingle(); p = q.data || null; } catch (e) {}
+  if (!p) { toast('El presupuesto quedó asociado, pero no se pudo leer para completar la ficha. Avisá.', 'warn'); return; }
+  const x = await presupAsociarFicha(r.id, p, antPid);
+  if (x.aviso) toast(x.aviso, 'warn');
+  try { if (window.C2 && C2.recargarCaja && !op.fin) C2.recargarCaja(); } catch (e) {}
+  const fin = async () => { if (op.fin) await op.fin(); else if (window.CBA && window.CBA.modo === 'form' && String(window.CBA.formId) === String(r.id) && !window._volverCba) { try { if (CBA.cargarCaja) await CBA.cargarCaja(); } catch (e) {} window.CBA.render(); } };
+  const puede = typeof permPuedeEditar !== 'function' || permPuedeEditar('presup.presupuestos');
+  if (op.sinPregunta || !puede || !x.ok || p.avance_a || r.cancelado || x.falta < 1) { if (!op.sinPregunta) await fin(); return; }
+  const mon = v => '$' + Math.round(v || 0).toLocaleString('es-AR');
+  const viejo = document.getElementById('presup-pago-modal'); if (viejo) viejo.remove();
+  const ov = document.createElement('div'); ov.id = 'presup-pago-modal';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,15,15,.45);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
+  const fila = (a, b, st) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:5px 0;${st || ''}"><span>${a}</span><b style="white-space:nowrap">${b}</b></div>`;
+  ov.innerHTML = `<div style="background:#fff;border-radius:14px;width:100%;max-width:460px;max-height:90vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.25)">
+    <div style="padding:16px 20px;border-bottom:1px solid var(--line)"><div style="font-size:16px;font-weight:800">📄 Presupuesto asociado a ${_pcEsc(String(r.dominio || '').toUpperCase())}</div><div style="font-size:12.5px;color:var(--muted);margin-top:2px">${_pcEsc(p.cliente || r.comprador || '')}</div></div>
+    <div style="padding:14px 20px;font-size:14px">${fila('Total del presupuesto', mon(x.total))}${x.gastado ? fila('Ya pagaste en gastos', mon(x.gastado)) : ''}${x.cobrado ? fila('Ya cobraste', mon(x.cobrado)) : ''}${x.ef ? fila('EF entregado (falta ingresarlo a Caja)', mon(x.ef)) : ''}${fila('Falta cobrar', mon(x.falta), 'border-top:1px solid var(--line);margin-top:4px;padding-top:9px;font-size:15px')}
+      <div style="font-weight:800;font-size:15px;margin-top:14px">¿El cliente ya te pagó?</div>
+      <div style="font-size:12.5px;color:var(--muted);margin-top:4px">Si ya pagó, elegís cuenta y fecha y entra a Caja en este trámite. Si no, queda a cobrar.</div></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;padding:12px 20px;border-top:1px solid var(--line)"><button class="btn btn-s" id="ppg-no">Todavía no</button><button class="btn btn-p" id="ppg-si">💰 Sí, ya pagó</button></div></div>`;
+  document.body.appendChild(ov);
+  document.getElementById('ppg-no').onclick = () => { ov.remove(); toast('Queda a cobrar ' + mon(x.falta) + ' ✓', 'ok'); fin(); };
+  document.getElementById('ppg-si').onclick = async () => { ov.remove(); if (op.fin) { try { await C2.recargarCaja(); } catch (e) {} } else await fin(); if (!PRESUP_CACHE.some(z => String(z.id) === String(p.id))) PRESUP_CACHE.push(p); presupAvanzar(p.id, false, { dest: 'cba', monto: x.falta, fin: op.fin || null }); };
+}
+async function _presupCbaGuardarVinculo(r, id, op) {
   if (typeof _puedeCordobaEditar === 'function' && !_puedeCordobaEditar('tramites')) { toast('Se abre el presupuesto, pero no quedó vinculado: no tenés permiso para modificar trámites', 'warn'); return false; }
   const ant = r.presupuesto_id || null;
   const { data, error } = await SB.from('cba_tramites').update({ presupuesto_id: id === null ? null : String(id) }).eq('id', r.id).select();
@@ -2353,6 +2430,9 @@ async function _presupCbaGuardarVinculo(r, id) {
   if (typeof registrarHistorial === 'function') registrarHistorial('cba_tramites', r.id, [{ campo: 'Presupuesto vinculado', ant, nuevo: r.presupuesto_id }]);
   try { _olyarNotify('cba'); } catch (e) {}
   toast(id === null ? 'Vínculo quitado' : 'Presupuesto vinculado al trámite ✓', 'ok');
+  const fin = window._presupCbaFin; window._presupCbaFin = null;
+  if (id !== null) { _presupCbaCerrar(); await presupTrasAsociar(r, id, ant, Object.assign({ fin }, op || {})); }   // v3.9.367
+  else if (fin) { try { await fin(); } catch (e) {} }
   return true;
 }
 async function _presupCbaDesvincular() {
@@ -3269,7 +3349,7 @@ async function guardarPresupuesto(opts) {
       const { data: _nuevoP, error } = await SB.from('presupuestos').insert(row).select().single();
       if (error) throw error;
       _idG = _nuevoP && _nuevoP.id;
-      if (window._volverCba && window._presupCbaTram && _nuevoP && _nuevoP.id !== undefined) await _presupCbaGuardarVinculo(window._presupCbaTram, _nuevoP.id);   // v3.9.102: creado desde un trámite de Córdoba → queda vinculado
+      if (window._volverCba && window._presupCbaTram && _nuevoP && _nuevoP.id !== undefined) { window._presupCbaFin = null; await _presupCbaGuardarVinculo(window._presupCbaTram, _nuevoP.id, { sinPregunta: !!opts.sinVolver }); }   // v3.9.102: creado desde un trámite de Córdoba → queda vinculado
     }
     if (opts.sinVolver) {   // v3.9.125: se guardó para pasarlo a Avanzó: queda en el formulario
       PRESUP_EDIT_ID = _idG; document.getElementById('presup-id').value = _idG || '';

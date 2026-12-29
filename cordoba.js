@@ -785,6 +785,7 @@
     if (mal.length && !confirm('Ojo, los pasos quedan desordenados:\n\n' + mal.join('\n') + '\n\n¿Guardar igual?')) return;
     if (!id) { const ps = v('cba-presupuesto_id'); if (ps) row.presupuesto_id = ps; }   // v3.9.132: presupuesto sugerido al cargar
     bloquear(true); err('');
+    let nuevoConPre = null;   // v3.9.367: cargado ya con presupuesto → la ficha de Contabilidad toma los montos y pregunta si pagó
     try {
       row.tramite = await valorLista('tramite');
       row.registro = await valorLista('registro');
@@ -804,9 +805,11 @@
         if (res.error) throw res.error;
         if (typeof registrarHistorial === 'function') registrarHistorial('cba_tramites', res.data.id, [{ campo: 'alta', ant: null, nuevo: row.dominio + ' · ' + (row.tramite || '') }]);
         toast('Ingreso cargado ✓', 'ok');
+        if (row.presupuesto_id) nuevoConPre = res.data;
       }
       CBA.modo = 'lista'; CBA.formId = null;
       await CBA.cargar(true);
+      if (nuevoConPre && typeof presupTrasAsociar === 'function') await presupTrasAsociar(nuevoConPre, nuevoConPre.presupuesto_id, null);
     } catch (e) { bloquear(false); const m = String(e.message || e); err(/gastos_detalle|gastos_importe/i.test(m) && /column|schema/i.test(m) ? 'Falta correr cba_gastos.sql en Supabase. No se guardó.' : /telefono|terminado|ef_cerrado/i.test(m) && /column|schema/i.test(m) ? 'Falta correr cba_mejoras.sql en Supabase. No se guardó.' : 'Error: ' + m); }
   };
 
