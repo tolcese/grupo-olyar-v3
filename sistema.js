@@ -4513,33 +4513,56 @@ async function renderRecordatoriosWA() {
   }).join('');
 }
 
+// v3.9.370: próximo vencimiento igual que la pestaña Recordatorios, pero con datos recién traídos (el popup corre antes de loadCreditos)
+function _popProxVenc(c, cuotasByCred) {
+  const hoy = new Date(); hoy.setHours(0,0,0,0);
+  const list = (cuotasByCred[c.id] || []).slice().sort((a,b) => a.vencimiento < b.vencimiento ? -1 : a.vencimiento > b.vencimiento ? 1 : (a.nro||0)-(b.nro||0));
+  if (list.length) {
+    let cand = list.find(q => q.estado !== 'Pagada' && new Date(q.vencimiento+'T00:00:00') >= hoy);
+    if (!cand) { const np = list.filter(q => q.estado !== 'Pagada'); cand = np.length ? np[np.length-1] : list[list.length-1]; }
+    if (cand && cand.vencimiento) { const p = cand.vencimiento.split('-'); return new Date(+p[0], +p[1]-1, +p[2]); }
+  }
+  // Fallback desde la fecha de inicio (créditos sin cuotas cargadas)
+  if (!c.fecha_inicio) return null;
+  const pr = c.fecha_inicio.split('-'); const inicio = new Date(+pr[0], +pr[1]-1, +pr[2]);
+  const cant = parseInt(c.cant_cuotas) || 0;
+  const meses = (hoy.getFullYear()-inicio.getFullYear())*12 + (hoy.getMonth()-inicio.getMonth());
+  let ca = Math.min(Math.max(meses+1, 1), cant);
+  let v = new Date(+pr[0], +pr[1]-1+(ca-1), +pr[2]); v.setHours(0,0,0,0);
+  if (hoy > v && ca < cant) ca++;
+  return new Date(+pr[0], +pr[1]-1+(ca-1), +pr[2]);
+}
 async function checkCuotasVencimientoPopup() {
   try {
-    const { data: creditos } = await SB.from('creditos').select('id,cliente,cant_cuotas,fecha_inicio,dia_vencimiento,estado');
-    const { data: enviados } = await _sbAll(() => SB.from('recordatorios_enviados').select('credito_id,mes').order('credito_id').order('mes'));
+    const [{ data: creditos }, { data: cuotas }, { data: enviados }] = await Promise.all([
+      SB.from('creditos').select('id,cliente,cant_cuotas,fecha_inicio,dia_vencimiento,estado'),
+      _sbAll(() => SB.from('cuotas').select('credito_id,nro,vencimiento,estado')),
+      _sbAll(() => SB.from('recordatorios_enviados').select('credito_id,mes').order('credito_id').order('mes'))
+    ]);
     if (!creditos || !creditos.length) return;
 
     const hoy = new Date(); hoy.setHours(0,0,0,0);
-    const mesActual = `${hoy.getFullYear()}-${String(hoy.getMonth()+1).padStart(2,'0')}`;
     const yaEnviados = new Set((enviados||[]).map(e => `${e.credito_id}_${e.mes}`));
+    const cuotasByCred = {};
+    (cuotas||[]).forEach(q => { (cuotasByCred[q.credito_id] = cuotasByCred[q.credito_id] || []).push(q); });
 
     const pendientes = creditos.filter(c => {
-      if (!c.fecha_inicio || !c.cant_cuotas) return false;
-      if (c.estado && c.estado !== 'Activo') return false;
-      const dia = parseInt(c.dia_vencimiento) || 5;
-      const venc = new Date(hoy.getFullYear(), hoy.getMonth(), dia);
-      if (venc < hoy) return false;
-      // Misma regla que la pestaña Recordatorios: desde DIAS_RECORDATORIO hábiles antes (v3.9.04)
+      if (c.estado !== 'Activo') return false;
+      const venc = _popProxVenc(c, cuotasByCred);
+      if (!venc) return false;
+      venc.setHours(0,0,0,0);
+      // Misma regla que la pestaña Recordatorios: desde DIAS_RECORDATORIO hábiles antes hasta el vencimiento
       const _desde = diasHabilesAtras(venc, DIAS_RECORDATORIO); _desde.setHours(0,0,0,0);
-      if (hoy < _desde) return false;
-      return !yaEnviados.has(`${c.id}_${mesActual}`);
+      if (!(_desde <= hoy && hoy <= venc)) return false;
+      const vencMes = `${venc.getFullYear()}-${String(venc.getMonth()+1).padStart(2,'0')}`;
+      return !yaEnviados.has(`${c.id}_${vencMes}`);
     });
 
     if (!pendientes.length) return;
 
     const msg = pendientes.length === 1
-      ? `Tenés <b>1 recordatorio de cuota</b> pendiente de enviar este mes para <b>${pendientes[0].cliente}</b>.`
-      : `Tenés <b>${pendientes.length} recordatorios de cuota</b> pendientes de enviar este mes desde la sección <b>Sistema de Créditos</b>.`;
+      ? `Tenés <b>1 recordatorio de cuota</b> pendiente de enviar para <b>${pendientes[0].cliente}</b>.`
+      : `Tenés <b>${pendientes.length} recordatorios de cuota</b> pendientes de enviar desde la sección <b>Sistema de Créditos</b>.`;
 
     document.getElementById('popup-cuotas-msg').innerHTML = msg;
     document.getElementById('popup-cuotas').style.display = 'flex';
