@@ -10877,7 +10877,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     lotes: ['🍇', 'Lotes y pagos', '#efe3f8', 'Un lote es una compra a la bodega. El costo es lo que suman sus pagos (e-cheq, transferencia o efectivo). La ganancia es solo de los socios y cuenta cuando cobraste todo, entregaste todo, se hicieron todos los pagos y cerrás el lote.'],
     plata: ['💵', 'Plata', '#dff5e6', 'La plata de Vinos entra y sale de las cuentas de la empresa. En Contabilidad → Caja se ve como «🍷 Vinos» y no suma a la ganancia de la empresa. Plata de Vinos = cobrado − pagos hechos por las compras − gastos − retiros. 🔒 No se puede tocar = los cobros que marcaste 🔒, menos lo que ya se pagó. Libre o falta juntar = después de lo 🔒 y de los e-cheq sin debitar.'],
     instagram: ['📸', 'Instagram', '#fde3f1', 'Los posts de la semana para aprobar, las consultas y los resultados.'],
-    app: ['📱', 'App de clientes', '#e8e4fb', 'La app que ven tus clientes. Los precios y si hay o es a pedido se actualizan solos; nunca salen costos, ganancia ni cantidades. Al aceptar un pedido se carga en Vinos: descuenta lo que hay y lo que falta queda para pedir al proveedor.'] };
+    app: ['📱', 'App de clientes', '#e8e4fb', 'La app que ven tus clientes. Los precios se actualizan solos; nunca salen costos, ganancia ni qué hay en stock. Al aceptar un pedido se carga en Vinos: descuenta lo que hay y lo que falta queda para pedir al proveedor.'] };
   C2.vinTab = t => { C2.vin.tab = t; C2.render(); window.scrollTo(0, 0); };
   const vAy = t => `<details class="vin-ay"><summary title="¿Qué es esto?" aria-label="Ayuda">?</summary><div>${t}</div></details>`;
   const vLi = (a, s, m, x, on) => `<div class="vin-li${on ? ' ir' : ''}"${on ? ` onclick="${on}"` : ''}><div><b>${a}</b>${s ? `<small>${s}</small>` : ''}</div><div class="d">${m}${x ? `<small>${x}</small>` : ''}</div></div>`;
@@ -10932,7 +10932,8 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     const a = document.activeElement; if (document.getElementById('c2-modal') || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) return;
     if (C2.solo === 'vinos' || C2.seccion === 'vinos') if (['app', 'resumen'].includes(C2.vin.tab)) C2.render();
   }
-  const appRes = () => { const A = APP(); if (A.falta) return 'Sin conectar'; if (!A.r) return A.err ? 'No responde' : 'Pedidos y accesos'; const n = A.r.pedidos.filter(p => p.estado === 'por_confirmar').length; return n ? n + ' por confirmar' : A.r.clientes.length + (A.r.clientes.length === 1 ? ' cliente' : ' clientes'); };
+  const appSol = () => (APP().r || {}).solicitudes || [];
+  const appRes = () => { const A = APP(); if (A.falta) return 'Sin conectar'; if (!A.r) return A.err ? 'No responde' : 'Pedidos y accesos'; const n = A.r.pedidos.filter(p => p.estado === 'por_confirmar').length, q = appSol().length; return n || q ? [n ? n + ' por confirmar' : '', q ? q + (q === 1 ? ' quiere entrar' : ' quieren entrar') : ''].filter(Boolean).join(' · ') : A.r.clientes.length + (A.r.clientes.length === 1 ? ' cliente' : ' clientes'); };
   const APP_EST = { por_confirmar: ['Por confirmar', 'am'], aceptado: ['Aceptado', 'bl'], entregado: ['Entregado', 'gr'], rechazado: ['Rechazado', 're'], cancelado: ['Lo canceló el cliente', 're'] };
   const APP_CLI = { activo: ['Puede comprar', 'gr'], invitado: ['Falta que entre', 'am'], vencido: ['Link vencido', 're'], cortado: ['Acceso cortado', 're'], bloqueado: ['Bloqueado 15 min', 'am'] };
   const appPrecio = (p, i) => num(i.precio_caja) || numIn((APP().pre[p.id] || {})[i.vino_id]) || 0;
@@ -10949,7 +10950,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     if (A.falta) return '<div class="c2-card c2-empty">📱 La app de clientes todavía no está conectada.</div>';
     if (!A.r) return `<div class="c2-card c2-empty">${A.err ? vEsc(A.err) + ' <button class="c2-btn" onclick="C2.vinAppCargar()">Probar de nuevo</button>' : '⏳ Cargando…'}</div>`;
     const P = A.r.pedidos, n = P.filter(p => p.estado === 'por_confirmar').length, t = (k, x) => `<button class="c2-btn${A.tab === k ? ' pri' : ''}" onclick="C2.vin.app.tab='${k}';C2.render()">${x}</button>`;
-    return `<div class="vin-ac" style="margin-bottom:12px">${t('pedidos', '🧾 Pedidos' + (n ? ` (${n})` : ''))}${t('clientes', '👥 Accesos')}<span style="flex:1"></span>${mini(`${A.r.vinos} vinos en la app${A.r.publicado ? ' · precios al ' + new Date(A.r.publicado).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}`)}</div>
+    return `<div class="vin-ac" style="margin-bottom:12px">${t('pedidos', '🧾 Pedidos' + (n ? ` (${n})` : ''))}${t('clientes', '👥 Accesos' + (appSol().length ? ` (${appSol().length})` : ''))}<span style="flex:1"></span>${mini(`${A.r.vinos} vinos en la app${A.r.publicado ? ' · precios al ' + new Date(A.r.publicado).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}`)}</div>
       ${A.err ? `<div class="c2-note" style="margin:0 0 12px">⚠️ ${vEsc(A.err)}</div>` : ''}${A.tab === 'clientes' ? appClientes(w) : P.map(p => appTarjeta(p, X, w)).join('') || '<div class="c2-card c2-empty">Todavía no entró ningún pedido por la app.</div>'}`;
   }
   function appTarjeta(p, X, w) {
@@ -10965,8 +10966,31 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   C2.vinAppPre = (p, v, x) => { const A = APP(); (A.pre[p] = A.pre[p] || {})[v] = x; const e = document.getElementById('c2va-t' + p); if (e) e.textContent = appTot(appPed(p)).tx; };
   function appClientes(w) {
     const L = APP().r.clientes;
-    return `${w ? `<div class="vin-ac" style="margin-bottom:12px"><button class="c2-btn pri" onclick="C2.vinAppAcceso()">＋ Dar acceso</button></div>` : ''}<div class="c2-card">${L.map(c => { const e = APP_CLI[c.estado]; return `<div class="vin-li"><div><b>${vEsc(c.nombre)}</b><small>${vEsc(c.telefono)}${c.ultimo ? ' · entró el ' + fD(c.ultimo) : ''}</small></div><div class="d"><span class="c2-b ${e[1]}">${e[0]}</span>${w ? `<div class="vin-ac fin" style="margin-top:6px">${c.estado === 'cortado' ? bBtn('Devolver acceso', `C2.vinAppCortar(${c.id},true)`) : bBtn('🔗 Link nuevo', `C2.vinAppLink(${c.id})`) + bBtn('Cortar', `C2.vinAppCortar(${c.id},false)`)}</div>` : ''}</div></div>`; }).join('') || '<div class="c2-empty" style="padding:12px">Todavía no le diste acceso a nadie.</div>'}</div>`;
+    return `${w ? `<div class="vin-ac" style="margin-bottom:12px"><button class="c2-btn pri" onclick="C2.vinAppAcceso()">＋ Dar acceso</button></div>` : ''}${appSolis(w)}<div class="c2-card">${L.map(c => { const e = APP_CLI[c.estado]; return `<div class="vin-li"><div><b>${vEsc(c.nombre)}</b><small>${vEsc(c.telefono)}${c.ultimo ? ' · entró el ' + fD(c.ultimo) : ''}</small></div><div class="d"><span class="c2-b ${e[1]}">${e[0]}</span>${w ? `<div class="vin-ac fin" style="margin-top:6px">${c.estado === 'cortado' ? bBtn('Devolver acceso', `C2.vinAppCortar(${c.id},true)`) : bBtn('🔗 Link nuevo', `C2.vinAppLink(${c.id})`) + bBtn('Cortar', `C2.vinAppCortar(${c.id},false)`)}</div>` : ''}</div></div>`; }).join('') || '<div class="c2-empty" style="padding:12px">Todavía no le diste acceso a nadie.</div>'}</div>`;
   }
+  // gente que se anotó sola desde la app: todavía no ve nada
+  const appD10 = t => {   // la misma regla que la app (_tel): 10 números, sin 54, 9, 0 ni 15
+    let d = String(t || '').replace(/\D/g, ''); if (d.length > 10) d = d.replace(/^(00)?549?/, ''); d = d.replace(/^0/, '');
+    if (d.length === 11) d = d.replace(/^9/, ''); return d.length === 12 ? d.replace(/^(\d{2,4})15(\d{6,8})$/, '$1$2') : d;
+  };
+  const appSolCli = s => clisAct().find(c => c.telefono && appD10(c.telefono) === appD10(s.telefono));
+  function appSolis(w) {
+    const S = appSol(); if (!S.length) return '';
+    return `<div class="c2-card" style="margin-bottom:12px"><h3 style="margin:0 0 4px">🙋 Quieren entrar</h3><div class="c2-sub" style="margin:0 0 6px">Se anotaron desde la app. Hasta que los apruebes no ven ni los vinos ni los precios.</div>${S.map(s => { const a = APP().r.clientes.find(c => c.id === s.cliente_id), c = appSolCli(s);
+      return `<div class="vin-li"><div><b>${vEsc(s.nombre)}</b><small>${vEsc(s.telefono)} · ${fD(s.fecha)} · ${a ? (a.estado === 'cortado' ? 'le cortaste el acceso como ' : 'ya tiene acceso como ') + vEsc(a.nombre) : c ? 'es tu cliente ' + vEsc(c.nombre) : 'no está en tus clientes'}</small></div><div class="d">${w ? `<div class="vin-ac fin">${a && a.estado === 'cortado' ? '' : bBtn(a ? '🔗 Link nuevo' : '✅ Aprobar', `C2.vinAppAprobar(${s.id})`, '', true)}${bBtn('Descartar', `C2.vinAppDescartar(${s.id})`)}</div>` : ''}</div></div>`; }).join('')}</div>`;
+  }
+  C2.vinAppAprobar = id => appUna(async () => {
+    const s = appSol().find(x => x.id === id); if (!s) return; const a = APP().r.clientes.find(c => c.id === s.cliente_id); let c = appSolCli(s), r;
+    if (a) { if (!confirm(a.nombre + ' ya tiene acceso. Con un link nuevo elige otra clave. ¿Seguimos?')) return; r = await appLlamar('adm_invitar', { p_cliente: a.id }); }
+    else {
+      if (!confirm('¿Darle acceso a ' + s.nombre + ' (' + s.telefono + ')? ' + (c ? 'Queda unido a tu cliente ' + c.nombre + '.' : 'Se agrega a tus clientes de Vinos.'))) return;
+      if (!c) { const q = await vinIns('clientes', { nombre: s.nombre, telefono: s.telefono }); if (q.error) return toast('No se pudo crear el cliente: ' + errTxt(q.error), 'er'); c = q.data; C2.vin.clientes.push(c); vinHist('clientes', c.id, 'cliente · nuevo (app)', null, c.nombre); }
+      r = await appLlamar('adm_cliente_crear', { p_nombre: String(c.nombre).slice(0, 80), p_telefono: s.telefono, p_externo: c.id });
+      if (r.ok) vinHist('clientes', c.id, 'cliente · acceso a la app', null, 'se anotó desde la app');
+    }
+    if (!r.ok) return toast(r.error, 'er'); await appLinkMsg(r.id, r.invitacion);
+  });
+  C2.vinAppDescartar = id => appUna(async () => { const s = appSol().find(x => x.id === id); if (!s || !confirm('¿Descartar el pedido de acceso de ' + s.nombre + '? No se le avisa.')) return; const r = await appLlamar('adm_solicitud_borrar', { p_solicitud: id }); if (!r.ok) toast(r.error, 'er'); await C2.vinAppCargar(); C2.render(); });
   // mensaje listo para mandar: el link se toca (no se abre solo) para que el navegador no lo bloquee
   function appMensaje(tit, tel, txt, nota) {
     C2.modal(tit, `<div class="c2-sub" style="margin:0 0 8px">${nota || ''}</div><label class="c2m-l">Mensaje<textarea id="c2va-m" rows="9" style="width:100%;font:inherit;font-weight:400;line-height:1.45;padding:10px 12px;border:1px solid var(--line);border-radius:10px">${vEsc(txt)}</textarea></label>`, `<button class="c2-btn pri" onclick="C2.vinAppWa('${String(tel || '').replace(/\D/g, '')}')">💬 Abrir WhatsApp</button>`);
@@ -11013,8 +11037,8 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     C2.vin._ver = (C2.vin._ver || 0) + 1; await cargarVinos();   // stock al momento
     let err = C2.vin.ok ? '' : 'no se pudieron traer los datos', pid = null;
     if (!err && !appEnVinos(p.id).vivo) {
-      const ac = APP().r.clientes.find(c => c.id === p.cliente_id) || {}, d10 = t => String(t || '').replace(/\D/g, '').slice(-10);
-      let c = ac.externo && vById('clientes', ac.externo) || clisAct().find(x => x.telefono && d10(x.telefono) === d10(p.telefono));
+      const ac = APP().r.clientes.find(c => c.id === p.cliente_id) || {};
+      let c = ac.externo && vById('clientes', ac.externo) || clisAct().find(x => x.telefono && appD10(x.telefono) === appD10(p.telefono));
       if (!c) { const q = await vinIns('clientes', { nombre: p.cliente, telefono: p.telefono }); if (q.error) err = errTxt(q.error); else { c = q.data; C2.vin.clientes.push(c); vinHist('clientes', c.id, 'cliente · nuevo (app)', null, c.nombre); } }
       const its = []; if (!err) for (const i of p.items) {
         const g = appGrupo(i.vino_id); if (!g.length) { err = 'ya no existe ' + i.descripcion; break; }
