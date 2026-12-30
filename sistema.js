@@ -11023,7 +11023,12 @@ function _bloqueoMsg(err) { const m = String((err && err.message) || err || '');
 async function cumpleIniciar() {
   if (!ME || typeof SB === 'undefined') return;
   let rows = [];
-  try { const r = await SB.from('c2_empleados').select('id,nombre,usr,fecha_nacimiento,activo').not('fecha_nacimiento', 'is', null); if (r.error) return; rows = r.data || []; } catch (e) { return; }
+  // v3.9.376: la ficha completa de Empleados (sueldo, CUIL, CBU…) queda solo para Contabilidad: los cumpleaños salen de empleados_fechas()
+  try {
+    let r = await SB.rpc('empleados_fechas');
+    if (r.error) r = await SB.from('c2_empleados').select('id,nombre,usr,fecha_nacimiento,activo');
+    if (r.error) return; rows = (r.data || []).filter(e => e.fecha_nacimiento);
+  } catch (e) { return; }
   const d = new Date(), y = d.getFullYear(), hoy = y + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const cumpleHoy = nac => { const [, m, dd] = String(nac).slice(0, 10).split('-').map(Number); const ult = new Date(y, m, 0).getDate(); return y + '-' + String(m).padStart(2, '0') + '-' + String(Math.min(dd, ult)).padStart(2, '0') === hoy; };
   const L = rows.filter(e => e.activo !== false && cumpleHoy(e.fecha_nacimiento));
@@ -11859,6 +11864,8 @@ async function autoCalcContabilidad() {
     return !c.aLiquidar && !c.comLukaya && !c.impCredito;
   });
   if (!sinDatos.length) return;
+  // v3.9.376: si la base no deja ver Contabilidad (usuario sin permiso), no intenta calcular ni guardar nada
+  if (!Object.keys(CONT_DATA).length) return;
 
   for (const r of sinDatos) {
     const importe = parseFloat(String(r.importe||0).replace(/[$,]/g,'')) || 0;

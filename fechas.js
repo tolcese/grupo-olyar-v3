@@ -160,7 +160,11 @@
   async function empleados() {
     if (EMP) return EMP;
     EMP = [];
-    try { const r = await SB.from('c2_empleados').select('id,nombre,usr,fecha_ingreso,fecha_egreso,activo'); if (!r.error) EMP = (r.data || []).filter(e => e.activo !== false && !e.fecha_egreso); } catch (e) {}
+    try {   // v3.9.376: sale de empleados_fechas() (la ficha completa queda solo para Contabilidad)
+      let r = await SB.rpc('empleados_fechas');
+      if (r.error) r = await SB.from('c2_empleados').select('id,nombre,usr,fecha_ingreso,fecha_egreso,activo');
+      if (!r.error) EMP = (r.data || []).filter(e => e.activo !== false && !e.fecha_egreso);
+    } catch (e) {}
     return EMP;
   }
   const nom1 = e => String((e && e.nombre) || '').trim().split(/\s+/)[0] || '';
