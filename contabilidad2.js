@@ -412,6 +412,10 @@ body.vin-bg{--c2-acc:#7b1e3a;--c2-acc-bg:#f9e8ec;--c2-acc-line:#dba6b4;--c2-acc-
 .vin-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 18px}.vin-c{display:flex;flex-direction:column;align-items:center;text-align:center;background:#fff;border:1.5px solid #eadfd9;border-radius:18px;padding:18px 8px 16px;cursor:pointer;font-family:Inter,sans-serif;color:var(--ink);transition:all .15s;box-shadow:0 2px 8px rgba(74,16,34,.06);min-width:0}.vin-c i{font-style:normal;width:76px;height:76px;line-height:76px;font-size:42px;border-radius:22px;margin-bottom:10px}.vin-c b{font-size:16px;font-weight:800}.vin-c small{font-size:12.5px;color:#7a6a65;margin-top:4px;line-height:1.35}.vin-c:hover,.vin-k:hover{border-color:var(--c2-acc);box-shadow:0 10px 24px rgba(74,16,34,.14);transform:translateY(-2px)}.vin-c:focus-visible,.vin-k:focus-visible{outline:3px solid var(--c2-acc-line);outline-offset:2px}
 .vin-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:14px;align-items:start}.vin-ch{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}#v-contabilidad2 .vin-ch .c2-btn{padding:5px 10px;font-size:12.5px}.vin-li{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:10px 2px;border-top:1px solid #f3ece8;font-size:14px}.vin-li.ir{cursor:pointer}.vin-li.ir:hover{background:var(--c2-acc-soft)}.vin-li>div{min-width:0}.vin-li small{display:block;font-size:12.5px;color:#7a6a65;margin-top:3px;line-height:1.45}.vin-li .d{text-align:right;flex:none}.vin-li .m{font-weight:800;font-variant-numeric:tabular-nums}
 .vin-vs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:14px}.vin-tp{grid-column:1/-1;font-size:16px;font-weight:800;color:#4a1022;margin:6px 0 -4px}.vin-v{background:#fff;border:1.5px solid #eadfd9;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:12px;font-size:13.5px;min-width:0}.vin-v .vh{display:flex;gap:12px;align-items:center}.vin-v .vh>div{min-width:0}.vin-v i{font-style:normal;flex:none;width:52px;height:52px;line-height:52px;text-align:center;font-size:28px;border-radius:14px}.vin-v .vh b{display:block;font-size:16px;font-weight:800;line-height:1.25}.vin-v small{display:block;font-size:12.5px;color:#7a6a65}.vin-v .vp{display:flex;gap:16px;flex-wrap:wrap}.vin-v .vp b{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}.vin-v .vp b.c{font-weight:600;color:#6b5a55}.vin-v .vs{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#e9f8ee;color:#14632f;border-radius:10px;padding:9px 12px}.vin-v .vs b{font-size:16px;font-weight:900}.vin-v.no .vs{background:#f3f1ef;color:#6b5a55}.vin-v .vd{color:#6b5a55;line-height:1.6}.vin-v .va{margin-top:auto;border-top:1px solid #f3ece8;padding-top:12px;display:flex;flex-direction:column;gap:10px}.vin-v .va label{display:flex;align-items:center;gap:8px;font-weight:700}#v-contabilidad2 .vin-v .va input{width:70px;text-align:right}.vin-v .va .vin-ac{gap:6px}
+.pv-ls{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr));gap:14px}.pv-l{text-align:left;display:grid;gap:5px;background:#fff;border:1.5px solid #eadfd9;border-radius:16px;padding:18px;font:500 14px/1.4 Inter,sans-serif;color:var(--ink);cursor:pointer}.pv-l>b{font-size:19px;color:#4a1022}.pv-l em{font-style:normal;font-weight:700;color:#8a1230}.pv-t{font-size:22px;font-weight:900;color:#4a1022;margin:0 0 12px}.pv-s{margin:-6px 0 14px;font-size:15px}.pv-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 14px}.pv-k>div{background:#fff;border:1.5px solid #eadfd9;border-radius:14px;padding:12px 14px}.pv-k span{display:block;font-size:13px;color:#6b5a55;font-weight:600}.pv-k b{font-size:19px;font-variant-numeric:tabular-nums}
+.pv-p{flex:none;width:13px;height:13px;border-radius:50%;display:inline-block;box-shadow:inset 0 0 0 1px #0002}.pv-r{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid #f0e8e4;cursor:pointer;font-size:15px}.pv-r input{width:24px;height:24px;flex:none;accent-color:#7a071c}.pv-r span{flex:1;min-width:0}.pv-r small{display:block;font-size:13px;color:#6b5a55;margin-top:2px}.pv-r strong{font-size:22px;color:#4a1022}.pv-r.ok>span,.pv-r.ok>strong{opacity:.5}
+.pv-m h4{margin:4px 0 8px;font-size:16px;font-weight:800}.pv-m+.pv-m{margin-top:16px}.pv-e{border-bottom:7px solid #b98a5e;background:#fbf6ef;border-radius:10px 10px 4px 4px;padding:12px;margin-bottom:12px}.pv-eh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;min-height:32px}.pv-eh>span{display:flex;gap:8px}.pv-eh label{cursor:pointer}.pv-vs{display:flex;gap:8px;flex-wrap:wrap}.pv-v{display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid #e4d6c8;border-radius:12px;padding:8px 12px;font:600 14px/1.25 Inter,sans-serif;text-align:left;color:var(--ink);cursor:pointer;min-height:44px;max-width:100%}.pv-v strong{font-size:20px}.pv-v small{display:block;font-weight:500;color:#6b5a55;font-size:12.5px}.pv-v.ba{border-color:#d98a2b;background:#fff7e8}
+.pv-c{background:#fff;border:1px solid #eadfd9;border-radius:12px;padding:12px;margin-bottom:10px}.pv-cn{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px}.pv-cn small{color:#6b5a55;font-size:13.5px;margin-left:auto}.pv-cs{display:flex;gap:10px 12px;flex-wrap:wrap;margin-top:10px}.pv-cs label{font-size:13px;font-weight:700;color:#6b5a55;display:grid;gap:4px}.pv-n{display:inline-flex;border:1.5px solid #d9c9bf;border-radius:12px;overflow:hidden;background:#fff}.pv-n button{width:40px;height:44px;border:0;background:#f6eee9;font-size:21px;font-weight:700;color:#4a1022;cursor:pointer}.pv-n input{width:40px;height:44px;border:0!important;text-align:center;font-size:18px!important;font-weight:800;padding:0!important;background:#fff;border-radius:0!important}.pv-n input::placeholder{color:#bdb0a9;font-weight:500}.pv-q{margin-top:10px;padding-top:10px;border-top:1px dashed #e4d6c8;font-size:14px}.pv-tx{width:100%;box-sizing:border-box;margin-top:8px;font:500 15px/1.45 Inter,sans-serif;padding:10px 12px;border:1.5px solid #d9c9bf;border-radius:12px;background:#fff;color:var(--ink)}.pv-pr{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid #f0e8e4;font-size:14px}.pv-pr input{width:120px;text-align:right}
 .vin-pie{position:sticky;bottom:10px;z-index:5;margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border:1.5px solid var(--c2-acc-line);border-radius:14px;padding:10px 14px;box-shadow:0 8px 24px rgba(74,16,34,.18);font-size:14px}#v-contabilidad2 .vin .c2-kpi .l{text-transform:none;letter-spacing:0;font-size:13px}#v-contabilidad2 .vin .c2-kpi .v{font-size:20px}
 @media(max-width:1000px){.vin-g{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:800px){.vin-ks{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.vin-ay>div{position:fixed;left:12px;right:12px;top:130px;width:auto}.vin-g{grid-template-columns:repeat(2,minmax(0,1fr))}.vin-k{padding:12px}.vin-tt{font-size:22px}#v-contabilidad2 .vin .c2-card{padding:14px}#v-contabilidad2 .vin .c2-kpis{grid-template-columns:repeat(2,minmax(0,1fr)) !important}#v-contabilidad2 .vin input[type=search]{max-width:none;flex-basis:100%}}
 #c2-modal .c2ve-g input,#c2-modal .c2ve-g select{width:100%;min-width:0;box-sizing:border-box}@media(max-width:480px){.c2ve-g .vpc{padding:7px 10px}}.vgn{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 18px;margin-top:8px;padding:10px 12px;background:#fdf9f5;border-radius:10px;font-size:14px}.vgn .fa{color:#92400e;font-weight:600}.vpb{border:1.5px solid #eadfd9;border-radius:14px;padding:12px;margin-top:14px;background:#fdf9f5}#c2-modal .vpb input[type=search]{width:100%;border:1.5px solid #e6d9d3;border-radius:10px;padding:11px 12px;font:500 15px Inter,sans-serif;background:#fff;box-sizing:border-box}.vpl{display:flex;gap:10px;margin-top:10px;align-items:flex-start}.vpl>span{flex:0 0 52px;font-size:12.5px;font-weight:700;color:#6b5a55;padding-top:8px}.vpl>div{display:flex;flex-wrap:wrap;gap:6px;min-width:0}.vpc{border:1.5px solid #e6d9d3;background:#fff;border-radius:999px;padding:6px 12px;font:600 13px Inter,sans-serif;color:var(--ink);cursor:pointer}.vpc:hover{border-color:#7b1e3a}.vpc.on{background:#7b1e3a;border-color:#7b1e3a;color:#fff}.vpc.mas{border-style:dashed;color:#7b1e3a}.vpr{max-height:300px;overflow:auto;margin-top:10px;background:#fff;border-radius:10px;border:1px solid #f0e6e0}.vpt{position:sticky;top:0;background:#f9efe9;font-size:12.5px;font-weight:800;color:#4a1022;padding:6px 12px;z-index:1}.vpv{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border-top:1px solid #f3ece8}.vpv.on{background:#fdf2f5}.vpv>div:first-child{min-width:0}.vpv b{font-size:14px;overflow-wrap:break-word}.vpv small{display:block;font-size:12.5px;color:#6b5a55;margin-top:2px}.vpq{display:flex;flex:none;align-items:center;gap:4px}.vpq button{width:36px;height:36px;border-radius:10px;border:1.5px solid #dba6b4;background:#fff;color:#7b1e3a;font-size:20px;font-weight:700;line-height:1;cursor:pointer}.vpq button[disabled]{opacity:.35;cursor:default}#c2-modal .vpq input{width:44px;height:36px;text-align:center;padding:0;font-weight:800;font-size:15px}.vpn{padding:10px 12px;font-size:13px;color:#6b5a55}.vpi{display:grid;grid-template-columns:minmax(180px,1fr) 64px 84px 112px 104px 34px;gap:8px;align-items:end;padding:10px 0;border-top:1px solid #f3ece8}.vpi .n{align-self:center;min-width:0}.vpi .n small{display:block;font-size:12px;color:#6b5a55;margin-top:2px}#c2-modal .vpi .n select{padding:4px 8px;font-size:12.5px;margin-top:4px;max-width:100%}#c2-modal .vpi label{min-width:0}#c2-modal .vpi label input{width:100%;box-sizing:border-box}#c2-modal .vpi input.falta{border-color:#d97706;background:#fffbeb}#c2-modal .vpi .c2-btn{padding:8px 0}.vps{padding:10px 4px 0;font-size:14px;text-align:right}@media(max-width:640px){.vpl{flex-direction:column;gap:4px}.vpl>span{flex:none;padding:0}.vpl>div{flex-wrap:nowrap;overflow-x:auto;max-width:100%;padding-bottom:4px}.vpc{flex:none;padding:8px 13px}.vpi{grid-template-columns:1fr 1fr 34px}.vpi .n{grid-column:1/-1}.vpi label:nth-of-type(2){grid-column:2/4}.vpr{max-height:44vh}}
@@ -10211,6 +10215,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     await cargarIG();   // v3.9.303
     try { const r = await SB.from('c2_vino_bodegas').select('*').order('id'); if (r.error) throw r.error; C2.vin.bodegas = r.data || []; C2.vin.bodOk = true; } catch (e) { C2.vin.bodegas = []; C2.vin.bodOk = false; }   // aparte: si falta el SQL, Vinos sigue andando
     try { const r = await SB.from('c2_vino_proveedores').select('*').order('id'); if (r.error) throw r.error; C2.vin.provs = r.data || []; C2.vin.provOk = true; } catch (e) { C2.vin.provs = []; C2.vin.provOk = false; }   // v3.9.360
+    await pvCargar();   // v3.9.375: 📍 lugares
     if (C2.vin.ok) setTimeout(() => C2.vinAppCargar(), 0);   // 📱 app: pedidos y precios, sin frenar la pantalla
   }
   C2.cargarVinos = cargarVinos;
@@ -10276,11 +10281,12 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     });
     // stock por vino y lote (en botellas)
     const ST = {}, key = (v, l) => v + '|' + l;
-    const st = (v, l) => ST[key(v, l)] || (ST[key(v, l)] = { vino_id: v, lote_id: l, v: vById('vinos', v), l: vinLote(l), comprado: 0, vendido: 0, dev: 0, bajas: 0, ent: 0, costoCaja: 0 });
+    const st = (v, l) => ST[key(v, l)] || (ST[key(v, l)] = { vino_id: v, lote_id: l, v: vById('vinos', v), l: vinLote(l), comprado: 0, vendido: 0, dev: 0, bajas: 0, ent: 0, costoCaja: 0, pv: 0 });
     items.forEach(i => { const s = st(i.vino_id, i.lote_id); s.comprado += Math.round((num(i.cajas) || 0) * bpc(s.v)); s.costoCaja = num(i.costo_caja) || 0; });
     Object.values(IT).forEach(x => { if (!lotesId.has(String(x.i.lote_id))) return; const s = st(x.i.vino_id, x.i.lote_id); s.vendido += x.bot; s.dev += x.dev; s.ent += x.ent; });
     aj.filter(a => a.tipo !== 'devolucion' && lotesId.has(String(a.lote_id))).forEach(a => { st(a.vino_id, a.lote_id).bajas += parseInt(a.botellas, 10) || 0; });
-    Object.values(ST).forEach(s => { s.disp = s.comprado - s.bajas - (s.vendido - s.dev); s.fisico = s.comprado - s.bajas - s.ent + s.dev; s.costoBot = s.costoCaja / bpc(s.v);
+    if (K.lugOk) pvStock(st);   // v3.9.375: pv = botellas que están en la carnicería u otro lugar
+    Object.values(ST).forEach(s => { s.disp = s.comprado - s.bajas - (s.vendido - s.dev) - s.pv; s.fisico = s.comprado - s.bajas - s.ent + s.dev - s.pv; s.costoBot = s.costoCaja / bpc(s.v);
       s.camino = !!(s.l && s.l.en_camino); s.enCamino = s.camino ? s.fisico : 0; if (s.camino) s.fisico = 0; });   // v3.9.330: pedido a la bodega que todavía no llegó (se puede vender, no está en el depósito)
     // lotes
     const ech = C2.ech.ok ? C2.ech.items.filter(e => e.estado !== 'anulado' && e.vino_lote_id) : [];
@@ -10297,7 +10303,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       const pedsL = [...new Set(lits.map(x => String(x.i.pedido_id)))].map(id => PD[id]).filter(Boolean);
       const sinCobrar = pedsL.filter(d => !d.cobrado), sinEntregar = lits.filter(x => x.pend > 0);
       const bajasBot = Object.values(ST).filter(s => String(s.lote_id) === String(l.id)).reduce((a, s) => a + s.bajas, 0);
-      const quedan = Object.values(ST).filter(s => String(s.lote_id) === String(l.id)).reduce((a, s) => a + Math.max(0, s.disp), 0);
+      const quedan = Object.values(ST).filter(s => String(s.lote_id) === String(l.id)).reduce((a, s) => a + Math.max(0, s.disp) + s.pv, 0);
       const regalo = li.length > 0 && compra === 0 && !le.length && !(l.en_camino && l.por_confirmar);   // v3.9.333: lote de regalo de la bodega (sin costo): no lleva e-cheq
       const listo = !l.cerrado_fecha && (le.length > 0 || regalo) && lits.length > 0 && !echPend.length && !sinCobrar.length && !sinEntregar.length;
       const ganancia = r2(cobrado - costo - gTot);
@@ -10328,6 +10334,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     Object.values(CL).filter(c => c.atrasado).forEach(c => alertas.push({ t: 'am', txt: `${vEsc(c.c.nombre)} debe <b>${$c(c.deuda)}</b> desde el ${fD(c.desde)} (más de 30 días)`, cli: c.c.id }));
     lotes.filter(l => l.en_camino && !l.cerrado_fecha).forEach(l => { const q = vEsc(l.proveedor || l.nombre), f = l.llegada_prevista && String(l.llegada_prevista).slice(0, 10); if (l.por_confirmar) { if (String(l.fecha).slice(0, 10) <= enDias(-2)) alertas.push({ t: 'am', txt: `${q} no confirmó el pedido del ${fD(l.fecha)}`, tab: 'provs' }); } else if (f && f < hoyF) alertas.push({ t: 're', txt: `${q} tenía que entregarte el pedido el ${fD(f)}`, tab: 'provs' }); });   // v3.9.373
     K._X = { stamp, IT, PD, CL, ST, LT, enCaja, echPendL, echPendTot, noToca, libre, bloq, cobBloq, echCob, SO, alertas, cobros, gastos, movs, aj };
+    if (K.lugOk) pvAlertas(K._X, alertas);
     return K._X;
   };
   const echHash = () => (C2.ech.items || []).filter(e => e.vino_lote_id).map(e => e.id + e.estado + e.monto + echF(e) + e.fecha_pago).join(',');
@@ -11006,6 +11013,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     stock: ['📦', 'Stock y precios', '#fdf0d5', '«Para vender» es lo que queda sin comprometer en pedidos. «En depósito» es lo que está físicamente, incluido lo vendido que falta entregar. Poné cajas en «Pedir» y tocá Armar pedido.'],
     bodegas: ['🏷️', 'Precios por bodega', '#e3f3f1', 'Poné el descuento de cada bodega. El sistema toma el sugerido por botella × las botellas de la caja, le saca el descuento y te dice cuánto te queda la caja. Con «Ganancia» le ponés el mismo % a todos los vinos de la bodega; después podés cambiar uno solo a mano. Al guardar te lleva a Stock y precios y podés bajar su flyer, sin precio.'],
     provs: ['🛒', 'Proveedores', '#e4f0e0', 'Quién te vende cada bodega. Arriba está lo que falta pedir: los vinos que vendiste sin tener stock, juntados de todos los pedidos y separados por proveedor. Mandás el WhatsApp y tocás «Ya lo mandé». Cuando te contesta, cargás qué tiene, el precio y qué día llega; cuando llega, te dice a quién entregarle. Abajo, lo que le debés a cada uno.'],
+    lugares: ['📍', 'Lugares', '#fdeadb', 'La carnicería y otros lugares donde dejás vinos. En cada visita contás lo que hay por estante, decís qué pasó con lo que falta y ponés lo que dejás. El sistema calcula lo que te tienen que rendir (precio de venta menos la parte del local) y qué llevar la próxima vez.'],
     lotes: ['🍇', 'Lotes y pagos', '#efe3f8', 'Un lote es una compra a la bodega. El costo es lo que suman sus pagos (e-cheq, transferencia o efectivo). La ganancia es solo de los socios y cuenta cuando cobraste todo, entregaste todo, se hicieron todos los pagos y cerrás el lote.'],
     plata: ['💵', 'Plata', '#dff5e6', 'La plata de Vinos entra y sale de las cuentas de la empresa. En Contabilidad → Caja se ve como «🍷 Vinos» y no suma a la ganancia de la empresa. Plata de Vinos = cobrado − pagos hechos por las compras − gastos − retiros. 🔒 No se puede tocar = los cobros que marcaste 🔒, menos lo que ya se pagó. Libre o falta juntar = después de lo 🔒 y de los e-cheq sin debitar.'],
     instagram: ['📸', 'Instagram', '#fde3f1', 'Los posts de la semana para aprobar, las consultas y los resultados.'],
@@ -11021,7 +11029,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
     if (K.err) return head + avisoCarga('Vinos', K.err);
     if (!K.ok) return head + '<div class="c2-card c2-empty" style="margin-top:16px">⏳ Cargando…</div>';
     const X = C2.vinX(), w = vinW();
-    return head + (K.tab === 'pedidos' ? vinTabPedidos(X, w) : K.tab === 'clientes' ? vinTabClientes(X, w) : K.tab === 'stock' ? vinTabStock(X, w) : K.tab === 'bodegas' ? vinTabBodegas(X, w) : K.tab === 'provs' ? vinTabProvs(X, w) : K.tab === 'lotes' ? vinTabLotes(X, w) : K.tab === 'plata' ? vinTabPlata(X, w) : K.tab === 'instagram' ? vinTabInstagram(X, w) : K.tab === 'app' ? vinTabApp(X, w) : vinPortada(X, w));
+    return head + (K.tab === 'pedidos' ? vinTabPedidos(X, w) : K.tab === 'clientes' ? vinTabClientes(X, w) : K.tab === 'stock' ? vinTabStock(X, w) : K.tab === 'bodegas' ? vinTabBodegas(X, w) : K.tab === 'provs' ? vinTabProvs(X, w) : K.tab === 'lugares' ? vinTabLugares(X, w) : K.tab === 'lotes' ? vinTabLotes(X, w) : K.tab === 'plata' ? vinTabPlata(X, w) : K.tab === 'instagram' ? vinTabInstagram(X, w) : K.tab === 'app' ? vinTabApp(X, w) : vinPortada(X, w));
   }
 
   // ══ 📱 App de clientes (Cava 45). La app tiene su propia base: acá solo se habla con el puente «vinos-app» (Edge Function), que tiene la clave.
@@ -11034,6 +11042,296 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       const d = await r.json(); return d && typeof d === 'object' ? d : { ok: false, error: 'La app no respondió bien' };
     } catch (e) { return { ok: false, error: 'No hay conexión con la app. Probá de nuevo.' }; }
   }
+  // ══ v3.9.375: 📍 LUGARES — vinos que Terce deja en la carnicería y otros lugares (entrevista con el dueño 29/12)
+  // Cada lugar es un cliente que debe lo que tiene que rendir: precio de venta − su parte (% sobre la ganancia). Lo que hay se sabe por estante.
+  // Visita: contar → explicar lo que falta → dejar y traer → se guarda todo junto (vino_visita_guardar). El local anota ventas desde un link (app Cava 45), sin costos.
+  // Qué llevar a un lugar. La usan la pantalla y el mail del día anterior: si se cambia acá, cambia en los dos.
+  // o = { hoy, dia (0-6), min: {vino: mínimo}, hay: {vino: botellas ahí}, vend: [{vino, n, fecha}], pend: {vino: anotadas por el local sin contar}, primera (fecha de la 1ª visita), dep: {vino: en depósito}, cam: {vino: en camino} }
+  function pvPlan(o) {
+    const D = 864e5, t = f => Date.parse(String(f).slice(0, 10) + 'T12:00:00Z'), H = t(o.hoy), sum = {}, ids = new Set(Object.keys(o.min).concat(Object.keys(o.hay)));
+    const dias = o.primera ? Math.min(28, Math.max(7, Math.round((H - t(o.primera)) / D))) : 28;
+    o.vend.forEach(x => { if (H - t(x.fecha) <= 28 * D) sum[x.vino] = (sum[x.vino] || 0) + x.n; });
+    Object.keys(o.pend).forEach(v => { sum[v] = (sum[v] || 0) + o.pend[v]; });
+    const R = [...ids].map(v => {
+      const min = o.min[v] || 0, hay = Math.max(0, (o.hay[v] || 0) - (o.pend[v] || 0)), sem = Math.round((sum[v] || 0) / dias * 70) / 10;
+      const quiero = min > 0 ? Math.max(min, Math.ceil(sem * 1.5)) : 0, llevar = Math.max(0, quiero - hay), dep = Math.max(0, o.dep[v] || 0), cam = Math.max(0, o.cam[v] || 0);
+      return { vino: v, min, hay, sem, quiero, llevar, masPorVenta: quiero > min, ahora: Math.min(llevar, dep), camino: Math.min(Math.max(0, llevar - dep), cam), falta: Math.max(0, llevar - dep - cam) };
+    });
+    const faltan = (o.dia - new Date(H).getUTCDay() + 7) % 7;
+    return { filas: R, prox: new Date(H + faltan * D).toISOString().slice(0, 10), faltan };
+  }
+  const PV_DIA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], PV_BAJA = { rotura: '💥 Rotas', regalo: '🎁 Regaladas', faltante: '❓ Faltantes' };
+  const pvU = () => C2.vin.pvu || (C2.vin.pvu = { id: null, v: null, err: '' }), pvB = n => n + (Math.abs(n) === 1 ? ' botella' : ' botellas');
+  const pvAdd = (o, k, n) => { o[k] = (o[k] || 0) + n; };
+  const pvIn = v => { const s = String(v == null ? '' : v).trim(); return /^\d{1,3}$/.test(s) ? Number(s) : null; };
+  async function pvCargar() {
+    const K = C2.vin;
+    try {
+      const T = [['lug', 'c2_vino_lugares'], ['est', 'c2_vino_estantes'], ['vis', 'c2_vino_visitas'], ['lmov', 'c2_vino_lugar_movs']], rs = await Promise.all(T.map(t => SB.from(t[1]).select('*').order('id')));
+      rs.forEach((r, i) => { if (r.error) throw r.error; K[T[i][0]] = r.data || []; }); K.lugOk = true;
+    } catch (e) { K.lug = []; K.est = []; K.vis = []; K.lmov = []; K.lugOk = false; }
+  }
+  const pvVivos = () => (C2.vin.lmov || []).filter(m => !m.anulado);
+  function pvStock(st) { pvVivos().forEach(m => { const s = st(m.vino_id, m.lote_id), n = Number(m.botellas) || 0; s.pv += n; if (['rotura', 'regalo', 'faltante', 'aparecio'].includes(m.tipo)) s.bajas -= n; }); }
+  // el mismo vino puede estar cargado varias veces: en los lugares se ve como uno solo (el número del más viejo)
+  function pvGid() { const M = {}, G = {}; C2.vin.vinos.slice().sort((a, b) => a.id - b.id).forEach(v => { const k = appClave(v); M[v.id] = G[k] = G[k] || String(v.id); }); return id => M[id] || String(id); }
+  const pvNorm = (o, g) => { const r = {}; Object.keys(o || {}).forEach(k => { const n = Number(o[k]); if (n > 0) r[g(k)] = Math.max(r[g(k)] || 0, n); }); return r; };
+  const pvPrecio = (l, v, g) => { const man = pvNorm(l.precios, g)[g(v.id)]; if (man) return man; const b = num(v.precio_botella) || (num(v.precio_caja) || 0) / bpc(v); return b ? r2(b * (1 + (num(l.recargo) || 0) / 100)) : 0; };
+  function pvX(X) {
+    if (X._pv && X._pv.app === C2.vin.pvApp) return X._pv;
+    const K = C2.vin, g = pvGid(), dep = {}, cam = {}, R = {}; X._pv = { app: K.pvApp, g, L: R };
+    Object.values(X.ST).forEach(s => { if (s.v && s.l && !s.l.anulado && s.disp > 0) pvAdd(s.camino ? cam : dep, g(s.vino_id), s.disp); });
+    // lo que ya está vendido «a pedir» se lleva primero lo que viene en camino o sobra
+    Object.values(X.PD).forEach(d => d.pedir.forEach(x => { if (!x.v) return; const k = g(x.v.id); let n = x.pend; const c = Math.min(n, cam[k] || 0); if (c) { cam[k] -= c; n -= c; } }));
+    const M = pvVivos();
+    (K.lug || []).filter(l => l.activo !== false).sort((a, b) => a.id - b.id).forEach(l => {
+      const est = K.est.filter(e => e.activo !== false && String(e.lugar_id) === String(l.id)).sort((a, b) => a.orden - b.orden || a.id - b.id), ms = M.filter(m => String(m.lugar_id) === String(l.id)), vis = K.vis.filter(v => !v.anulado && String(v.lugar_id) === String(l.id)).sort((a, b) => b.id - a.id);
+      const S = {}, hay = {}, min = {}, lot = {};
+      ms.forEach(m => { const k = m.estante_id + '|' + g(m.vino_id), n = Number(m.botellas) || 0; pvAdd(S, k, n); pvAdd(hay, g(m.vino_id), n); const L = lot[k] = lot[k] || {}; pvAdd(L, m.vino_id + '|' + m.lote_id, n); });
+      est.forEach(e => { e._min = pvNorm(e.minimos, g); Object.keys(e._min).forEach(v => pvAdd(min, v, e._min[v])); });
+      const A = (K.pvApp || {})[l.id] || null, hasta = vis[0] ? Number(vis[0].hasta_venta) || 0 : 0, ventas = A ? A.ventas.filter(x => x.id > hasta) : [], pend = {};
+      ventas.forEach(x => pvAdd(pend, g(x.vino), x.botellas));
+      const fV = {}; vis.forEach(v => { fV[v.id] = String(v.fecha).slice(0, 10); });
+      const vend = ms.filter(m => m.tipo === 'venta').map(m => ({ vino: g(m.vino_id), n: -m.botellas, fecha: fV[m.visita_id] || String(m.created_at).slice(0, 10), m }));
+      const P = pvPlan({ hoy: hoy(), dia: l.dia_visita, min, hay, vend, pend, primera: vis.length ? fV[vis[vis.length - 1].id] : null, dep, cam });
+      P.filas.forEach(f => { f.v = vById('vinos', f.vino); if (dep[f.vino]) dep[f.vino] -= Math.min(dep[f.vino], f.ahora); if (cam[f.vino]) cam[f.vino] -= Math.min(cam[f.vino], f.camino); });
+      P.filas = P.filas.filter(f => f.v).sort((a, b) => vinoNom(a.v).localeCompare(vinoNom(b.v), 'es'));
+      R[l.id] = { l, est, S, lot, hay, min, vis, ventas, pend, vend, P, app: A, tot: Object.values(hay).reduce((a, n) => a + n, 0), deuda: (X.CL[l.cliente_id] || {}).deuda || 0, hasta: Math.max(hasta, ...ventas.map(x => x.id)) };
+    });
+    return X._pv;
+  }
+  const pvLug = id => pvX(C2.vinX()).L[id];
+  // lo que falta para reponer se suma a la lista del distribuidor
+  function pvAPedir(X, G) {
+    Object.values(pvX(X).L).forEach(x => x.P.filas.filter(f => f.falta > 0).forEach(f => { const e = G[f.v.id] || (G[f.v.id] = { v: f.v, p: vinProv(f.v), bot: 0, xs: [] }); e.bot += f.falta; (e.pv = e.pv || []).push({ l: x.l, n: f.falta }); }));
+  }
+  const pvQuien = g => (g.pv || []).map(p => `<div>📍 ${vEsc(p.l.nombre)}: ${pvB(p.n)} para reponer</div>`).join('');
+  function pvAlertas(X, A) {
+    Object.values(pvX(X).L).forEach(x => {
+      const n = x.P.filas.reduce((a, f) => a + f.llevar, 0), fa = x.P.filas.filter(f => f.falta > 0).length, d = x.P.faltan, q = vEsc(x.l.nombre); if (x.vis[0] && String(x.vis[0].fecha).slice(0, 10) === hoy()) return;
+      if (fa && d <= 5) A.push({ t: d <= 2 ? 're' : 'am', txt: `${q}: para el ${PV_DIA[x.l.dia_visita]} te falta${fa === 1 ? '' : 'n'} ${fa} vino${fa === 1 ? '' : 's'} que no tenés en stock`, tab: 'provs' });
+      if (n && d <= 1) A.push({ t: 'am', txt: `${d ? 'Mañana' : 'Hoy'} vas a ${q}: hay que llevar <b>${pvB(n)}</b>`, tab: 'lugares', lug: x.l.id });
+    });
+  }
+  // ── app del local: trae lo que anotaron y manda la lista de vinos con precio (nunca costo, parte ni cantidades)
+  async function pvApp() {
+    const K = C2.vin; if (!K.lugOk || !K.lug.length) return; const r = await appLlamar('adm_locales'); if (!r.ok) { pvU().err = r.error || 'La app no responde'; if (!K.pvApp) K.pvApp = {}; return; }
+    pvU().err = ''; const M = {}; r.locales.forEach(x => { M[x.externo] = x; }); K.pvApp = M; if (vinW()) for (const l of K.lug) if (M[l.id]) await pvMandar(l, M[l.id]);
+  }
+  async function pvMandar(l, A) {
+    const K = C2.vin, x = pvX(C2.vinX()), z = x.L[l.id], h = z && z.vis[0] ? Number(z.vis[0].hasta_venta) || 0 : 0;
+    const L = z ? z.P.filas.filter(f => f.hay > 0 || (z.hay[f.vino] || 0) > 0).map(f => ({ id: Number(f.vino), bodega: f.v.bodega || null, nombre: [String(f.v.varietal || '').trim(), vinoCep(f.v), f.v.anada].filter(Boolean).join(' · '), tipo: f.v.tipo || null, precio: pvPrecio(l, f.v, x.g) })).filter(v => v.precio > 0) : [];
+    const a = { p_externo: l.id, p_nombre: l.nombre, p_activo: l.activo !== false, p_vinos: L, p_hasta: h }, k = JSON.stringify(a); K.pvH = K.pvH || {}; if (K.pvH[l.id] === k && A && A.hasta === h) return { ok: true };
+    const r = await appLlamar('adm_local_guardar', a); if (r.ok) K.pvH[l.id] = k; else pvU().err = r.error; return r;
+  }
+
+  // ── pantalla: lista de lugares ──
+  C2.pvVer = id => { pvU().id = id; pvU().v = null; C2.vin.tab = 'lugares'; C2.render(); window.scrollTo(0, 0); };
+  const pvFD = f => PV_DIA[new Date(f + 'T12:00').getDay()] + ' ' + fD(f).slice(0, 5), pvCuando = P => P.faltan === 0 ? 'hoy' : P.faltan === 1 ? 'mañana' : 'el ' + pvFD(P.prox);
+  function pvResumen(X) { const L = Object.values(pvX(X).L); if (!C2.vin.lugOk) return 'Carnicería y otros'; if (!L.length) return 'Carnicería y otros'; const n = L.reduce((a, x) => a + x.tot, 0), v = L.reduce((a, x) => a + x.P.filas.reduce((q, f) => q + f.llevar, 0), 0); return pvB(n) + ' afuera' + (v ? ' · llevar ' + v : ''); }
+  function vinTabLugares(X, w) {
+    if (!C2.vin.lugOk) return avisoSQL('Lugares', 'vinos_lugares.sql');
+    const U = pvU(), P = pvX(X), x = U.id && P.L[U.id]; if (U.v && x) return U.v.paso === 2 ? pvRevisarH(x, X) : pvVisitaH(x);
+    if (x) return pvLugarH(x, X, w);
+    const L = Object.values(P.L);
+    return `${w ? '<div class="vin-ac" style="margin:0 0 14px"><button class="c2-btn pri" onclick="C2.pvEditar()">＋ Lugar</button></div>' : ''}${L.length ? `<div class="pv-ls">${L.map(x => { const n = x.P.filas.reduce((a, f) => a + f.llevar, 0); return `<button type="button" class="pv-l" onclick="C2.pvVer(${x.l.id})"><b>${vEsc(x.l.nombre)}</b><span>${pvB(x.tot)} · ${x.est.length} estante${x.est.length === 1 ? '' : 's'}</span><span>${n ? `<em>Llevar ${pvB(n)} ${pvCuando(x.P)}</em>` : 'No hay que reponer nada'}</span><span>${x.deuda >= .5 ? 'Te tiene que rendir <b>' + $c(x.deuda) + '</b>' : 'No te debe nada'}</span></button>`; }).join('')}</div>` : '<div class="c2-card c2-empty" style="padding:26px">Todavía no cargaste ningún lugar.<br><span class="c2-f">Empezá con ＋ Lugar: la carnicería, sus estantes y qué dejás en cada uno.</span></div>'}`;
+  }
+  const pvPunto = v => `<i class="pv-p" style="background:${VCOL[v.tipo || ''] || VCOL['']}"></i>`;
+  function pvLugarH(x, X, w) {
+    const l = x.l, F = x.P.filas, n = F.reduce((a, f) => a + f.llevar, 0), T = l.tildes && l.tildes.para === x.P.prox ? l.tildes : { v: {}, mas: {} }, d28 = enDias(-28), V = x.vend.filter(v => v.fecha >= d28), S = (L, f) => r2(L.reduce((a, y) => a + f(y), 0));
+    const bot = V.reduce((a, v) => a + v.n, 0), gan = S(V, v => v.n * (num(v.m.precio) - num(v.m.parte) - num(v.m.costo))), abierta = !!pvLeer(l.id);
+    const mas = Object.keys(T.mas || {}).filter(k => vById('vinos', k)), fila = (v, cant, det, ch) => `<label class="pv-r${ch ? ' ok' : ''}"><input type="checkbox" ${ch ? 'checked' : ''} ${w ? '' : 'disabled'} onchange="C2.pvTilde(${l.id},'${vId(v.id)}',this.checked)">${pvPunto(v)}<span><b>${vEsc(vinoNom(v))}</b><small>${det}</small></span><strong>${cant}</strong></label>`;
+    const lleva = F.filter(f => f.llevar > 0), sale = F.filter(f => f.sem > 0).sort((a, b) => b.sem - a.sem).slice(0, 5), viejo = x.vis.length && String(x.vis[x.vis.length - 1].fecha).slice(0, 10) <= enDias(-21) ? F.filter(f => f.hay > 0 && !V.some(v => v.vino === f.vino) && !x.pend[f.vino] && pvDesde(x, f.vino) <= enDias(-21)) : [];
+    return `<div class="vin-ac" style="margin:0 0 14px"><button class="c2-btn" onclick="C2.pvVer(null)">← Lugares</button>${w ? `<button class="c2-btn pri" onclick="C2.pvVisita(${l.id})">${abierta ? '▶️ Seguir la visita' : '📋 Hacer una visita'}</button><button class="c2-btn" onclick="C2.pvLink(${l.id})">📱 Link para el local</button><button class="c2-btn" onclick="C2.vinCobro(${l.cliente_id})">💰 Me rindieron plata</button><button class="c2-btn" onclick="C2.pvEditar(${l.id})">✏️ Datos y precios</button>` : ''}</div>
+      <h2 class="pv-t">${vEsc(l.nombre)}</h2>${pvU().err && x.app ? `<div class="vin-av"><div>🟠 <span>No pude traer lo que anotó el local: ${vEsc(pvU().err)}</span></div></div>` : ''}
+      <div class="pv-k"><div><span>Hay ahí</span><b>${pvB(x.tot)}</b></div><div><span>Vendidas en 4 semanas</span><b>${bot}</b></div><div><span>Tu ganancia en 4 semanas</span><b>${$c(gan)}</b></div><div><span>Te tiene que rendir</span><b>${$c(x.deuda)}</b></div></div>
+      ${x.ventas.length ? `<div class="c2-note" style="margin:0 0 14px">📱 El local anotó <b>${pvB(x.ventas.reduce((a, v) => a + v.botellas, 0))}</b> desde la última visita: ${Object.keys(x.pend).map(k => vEsc(vinoNom(vById('vinos', k))) + ' × ' + x.pend[k]).join(', ')}. Se cuentan cuando hagas la visita.</div>` : ''}
+      <div class="c2-card"><div class="vin-ch"><h3>🧺 Para llevar ${pvCuando(x.P)}</h3>${lleva.length || mas.length ? `<button class="c2-btn" onclick="C2.pvCopiar(${l.id})">📋 Copiar</button>` : ''}</div>
+        ${lleva.map(f => fila(f.v, f.llevar, `quedan ${f.hay} de ${f.min}${f.sem ? ' · salen ' + fmtNum(f.sem) + ' por semana' : ''}${f.masPorVenta ? ' · llevá de más porque sale rápido' : ''}${f.camino ? ` · <span class="c2-b am">${f.camino} en camino</span>` : ''}${f.falta ? ` · <span class="c2-b re">faltan ${f.falta}: pedir</span>` : ''}`, !!T.v[f.vino])).join('')}
+        ${mas.map(k => fila(vById('vinos', k), T.mas[k], 'lo sumaste vos', !!T.v[k])).join('')}
+        ${lleva.length || mas.length ? '' : `<div class="c2-empty" style="padding:14px">${F.length ? 'Está todo completo ✅' : 'Cuando dejes vinos ahí, acá te digo qué reponer.'}</div>`}
+        <div class="vin-ac" style="margin-top:12px">${w ? `<button class="c2-btn" onclick="C2.pvMas(${l.id})">＋ Sumar otro vino</button>` : ''}${lleva.some(f => f.falta) ? `<button class="c2-btn pri" onclick="C2.vinTab('provs')">🛒 Pedir lo que falta</button>` : ''}</div></div>
+      <div class="c2-card"><div class="vin-ch"><h3>🗄️ Qué hay en cada estante</h3>${w ? `<button class="c2-btn" onclick="C2.pvEstantes(${l.id})">✏️ Estantes</button>` : ''}</div>${pvMueblesH(x, w)}</div>
+      <div class="vin-2"><div class="c2-card"><h3>📈 Lo que más sale</h3>${sale.map(f => vLi(vEsc(vinoNom(f.v)), 'quedan ' + f.hay, fmtNum(f.sem), 'por semana')).join('') || '<div class="c2-empty" style="padding:14px">Todavía no hay ventas.</div>'}</div>
+      <div class="c2-card"><h3>🐌 Lo que no se mueve</h3>${viejo.map(f => vLi(vEsc(vinoNom(f.v)), 'está desde el ' + fD(pvDesde(x, f.vino)), pvB(f.hay), '')).join('') || '<div class="c2-empty" style="padding:14px">Nada para sacar: hace falta que pasen 3 semanas sin ventas.</div>'}</div></div>
+      <div class="c2-card"><h3>🗓️ Visitas</h3>${x.vis.slice(0, pvU().todas ? 999 : 8).map((v, i) => { const z = pvVisR(v); return vLi(fD(v.fecha), [z.venta ? 'vendidas ' + z.venta : '', z.dejo ? 'dejaste ' + z.dejo : '', z.traigo ? 'trajiste ' + z.traigo : '', z.baja ? 'perdidas ' + z.baja : '', v.notas ? '📝 ' + vEsc(v.notas) : ''].filter(Boolean).join(' · ') || 'sin cambios', z.rinde ? $c(z.rinde) : '—', 'te rinden', `C2.pvVisVer(${v.id})`); }).join('') || '<div class="c2-empty" style="padding:14px">Todavía no hiciste ninguna visita. En la primera cargás todo lo que dejás.</div>'}${x.vis.length > 8 && !pvU().todas ? '<button class="c2-btn" onclick="C2.vin.pvu.todas=1;C2.render()">Ver todas</button>' : ''}</div>`;
+  }
+  const pvDesde = (x, gid) => { const g = pvX(C2.vinX()).g, L = pvVivos().filter(m => m.tipo === 'dejo' && String(m.lugar_id) === String(x.l.id) && g(m.vino_id) === gid).map(m => String((x.vis.find(v => v.id === m.visita_id) || {}).fecha || m.created_at).slice(0, 10)).sort(); return L[0] || hoy(); };
+  function pvVisR(v) { const r = { venta: 0, dejo: 0, traigo: 0, baja: 0, rinde: 0, parte: 0, total: 0 }; pvVivos().concat(v.anulado ? C2.vin.lmov.filter(m => m.anulado) : []).filter(m => String(m.visita_id) === String(v.id)).forEach(m => { const n = Math.abs(m.botellas); if (m.tipo in r) r[m.tipo] += n; else if (PV_BAJA[m.tipo]) r.baja += n; if (m.tipo === 'venta') { r.total = r2(r.total + n * num(m.precio)); r.parte = r2(r.parte + n * num(m.parte)); } }); r.rinde = r2(r.total - r.parte); return r; }
+  const pvMuebles = est => { const M = []; est.forEach(e => { let m = M.find(y => y.n === e.mueble); if (!m) M.push(m = { n: e.mueble, L: [] }); m.L.push(e); }); return M; };
+  const pvEnEst = (x, e) => [...new Set(Object.keys(x.S).filter(k => k.startsWith(e.id + '|') && x.S[k] > 0).map(k => k.split('|')[1]).concat(Object.keys(e._min)))].filter(k => vById('vinos', k)).sort((a, b) => vinoNom(vById('vinos', a)).localeCompare(vinoNom(vById('vinos', b)), 'es'));
+  function pvMueblesH(x, w) {
+    if (!x.est.length) return `<div class="c2-empty" style="padding:14px">Cargá los muebles y estantes para saber dónde está cada vino.</div>`;
+    const foto = e => { const v = x.vis.find(y => (y.fotos || {})[e.id]); return v ? `<button class="c2-btn" onclick="C2.pvFoto('${vEsc(v.fotos[e.id])}','${fD(v.fecha)}')">📷 ${fD(v.fecha).slice(0, 5)}</button>` : ''; };
+    return pvMuebles(x.est).map(m => `<div class="pv-m"><h4>${vEsc(m.n)}</h4>${m.L.map(e => { const L = pvEnEst(x, e); return `<div class="pv-e"><div class="pv-eh"><b>${vEsc(e.estante)}</b>${foto(e)}</div><div class="pv-vs">${L.map(k => { const v = vById('vinos', k), n = x.S[e.id + '|' + k] || 0, mi = e._min[k] || 0; return `<button type="button" class="pv-v${n < mi ? ' ba' : ''}" ${w ? `onclick="C2.pvMin(${e.id},'${vId(k)}')"` : 'disabled'} aria-label="${vEsc(vinoNom(v))}: ${pvB(n)}, mínimo ${mi}">${pvPunto(v)}<strong>${n}</strong><span>${vEsc(vinoNom(v))}<small>mínimo ${mi || '—'}</small></span></button>`; }).join('') || '<span class="c2-f">Vacío</span>'}</div></div>`; }).join('')}</div>`).join('');
+  }
+
+  // ── lista para llevar ──
+  async function pvTildes(l, f) { const x = pvLug(l.id), T = l.tildes && l.tildes.para === x.P.prox ? JSON.parse(JSON.stringify(l.tildes)) : { para: x.P.prox, v: {}, mas: {} }; f(T); const ant = l.tildes; l.tildes = T; C2.render(); const r = await SB.from('c2_vino_lugares').update({ tildes: T }).eq('id', l.id); if (r.error) { l.tildes = ant; C2.render(); toast('No se guardó: ' + errTxt(r.error), 'er'); } }
+  C2.pvTilde = (id, k, si) => { if (vinW()) return pvTildes(pvLug(id).l, T => { if (si) T.v[k] = 1; else delete T.v[k]; }); };
+  C2.pvMas = function (id) {
+    C2.modal('＋ Sumar un vino', `<label class="c2m-l">Vino<select id="pvm-v">${pvOpc(null)}</select></label><label class="c2m-l" style="margin-top:10px">Cuántas botellas<input type="text" inputmode="numeric" id="pvm-n" value="1"></label>`, `<button class="c2-btn pri" onclick="C2.pvMasOk(${id})">Sumar</button>`);
+  };
+  C2.pvMasOk = function (id) { const k = val('pvm-v'), n = pvIn(val('pvm-n')); if (!k) return mErr('Elegí un vino'); if (n == null) return mErr('Poné cuántas'); C2.cerrarModal(); return pvTildes(pvLug(id).l, T => { T.mas = T.mas || {}; if (n) T.mas[k] = n; else { delete T.mas[k]; delete T.v[k]; } }); };
+  // vinos con stock en el depósito, uno por vino
+  function pvDep(X) { const g = pvX(X).g, D = {}; Object.values(X.ST).filter(s => s.v && s.l && !s.l.anulado && !s.camino && s.disp > 0).sort((a, b) => String(a.l.fecha).localeCompare(String(b.l.fecha)) || a.l.id - b.l.id).forEach(s => { const k = g(s.vino_id); (D[k] = D[k] || { v: vById('vinos', k), n: 0, L: [] }).n += s.disp; D[k].L.push({ vino: s.vino_id, lote: s.lote_id, n: s.disp }); }); return D; }
+  const pvOpc = no => '<option value="">— elegí —</option>' + Object.values(pvDep(C2.vinX())).filter(d => !(no || []).includes(String(d.v.id))).sort((a, b) => vinoNom(a.v).localeCompare(vinoNom(b.v), 'es')).map(d => `<option value="${d.v.id}">${vEsc(vinoNom(d.v))} (tenés ${d.n})</option>`).join('');
+  C2.pvCopiar = function (id) { const x = pvLug(id), T = x.l.tildes && x.l.tildes.para === x.P.prox ? x.l.tildes : { mas: {} }, t = 'Para llevar a ' + x.l.nombre + ' el ' + pvFD(x.P.prox) + ':\n' + x.P.filas.filter(f => f.llevar).map(f => '• ' + vinoNom(f.v) + ': ' + f.llevar).concat(Object.keys(T.mas || {}).map(k => '• ' + vinoNom(vById('vinos', k)) + ': ' + T.mas[k])).join('\n'); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Lista copiada ✓', 'ok'), () => window.prompt('Copiá la lista:', t)); };
+
+  // ── datos del lugar, estantes y mínimos ──
+  C2.pvEditar = function (id) {
+    if (!vinW()) return; const x = id && pvLug(id), l = x ? x.l : {}, g = pvX(C2.vinX()).g, usados = new Set(C2.vin.lug.map(y => String(y.cliente_id)));
+    const pre = x ? x.P.filas.map(f => { const base = pvPrecio(Object.assign({}, l, { precios: {} }), f.v, g), man = pvNorm(l.precios, g)[f.vino]; return `<label class="pv-pr">${vEsc(vinoNom(f.v))}<input type="text" inputmode="decimal" data-pvp="${f.vino}" value="${man ? fmtNum(man) : ''}" placeholder="${base ? fmtNum(base) : 'falta el precio'}"></label>`; }).join('') : '';
+    C2.modal(x ? '✏️ ' + vEsc(l.nombre) : '＋ Lugar nuevo', `<div class="c2-vinw"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 12px">
+      <label class="c2m-l">Nombre *<input type="text" id="pve-n" value="${vEsc(l.nombre || '')}" placeholder="Ej.: Carnicería"></label><label class="c2m-l">Dirección<input type="text" id="pve-d" value="${vEsc(l.direccion || '')}"></label>
+      <label class="c2m-l">Qué parte de la ganancia se queda el local (%) *<input type="text" inputmode="decimal" id="pve-p" value="${l.pct_local == null ? '' : fmtNum(num(l.pct_local))}" placeholder="Ej.: 20"></label>
+      <label class="c2m-l">Cuánto le sumás a tu precio por botella (%)<input type="text" inputmode="decimal" id="pve-r" value="${l.recargo == null ? '' : fmtNum(num(l.recargo))}" placeholder="0"></label>
+      <label class="c2m-l">Qué día vas<select id="pve-v">${PV_DIA.map((d, i) => `<option value="${i}"${(l.dia_visita == null ? 5 : l.dia_visita) === i ? ' selected' : ''}>${d}</option>`).join('')}</select></label>
+      ${x ? '' : `<label class="c2m-l">Quién te rinde la plata<select id="pve-c"><option value="">Crear un cliente con este nombre</option>${clisAct().filter(c => !usados.has(String(c.id))).map(c => `<option value="${c.id}">${vEsc(c.nombre)}</option>`).join('')}</select></label>`}</div>
+      <label class="c2m-l" style="margin-top:10px">Notas<input type="text" id="pve-o" value="${vEsc(l.notas || '')}"></label>
+      ${pre ? `<h4 style="margin:16px 0 4px">Precio de venta ahí</h4><div class="c2-f" style="margin-bottom:8px">En gris, el que sale solo. Escribí uno si querés otro.</div>${pre}` : ''}</div>`, `${x && !x.tot ? `<button class="c2-btn" onclick="C2.pvBaja(${l.id})">Dejar de usar</button>` : ''}<button class="c2-btn pri" onclick="C2.pvEditarOk(${x ? l.id : 'null'})">Guardar</button>`);
+  };
+  C2.pvEditarOk = async function (id) {
+    if (!vinW()) return; const n = String(val('pve-n') || '').trim(), pt = String(val('pve-p') || '').trim(), p = numIn(pt), rt = String(val('pve-r') || '').trim(), r = rt ? numIn(rt) : 0;
+    if (!n) return mErr('Poné el nombre'); if (!pt || p == null || isNaN(p) || p < 0 || p > 100) return mErr('Poné qué parte de la ganancia se queda el local, de 0 a 100'); if (r == null || isNaN(r) || r < 0 || r > 500) return mErr('Lo que le sumás tiene que ser un % de 0 a 500');
+    if (C2.vin.lug.some(l => l.activo !== false && l.id !== id && vNorm(l.nombre) === vNorm(n))) return mErr('Ya hay un lugar con ese nombre');
+    const precios = {}; for (const i of document.querySelectorAll('[data-pvp]')) { const t = i.value.trim(); if (!t) continue; const v = numIn(t); if (!(v > 0)) return mErr('Hay un precio mal escrito'); precios[i.dataset.pvp] = v; }
+    const row = { nombre: n, direccion: String(val('pve-d') || '').trim() || null, notas: String(val('pve-o') || '').trim() || null, pct_local: p, recargo: r, dia_visita: Number(val('pve-v')), precios };
+    bloquear(true); mErr(''); let q;
+    if (id) q = await SB.from('c2_vino_lugares').update(Object.assign(row, { actualizado_por: quien(), updated_at: new Date().toISOString() })).eq('id', id);
+    else {
+      let c = Number(val('pve-c')) || 0; if (!c) { const z = await vinIns('clientes', { nombre: n, direccion: row.direccion }); if (z.error) { bloquear(false); return mErr(vinErr(z.error)); } c = z.data.id; }
+      q = await SB.from('c2_vino_lugares').insert(Object.assign(row, { cliente_id: c, creado_por: quien() })).select().single();
+    }
+    if (q.error) { bloquear(false); return mErr('No se guardó: ' + errTxt(q.error)); }
+    vinHist('c2_vino_lugares', id || q.data.id, id ? 'lugar · corregido' : 'lugar · nuevo', null, n + ' · local ' + p + ' % · recargo ' + r + ' %'); C2.cerrarModal(); toast('Guardado ✓', 'ok'); if (!id) pvU().id = q.data.id; await vinRefresh(); if (!id) C2.pvEstantes(q.data.id);
+  };
+  C2.pvBaja = async function (id) { if (!vinW() || !confirm('¿Dejar de usar este lugar? Lo que ya pasó queda guardado y el link deja de andar.')) return; const x = pvLug(id); if (x.deuda >= .5 && !confirm('Todavía te tiene que rendir ' + $c(x.deuda) + '. Eso sigue en Clientes. ¿Seguir?')) return; const r = await SB.from('c2_vino_lugares').update({ activo: false, actualizado_por: quien(), updated_at: new Date().toISOString() }).eq('id', id); if (r.error) return mErr(errTxt(r.error)); C2.cerrarModal(); pvU().id = null; await vinRefresh(); };
+  C2.pvEstantes = function (id) {
+    const x = pvLug(id); if (!x || !vinW()) return;
+    C2.modal('🗄️ Estantes de ' + vEsc(x.l.nombre), `<div class="c2-vinw">${pvMuebles(x.est).map(m => `<h4 style="margin:10px 0 4px">${vEsc(m.n)}</h4>${m.L.map(e => `<div class="pv-pr"><span>${vEsc(e.estante)}</span><span>${bBtn('✏️', `C2.pvEstNom(${e.id})`, 'Cambiar el nombre')} ${bBtn('🗑️', `C2.pvEstBaja(${e.id})`, 'Sacar')}</span></div>`).join('')}`).join('')}
+      <h4 style="margin:16px 0 4px">Agregar un mueble</h4><div style="display:grid;grid-template-columns:1fr 130px;gap:10px"><label class="c2m-l">Nombre<input type="text" id="pvs-m" list="pvs-l" placeholder="Ej.: Estantería de la entrada"><datalist id="pvs-l">${pvMuebles(x.est).map(m => `<option value="${vEsc(m.n)}">`).join('')}</datalist></label><label class="c2m-l">Estantes<input type="text" inputmode="numeric" id="pvs-n" value="3"></label></div><div class="c2-f" style="margin-top:6px">Se numeran de arriba para abajo. Después les podés cambiar el nombre.</div></div>`, `<button class="c2-btn pri" onclick="C2.pvEstOk(${id})">Agregar</button>`);
+  };
+  C2.pvEstOk = async function (id) {
+    const x = pvLug(id), m = String(val('pvs-m') || '').trim(), n = pvIn(val('pvs-n')); if (!vinW()) return; if (!m) return mErr('Poné el nombre del mueble'); if (!n || n > 12) return mErr('Poné entre 1 y 12 estantes');
+    const ya = x.est.filter(e => vNorm(e.mueble) === vNorm(m)), nom = ya.length ? ya[0].mueble : m, o = Math.max(0, ...C2.vin.est.filter(e => e.lugar_id === id).map(e => e.orden)), L = Array.from({ length: n }, (_, i) => { const k = ya.length + i + 1; return { lugar_id: id, mueble: nom, estante: !ya.length && n === 1 ? 'Único' : 'Estante ' + k + (!ya.length && i === 0 ? ' (arriba)' : !ya.length && i === n - 1 ? ' (abajo)' : ''), orden: o + i + 1, creado_por: quien() }; });
+    bloquear(true); const r = await SB.from('c2_vino_estantes').insert(L); if (r.error) { bloquear(false); return mErr('No se guardó: ' + errTxt(r.error)); } await vinRefresh(); C2.pvEstantes(id);
+  };
+  const pvEst = id => C2.vin.est.find(e => String(e.id) === String(id)), pvEstUpd = (id, row) => SB.from('c2_vino_estantes').update(Object.assign(row, { actualizado_por: quien(), updated_at: new Date().toISOString() })).eq('id', id);
+  C2.pvEstNom = async function (id) { const e = pvEst(id), t = String(prompt('Nombre del estante:', e.estante) || '').trim().slice(0, 60); if (!t || t === e.estante) return; const r = await pvEstUpd(id, { estante: t }); if (r.error) return mErr(errTxt(r.error)); await vinRefresh(); C2.pvEstantes(e.lugar_id); };
+  C2.pvEstBaja = async function (id) { const e = pvEst(id), x = pvLug(e.lugar_id); if (Object.keys(x.S).some(k => k.startsWith(id + '|') && x.S[k] > 0)) return mErr('Ese estante tiene botellas. Primero movelas en una visita.'); if (!confirm('¿Sacar ' + e.mueble + ', ' + e.estante + '?')) return; const r = await pvEstUpd(id, { activo: false }); if (r.error) return mErr(errTxt(r.error)); await vinRefresh(); C2.pvEstantes(e.lugar_id); };
+  C2.pvMin = function (eid, k) { const e = pvEst(eid), v = vById('vinos', k), x = pvLug(e.lugar_id); C2.modal(vEsc(vinoNom(v)), `<p style="margin:0 0 10px">Hay ${pvB(x.S[eid + '|' + k] || 0)} en ${vEsc(e.mueble)}, ${vEsc(e.estante)}. Se vende a <b>${$c(pvPrecio(x.l, v, pvX(C2.vinX()).g))}</b>.</p><label class="c2m-l">Cuántas querés que haya siempre<input type="text" inputmode="numeric" id="pvn-n" value="${e._min[k] || 0}"></label><div class="c2-f" style="margin-top:6px">Con 0 no se repone más.</div>`, `<button class="c2-btn pri" onclick="C2.pvMinOk(${eid},'${vId(k)}')">Guardar</button>`); };
+  C2.pvMinOk = async function (eid, k) { const n = pvIn(val('pvn-n')), e = pvEst(eid); if (n == null) return mErr('Poné un número'); const m = Object.assign({}, e._min); if (n) m[k] = n; else delete m[k]; bloquear(true); const r = await pvEstUpd(eid, { minimos: m }); if (r.error) { bloquear(false); return mErr(errTxt(r.error)); } C2.cerrarModal(); await vinRefresh(); };
+
+  // ── visita: el borrador queda en este teléfono hasta que se guarda ──
+  const pvKey = id => 'olyar_visita_' + id;
+  function pvLeer(id) { try { return JSON.parse(localStorage.getItem(pvKey(id))) || null; } catch (e) { return null; } }
+  const pvGuardaB = () => { const v = pvU().v; try { localStorage.setItem(pvKey(v.lugar), JSON.stringify(v)); } catch (e) {} };
+  C2.pvVisita = async function (id) {
+    if (!vinW()) return; if (!pvLug(id).est.length) { toast('Primero cargá los estantes', 'warn'); return C2.pvEstantes(id); }
+    await vinRefresh(); await pvApp(); const x = pvLug(id), ult = x.vis[0] ? x.vis[0].id : 0; let v = pvLeer(id);
+    if (v && v.ultima !== ult) { toast('Ya se guardó otra visita: empecé una nueva', 'warn'); v = null; }
+    if (!v) {
+      const T = x.l.tildes && x.l.tildes.para === x.P.prox ? x.l.tildes : { v: {}, mas: {} }; v = { uid: crypto.randomUUID(), lugar: id, ultima: ult, fecha: hoy(), notas: '', c: {}, d: {}, t: {}, mot: {}, fotos: {}, mas: [], paso: 1 };
+      x.P.filas.filter(f => T.v[f.vino] && f.ahora > 0).forEach(f => {   // lo tildado entra solo en «Dejás», en el estante donde falta
+        let q = f.ahora; const E = x.est.filter(e => e._min[f.vino]); E.forEach((e, i) => { const n = i === E.length - 1 ? q : Math.min(q, Math.max(0, e._min[f.vino] - (x.S[e.id + '|' + f.vino] || 0))); if (n > 0) v.d[e.id + '|' + f.vino] = n; q -= n; }); });
+    }
+    v.ventas = x.ventas.map(y => ({ v: pvX(C2.vinX()).g(y.vino), n: y.botellas, p: num(y.precio) })); v.hasta = x.hasta; v.link = !!(x.app && x.app.con_link); pvU().id = id; pvU().v = v; pvGuardaB(); C2.vin.tab = 'lugares'; C2.render(); window.scrollTo(0, 0);
+  };
+  const pvLineas = (x, v, e) => [...new Set(Object.keys(x.S).filter(k => k.startsWith(e.id + '|') && x.S[k] > 0).concat(v.mas.filter(k => k.startsWith(e.id + '|')), Object.keys(v.d).filter(k => k.startsWith(e.id + '|') && v.d[k])))].filter(k => vById('vinos', k.split('|')[1])).sort((a, b) => vinoNom(vById('vinos', a.split('|')[1])).localeCompare(vinoNom(vById('vinos', b.split('|')[1])), 'es'));
+  const pvCont = (n, on, lab, ph) => `<span class="pv-n"><button type="button" aria-label="Menos ${lab}" onclick="C2.pvPaso(this,-1)">−</button><input type="text" inputmode="numeric" value="${n == null ? '' : n}" placeholder="${ph == null ? '0' : ph}" aria-label="${lab}" oninput="${on}"><button type="button" aria-label="Más ${lab}" onclick="C2.pvPaso(this,1)">+</button></span>`;
+  C2.pvPaso = function (b, d) { const i = b.parentNode.querySelector('input'); i.value = Math.max(0, Math.min(999, (pvIn(i.value) == null ? (d < 0 ? (pvIn(i.placeholder) || 0) : (pvIn(i.placeholder) || 0) - (i.placeholder !== '0' ? 1 : 0)) : pvIn(i.value)) + d)); i.dispatchEvent(new Event('input')); };
+  function pvVisitaH(x) {
+    const v = pvU().v, falta = x.est.reduce((a, e) => a + pvLineas(x, v, e).filter(k => x.S[k] > 0 && pvIn(v.c[k]) == null).length, 0);
+    return `<div class="vin-ac" style="margin:0 0 10px"><button class="c2-btn" onclick="C2.pvSalir()">← Seguir después</button><button class="c2-btn" onclick="C2.pvTirar()">Empezar de nuevo</button></div><h2 class="pv-t">Visita a ${vEsc(x.l.nombre)}</h2><p class="pv-s">Contá lo que hay en cada estante. Después poné lo que dejás y lo que te traés.</p>
+      ${pvMuebles(x.est).map(m => `<div class="c2-card pv-m"><h4>${vEsc(m.n)}</h4>${m.L.map(e => { const L = pvLineas(x, v, e), sin = L.some(k => x.S[k] > 0 && pvIn(v.c[k]) == null); return `<div class="pv-e"><div class="pv-eh"><b>${vEsc(e.estante)}</b><span>${sin ? `<button class="c2-btn" onclick="C2.pvIgual(${e.id})">✓ Está igual</button>` : ''}<label class="c2-btn">${v.fotos[e.id] ? '📷 Foto lista' : '📷 Foto'}<input type="file" accept="image/*" capture="environment" hidden onchange="C2.pvSacar(${e.id},this)"></label></span></div>
+        ${L.map(k => { const w = vById('vinos', k.split('|')[1]), h = x.S[k] || 0; return `<div class="pv-c"><div class="pv-cn">${pvPunto(w)}<b>${vEsc(vinoNom(w))}</b>${h ? `<small>había ${h}</small>` : '<small>nuevo acá</small>'}</div><div class="pv-cs">${h ? `<label>Contás${pvCont(v.c[k], `C2.pvSet('c','${k}',this.value)`, 'contadas', h)}</label>` : ''}<label>Dejás${pvCont(v.d[k], `C2.pvSet('d','${k}',this.value)`, 'que dejás')}</label>${h ? `<label>Te traés${pvCont(v.t[k], `C2.pvSet('t','${k}',this.value)`, 'que te traés')}</label>` : ''}</div></div>`; }).join('')}
+        <button class="c2-btn" onclick="C2.pvAgregar(${e.id})">＋ Poner otro vino acá</button></div>`; }).join('')}</div>`).join('')}
+      <label class="c2m-l">Notas de la visita<textarea rows="3" class="pv-tx" placeholder="Qué piden los clientes, qué cambiar de lugar…" oninput="C2.pvNota(this.value)">${vEsc(v.notas)}</textarea></label>
+      <div class="vin-pie"><span id="pv-f">${falta ? 'Falta contar ' + falta : 'Todo contado ✓'}</span><button class="c2-btn pri" onclick="C2.pvRevisar()">Seguir →</button></div>`;
+  }
+  C2.pvSet = function (q, k, t) { const v = pvU().v, n = pvIn(t); if (n == null) delete v[q][k]; else v[q][k] = n; pvGuardaB(); const x = pvLug(v.lugar), f = x.est.reduce((a, e) => a + pvLineas(x, v, e).filter(y => x.S[y] > 0 && pvIn(v.c[y]) == null).length, 0), e = document.getElementById('pv-f'); if (e) e.textContent = f ? 'Falta contar ' + f : 'Todo contado ✓'; };
+  C2.pvNota = t => { pvU().v.notas = t.slice(0, 1000); pvGuardaB(); };
+  C2.pvIgual = function (eid) { const v = pvU().v, x = pvLug(v.lugar); pvLineas(x, v, x.est.find(e => e.id === eid)).forEach(k => { if (x.S[k] > 0 && pvIn(v.c[k]) == null) v.c[k] = x.S[k]; }); pvGuardaB(); C2.render(); };
+  C2.pvSalir = () => { pvU().v = null; C2.render(); window.scrollTo(0, 0); toast('Quedó guardada en este teléfono para seguirla', 'ok'); };
+  C2.pvTirar = function () { if (!confirm('¿Borrar lo que cargaste en esta visita y empezar de nuevo?')) return; const id = pvU().v.lugar; localStorage.removeItem(pvKey(id)); pvU().v = null; return C2.pvVisita(id); };
+  C2.pvAgregar = function (eid) { const v = pvU().v, x = pvLug(v.lugar), ya = pvLineas(x, v, x.est.find(e => e.id === eid)).map(k => k.split('|')[1]); C2.modal('＋ Poner un vino en el estante', `<label class="c2m-l">Vino<select id="pva-v">${pvOpc(ya)}</select></label><label class="c2m-l" style="margin-top:10px">Cuántas dejás<input type="text" inputmode="numeric" id="pva-n" value="3"></label><div class="c2-f" style="margin-top:6px">Ese número queda como mínimo para reponer. Lo podés cambiar después. Si la trajiste de otro estante de acá, poné 0 y contala.</div>`, `<button class="c2-btn pri" onclick="C2.pvAgregarOk(${eid})">Poner</button>`); const s = document.getElementById('pva-v'); Object.keys(x.hay).filter(k => x.hay[k] > 0 && !ya.includes(k) && !s.querySelector(`[value="${k}"]`)).forEach(k => s.add(new Option(vinoNom(vById('vinos', k)) + ' (de otro estante)', k))); };
+  C2.pvAgregarOk = function (eid) { const v = pvU().v, k = val('pva-v'), n = pvIn(val('pva-n')); if (!k) return mErr('Elegí un vino'); if (n == null) return mErr('Poné cuántas'); const q = eid + '|' + k; v.mas.push(q); if (n) v.d[q] = n; else v.c[q] = v.c[q] || 0; pvGuardaB(); C2.cerrarModal(); C2.render(); };
+  C2.pvSacar = async function (eid, inp) {
+    const f = inp.files && inp.files[0], v = pvU().v; if (!f) return; toast('Subiendo la foto…');
+    try {
+      const im = await createImageBitmap(f), s = Math.min(1, 1400 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .78)), p = v.lugar + '/' + v.uid + '/' + eid + '-' + Date.now() + '.jpg', r = await SB.storage.from('vinos-lugares').upload(p, b, { contentType: 'image/jpeg' }); if (r.error) throw r.error;
+      v.fotos[eid] = p; pvGuardaB(); toast('Foto guardada ✓', 'ok'); if (pvU().v === v && v.paso === 1) C2.render();
+    } catch (e) { toast('No se subió la foto: ' + errTxt(e) + '. Probá de nuevo.', 'er'); }
+  };
+  C2.pvFoto = async function (p, f) { const r = await SB.storage.from('vinos-lugares').createSignedUrl(p, 600); if (r.error) return toast('No se pudo abrir la foto', 'er'); C2.modal('📷 ' + f, `<img src="${vEsc(r.data.signedUrl)}" alt="Foto del estante" style="width:100%;border-radius:10px">`); };
+
+  // cuenta final de la visita: de qué lote sale cada botella, qué se vendió, qué se perdió y qué tiene que rendir el local
+  function pvCalc(x, v, X) {
+    const g = pvX(X).g, l = x.l, err = [], movs = [], F = [], dep = pvDep(X), vin = {}, min = {}, pct = num(l.pct_local) || 0, m1 = (e, u, tipo, n, ex) => movs.push(Object.assign({ estante_id: Number(e), vino_id: Number(u.vino), lote_id: Number(u.lote), tipo, botellas: n }, ex));
+    x.est.forEach(e => pvLineas(x, v, e).forEach(k => { const gi = k.split('|')[1]; (vin[gi] = vin[gi] || []).push({ e, k, h: x.S[k] || 0, c: x.S[k] > 0 ? pvIn(v.c[k]) : pvIn(v.c[k]) || 0, d: pvIn(v.d[k]) || 0, t: pvIn(v.t[k]) || 0 }); }));
+    const lf = id => { const q = vinLote(id); return String(q ? q.fecha : '') + String(id).padStart(8, '0'); };
+    Object.keys(vin).forEach(gi => {
+      const V = vById('vinos', gi), nom = vinoNom(V), L = vin[gi]; if (L.some(z => z.c == null)) return err.push(nom + ': falta contar');
+      L.forEach(z => { z.p = Object.entries(x.lot[z.k] || {}).filter(q => q[1] > 0).map(([q, n]) => ({ vino: q.split('|')[0], lote: q.split('|')[1], n })).sort((a, b) => lf(a.lote).localeCompare(lf(b.lote))); if (z.t > z.c) err.push(nom + ': te traés más de las que contaste en ' + z.e.estante); });
+      const sacar = (z, n, f) => { while (n > 0 && z.p.length) { const u = z.p[0], q = Math.min(n, u.n); f(u, q); u.n -= q; n -= q; if (!u.n) z.p.shift(); } return n; }, dif = z => z.p.reduce((a, u) => a + u.n, 0) - z.c;
+      L.filter(z => dif(z) < 0).forEach(z => { for (const o of L.filter(y => dif(y) > 0)) { const n = Math.min(-dif(z), dif(o)); if (n > 0) sacar(o, n, (u, q) => { m1(o.e.id, u, 'mueve', -q); m1(z.e.id, u, 'mueve', q); z.p.push({ vino: u.vino, lote: u.lote, n: q }); }); } });
+      L.filter(z => dif(z) < 0).forEach(z => {   // hay más de las que había: solo puede ser algo que antes se dio por perdido
+        const n = -dif(z), fa = pvVivos().filter(m => String(m.lugar_id) === String(l.id) && g(m.vino_id) === gi && ['faltante', 'aparecio'].includes(m.tipo)), D = {}; fa.forEach(m => pvAdd(D, m.vino_id + '|' + m.lote_id, -m.botellas)); let q = n;
+        Object.keys(D).forEach(k => { const c = Math.min(q, D[k]); if (c > 0) { const [a, b] = k.split('|'); m1(z.e.id, { vino: a, lote: b }, 'aparecio', c); z.p.push({ vino: a, lote: b, n: c }); q -= c; } }); if (q) err.push(nom + ': contaste ' + q + ' más de las que tenía que haber. Revisá el conteo.'); });
+      const f = L.reduce((a, z) => a + Math.max(0, dif(z)), 0), U = v.ventas.filter(y => y.v === gi).flatMap(y => Array(y.n).fill(y.p)), a = Math.min(U.length, f), M = v.mot[gi] || {}, resto = f - a, B = { rotura: pvIn(M.rotura) || 0, regalo: pvIn(M.regalo) || 0, faltante: pvIn(M.faltante) || 0 }, b = B.rotura + B.regalo + B.faltante, sin = v.link ? pvIn(M.sin) || 0 : Math.max(0, resto - b);
+      const fila = { gi, V, falto: f, anot: U.length, a, resto, B, sin, vend: a + sin, tot: 0, parte: 0 }; if (f || U.length) F.push(fila);
+      if (b + sin !== resto) err.push(nom + ': falta decir qué pasó con ' + (resto > b + sin ? pvB(resto - b - sin) : 'las botellas: pusiste ' + pvB(b + sin - resto) + ' de más'));
+      const Q = Array(a + sin).fill('venta').concat(...Object.keys(B).map(k => Array(B[k]).fill(k))), pr = pvPrecio(l, V, g); let i = 0;
+      if (a + sin > a && !pr) err.push(nom + ': falta el precio de venta');
+      L.forEach(z => { const n = Math.max(0, dif(z)); sacar(z, n, (u, q) => { for (let j = 0; j < q; j++) { const t = Q[i++]; if (!t) continue; if (t !== 'venta') { m1(z.e.id, u, t, -1, { motivo: M.nota || null }); continue; }
+        const cc = vinCostoR(vById('vinos', u.vino), u.lote, X), p = i <= a ? U[i - 1] : pr; if (cc == null) { if (!fila.sc) { fila.sc = 1; err.push(nom + ': falta el costo, cargalo en Precios por bodega'); } continue; } const co = r2(cc / bpc(vById('vinos', u.vino))), pa = r2(Math.max(0, p - co) * pct / 100); fila.tot = r2(fila.tot + p); fila.parte = r2(fila.parte + pa); if (p) m1(z.e.id, u, 'venta', -1, { precio: p, costo: co, parte: pa }); } }); });
+      L.forEach(z => { sacar(z, Math.min(z.t, z.c), (u, q) => m1(z.e.id, u, 'traigo', -q)); if (z.d) { let n = z.d; const D = dep[gi]; if (D) while (n > 0 && D.L.length) { const u = D.L[0], q = Math.min(n, u.n); m1(z.e.id, u, 'dejo', q); u.n -= q; n -= q; if (!u.n) D.L.shift(); } if (n) err.push(nom + ': en tu depósito te faltan ' + n + ' para dejar ' + z.d); }
+        const fin = z.c + z.d - z.t, mm = min[z.e.id] = min[z.e.id] || Object.assign({}, z.e._min); if (z.d && !mm[gi]) mm[gi] = fin; else if (!z.h && z.c > 0 && !mm[gi]) mm[gi] = fin; if (!fin && z.t) delete mm[gi]; });
+    });
+    // las iguales van juntas
+    const J = {}; movs.forEach(m => { const k = [m.estante_id, m.vino_id, m.lote_id, m.tipo, m.precio, m.costo, m.motivo, m.tipo === 'mueve' && m.botellas > 0].join('|'); if (J[k]) J[k].botellas += m.botellas; else J[k] = Object.assign({}, m); });
+    const minimos = {}; x.est.forEach(e => { if (min[e.id] && JSON.stringify(min[e.id]) !== JSON.stringify(e._min)) minimos[e.id] = min[e.id]; });
+    const S = k => r2(F.reduce((a, f) => a + f[k], 0)), sm = t => Math.abs(movs.filter(m => m.tipo === t).reduce((a, m) => a + m.botellas, 0)); return { F, err, movs: Object.values(J), minimos, tot: S('tot'), parte: S('parte'), rinde: r2(S('tot') - S('parte')), dejo: sm('dejo'), traigo: sm('traigo') };
+  }
+  C2.pvRevisar = function () { const v = pvU().v, x = pvLug(v.lugar), f = x.est.some(e => pvLineas(x, v, e).some(k => x.S[k] > 0 && pvIn(v.c[k]) == null)); if (f) return toast('Falta contar algún vino. Si el estante está igual, tocá «Está igual».', 'warn'); v.paso = 2; pvGuardaB(); C2.render(); window.scrollTo(0, 0); };
+  const pvFilaDe = f => f.anot > f.falto ? `<div class="c2-note">El local anotó ${f.anot} pero falta${f.falto === 1 ? '' : 'n'} ${f.falto}. Se cuentan las que faltan de verdad.</div>` : '';
+  function pvRevisarH(x, X) {
+    const v = pvU().v, R = pvCalc(x, v, X), mot = (f, k, lab) => `<label>${lab}${pvCont((v.mot[f.gi] || {})[k], `C2.pvMot('${f.gi}','${k}',this.value)`, lab)}</label>`;
+    return `<div class="vin-ac" style="margin:0 0 10px"><button class="c2-btn" onclick="C2.vin.pvu.v.paso=1;C2.render();window.scrollTo(0,0)">← Volver a contar</button></div><h2 class="pv-t">¿Está bien?</h2>
+      <div class="c2-card"><h3>Lo que falta en los estantes</h3>${R.F.map(f => `<div class="pv-c"><div class="pv-cn">${pvPunto(f.V)}<b>${vEsc(vinoNom(f.V))}</b><small>${v.link ? `falta${f.falto === 1 ? '' : 'n'} ${f.falto} · el local anotó ${f.anot}` : `falta${f.falto === 1 ? '' : 'n'} ${f.falto}`}</small></div>${pvFilaDe(f)}${f.resto ? `<div class="pv-q">${v.link ? `<b>¿Qué pasó con ${f.resto === 1 ? 'la que nadie anotó' : 'las ' + f.resto + ' que nadie anotó'}?</b>` : '<small>Las tomo como vendidas. Si alguna se rompió, se regaló o se perdió, ponelo acá.</small>'}<div class="pv-cs">${v.link ? mot(f, 'sin', 'Vendida sin anotar') : ''}${mot(f, 'rotura', 'Rota')}${mot(f, 'regalo', 'Regalada')}${mot(f, 'faltante', 'Faltante')}</div>${f.B.rotura + f.B.regalo + f.B.faltante ? `<input type="text" class="pv-tx" placeholder="¿Qué pasó? (opcional)" value="${vEsc((v.mot[f.gi] || {}).nota || '')}" onchange="C2.pvMot('${f.gi}','nota',this.value)">` : ''}</div>` : ''}</div>`).join('') || '<div class="c2-empty" style="padding:14px">No falta ninguna botella.</div>'}</div>
+      <div class="c2-card" id="pv-tot">${pvTotH(R, x)}</div>`;
+  }
+  const pvTotH = (R, x) => `<h3>La cuenta</h3>${vLi('Se vendió', pvB(R.F.reduce((a, f) => a + f.vend, 0)), $c(R.tot), '')}${vLi('Se queda el local', fmtNum(num(x.l.pct_local)) + ' % de la ganancia', $c(R.parte), '')}${vLi('<b>Te tiene que rendir</b>', 'por esta visita', `<b>${$c(R.rinde)}</b>`, '')}${vLi('Dejás', '', pvB(R.dejo), '')}${vLi('Te traés', '', pvB(R.traigo), '')}
+    ${R.err.length ? `<div class="vin-av" style="margin-top:12px">${R.err.map(e => `<div>🔴 <span>${vEsc(e)}</span></div>`).join('')}</div>` : ''}<div class="vin-ac fin" style="margin-top:14px"><button class="c2-btn pri" id="pv-ok" ${R.err.length ? 'disabled' : ''} onclick="C2.pvCerrar()">✅ Guardar la visita</button></div>`;
+  C2.pvMot = function (gi, k, t) { const v = pvU().v, m = v.mot[gi] = v.mot[gi] || {}; if (k === 'nota') m.nota = t.slice(0, 200); else { const n = pvIn(t); if (n == null) delete m[k]; else m[k] = n; } pvGuardaB(); const x = pvLug(v.lugar), e = document.getElementById('pv-tot'); if (e) e.innerHTML = pvTotH(pvCalc(x, v, C2.vinX()), x); };
+  C2.pvCerrar = async function () {
+    const v = pvU().v; if (!v || !vinW() || C2._pvOc) return; const x = pvLug(v.lugar), R = pvCalc(x, v, C2.vinX()); if (R.err.length) return C2.render();
+    if (!R.movs.length && !v.notas.trim() && !Object.keys(v.fotos).length && !confirm('No cambió nada. ¿Guardar la visita igual?')) return;
+    C2._pvOc = 1; const b = document.getElementById('pv-ok'); if (b) { b.disabled = true; b.textContent = 'Guardando…'; }
+    let r; try { r = await SB.rpc('vino_visita_guardar', { p: { uid: v.uid, lugar_id: v.lugar, ultima: v.ultima, fecha: v.fecha, notas: v.notas, fotos: v.fotos, hasta_venta: v.hasta, movs: R.movs, minimos: R.minimos, resumen: { vendido: R.tot, parte: R.parte, rinde: R.rinde } } }); } catch (e) { r = { error: e }; } finally { C2._pvOc = 0; }
+    const d = r.data; if (r.error || !d || !d.ok) { toast('No se guardó: ' + (r.error ? errTxt(r.error) : (d || {}).error) + ' Lo que cargaste sigue acá.', 'er'); return C2.render(); }
+    localStorage.removeItem(pvKey(v.lugar)); pvU().v = null; vinHist('c2_vino_visitas', d.id, 'visita · guardada', null, x.l.nombre + ' · vendido ' + $c(R.tot) + ' · rinde ' + $c(R.rinde)); toast('✅ Visita guardada' + (R.rinde ? '. Te tienen que rendir ' + $c(R.rinde) : ''), 'ok'); await vinRefresh(); window.scrollTo(0, 0); await pvApp();
+  };
+  C2.pvVisVer = function (id) {
+    const v = C2.vin.vis.find(y => String(y.id) === String(id)), x = pvLug(v.lugar_id), z = pvVisR(v), T = { venta: '🍷 Vendidas', dejo: '⬇️ Dejaste', traigo: '⬆️ Te trajiste', rotura: PV_BAJA.rotura, regalo: PV_BAJA.regalo, faltante: PV_BAJA.faltante, aparecio: '🔎 Aparecieron', mueve: '↔️ Cambió de estante' }, ms = pvVivos().filter(m => String(m.visita_id) === String(id) && !(m.tipo === 'mueve' && m.botellas < 0));
+    C2.modal('🗓️ Visita del ' + fD(v.fecha), `<div class="c2-vinw">${v.notas ? `<div class="c2-note" style="margin-bottom:10px">📝 ${vEsc(v.notas)}</div>` : ''}${Object.keys(T).map(t => { const L = ms.filter(m => m.tipo === t); return L.length ? `<h4 style="margin:12px 0 2px">${T[t]}</h4>${L.map(m => { const e = pvEst(m.estante_id) || {}; return vLi(vEsc(vinoNom(vById('vinos', m.vino_id))), vEsc(e.mueble + ', ' + e.estante) + (m.motivo ? ' · ' + vEsc(m.motivo) : ''), Math.abs(m.botellas), t === 'venta' ? 'a ' + $c(num(m.precio)) : ''); }).join('')}` : ''; }).join('')}
+      ${z.venta ? `<h4 style="margin:14px 0 2px">La plata</h4>${vLi('Se vendió', '', $c(z.total), '')}${vLi('Se quedó el local', '', $c(z.parte), '')}${vLi('<b>Te rinden</b>', '', `<b>${$c(z.rinde)}</b>`, '')}` : ''}<div class="vin-ac" style="margin-top:12px">${Object.keys(v.fotos || {}).map(e => `<button class="c2-btn" onclick="C2.pvFoto('${vEsc(v.fotos[e])}','${fD(v.fecha)}')">📷 ${vEsc((pvEst(e) || {}).estante || 'Foto')}</button>`).join('')}</div></div>`, x && x.vis[0] && x.vis[0].id === v.id && vinW() ? `<button class="c2-btn" onclick="C2.pvAnular(${v.id})">Anular esta visita</button>` : '');
+  };
+  C2.pvAnular = async function (id) { if (!confirm('¿Anular la visita? Los estantes, tu stock y lo que te deben vuelven a como estaban antes.')) return; bloquear(true); const r = await SB.rpc('vino_visita_anular', { p_id: id }), d = r.data; if (r.error || !d || !d.ok) { bloquear(false); return mErr('No se anuló: ' + (r.error ? errTxt(r.error) : (d || {}).error)); } vinHist('c2_vino_visitas', id, 'visita · anulada', null, null); C2.cerrarModal(); toast('Visita anulada', 'ok'); await vinRefresh(); await pvApp(); C2.render(); };
+
+  // ── link para el local ──
+  C2.pvLink = function (id) { const x = pvLug(id), A = x.app; C2.modal('📱 Link para ' + vEsc(x.l.nombre), `<p style="margin:0 0 8px">Quien atiende abre el link en su celular, pone la clave y toca el vino que vendió. Ve solo los vinos que hay ahí y el precio de venta.</p>${A && A.con_link ? `<div class="c2-note">Ya tiene un link activo${A.ultimo ? ' · último ingreso ' + fD(A.ultimo) : ', pero todavía no entraron'}. Si hacés uno nuevo, el anterior deja de andar.</div>` : ''}`, `<button class="c2-btn pri" onclick="C2.pvLinkOk(${id})">${A && A.con_link ? 'Hacer uno nuevo' : 'Crear el link'}</button>`); };
+  C2.pvLinkOk = async function (id) {
+    if (!vinW()) return; const x = pvLug(id); if (x.app && x.app.con_link && !confirm('El link anterior deja de andar. ¿Seguir?')) return; bloquear(true); mErr('');
+    let r = await pvMandar(x.l, null); if (r.ok) r = await appLlamar('adm_local_clave', { p_externo: id }); if (!r.ok) { bloquear(false); return mErr(r.error); }
+    const u = ((APP().r || {}).url || 'https://cava45.netlify.app').replace(/\/[^/]*$/, m => /^\/[^/.]*$/.test(m) && m.length > 1 && !m.includes('.') ? m : '').replace(/\/$/, '') + '/local.html#l=' + r.codigo, t = 'Hola! Este es el link para anotar los vinos que se venden:\n' + u + '\n\nClave: ' + r.clave + '\n\nCada vez que vendas una botella, tocá el vino y «Anotar».';
+    C2.modal('✅ Link listo', `<p style="margin:0 0 8px">Mandáselo a quien atiende. La clave se muestra solo ahora.</p><textarea id="pvk-m" rows="8" readonly class="pv-tx">${vEsc(t)}</textarea>`, '<button class="c2-btn" onclick="C2.pvLinkCop()">📋 Copiar</button><button class="c2-btn pri" onclick="C2.pvLinkWa()">💬 Mandar por WhatsApp</button>'); const c = document.querySelector('#c2-modal .c2m-f button'); if (c) c.textContent = 'Listo'; await pvApp();
+  };
+  C2.pvLinkCop = () => { const t = val('pvk-m'); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Copiado ✓', 'ok'), () => document.getElementById('pvk-m').select()); };
+  C2.pvLinkWa = () => window.open('https://wa.me/?text=' + encodeURIComponent(val('pvk-m')), '_blank', 'noopener');
+
   // un producto de la app = todos los vinos iguales (misma bodega, nombre, cepa, año, caja y precio); el número es el del más viejo
   const appClave = v => [v.bodega, v.varietal, v.cepa, v.anada, bpc(v), num(v.precio_caja) || 0].map(x => String(x == null ? '' : x).trim().toLowerCase()).join('|');
   const appGrupo = id => { const v = vById('vinos', id); if (!v) return []; const k = appClave(v), g = vinosAct().filter(x => appClave(x) === k); return g.length ? g : [v]; };
@@ -11059,11 +11357,11 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       let cam = 0; for (const p of r.pedidos) { if (p.estado !== 'aceptado' || !('camino' in p) || ent.includes(p)) continue; const v = appEnVinos(p.id).vivo, d = v && X.PD[v.id]; if (!d || !d.its.length) continue; const c = vinAppCamino(d, p.camino); if (c !== (p.camino || null)) { const q = await appLlamar('adm_camino', { p_pedido: p.id, p_camino: c }); if (q.ok) cam++; } }   // v3.9.373: «En camino» / «Listo»
       if (r.huella !== h || ent.length || cam) { const z = await appLlamar('adm_resumen'); if (z.ok) r = z; }
     }
-    A.r = r; appPintar();
+    A.r = r; await pvApp(); appPintar();
   }).catch(e => { APP().err = 'Error: ' + errTxt(e); console.error(e); });
   function appPintar() {   // sin pisar lo que se esté escribiendo
     const a = document.activeElement; if (document.getElementById('c2-modal') || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) return;
-    if (C2.solo === 'vinos' || C2.seccion === 'vinos') if (['app', 'resumen'].includes(C2.vin.tab)) C2.render();
+    if (C2.solo === 'vinos' || C2.seccion === 'vinos') if (['app', 'resumen'].includes(C2.vin.tab) || (C2.vin.tab === 'lugares' && !pvU().v)) C2.render();
   }
   const appSol = () => (APP().r || {}).solicitudes || [];
   const appRes = () => { const A = APP(); if (A.falta) return 'Sin conectar'; if (!A.r) return A.err ? 'No responde' : 'Pedidos y accesos'; const n = A.r.pedidos.filter(p => p.estado === 'por_confirmar').length, q = appSol().length; return n || q ? [n ? n + ' por confirmar' : '', q ? q + (q === 1 ? ' quiere entrar' : ' quieren entrar') : ''].filter(Boolean).join(' · ') : A.r.clientes.length + (A.r.clientes.length === 1 ? ' cliente' : ' clientes'); };
@@ -11209,13 +11507,14 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       stock: conSt.length ? pl(conSt.length, 'vino', 'vinos') + ' · ' + pl(cajas, 'caja', 'cajas') + ' para vender' : 'Sin stock para vender',
       bodegas: C2.vin.bodOk ? pl(vinosAct().filter(v => !vinConPrecio(v, X)).length, 'vino sin precio de venta', 'vinos sin precio de venta') : 'Descuentos y precio de venta',
       provs: (() => { const n = vinAPedir(X).length; const vj = vinEnViaje(X), sc = vj.filter(x => x.l.por_confirmar).length, t = [n ? pl(n, 'vino para pedir', 'vinos para pedir') : '', sc ? sc + ' sin confirmar' : '', vj.length - sc ? (vj.length - sc) + ' en camino' : ''].filter(Boolean); return t.length ? t.join(' · ') : C2.vin.provOk ? pl(provsAct().length, 'proveedor', 'proveedores') : 'Quién te vende cada bodega'; })(),
+      lugares: pvResumen(X),
       lotes: X.echCob.length ? 'Próximo pago: ' + fD(X.echCob[0].e.fecha_pago) : ab.length ? pl(ab.length, 'lote abierto', 'lotes abiertos') : 'Compras a las bodegas',
       plata: 'Movimientos, socios y retiros',
       instagram: igP ? igP + ' para aprobar' : 'Posts y consultas', app: appRes() };
     const card = (t, html, tab, bt) => `<div class="c2-card"><div class="vin-ch"><h3>${t}</h3><button class="c2-btn" onclick="C2.vinTab('${tab}')">${bt}</button></div>${html}</div>`, vac = t => `<div class="c2-empty" style="padding:14px">${t}</div>`;
     const mas = (L, n) => L.length > n ? `<div class="c2-f" style="padding:10px 2px 0">Y ${L.length - n} más</div>` : '';
     return `<div class="vin-ac" style="margin:0 0 14px">${w ? `<button class="c2-btn pri" onclick="C2.vinPedido()">＋ Pedido</button><button class="c2-btn pri" onclick="C2.vinCobro()">＋ Cobro</button><button class="c2-btn pri" onclick="C2.vinLoteEditar()">＋ Lote</button>` : ''}<button class="c2-btn" onclick="C2.vinExcel()">⬇️ Excel de todo</button></div>
-      ${X.alertas.length ? `<div class="vin-av">${X.alertas.map(a => `<div>${a.t === 're' ? '🔴' : '🟠'} <span>${a.txt}${a.cli ? ` · <a href="#" onclick="C2.vinCliente(${a.cli});return false">ver cliente</a>` : a.tab ? ` · <a href="#" onclick="C2.vinTab('${a.tab}');return false">ver</a>` : ''}</span></div>`).join('')}</div>` : ''}
+      ${X.alertas.length ? `<div class="vin-av">${X.alertas.map(a => `<div>${a.t === 're' ? '🔴' : '🟠'} <span>${a.txt}${a.cli ? ` · <a href="#" onclick="C2.vinCliente(${a.cli});return false">ver cliente</a>` : a.lug ? ` · <a href="#" onclick="C2.pvVer(${a.lug});return false">ver la lista</a>` : a.tab ? ` · <a href="#" onclick="C2.vinTab('${a.tab}');return false">ver</a>` : ''}</span></div>`).join('')}</div>` : ''}
       <div id="vin-cava">${vinCava(X, w)}</div>
       <div id="vin-kpis">${vinKpisI(X)}</div>
       <div class="vin-g">${Object.keys(VIN_SEC).map(t => `<button type="button" class="vin-c" onclick="C2.vinTab('${t}')"><i style="background:${VIN_SEC[t][2]}">${VIN_SEC[t][0]}</i><b>${VIN_SEC[t][1]}</b><small>${S[t]}</small></button>`).join('')}</div>
@@ -11651,6 +11950,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   function vinAPedir(X) {
     const G = {};
     Object.values(X.PD).forEach(d => d.pedir.forEach(x => { if (!x.v) return; const g = G[x.v.id] || (G[x.v.id] = { v: x.v, p: vinProv(x.v), bot: 0, xs: [] }); g.bot += x.pend; g.xs.push({ x, d }); }));
+    if (C2.vin.lugOk) pvAPedir(X, G);
     return Object.values(G).map(g => { g.min = Math.ceil(g.bot / bpc(g.v)); g.xs.sort((a, b) => String(a.d.p.fecha).localeCompare(String(b.d.p.fecha)) || a.x.i.id - b.x.i.id); return g; }).sort((a, b) => vinoNom(a.v).localeCompare(vinoNom(b.v), 'es'));
   }
   const vinApCj = g => { const t = (C2.vin.apCj || {})[g.v.id]; return t == null ? g.min : intIn(t); };
@@ -11665,7 +11965,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       // cobro = lo que ya se vendió en los pedidos; si pedís de más, esas cajas van al precio de lista
       const ven = r2(L.reduce((a, g) => { const b = bpc(g.v), bot = vinApCj(g) * b, pe = g.xs.reduce((q, z) => q + z.x.pend, 0), pv = g.xs.reduce((q, z) => q + (z.x.bot ? z.x.sub / z.x.bot * z.x.pend : 0), 0), pr = pe ? pv / pe : 0; return a + Math.min(bot, pe) * pr + Math.max(0, bot - pe) * ((num(g.v.precio_caja) || 0) / b || pr); }, 0));
       const fila = g => `<tr><td><b>${vEsc(vinoNom(g.v))}</b>${mini((bpc(g.v) === 1 ? 'por unidad' : 'caja de ' + bpc(g.v)) + (vinCosto(g.v).costo ? ' · te queda ' + $c(vinCosto(g.v).costo) : ''))}</td>
-        <td>${g.xs.map(({ x, d }) => { const o = w && libre.find(z => String(z.s.vino_id) === String(g.v.id) && z.d >= x.pend && !z.s.l.cerrado_fecha); return `<div>${vEsc(d.c ? d.c.nombre : '—')} · N° ${d.p.id}: ${cjBt(x.pend, g.v)}${o ? ' ' + bBtn('📦 Usar stock', `C2.vinUsarStock(${x.i.id})`, 'Ya hay de este vino en ' + vEsc(o.s.l.nombre)) : ''}</div>`; }).join('')}</td>
+        <td>${g.xs.map(({ x, d }) => { const o = w && libre.find(z => String(z.s.vino_id) === String(g.v.id) && z.d >= x.pend && !z.s.l.cerrado_fecha); return `<div>${vEsc(d.c ? d.c.nombre : '—')} · N° ${d.p.id}: ${cjBt(x.pend, g.v)}${o ? ' ' + bBtn('📦 Usar stock', `C2.vinUsarStock(${x.i.id})`, 'Ya hay de este vino en ' + vEsc(o.s.l.nombre)) : ''}</div>`; }).join('')}${pvQuien(g)}</td>
         <td class="n"><input type="text" inputmode="numeric" aria-label="${bpc(g.v) === 1 ? 'Unidades' : 'Cajas'} a pedir" value="${vinApCj(g)}" style="width:64px;text-align:right" onchange="C2.vinApSet(${g.v.id},this.value)"${w ? '' : ' disabled'}></td></tr>`;
       return `<div class="c2-card" style="margin-bottom:14px"><div class="vin-ch"><h3>${p ? '🛒 ' + vEsc(p.nombre) : '❓ Sin proveedor'}</h3></div>
         ${p ? '' : '<div class="c2-note" style="margin-bottom:8px">Asigná la bodega a un proveedor (abajo) o elegilo en el vino, y pasan a su lista.</div>'}
@@ -11735,8 +12035,8 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
       C2.modal('❓ ¿A quién se lo pedís?' + n, `<div class="c2-sub" style="margin:0 0 10px">Falta stock y todavía no dijiste quién te vende esto. Elegilo una vez y queda guardado para toda la bodega.</div>${Object.values(B).map(b => `<label class="c2m-l">${vEsc(b.nom)}<select data-pev="${b.v.id}">${optSel(provsAct(), null, x => x.nombre, '— elegí —')}</select></label>`).join('')}<div class="c2-f" style="margin-top:8px">¿Es otro? Cargalo en 🛒 Proveedores → ＋ Proveedor.</div>`, '<button class="c2-btn pri" onclick="C2.vinPeAsignar()">Seguir</button>');
     } else {
       const dir = E.dir[pid] == null ? vinEntregaTx(p) : E.dir[pid], tel = E.tel[pid] == null ? p.telefono || '' : E.tel[pid];
-      C2.modal('🛒 Pedirle a ' + vEsc(p.nombre) + n, `<div class="c2-vinw"><div class="c2-sub" style="margin:0 0 8px">Esto falta para cumplir lo que ya vendiste. Podés cambiar las cajas.</div>
-        <div style="overflow-x:auto"><table class="c2-t"><thead><tr><th>Vino</th><th>Para quién</th><th class="n">Pedir</th></tr></thead><tbody>${gs.map(g => { const nt = vinNoTenia(g.v, p); return `<tr><td><b>${vEsc(vinoNom(g.v))}</b>${mini(bpc(g.v) === 1 ? 'por unidad' : 'caja de ' + bpc(g.v))}${nt ? `<span class="c2-b re">el ${fD(nt)} no tenía</span>` : ''}</td><td>${g.xs.map(({ x, d }) => vEsc(d.c ? d.c.nombre : '—') + ' · N° ' + d.p.id + ': ' + cjBt(x.pend, g.v)).join('<br>')}</td><td class="n"><input type="text" inputmode="numeric" aria-label="Cuánto pedir de ${vEsc(vinoNom(g.v))}" value="${vinApCj(g)}" style="width:64px;text-align:right" oninput="C2.vinPeCj(${g.v.id},this.value)"></td></tr>`; }).join('')}</tbody></table></div>
+      C2.modal('🛒 Pedirle a ' + vEsc(p.nombre) + n, `<div class="c2-vinw"><div class="c2-sub" style="margin:0 0 8px">Esto falta para cumplir lo que ya vendiste y reponer tus lugares. Podés cambiar las cajas.</div>
+        <div style="overflow-x:auto"><table class="c2-t"><thead><tr><th>Vino</th><th>Para quién</th><th class="n">Pedir</th></tr></thead><tbody>${gs.map(g => { const nt = vinNoTenia(g.v, p); return `<tr><td><b>${vEsc(vinoNom(g.v))}</b>${mini(bpc(g.v) === 1 ? 'por unidad' : 'caja de ' + bpc(g.v))}${nt ? `<span class="c2-b re">el ${fD(nt)} no tenía</span>` : ''}</td><td>${g.xs.map(({ x, d }) => vEsc(d.c ? d.c.nombre : '—') + ' · N° ' + d.p.id + ': ' + cjBt(x.pend, g.v)).join('<br>')}${pvQuien(g)}</td><td class="n"><input type="text" inputmode="numeric" aria-label="Cuánto pedir de ${vEsc(vinoNom(g.v))}" value="${vinApCj(g)}" style="width:64px;text-align:right" oninput="C2.vinPeCj(${g.v.id},this.value)"></td></tr>`; }).join('')}</tbody></table></div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 12px;margin-top:12px"><label class="c2m-l">WhatsApp de ${vEsc(p.nombre)}<input type="text" inputmode="tel" id="c2pe-t" value="${vEsc(tel)}" placeholder="Ej.: 351 555-1234"></label><label class="c2m-l">Dónde te lo entregan<input type="text" id="c2pe-d" value="${vEsc(dir)}" placeholder="Calle, número y horario" oninput="C2.vinPeMsg()"></label></div>
         <label class="c2m-l" style="margin-top:10px">Mensaje<textarea id="c2pe-m" rows="9" style="width:100%;font:inherit;font-weight:400;line-height:1.45;padding:10px 12px;border:1px solid var(--line);border-radius:10px">${vEsc(vinDistMsg(gs, dir))}</textarea></label></div>`,
         '<button class="c2-btn" onclick="C2.vinPeCopiar()">📋 Copiar</button><button class="c2-btn" onclick="C2.vinPeWa()">💬 1. Abrir WhatsApp</button><button class="c2-btn pri" onclick="C2.vinPeOk()">✅ 2. Ya lo mandé</button>');
@@ -12054,7 +12354,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   };
   C2.vinVinoBaja = async function (id) {
     if (!vinW()) return; const X = C2.vinX();
-    if (Object.values(X.ST).some(s => String(s.vino_id) === String(id) && s.fisico > 0)) { mErr('Todavía hay stock de ese vino'); return; }
+    if (Object.values(X.ST).some(s => String(s.vino_id) === String(id) && (s.fisico > 0 || s.pv > 0))) { mErr('Todavía hay stock de ese vino'); return; }
     if (vinAPedir(X).some(g => String(g.v.id) === String(id))) { mErr('Hay un pedido con ese vino sin pedir al proveedor'); return; }
     if (!confirm('¿Dejar de usar este vino? No aparece más para cargar (lo cargado queda).')) return;
     const r = await vinUpd('vinos', id, { activo: false }); if (r.error) return mErr(vinErr(r.error));
@@ -12263,6 +12563,7 @@ ${w && !bloq ? `<tr><td colspan="5" style="padding:8px 10px"><button class="c2-b
   C2.vinPedido = function (id, cliId, pre) {
     if (!vinW()) return;
     const X = C2.vinX(), d = id ? X.PD[id] : null, p = d ? d.p : null;
+    if (p && p.origen === 'Lugar') { toast('Este pedido sale de una visita. Para cambiarlo, anulá la visita en 📍 Lugares.', 'warn'); return; }
     const extra = {}; if (d) d.its.filter(x => x.i.lote_id).forEach(x => { const k = x.i.vino_id + '|' + x.i.lote_id; extra[k] = (extra[k] || 0) + x.bot - x.dev; });
     const opc = vinOpcStock(extra).concat(vinOpcPedir(d));
     if (!opc.length && !d) { toast('No hay stock para vender: cargá un lote con vinos primero', 'warn'); return; }
