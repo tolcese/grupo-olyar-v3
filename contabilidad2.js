@@ -689,6 +689,7 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
     C2._mantenerFiltro = false;
     if (sec === 'sueldos' && C2.seccion !== 'sueldos') { C2.sueEmpl = null; C2.sueLiqSel = null; }   // v3.9.99
     if (sec !== 'caja') C2._resaltar = null;
+    if (sec === 'resumen') C2.resBal = false;   // v3.9.379
     if (sec === 'cierres') C2.cierreMes = null;   // v3.9.378: entrar a Cierres de mes muestra siempre la lista
     if (sec === 'copias' || sec === 'empbanco' || sec === 'infbanco' || sec === 'cancel' || sec === 'restopais') {   // v3.9.113 · v3.9.123: Empleado de Banco usa las mismas pantallas · v3.9.141: + Informes Banco
       const md = COP_MODO_DE[sec];
@@ -3680,7 +3681,7 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
       const st = m.anulado ? ' style="opacity:.5;text-decoration:line-through"' : '';
       filas += `<tr${m.anulado ? ` title="Anulado por ${esc(m.anulado_por || '—')}: ${esc(m.motivo_anulacion || '')}"` : ''}>
         <td style="white-space:nowrap"${st}>${fD(m.fecha)}</td>
-        <td><b${st}>${esc(g ? g.nombre : '—')}</b>${m.anulado ? ` <span class="c2-b re">anulado</span><div class="c2-f" style="font-size:var(--c2-fs-xs)">Motivo: ${esc(m.motivo_anulacion || '—')}</div>` : ''}</td>
+        <td><b${st}>${esc(g ? g.nombre : '—')}</b>${!m.anulado && ngDe(m) ? ` <span class="c2-b am">no es ganancia · ${$c(ngDe(m))}</span>` : ''}${m.anulado ? ` <span class="c2-b re">anulado</span><div class="c2-f" style="font-size:var(--c2-fs-xs)">Motivo: ${esc(m.motivo_anulacion || '—')}</div>` : ''}</td>
         <td${st}>${esc(m.detalle || '')}</td>
         <td${st}>${esc(c ? c.nombre : '—')}</td>
         <td class="n pos"${st}>${m.tipo === 'ingreso' ? $c(num(m.monto)) : ''}</td>
@@ -4617,6 +4618,7 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
   // ══════════════════════════════════════════════════════════════
   const _C2_CIERRAN = ['admin', 'claudionieva', 'malvarez'];
   C2.cierres = []; C2.cierresOk = false; C2.cierreMes = null; C2.resMes = null; C2.concDraft = {};
+  try { C2.concDraft = JSON.parse(localStorage.getItem('c2Conc') || '{}') || {}; } catch (e) {}   // v3.9.379
   C2.puedeCerrar = () => _pConf() ? (C2.puede() && (typeof canEdit !== 'function' || canEdit()) && _pn('cierres') === 'editar') :
     C2.puede() && (typeof canEdit !== 'function' || canEdit()) && _C2_CIERRAN.includes(String(ME?.usr || '').toLowerCase());
   const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -4700,9 +4702,12 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
       porConcepto: Object.values(porConc).sort((a, b) => (b.ingreso + b.egreso) - (a.ingreso + a.egreso)) };
     // gastos por categoría
     const gc = {};
-    ms.filter(m => m.gasto_cat_id).forEach(m => { const g = gcat(m.gasto_cat_id); const n = g ? g.nombre : '—'; const o = gc[n] = gc[n] || { nombre: n, ingreso: 0, egreso: 0 }; o[m.tipo] += (num(m.monto) || 0) - (m.tipo === 'egreso' ? num(m.iva_compra) || 0 : 0);   /* v3.9.203: el IVA de la compra no es costo */ });
+    ms.filter(m => m.gasto_cat_id).forEach(m => { const g = gcat(m.gasto_cat_id); const n = g ? g.nombre : '—'; const o = gc[n] = gc[n] || { nombre: n, ingreso: 0, egreso: 0 }; o[m.tipo] += (num(m.monto) || 0) - (m.tipo === 'egreso' ? num(m.iva_compra) || 0 : 0) - ngDe(m);   /* v3.9.379: − lo que no es ganancia */   /* v3.9.203: el IVA de la compra no es costo */ });
     const G = { porCat: Object.values(gc).sort((a, b) => b.egreso - a.egreso) };
     G.egresos = G.porCat.reduce((a, o) => a + o.egreso, 0); G.ingresos = G.porCat.reduce((a, o) => a + o.ingreso, 0); G.neto = G.egresos - G.ingresos; G.total = G.ingresos - G.egresos;   // v3.9.79: total con signo (lo positivo suma, lo negativo resta)
+    // v3.9.379: para el Balance: lo que no es ganancia y los gastos más grandes
+    const nomG = m => (gcat(m.gasto_cat_id) || {}).nombre || '—', NG = ms.filter(m => m.gasto_cat_id && ngDe(m)).map(m => ({ f: String(m.fecha).slice(0, 10), c: nomG(m), d: m.detalle || '', q: m.no_gan.q, m: r2(ngDe(m) * (m.tipo === 'egreso' ? -1 : 1)) }));
+    const TG = ms.filter(m => m.gasto_cat_id && m.tipo === 'egreso' && !esSueCat(nomG(m))).map(m => ({ f: String(m.fecha).slice(0, 10), c: nomG(m), d: m.detalle || '', m: r2((num(m.monto) || 0) - (num(m.iva_compra) || 0) - ngDe(m)) })).filter(x => x.m >= 0.5).sort((a, b) => b.m - a.m).slice(0, 10);
     // trámites de Córdoba
     const mt = ms.filter(m => m.cba_tramite_id && !cbaExcl(ym, m.cba_tramite_id) && cbaMovEn(m));   // v3.9.135: + desde   // v3.9.131: sin las excepciones
     const T = { ingresos: mt.filter(m => m.tipo === 'ingreso').reduce((a, m) => a + (num(m.monto) || 0), 0), egresos: mt.filter(m => m.tipo === 'egreso').reduce((a, m) => a + (num(m.monto) || 0), 0), n: new Set(mt.map(m => m.cba_tramite_id)).size };
@@ -4717,7 +4722,7 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
       });
     // v3.9.99: sueldos del MES TRABAJADO (costo empresa = haberes + cargas). Los pagos no cuentan acá: son caja.
     const SM = sueldosMes(ym);
-    const SU = { n: SM.n, haberes: SM.haberes, descuentos: SM.descuentos, cargas: SM.cargas, costo: SM.costo, neto: SM.neto, pagado: SM.pagado, saldo: SM.saldo, revision: SM.revision, porCentro: SM.porCentro };
+    const SU = { n: SM.n, haberes: SM.haberes, descuentos: SM.descuentos, cargas: SM.cargas, costo: SM.costo, neto: SM.neto, pagado: SM.pagado, saldo: SM.saldo, revision: SM.revision, porCentro: SM.porCentro, sac: r2(SM.lista.filter(x => x.l.tipo === 'sac').reduce((a, x) => a + x.costo, 0)) };
     const CP = copiasMes(ym);   // v3.9.113: copias registrales facturadas en el mes
     const EB = copiasMes(ym, 'empleado');   // v3.9.123: Empleado de Banco facturado en el mes
     const IB = copiasMes(ym, 'informe');   // v3.9.141: Informes Banco facturado en el mes
@@ -4734,7 +4739,7 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
     const IG = { pagado: r2(ms.filter(m => m.tipo === 'egreso' && m.imp_ganancias).reduce((a, m) => a + (num(m.monto) || 0), 0)) };
     IG.ret = retSum(retMes(ym, 'ganancias')); IG.pagado = r2(IG.pagado + IG.ret); IG.iibb = retSum(retMes(ym, 'iibb'));   // v3.9.204: retenciones (Ganancias = pago a ARCA · IIBB = costo)
     const resultado = -IG.pagado - IG.iibb + FP.resultado + O.gananciaCobrada + G.total + T.resultado - SU.costo + CP.resultado + EB.resultado + IB.resultado + CN.resultado + RP.resultado + SO.resultado + JD.resultado + FE.resultado;   // v3.9.79: con la ganancia cobrada · v3.9.99: − sueldos · v3.9.113: + copias
-    return { mes: ym, generado: new Date().toISOString(), base: 'cobrada', ops: O, caja, gastos: G, tramites: T, sueldos: SU, copias: CP, empbanco: EB, infbanco: IB, cancel: CN, restopais: RP, sociedades: SO, johndeere: JD, formesc: FE, facprop: FP, ganancias: IG, cuentas, resultado };   // v3.9.301: Vinos es solo de los socios (no suma)
+    return { mes: ym, generado: new Date().toISOString(), base: 'cobrada', ops: O, caja, gastos: G, tramites: T, sueldos: SU, copias: CP, empbanco: EB, infbanco: IB, cancel: CN, restopais: RP, sociedades: SO, johndeere: JD, formesc: FE, facprop: FP, ganancias: IG, cuentas, resultado, noGan: NG, topGastos: TG };   // v3.9.301: Vinos es solo de los socios (no suma)
   };
 
   // ── checklist de pendientes del mes ──
@@ -4756,6 +4761,14 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
     if (C2.sue.ok) {   // v3.9.99
       const SM = sueldosMes(ym), dob = sueGastosDobles().filter(m => enMes(m.fecha));
       out.push({ txt: 'Liquidaciones de sueldo para revisar (el costo puede estar incompleto)', n: SM.revision, monto: SM.lista.filter(x => x.revision).reduce((a, x) => a + x.costo, 0), bloquea: true, tab: 'sueldos' });
+      {   // v3.9.379: quincenas que faltan cargar y liquidaciones repetidas
+        const LQ = SM.lista.map(x => x.l), hay = (e, ts) => LQ.some(l => String(l.empleado_id) === String(e.id) && ts.includes(l.tipo));
+        if (LQ.some(l => /^quincena/.test(l.tipo))) { let n = 0, mt = 0;
+          C2.sue.empl.filter(e => e.activo && !e.duenio && (num(e.sueldo) || 0) > 0 && !hay(e, ['mensual', 'final'])).forEach(e => ['quincena1', 'quincena2'].forEach(t => { if (!hay(e, [t])) { n++; mt += num(e.sueldo) / 2; } }));
+          out.push({ txt: 'Quincenas del mes sin cargar', n, monto: r2(mt), bloquea: true, tab: 'sueldos' }); }
+        const rep = LQ.filter((l, i) => ['quincena1', 'quincena2', 'mensual', 'sac'].includes(l.tipo) && LQ.findIndex(y => y.empleado_id === l.empleado_id && y.tipo === l.tipo) !== i);
+        out.push({ txt: 'Sueldos o aguinaldos cargados dos veces', n: rep.length, monto: r2(rep.reduce((a, l) => a + (num(l.haberes) || 0), 0)), bloquea: true, tab: 'sueldos' });
+      }
       out.push({ txt: 'Gastos con categoría de sueldos (se contarían dos veces con Sueldos)', n: dob.length, monto: dob.reduce((a, m) => a + (num(m.monto) || 0), 0), bloquea: true, tab: 'gastos' });
       out.push({ txt: 'Sueldos del mes con saldo a pagar al personal', n: SM.conSaldo, monto: SM.saldo, bloquea: false, tab: 'sueldos' });
     }
@@ -5935,13 +5948,14 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
     const meses = mesesDisponibles();
     if (!C2.resMes || !meses.includes(C2.resMes)) C2.resMes = meses[0];
     const ym = C2.resMes, ant = mesAnterior(ym), ci = cierreDe(ym), ca = cierreDe(ant);
+    if (C2.resBal) return vistaBalance(ym);   // v3.9.379
     const F = ci && ci.estado === 'cerrado' && ci.foto ? ci.foto : C2.fotoMes(ym);
     const Cmp = ca && ca.estado === 'cerrado' && ca.foto ? ca.foto : (meses.includes(ant) ? C2.fotoMes(ant) : null);
     const estado = ci && ci.estado === 'cerrado' ? `<span class="c2-b gy">🔒 cerrado · foto del ${fD(String(ci.cerrado_at).slice(0, 10))}</span>` : `<span class="c2-b gr">🟢 abierto · en vivo</span>`;
     return `${kicker()}<div class="c2-h1">Resumen del mes</div>
       <div class="c2-sub">Números del mes ${ci && ci.estado === 'cerrado' ? 'tal como quedaron al cerrarlo' : 'actualizados al momento'}, comparados con el mes anterior.</div>
       <div class="c2-fil"><select onchange="C2.resMes=this.value;C2.render()">${meses.map(m => `<option value="${m}"${m === ym ? ' selected' : ''}>${nomMes(m)}${cierreDe(m) && cierreDe(m).estado === 'cerrado' ? ' 🔒' : ''}</option>`).join('')}</select>${estado}
-        <button class="c2-btn" onclick="C2.imprimirFoto('${ym}')">🖨️ Imprimir / PDF</button><button data-dl="1" class="c2-btn" onclick="C2.excelFoto('${ym}')">📊 Excel</button></div>
+        <button class="c2-btn pri" onclick="C2.verBalance('${ym}')">📊 Ver balance con gráficos</button><button class="c2-btn" onclick="C2.imprimirFoto('${ym}')">🖨️ Imprimir / PDF</button><button data-dl="1" class="c2-btn" onclick="C2.excelFoto('${ym}')">📊 Excel</button></div>
       ${resumenSimple(F)}
       ${(() => { try { return absorbidosHTML(ym); } catch (e) { console.warn('absorbidos:', e); return ''; } })()}
       <details class="c2-mas" style="margin-top:6px"><summary>Ver detalle completo y comparación con ${esc(nomMes(ant))}</summary><div style="padding:0 16px 16px">
@@ -6013,6 +6027,146 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
         </tbody></table></div></div>`;
   }
 
+  // ══════════════════════════════════════════════════════════════
+  // v3.9.379: 📊 BALANCE DEL MES — qué dio, qué se gastó, qué sirvió y qué achicar o arreglar.
+  // Sale solo al cerrar y se puede ver antes desde Resumen. Mes cerrado = la foto guardada; abierto = al momento.
+  // ══════════════════════════════════════════════════════════════
+  const BAL_CSS = `.bal{max-width:980px}.bal .bq{display:grid;gap:14px}.bal .b1{border-radius:16px;padding:20px 22px;background:#eef4ff;border:1px solid #cfdef7;margin:12px 0 16px}.bal .b1.mal{background:#fef2f2;border-color:#fecaca}.bal .b1 .t{font-size:15px;font-weight:700;color:#334155}.bal .b1 .v{font-size:38px;font-weight:900;line-height:1.15;color:#15803d;font-variant-numeric:tabular-nums}.bal .b1.mal .v{color:#b91c1c}.bal .b1 p{margin:6px 0 0;font-size:14.5px;line-height:1.5;color:#1e293b}
+.bal .br{display:grid;grid-template-columns:minmax(120px,210px) 1fr 172px;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid #f1f5f9;font-size:14px}.bal .br:last-child{border-bottom:0}.bal .br .n{font-weight:700;color:#0f172a}.bal .br .n small{display:block;font-weight:400;font-size:12px;color:#64748b}.bal .br .m{text-align:right;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;color:#0f172a}.bal .br .m small{display:block;font-weight:500;font-size:12px;color:#64748b}.bal .br.tot{border-top:2px solid #cbd5e1;font-size:15px}
+.bal .bt{position:relative;height:18px;background:#f6f8fb;border-radius:4px}.bal .bt i{position:absolute;top:0;bottom:0;border-radius:4px;min-width:2px;background:#15803d;-webkit-print-color-adjust:exact;print-color-adjust:exact}.bal .bt i.g{background:#b91c1c}.bal .bt i.r{background:#1d4ed8}.bal .bt u{position:absolute;top:-4px;bottom:-4px;width:1px;background:#94a3b8}
+.bal .bc{display:grid;grid-template-columns:30px 1fr auto;gap:10px;padding:11px 0;border-bottom:1px solid #f1f5f9;font-size:14px;line-height:1.45}.bal .bc:last-child{border-bottom:0}.bal .bc .i{font-size:20px}.bal .bc b{display:block;color:#0f172a}.bal .bc span{color:#475569}
+@media(max-width:640px){.bal .br{grid-template-columns:1fr auto}.bal .br .bt{grid-column:1/-1;grid-row:2}.bal .bc{grid-template-columns:28px 1fr}.bal .bc .c2-btn{grid-column:2;justify-self:start}.bal .b1 .v{font-size:31px}}`;
+  const NG_TXT = { cliente: 'Plata de un cliente', socios: 'La pusimos nosotros' };
+  const ngDe = m => { const g = m && m.no_gan; if (!g || !NG_TXT[g.q]) return 0; const t = num(m.monto) || 0, v = num(g.m); return v === null ? t : Math.min(Math.max(v, 0), t); };
+  const esSueCat = n => /sueldo|aguinaldo|salario/i.test(n || '');
+
+  C2.verBalance = function (ym) { C2.ir('resumen'); C2.resMes = ym; C2.resBal = true; C2.render(); window.scrollTo(0, 0); };
+
+  // los números del balance; la suma siempre da el resultado del mes
+  function balDatos(F) {
+    if (!F || F.base !== 'cobrada') return null;
+    const A = {}; BAL_AREAS.forEach(a => { A[a] = { n: a === 'Comer' ? 'Comercializadora' : a, gano: 0, sue: 0 }; });
+    A.Comer.gano = F.ops.gananciaCobrada || 0; A.Banco.gano = cpTot(F) + ebTot(F) + ibTot(F) + cnTot(F) + rpTot(F);
+    A.Sociedades.gano = soTot(F); A['John Deere'].gano = jdTot(F); A['Córdoba'].gano = F.tramites.resultado || 0;
+    const O = { n: 'Formularios, escribanía y facturas a mano', gano: fmTot(F) + esTot(F) + (F.facprop ? F.facprop.resultado || 0 : 0), sue: 0 };
+    let sueGen = sTot(F);
+    ((F.sueldos && F.sueldos.porCentro) || []).forEach(c => { const a = balAreaDe(c.nombre); if (A[a]) { A[a].sue += c.costo || 0; sueGen -= c.costo || 0; } });
+    const areas = Object.values(A).concat(Math.abs(O.gano) >= 0.5 ? [O] : []).map(a => ({ n: a.n, gano: r2(a.gano), sue: r2(a.sue), res: r2(a.gano - a.sue) })).filter(a => Math.abs(a.gano) >= 0.5 || a.sue >= 0.5);
+    let sueCat = 0; const gas = [], otros = [];
+    F.gastos.porCat.forEach(g => { const n = r2(gNet(g)); if (esSueCat(g.nombre)) { sueCat = r2(sueCat - n); return; } if (n <= -0.5) gas.push({ n: g.nombre, m: -n, e: g.egreso, i: g.ingreso }); else if (n >= 0.5) otros.push({ n: g.nombre, m: n }); });
+    gas.sort((a, b) => b.m - a.m); otros.sort((a, b) => b.m - a.m);
+    const s = l => r2(l.reduce((a, x) => a + x.m, 0)), imp = r2(F.ganancias ? (F.ganancias.pagado || 0) + (F.ganancias.iibb || 0) : 0);
+    const D = { ym: F.mes, areas, ganoAreas: r2(areas.reduce((a, x) => a + x.gano, 0)), otros, otrosT: s(otros), gas, gasT: s(gas), sue: r2(sTot(F) + sueCat), sueCat, sueGen: r2(sueGen), sac: (F.sueldos && F.sueldos.sac) || 0, imp };
+    D.entro = r2(D.ganoAreas + D.otrosT); D.salio = r2(D.gasT + D.sue + D.imp); D.res = r2(D.entro - D.salio);
+    return D;
+  }
+
+  // qué achicar y qué arreglar: reglas simples sobre los números (no inventa nada)
+  function balConsejos(F, D, P, pend) {
+    const ach = [], arr = [], p = v => Math.round(v * 100) + ' %', ir = js => js;
+    const ver = n => { const g = C2.caja.gcat.find(x => x.nombre === n); return g ? `C2.ir('gastos');C2.gastVerCat(${g.id},'${D.ym}')` : ''; };
+    D.gas.filter(g => D.salio > 0 && g.m / D.salio >= 0.05).slice(0, 4).forEach(g => {
+      const a = P && P.gas.find(x => x.n === g.n), vago = /^(varios|otros)$/i.test(g.n.trim());
+      ach.push({ i: '✂️', t: `${g.n}: ${$(g.m)}`, x: `Es el ${p(g.m / D.salio)} de todo lo que se gastó.` + (a && g.m - a.m >= 50000 ? ` El mes anterior fueron ${$(a.m)}.` : P && !a ? ' El mes anterior no hubo.' : '') + (vago ? ' Está en «' + g.n + '»: pasalo a su categoría para saber en qué se fue.' : ''), ir: ver(g.n), b: 'Ver gastos' });
+    });
+    if (P) D.gas.filter(g => !(D.salio > 0 && g.m / D.salio >= 0.05)).map(g => ({ g, a: P.gas.find(x => x.n === g.n) })).filter(x => x.a && x.g.m - x.a.m >= 50000 && x.g.m > x.a.m * 1.3).slice(0, 3)
+      .forEach(x => ach.push({ i: '📈', t: `${x.g.n} subió ${$(r2(x.g.m - x.a.m))}`, x: `Pasó de ${$(x.a.m)} a ${$(x.g.m)}.`, ir: ver(x.g.n), b: 'Ver gastos' }));
+    D.areas.filter(a => a.sue >= 0.5 && a.res < -0.5).sort((a, b) => a.res - b.res).forEach(a => arr.push({ i: '⚖️', t: `${a.n} no cubrió sus sueldos`, x: `Ganó ${$(a.gano)} y los sueldos de su gente costaron ${$(a.sue)}: faltaron ${$(-a.res)}.` + (D.sac ? ' Este mes los sueldos llevan aguinaldo.' : '') }));
+    const sc = ((F.sueldos && F.sueldos.porCentro || []).find(c => c.nombre === 'Sin centro de costo') || {}).costo || 0;
+    if (sc >= 0.5) arr.push({ i: '👥', t: `${$(sc)} de sueldos sin área`, x: 'No se sabe a qué área cargarlos. Asignales el centro de costo en Sueldos → Empleados.', ir: `C2.sueTab='empleados';C2.ir('sueldos')`, b: 'Ir a Sueldos' });
+    const q = re => pend.filter(x => re.test(x.txt) && x.monto >= 0.5), sm = l => l.reduce((a, x) => a + x.monto, 0), cn = l => l.reduce((a, x) => a + x.n, 0);
+    const sf = q(/sin facturar/i), sb = q(/sin cobrar/i);
+    if (sf.length) arr.push({ i: '🧾', t: `${$(sm(sf))} terminado y sin facturar`, x: `Son ${cn(sf)}. Facturarlo es plata que entra sin trabajo nuevo.`, ir: `C2.ir('facturas')`, b: 'Ir a Facturas' });
+    if (sb.length) arr.push({ i: '⏳', t: `${$(sm(sb))} sin cobrar`, x: `Son ${cn(sb)}. Van a sumar en el mes en que entren.`, ir: `C2.ir('cobrarpagar')`, b: 'Ver' });
+    const bl = pend.filter(x => x.bloquea && x.n);
+    if (bl.length) arr.push({ i: '⚠️', t: 'Datos para revisar', x: bl.map(x => `${esc(x.txt)} (${x.n})`).join(' · '), h: true });
+    return { ach, arr };
+  }
+
+  function balHTML(F, C, pend, cerrado, imprime) {
+    const D = balDatos(F), P = balDatos(C); if (!D) return '<div class="c2-card c2-empty">Este mes se cerró antes de tener este balance: mirá el Resumen del mes.</div>';
+    const mal = D.res < 0, M = nomMes(D.ym), nA = C ? nomMes(C.mes).split(' ')[0].toLowerCase() : '';
+    const gastoTop = [{ n: 'Sueldos', m: D.sue, s: D.sac ? 'incluye ' + $(D.sac) + ' de aguinaldo' : '' }].concat(D.gas).concat(D.imp >= 0.5 ? [{ n: 'Impuestos retenidos y a ARCA', m: D.imp }] : []).filter(x => x.m >= 0.5).sort((a, b) => b.m - a.m);
+    const antDe = n => !P ? null : n === 'Sueldos' ? P.sue : /^Impuestos ret/.test(n) ? P.imp : (P.gas.find(x => x.n === n) || { m: 0 }).m;
+    const mxG = gastoTop.length ? gastoTop[0].m : 1, top = gastoTop.slice(0, 10), resto = gastoTop.slice(10);
+    if (resto.length) top.push({ n: 'El resto', s: resto.length + ' categorías más chicas', m: r2(resto.reduce((a, x) => a + x.m, 0)), rs: 1 });
+    const bar = (iz, an, c) => `<div class="bt"><i class="${c}" style="left:${Math.max(0, Math.min(100, iz)).toFixed(2)}%;width:${Math.max(0, Math.min(100, an)).toFixed(2)}%"></i></div>`;
+    const mxx = Math.max(mxG, ...top.map(x => x.m));
+    const fG = top.map(x => { const a = x.rs ? null : antDe(x.n), d = a === null ? 0 : x.m - a; return `<div class="br"><div class="n">${esc(x.n)}${x.s ? `<small>${x.s}</small>` : ''}</div>${bar(0, x.m / mxx * 100, 'g')}<div class="m">${$(x.m)}<small>${Math.round(x.m / D.salio * 100)} % del gasto${a !== null && Math.abs(d) >= 1000 ? ` · ${d > 0 ? '▲' : '▼'} ${_grK(Math.abs(d))}` : ''}</small></div></div>`; }).join('');
+    // cómo se llegó: cada barra arranca donde terminó la anterior
+    const pasos = [['Ganaron las áreas', D.ganoAreas, 'lo cobrado menos los gastos de cada trámite'], ['Otras entradas', D.otrosT, D.otros.slice(0, 3).map(x => esc(x.n)).join(', ')], ['Sueldos', -D.sue, D.sac ? 'con aguinaldo' : ''], ['Gastos', -D.gasT, D.gas.length + ' categorías'], ['Impuestos', -D.imp, 'retenciones y pagos a ARCA']].filter(x => Math.abs(x[1]) >= 0.5);
+    let ac = 0; const seg = pasos.map(x => { const de = ac; ac = r2(ac + x[1]); return [x[0], x[1], x[2], Math.min(de, ac), Math.max(de, ac)]; });
+    const mn = Math.min(0, D.res, ...seg.map(x => x[3])), mx = Math.max(1, ...seg.map(x => x[4])), pc = v => (v - mn) / (mx - mn) * 100, cero = `<u style="left:${pc(0)}%"></u>`;
+    const wf = seg.map(x => `<div class="br"><div class="n">${x[0]}${x[2] ? `<small>${x[2]}</small>` : ''}</div>${bar(pc(x[3]), pc(x[4]) - pc(x[3]), x[1] < 0 ? 'g' : '').replace('</div>', cero + '</div>')}<div class="m">${x[1] > 0 ? '+' : ''}${$(x[1])}</div></div>`).join('') +
+      `<div class="br tot"><div class="n">${mal ? 'Se perdió' : 'Quedó'}</div>${bar(pc(Math.min(0, D.res)), pc(Math.max(0, D.res)) - pc(Math.min(0, D.res)), 'r').replace('</div>', cero + '</div>')}<div class="m">${$(D.res)}</div></div>`;
+    // qué sirvió
+    const AR = D.areas.slice().sort((a, b) => b.res - a.res), am = Math.min(0, ...AR.map(a => a.res)), ax = Math.max(1, ...AR.map(a => a.res)), ap = v => (v - am) / (ax - am) * 100;
+    const fA = AR.map(a => `<div class="br"><div class="n">${a.res >= 0 ? '✅' : '🔻'} ${esc(a.n)}<small>ganó ${$(a.gano)}${a.sue >= 0.5 ? ' − sueldos ' + $(a.sue) : ''}</small></div>${bar(ap(Math.min(0, a.res)), ap(Math.max(0, a.res)) - ap(Math.min(0, a.res)), a.res < 0 ? 'g' : '').replace('</div>', `<u style="left:${ap(0)}%"></u></div>`)}<div class="m">${a.res > 0 ? '+' : ''}${$(a.res)}</div></div>`).join('');
+    const K = balConsejos(F, D, P, pend);
+    const cj = l => l.map(c => `<div class="bc"><div class="i">${c.i}</div><div><b>${esc(c.t)}</b><span>${c.h ? c.x : esc(c.x)}</span></div>${c.ir && !imprime ? `<button class="c2-btn" onclick="${c.ir.replace(/"/g, '&quot;')}">${c.b} ›</button>` : ''}</div>`).join('');
+    const mejor = AR.find(a => a.res > 0), sinSac = D.sac ? r2(D.res + D.sac) : null;
+    const frase = [`Entraron <b>${$(D.entro)}</b> y se gastaron <b>${$(D.salio)}</b>.`, mejor ? `Lo que mejor anduvo fue <b>${esc(mejor.n)}</b>${gastoTop[0] ? `; en lo que más se gastó, <b>${esc(gastoTop[0].n)}</b>` : ''}.` : '', sinSac !== null ? `Sin el aguinaldo, que se paga dos veces por año, hubiera dado <b>${$(sinSac)}</b>.` : ''].filter(Boolean).join(' ');
+    const NG = F.noGan || [], tg = F.topGastos || [];
+    const ngBox = NG.length ? `<div class="c2-card"><h3>Plata que entró y no es ganancia</h3><div class="c2-sub">Está en las cuentas, pero no se cuenta como ganada.</div>${NG.map(x => `<div class="br"><div class="n">${esc(x.d || x.c)}<small>${fD(x.f)} · ${NG_TXT[x.q]}</small></div><div></div><div class="m">${$(x.m)}</div></div>`).join('')}<div class="br tot"><div class="n">Total</div><div></div><div class="m">${$(r2(NG.reduce((a, x) => a + x.m, 0)))}</div></div></div>` : '';
+    return `<div class="b1${mal ? ' mal' : ''}"><div class="t">${M}: ${mal ? 'se perdió' : 'se ganó'}</div><div class="v">${$(Math.abs(D.res))}</div><p>${frase}</p>
+        ${F.cero ? `<p>🔒 El mes se cerró en $0 por excepción (${esc(F.cero.motivo || '')}). Acá se ve lo calculado.</p>` : ''}${P ? `<p>En ${nA} ${P.res < 0 ? 'se perdieron' : 'se ganaron'} <b>${$(Math.abs(P.res))}</b>${C.cero ? ' (calculado; ese mes se cerró en $0)' : ''}.</p>` : ''}</div>
+      <div class="c2-card"><h3>1 · Cómo se llegó a ese número</h3><div class="c2-sub">Verde suma, rojo resta y azul es lo que quedó.</div>${wf}</div>
+      <div class="c2-card"><h3>2 · Qué sirvió</h3><div class="c2-sub">Lo que ganó cada área, menos los sueldos de su gente.</div>${fA}${D.sueGen >= 0.5 ? `<div class="c2-sub" style="margin-top:8px">Aparte hay ${$(D.sueGen)} de sueldos de Administración o sin área.</div>` : ''}</div>
+      <div class="c2-card"><h3>3 · En qué se gastó</h3><div class="c2-sub">${$(D.salio)} en total${P ? `. ▲ y ▼ comparan con ${nA}` : ''}.</div>${fG}${!cerrado && C2.caja.ok && C2.sg && C2.sg.ok ? (() => { const o = C2.sgReparto(D.ym).oficina; return o >= 0.5 ? `<div class="c2-sub" style="margin-top:8px">No incluye ${$(o)} de gastos de la Oficina: se descuentan en Socios.</div>` : ''; })() : ''}
+        ${tg.length ? `<details class="c2-gr-tabla"${imprime ? ' open' : ''}><summary>Los ${tg.length} gastos más grandes del mes</summary><table class="c2-t" style="margin-top:6px"><tbody>${tg.map(x => `<tr><td>${fD(x.f)}</td><td><b>${esc(x.c)}</b>${x.d ? ' · ' + esc(x.d) : ''}</td><td class="n">${$(x.m)}</td></tr>`).join('')}</tbody></table></details>` : ''}</div>
+      ${K.ach.length ? `<div class="c2-card"><h3>4 · Qué se puede achicar</h3>${cj(K.ach)}</div>` : ''}
+      ${K.arr.length ? `<div class="c2-card"><h3>${K.ach.length ? 5 : 4} · Qué hay que arreglar</h3>${cj(K.arr)}</div>` : ''}${ngBox}`;
+  }
+
+  // entradas grandes de Caja con categoría: para decir cuáles no son ganancia (solo con el mes abierto)
+  function balEntradas(ym) {
+    if (!C2.puedeEscribir()) return '';
+    const L = C2.caja.movs.filter(m => !m.anulado && esGasto(m) && String(m.fecha).slice(0, 7) === ym && ((m.tipo === 'ingreso' && (num(m.monto) || 0) >= 100000) || ngDe(m))).sort((a, b) => b.monto - a.monto);
+    if (!L.length) return '';
+    return `<div class="c2-card"><h3>¿Todo esto es ganancia?</h3><div class="c2-sub">Entradas grandes cargadas a mano. Si alguna es de un cliente o la pusieron ustedes, marcala y deja de contar.</div><div style="overflow-x:auto"><table class="c2-t" style="margin-top:8px"><tbody>${L.map(m => { const g = ngDe(m); return `<tr><td>${fD(m.fecha)}</td><td><b>${esc((gcat(m.gasto_cat_id) || {}).nombre || '—')}</b>${m.detalle ? ' · ' + esc(m.detalle) : ''}</td><td class="n">${m.tipo === 'egreso' ? '−' : ''}${$c(num(m.monto))}</td><td>${g ? `<span class="c2-b am">${NG_TXT[m.no_gan.q]} · ${$c(g)}</span>` : '<span class="c2-b gr">cuenta como ganancia</span>'}</td><td style="text-align:right"><button class="c2-btn" onclick="C2.ngAbrir(${m.id})">Cambiar</button></td></tr>`; }).join('')}</tbody></table></div></div>`;
+  }
+  C2.ngAbrir = function (id) {
+    const m = C2.caja.movs.find(x => String(x.id) === String(id)); if (!m || !C2.puedeEscribir()) return;
+    if (C2.mesCerrado(m.fecha)) { toast(msgCerrado(m.fecha), 'warn'); return; }
+    const q = m.no_gan && NG_TXT[m.no_gan.q] ? m.no_gan.q : '', g = ngDe(m);
+    C2.modal('¿Es ganancia?', `<div style="margin-bottom:10px"><b>${esc(m.detalle || (gcat(m.gasto_cat_id) || {}).nombre || '')}</b> · ${fD(m.fecha)} · ${$c(num(m.monto))}</div><div class="c2m-g">
+        <label>Qué es<select id="ng-q" onchange="document.getElementById('ng-mw').style.display=this.value?'':'none'"><option value="">Cuenta en el resultado</option>${Object.entries(NG_TXT).map(([k, t]) => `<option value="${k}"${q === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label id="ng-mw" style="${q ? '' : 'display:none'}">Cuánto no es ganancia<input type="text" inputmode="decimal" id="ng-m" value="${montoTxt(g || num(m.monto))}"></label></div>
+      <div class="c2-f" style="margin-top:8px">La caja no cambia: la plata sigue en la cuenta. Solo deja de contar en el resultado del mes.</div>`, `<button class="c2-btn pri" onclick="C2.ngGuardar(${m.id})">Guardar</button>`);
+  };
+  C2.ngGuardar = async function (id) {
+    const m = C2.caja.movs.find(x => String(x.id) === String(id)), q = val('ng-q'); if (!m || !C2.puedeEscribir()) return;
+    if (C2.mesCerrado(m.fecha)) return mErr(msgCerrado(m.fecha));
+    let v = null;
+    if (q) { v = numIn(val('ng-m')); if (!v || v <= 0 || v > (num(m.monto) || 0)) return mErr('Poné un monto mayor a cero y hasta ' + $c(num(m.monto))); }
+    bloquear(true); mErr('');
+    const row = { no_gan: q ? { q, m: r2(v) } : null }, r = await SB.from('c2_movimientos').update(row).eq('id', id).eq('anulado', false).select();
+    if (r.error || !(r.data || []).length) { bloquear(false); return mErr('No se guardó: ' + (r.error ? errTxt(r.error) : 'el movimiento ya no está')); }
+    if (typeof registrarHistorial === 'function') registrarHistorial('c2_movimientos', id, [{ campo: 'no es ganancia', ant: ngDe(m) ? NG_TXT[m.no_gan.q] + ' ' + ngDe(m) : null, nuevo: q ? NG_TXT[q] + ' ' + r2(v) : 'cuenta en el resultado' }]);
+    C2.cerrarModal(); toast('Guardado ✓', 'ok'); await cargarCaja(); C2.render();
+  };
+
+  function balPartes(ym) {
+    const c = cierreDe(ym), cerrado = !!(c && c.estado === 'cerrado' && c.foto), F = cerrado ? c.foto : C2.fotoMes(ym), an = mesAnterior(ym), ca = cierreDe(an);
+    const C = ca && ca.estado === 'cerrado' && ca.foto ? ca.foto : mesesDisponibles().includes(an) ? C2.fotoMes(an) : null;
+    return { c, cerrado, F, C, pend: cerrado ? F.pendientes || [] : C2.checklistMes(ym).filter(x => x.n) };
+  }
+  function vistaBalance(ym) {
+    const B = balPartes(ym), meses = mesesDisponibles();
+    return `<style>${BAL_CSS.replace(/\.bal/g, '#v-contabilidad2 .bal')}</style><div class="bal"><div class="c2-kick"><a href="#" onclick="C2.resBal=false;C2.render();return false" style="color:inherit">← Resumen del mes</a></div>
+      <div class="c2-h1">📊 Balance de ${esc(nomMes(ym))}</div>
+      <div class="c2-fil"><select onchange="C2.resMes=this.value;C2.render()">${meses.map(m => `<option value="${m}"${m === ym ? ' selected' : ''}>${nomMes(m)}${cierreDe(m) && cierreDe(m).estado === 'cerrado' ? ' 🔒' : ''}</option>`).join('')}</select>${B.cerrado ? `<span class="c2-b gy">🔒 cerrado el ${fD(String(B.c.cerrado_at).slice(0, 10))}</span>` : '<span class="c2-b gr">🟢 abierto: puede cambiar</span>'}<button class="c2-btn" onclick="C2.imprimirBalance('${ym}')">🖨️ Imprimir / PDF</button></div>
+      ${balHTML(B.F, B.C, B.pend, B.cerrado, false)}
+      ${(() => { try { return graficosResumen(ym, meses); } catch (e) { console.warn('gráficos:', e); return ''; } })()}
+      ${B.cerrado ? '' : balEntradas(ym)}</div>`;
+  }
+  C2.imprimirBalance = function (ym) {
+    const B = balPartes(ym), css = `body{font-family:Arial,sans-serif;color:#0f172a;padding:18px}h1{font-size:22px;margin:0}h3{font-size:16px;margin:0 0 3px}.sub,.c2-sub{color:#475569;font-size:12.5px}.c2-card{border:1px solid #dbe3ee;border-radius:12px;padding:14px 16px;margin-bottom:14px}.bal .br,.bal .bc,.bal .b1{break-inside:avoid}h3,.c2-sub{break-after:avoid}table{width:100%;border-collapse:collapse;font-size:12.5px}td{padding:5px 6px;border-bottom:1px solid #eef2f7}.n{text-align:right;white-space:nowrap}summary{font-weight:700;font-size:13px;margin-top:8px;list-style:none}.bal .br .n{text-align:left;white-space:normal}.bal .b1,.bal .bt{-webkit-print-color-adjust:exact;print-color-adjust:exact}@media print{@page{size:A4;margin:1.3cm}body{padding:0}}`;
+    const win = window.open('', '_blank', 'width=900,height=1000'); if (!win) { toast('El navegador bloqueó la ventana para imprimir', 'warn'); return; }
+    win.document.write(`<html><head><title>Balance de ${nomMes(ym)}</title><style>${css}${BAL_CSS}</style></head><body><div class="bal"><h1>Balance de ${nomMes(ym)}</h1><div class="sub">${B.cerrado ? 'Mes cerrado el ' + fD(String(B.c.cerrado_at).slice(0, 10)) : 'Mes abierto, valores al ' + fD(hoy())}</div>${balHTML(B.F, B.C, B.pend, B.cerrado, true)}</div></body></html>`);
+    win.document.close(); win.focus(); setTimeout(() => win.print(), 300);
+  };
+
   // ── CIERRES DE MES ──
   function vistaCierres() {
     const head = `${kicker()}<div class="c2-h1">Cierres de mes</div>
@@ -6041,7 +6195,7 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
       const conc = c.conciliacion || [];
       return volver + `<div class="c2-h1">${nomMes(ym)} <span class="c2-b gy" style="font-size:var(--c2-fs);vertical-align:middle">🔒 Cerrado</span></div>
         <div class="c2-sub">Cerrado por <b>${esc(c.cerrado_por || '—')}</b> el ${fD(String(c.cerrado_at).slice(0, 10))}. Los movimientos de este mes están bloqueados.</div>
-        <div class="c2-fil"><button class="c2-btn" onclick="C2.imprimirFoto('${ym}')">🖨️ Imprimir / PDF</button><button data-dl="1" class="c2-btn" onclick="C2.excelFoto('${ym}')">📊 Excel</button>
+        <div class="c2-fil">${C2.puedeSeccion('resumen') ? `<button class="c2-btn pri" onclick="C2.verBalance('${ym}')">📊 Ver balance con gráficos</button>` : ''}<button class="c2-btn" onclick="C2.imprimirFoto('${ym}')">🖨️ Imprimir / PDF</button><button data-dl="1" class="c2-btn" onclick="C2.excelFoto('${ym}')">📊 Excel</button>
           ${w ? `<button class="c2-btn" style="color:var(--c2-neg);border-color:var(--c2-neg-line)" onclick="C2.abrirReabrir('${ym}')">🔓 Reabrir mes</button>` : ''}</div>
         ${conc.length ? `<div class="c2-card"><h3>Conciliación con el extracto</h3><table class="c2-t" style="margin-top:8px"><thead><tr><th>Cuenta</th><th class="n">Saldo sistema</th><th class="n">Saldo extracto</th><th class="n">Diferencia</th><th>Motivo</th></tr></thead><tbody>
           ${conc.map(x => `<tr><td>${esc(x.nombre)}</td><td class="n">${$c(x.sistema)}</td><td class="n">${$c(x.extracto)}</td><td class="n">${Math.abs(x.dif) < 0.01 ? '<span class="c2-b gr">✓</span>' : `<span class="neg" style="font-weight:800">${$c(x.dif)}</span>`}</td><td>${esc(x.motivo || '')}</td></tr>`).join('')}</tbody></table></div>` : ''}
@@ -6061,11 +6215,12 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
     const terminado = ym < mesHoy;
     return volver + `<div class="c2-h1">${nomMes(ym)} ${c && c.estado === 'reabierto' ? '<span class="c2-b am" style="font-size:var(--c2-fs);vertical-align:middle">Reabierto</span>' : ''}</div>
       <div class="c2-sub">${c && c.estado === 'reabierto' ? `Reabierto por <b>${esc(c.reabierto_por || '—')}</b> el ${fD(String(c.reabierto_at).slice(0, 10))}: ${esc(c.motivo_reapertura || '')}. ` : ''}Revisá lo pendiente, conciliá las cuentas con el extracto al ${fD(fin)} y cerrá.</div>
+      ${C2.puedeSeccion('resumen') ? `<div class="c2-fil"><button class="c2-btn" onclick="C2.verBalance('${ym}')">📊 Ver cómo viene el balance</button></div>` : ''}
       <div class="c2-card" style="margin-top:14px"><h3>1 · Revisión</h3>
         <table class="c2-t" style="margin-top:8px"><tbody>${chk.map(x => `<tr><td>${x.n ? (x.bloquea ? '⚠️' : 'ℹ️') : '✅'} ${esc(x.txt)}</td><td class="n">${x.n ? `${x.n} · ${$c(x.monto)}` : '<span class="c2-f">nada</span>'}</td>
           <td style="text-align:right">${x.n && x.tab === 'retribucion' ? `<a href="#" onclick="${rfIr()};return false">ver ›</a>` : x.n && x.tab === 'sueldos' ? `<a href="#" onclick="C2.sueF={periodo:'${ym}',empresa:'',centro:'',estado:''};C2.sueTab='liquidaciones';C2.ir('sueldos');return false">ver ›</a>` : x.n && x.tab === 'gastos' ? `<a href="#" onclick="C2.ir('gastos');return false">ver ›</a>` : x.n && (x.tab === 'copias' || x.tab === 'empbanco') ? `<a href="#" onclick="${x.est === 'fac' ? "C2.copTab='facturas'" : "C2.copTab='copias';C2.copF={q:'',estado:'" + x.est + "',zona:''};C2._copFNext={estado:'" + x.est + "'}"};C2.ir('${x.tab}');return false">ver ›</a>` : x.n && x.tab === 'sociedades' ? `<a href="#" onclick="C2.socTab='operaciones';C2.socF={q:'',estado:'${x.est}'};C2.ir('sociedades');return false">ver ›</a>` : x.n && x.tab !== 'cba' ? `<a href="#" onclick="C2.cpTab='${x.tab}';C2.ir('cobrarpagar');return false">ver ›</a>` : x.n ? `<a href="#" onclick="C2.trF.solo='ef';C2.ir('tramites');return false">ver ›</a>` : ''}</td></tr>`).join('')}</tbody></table>
         <div class="c2-f" style="font-size:var(--c2-fs-sm);margin-top:8px">⚠️ conviene regularizarlo antes de cerrar (si cerrás igual, queda anotado en el cierre). ℹ️ es informativo.</div></div>
-      <div class="c2-card"><h3>2 · Conciliación con el extracto</h3><div class="c2-sub">Cargá el saldo de cada cuenta según el extracto al ${fD(fin)}. Si no coincide con el del sistema, escribí el motivo.</div>
+      <div class="c2-card"><h3>2 · Conciliación con el extracto</h3><div class="c2-sub">Cargá el saldo de cada cuenta según el extracto al ${fD(fin)}. Lo que escribís queda guardado en este navegador hasta que cierres. Si no coincide con el del sistema, escribí el motivo.</div>
         <div style="overflow-x:auto"><table class="c2-t" style="margin-top:8px;min-width:760px"><thead><tr><th>Cuenta</th><th class="n">Saldo sistema</th><th class="n">Saldo extracto</th><th class="n">Diferencia</th><th>Motivo</th></tr></thead><tbody>${filasConc}</tbody></table></div></div>
       <div class="c2-card"><h3>3 · Cerrar</h3>
         ${!terminado ? `<div class="c2-note">El mes todavía no terminó: se puede cerrar a partir del ${fD(diaDespues(fin))}.</div>`
@@ -6082,7 +6237,8 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
   }
   const diaDespues = f => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 
-  C2.concSet = function (ym, ctaId, campo, v) { const d = C2.concDraft[ym] = C2.concDraft[ym] || {}; (d[ctaId] = d[ctaId] || {})[campo] = v; C2.render(); };
+  C2.concSet = function (ym, ctaId, campo, v) { const d = C2.concDraft[ym] = C2.concDraft[ym] || {}; (d[ctaId] = d[ctaId] || {})[campo] = v; _concGuardar(); C2.render(); };
+  const _concGuardar = () => { try { localStorage.setItem('c2Conc', JSON.stringify(C2.concDraft)); } catch (e) {} };   // v3.9.379: los saldos cargados no se pierden al recargar
 
   C2.cerrarMes = async function (ym) {
     const e = t => { const x = document.getElementById('c2-cierre-err'); if (x) { x.textContent = t; x.style.display = t ? 'block' : 'none'; } };
@@ -6109,8 +6265,8 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
     if (res.error) { document.querySelectorAll('#v-contabilidad2 .c2-btn.pri').forEach(b => { b.disabled = false; }); return e('Error: ' + errTxt(res.error)); }
     if (typeof registrarHistorial === 'function') registrarHistorial('c2_cierres', ym, [{ campo: 'cierre', ant: null, nuevo: 'cerrado · resultado ' + Math.round(F.resultado) + (F.cero ? ' (en $0 por excepción, calculado ' + Math.round(F.cero.calculado) + ': ' + F.cero.motivo + ')' : '') + (pend.length ? ' · ' + pend.length + ' pendiente(s)' : '') }]);
     delete C2.concDraft[ym];
-    toast(nomMes(ym) + ' cerrado 🔒', 'ok');
-    await cargarCierres(); C2.render();
+    _concGuardar(); toast(nomMes(ym) + ' cerrado 🔒', 'ok');
+    await cargarCierres(); if (C2.puedeSeccion('resumen')) C2.verBalance(ym); else C2.render();   // v3.9.379: al cerrar sale el balance
   };
 
   C2.abrirReabrir = function (ym) {
