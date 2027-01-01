@@ -2151,7 +2151,7 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
     const ant = id ? { ...cuenta(id) } : null;
     const res = id ? await SB.from('c2_cuentas').update(row).eq('id', id).select().single() : await SB.from('c2_cuentas').insert(row).select().single();
     if (res.error) { bloquear(false); return mErr('Error: ' + errTxt(res.error)); }
-    if (typeof registrarHistorial === 'function') {
+    if (typeof registrarHistorial === 'function' && !(res.data || {}).solo_admin) {
       const campos = ['nombre', 'tipo', 'fecha_inicio', 'saldo_inicial', 'activa'];
       const cambios = ant ? campos.filter(k => k in row && String(ant[k] ?? '') !== String(row[k] ?? '') && !(k === 'saldo_inicial' && num(ant[k]) === num(row[k]))).map(k => ({ campo: k, ant: ant[k], nuevo: row[k] }))
         : [{ campo: 'alta', ant: null, nuevo: nombre + ' · saldo inicial ' + row.saldo_inicial + ' al ' + fini }];
@@ -2188,7 +2188,7 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
     if (res.error) { bloquear(false); return mErr('Error: ' + errTxt(res.error)); }
     if (C2.cajaF.cuenta && String(C2.cajaF.cuenta) === String(id)) C2.cajaF.cuenta = '';
     if (String(C2._ultCuenta) === String(id)) C2._ultCuenta = '';
-    if (typeof registrarHistorial === 'function') registrarHistorial('c2_cuentas', id, [{ campo: 'eliminada', ant: c.nombre + ' · saldo inicial ' + c.saldo_inicial, nuevo: null }]);
+    if (typeof registrarHistorial === 'function' && !c.solo_admin) registrarHistorial('c2_cuentas', id, [{ campo: 'eliminada', ant: c.nombre + ' · saldo inicial ' + c.saldo_inicial, nuevo: null }]);
     C2.cerrarModal(); toast('Cuenta eliminada', 'ok');
     await cargarCaja(); C2.render();
   };
@@ -2239,7 +2239,7 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
     if (m.acuerdo_cuota_id) { const q = C2.acu.cuotas.find(x => String(x.id) === String(m.acuerdo_cuota_id)); const a = q && C2.acu.acs.find(x => String(x.id) === String(q.acuerdo_id)); return 'Acuerdos · ' + (a ? a.acreedor + ' · cuota ' + q.nro : '—'); }   // v3.9.138
     if (m.socio_gasto_id) { const g = C2.sg.items.find(x => String(x.id) === String(m.socio_gasto_id)); return g && g.socio === 'oficina' ? 'Oficina · ' + g.rubro : 'Socios · ' + (g ? ({ gustavo: 'Gustavo', terce: 'Terce' }[g.socio] || g.socio) + ' · ' + g.rubro : '—'); }   // v3.9.142   // v3.9.138
     if (m.gasto_cat_id) { const g = gcat(m.gasto_cat_id); return 'Gastos · ' + (g ? g.nombre : '—'); }
-    if (m.tipo === 'transferencia') { const d = cuenta(m.cuenta_destino_id); const o = cuenta(m.cuenta_id); return 'Transferencia ' + (o ? o.nombre : '—') + ' → ' + (d ? d.nombre : '—'); }
+    if (m.tipo === 'transferencia') { const d = cuenta(m.cuenta_destino_id); const o = cuenta(m.cuenta_id); return o && d ? 'Transferencia ' + o.nombre + ' → ' + d.nombre : 'Movimiento interno'; }   // v3.9.380: la cuenta reservada no llega a los demás usuarios
     const k = concepto(m.concepto_id);
     return k ? k.nombre : (m.tipo === 'ingreso' ? 'Ingreso' : 'Egreso');
   }
@@ -4713,7 +4713,7 @@ body.con-bg{--c2-acc:#1d4ed8;--c2-acc-bg:#e6eeff;--c2-acc-line:#a9c2f7;--c2-acc-
     const T = { ingresos: mt.filter(m => m.tipo === 'ingreso').reduce((a, m) => a + (num(m.monto) || 0), 0), egresos: mt.filter(m => m.tipo === 'egreso').reduce((a, m) => a + (num(m.monto) || 0), 0), n: new Set(mt.map(m => m.cba_tramite_id)).size };
     T.resultado = T.ingresos - T.egresos;
     // cuentas
-    const cuentas = k.cuentas.filter(c => String(c.fecha_inicio || '').slice(0, 10) <= fin && (c.activa || k.movs.some(m => enMes(m.fecha) && (String(m.cuenta_id) === String(c.id) || String(m.cuenta_destino_id) === String(c.id)))))
+    const cuentas = k.cuentas.filter(c => !c.solo_admin && String(c.fecha_inicio || '').slice(0, 10) <= fin && (c.activa || k.movs.some(m => enMes(m.fecha) && (String(m.cuenta_id) === String(c.id) || String(m.cuenta_destino_id) === String(c.id)))))
       .map(c => {
         const sIni = String(c.fecha_inicio).slice(0, 10) > ini ? (num(c.saldo_inicial) || 0) : C2.saldoCuenta(c, diaAntes(ini));
         let ing = 0, egr = 0;
